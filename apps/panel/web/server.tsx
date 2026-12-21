@@ -5,14 +5,17 @@ import type {fields} from "../../../packages/config/properties.ts";
 import type {Conflict,Choice} from "../../../packages/config/merge.ts";
 import {Backups} from "./backups.tsx";
 import {GameConsole} from "./console.tsx";
+import {Versions,type StartPack} from "./catalog.tsx";
 
 export type Server=Instance&{status:string};
 type Files={fields:typeof fields;hash:string;values:Record<string,string>;ops:string[];whitelist:string[];bans:string[]};
 type Live={running:boolean;cpu?:string;memory?:string;log:string;ping?:{online:number;max:number;names:string[]}};
-type Props={i:Server;action:(action:string)=>void;busy:boolean;run:(fn:()=>Promise<void>)=>Promise<void>;
+type Props={i:Server;startPack:StartPack;action:(action:string)=>void;busy:boolean;run:(fn:()=>Promise<void>)=>Promise<void>;
   reload:()=>Promise<unknown>;contact:string;terms:string};
 
-export function ServerPanel({i,action,busy,run,reload,contact,terms}:Props){
+export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:Props){
+  const pack=i.release.pack;
+  const [mods,listMods]=useState<string[]>([]);
   const [tab,open]=useState("Übersicht");
   const [live,update]=useState<Live>();
   const [data,config]=useState<Files>();
@@ -123,7 +126,26 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms}:Props){
         <button className="quiet" onClick={()=>action("restart")}>Neu starten</button></>}
     </fieldset>
     {i.worldVersion&&i.worldVersion.localeCompare(i.release.version,"en",{numeric:true})>0&&<p role="alert">Diese Welt wurde mit {i.worldVersion} gestartet. Zum Schutz der Daten die passende Version installieren oder unter Backups eine separate Weltkopie anlegen.</p>}
-    <nav>{["Übersicht","Einstellungen","Spieler","Konsole","Backups"].map(t=><button key={t} className={tab===t?"current":"quiet"} onClick={()=>open(t)}>{t}</button>)}</nav>
+    {pack&&<><strong>{pack.title} · {pack.version}</strong>
+      {!ready&&!stopped&&live?.running&&<><p>Große Packs benötigen beim ersten Start mehrere Minuten. Aktueller Stand im Serverlog:</p><progress/><pre>{live?.log.split("\n").slice(-3).join("\n")}</pre></>}
+      {pack.skipped.length>0&&<details><summary>{pack.skipped.length} Client-Dateien und optionale Mods übersprungen</summary>{pack.skipped.map(f=><p key={f}>{f}</p>)}</details>}</>}
+    <nav>{["Übersicht","Einstellungen","Spieler","Konsole",...i.release.loader?["Mods"]:[],"Backups"].map(t=><button key={t} className={tab===t?"current":"quiet"} onClick={()=>{
+      open(t);if(t==="Mods")run(async()=>listMods(await api(i.owner+"/mods")));
+    }}>{t}</button>)}</nav>
+    {tab==="Mods"&&<>
+      {!stopped&&<p>Zum Ändern der Mods oder Aktualisieren des Packs zuerst den Server stoppen.</p>}
+      {pack&&<Versions source={pack.source} project={pack.project} current={pack.file} start={startPack} update={i.owner} locked={busy||!stopped}/>}
+      <label>Server-Mod hinzufügen · nur vertrauenswürdige JARs bis 128 MiB
+        <input type="file" accept=".jar" disabled={!stopped||busy} onChange={e=>{
+          const file=e.target.files?.[0];e.target.value="";
+          if(file)run(async()=>{await api(i.owner+"/mods?action=add&name="+encodeURIComponent(file.name),file);listMods(await api(i.owner+"/mods"));});
+        }}/>
+      </label>
+      <h3>Installierte Mods ({mods.length})</h3>
+      {mods.map(name=><div className="row modrow" key={name}>{name}<button className="danger" disabled={!stopped||busy} onClick={()=>{
+        if(window.confirm(`${name} entfernen?`))run(async()=>{await api(i.owner+"/mods?action=remove&name="+encodeURIComponent(name),{});listMods(await api(i.owner+"/mods"));});
+      }}>Entfernen</button></div>)}
+    </>}
     <GameConsole owner={i.owner} enabled={!!i.console&&!stopped&&i.status!=="Docker nicht erreichbar"} visible={tab==="Konsole"}/>
     {tab==="Backups"&&<Backups {...{i,run,busy,reload}}/>}
     {error&&<p role="alert">{error}</p>}

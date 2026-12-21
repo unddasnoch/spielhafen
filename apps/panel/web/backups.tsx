@@ -57,7 +57,7 @@ export function Backups({i,busy,run,reload}:{i:Server;busy:boolean;run:(fn:()=>P
       {state?.backups.map(b=><div key={b.name} className="backup">
         <strong>{labels[b.reason]} · {date(b.at)}</strong>
         <p>Minecraft {b.version}{b.build?` · Build ${b.build}`:""}</p>
-        <button className="danger" disabled={i.status!=="Gestoppt"} onClick={()=>send("rollback",b.name)}>Rollback</button>{" "}
+        {!i.release.pack&&<button className="danger" disabled={i.status!=="Gestoppt"} onClick={()=>send("rollback",b.name)}>Rollback</button>}{" "}
         <button className="quiet" onClick={()=>send("clone",b.name)}>Als neuen Server kopieren</button>
       </div>)}
     </fieldset>

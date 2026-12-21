@@ -3,15 +3,16 @@ import { createRoot } from "react-dom/client";
 import "./style.css";
 import {ServerPanel,type Server} from "./server.tsx";
 import {Secrets,SecretField,type Entry} from "./secrets.tsx";
-import {Catalog,Landscape,Packs} from "./catalog.tsx";
+import {Catalog,Landscape,Packs,type StartPack} from "./catalog.tsx";
+import type {Pack} from "../../../packages/sources/packs.ts";
 
-type Release={version:string;build:number;java:number;kind?:string;loader?:string};
+type Release={version:string;build:number;java:number;kind?:string;loader?:string;pack?:Pack};
 type Profile={id:string;label:string;content:"none"|"mods"|"plugins"};
-type Status={profiles:Profile[];servers:Server[];contact:string;draft:null|{secrets:Entry[];name:string;release:Release;revision:string;heap:number;accepted:boolean};
+type Status={profiles:Profile[];servers:Server[];contact:string;draft:null|{update?:string;secrets:Entry[];name:string;release:Release;revision:string;heap:number;accepted:boolean};
   instance:null|{release:Release;heap:number};step:string;status:string;termsUrl:string;
   heap:{label:string;min:number;max:number}};
 export async function api(path:string,body?:object){
-  const res=await fetch(`/api/${path}`,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});
+  const res=await fetch(`/api/${path}`,body instanceof File?{method:"POST",headers:{"Content-Type":"application/octet-stream"},body}:body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});
   const result=await res.json();
   if(res.status===401) location.reload();
   if(!res.ok) throw Error(result.error);
@@ -19,7 +20,10 @@ export async function api(path:string,body?:object){
 }
 function App(){
   const [page,go]=useState("Start");
-  const [loader,change]=useState("fabric");
+  const [loader,change]=useState("");
+  const [uploaded,mark]=useState<string[]>([]);
+  const [missing,need]=useState<{path:string;hash:string;manual:string;resume:()=>void}>();
+  const uploadDialog=useRef<HTMLDialogElement>(null);
   const [auth,setAuth]=useState<{setup:boolean;authenticated:boolean}>();
   const [s,set]=useState<Status>();
   const [busy,wait]=useState(false);
@@ -50,6 +54,17 @@ function App(){
     finally{wait(false);}
   }
   const d=s?.draft,i=s?.servers.find(v=>v.owner===selected)??s?.servers[0];
+  const pack=d?.release.pack;
+  const startPack:StartPack=(source,project,file,update)=>run(async()=>{
+    const result=await api("pack",{source,project,file,update});
+    if(result.missing){
+      need({...result.missing,resume:()=>startPack(source,project,file,update)});
+      uploadDialog.current?.showModal();return;
+    }
+    const draft=(await load()).draft!;
+    edit(draft.heap);rename(draft.name);choose(draft.release.version);list([]);mark([]);
+    dialog.current?.showModal();
+  });
   const invalid=!Number.isInteger(ram)||ram<(s?.heap.min??0)||ram>(s?.heap.max??0);
   const profile=(id?:string)=>s?.profiles.find(p=>p.id===(id??"paper"));
   function action(action:string,kind?:string){
@@ -57,20 +72,24 @@ function App(){
     if(action==="prepare"&&(kind??d?.release.kind??"paper")==="paper"&&!s?.contact){contact.current?.showModal();return;}
     run(async()=>{
       try{
-        await api("action",{action,kind,revision:d?.revision,id:i?.owner,
+        const result=await api("action",{action,kind,revision:d?.revision,id:i?.owner,
           name:d&&name.trim()?name:undefined,version:d&&version&&action!=="decline"?version:undefined,
           heap:["save","install","accept"].includes(action)?ram:undefined});
+        if(result.missing){
+          need({...result.missing,resume:()=>dialog.current?.focus()});
+          uploadDialog.current?.showModal();return;
+        }
         if(["decline","save","install"].includes(action))dialog.current?.close();
       }finally{
         const fresh=await load();
         if(!fresh.draft)dialog.current?.close();
-        if(action==="install"&&!fresh.draft){select(fresh.servers.at(-1)?.owner??"");go("Meine Server");}
+        if(action==="install"&&!fresh.draft){select(d?.update??fresh.servers.at(-1)?.owner??"");go("Meine Server");}
         if(action==="prepare" && fresh.draft){
           edit(fresh.draft.heap);
           rename(fresh.draft.name);
           choose(fresh.draft.release.version);
           list([]);
-          api("versions?kind="+(fresh.draft.release.kind??"paper")).then(list).catch(()=>list([]));
+          if(!fresh.draft.release.pack)api("versions?kind="+(fresh.draft.release.kind??"paper")).then(list).catch(()=>list([]));
           dialog.current?.showModal();
         }
       }
@@ -78,9 +97,22 @@ function App(){
   }
   const message=<>{error&&<p role="alert">{error}</p>}{(busy||s?.step)&&<><p>{s?.step||"Bitte warten …"}</p><progress/></>}</>;
   return <main>
+    <dialog ref={uploadDialog}>
+      <h2>Manueller Download</h2>
+      {missing&&<><p>CurseForge gibt dieses Archiv nicht automatisch frei. Lade die Originaldatei beim Anbieter herunter und wähle sie hier aus.</p>
+        <a target="_blank" rel="noreferrer" href={missing.manual}>{missing.path} ↗</a>
+        <input type="file" accept=".zip" disabled={busy} onChange={e=>{
+          const file=e.target.files?.[0];e.target.value="";
+          if(file)run(async()=>{
+            await api("upload?hash="+missing.hash,file);
+            uploadDialog.current?.close();need(undefined);missing.resume();
+          });
+        }}/></>}
+      {message}<button className="quiet" onClick={()=>uploadDialog.current?.close()}>Schließen</button>
+    </dialog>
     <header><strong><span>◈</span> Spielhafen</strong>
       {auth?.authenticated&&<nav className="top">{["Start","Meine Server","Katalog","Modpacks","Schlüssel & Tokens"].map(v=>
-        <button key={v} disabled={busy} aria-current={page===v?"page":undefined} onClick={()=>go(v)}>{v}</button>)}</nav>}
+        <button key={v} disabled={busy} aria-current={page===v?"page":undefined} onClick={()=>{if(v==="Modpacks")change("");go(v);}}>{v}</button>)}</nav>}
       {auth?.authenticated&&<button className="quiet" onClick={()=>run(async()=>{await api("logout",{});location.reload();})}>Abmelden</button>}
     </header>
     {!auth?.authenticated ? <section className="login">
@@ -94,15 +126,18 @@ function App(){
         {auth.setup&&<p>Mindestens 12 Zeichen. Der Code ist 15 Minuten gültig.</p>}
         <button disabled={busy}>{auth.setup?"Zugang erstellen":"Anmelden"}</button>
       </form>}{message}
-    </section>:page==="Schlüssel & Tokens"?<Secrets/>:page==="Modpacks"?<Packs loader={loader} change={change}/>:<>
+    </section>:page==="Schlüssel & Tokens"?<Secrets/>:<>
+      {page==="Modpacks"?<><Packs loader={loader} change={change} locked={busy||!!d} start={startPack}/>
+        {d&&<button onClick={()=>action("prepare")}>Installation fortsetzen</button>}{message}</>:<>
       {page==="Start"&&<><div className="harbor"><Landscape id="home"/><div><small>SPIELHAFEN / ÜBERSICHT</small>
         <h1>Deine Spielwelten</h1>
         <p>{s?.servers.length??0} Server · {s?.servers.filter(v=>v.status.startsWith("Online")).length??0} online</p>
         <button onClick={()=>go("Meine Server")}>Server verwalten →</button></div></div>
         <div className="shortcuts">{[["Modpacks","Modrinth & CurseForge"],["Schlüssel & Tokens","Zugänge verwalten"],["Meine Server","Konsole, Spieler & Backups"]].map(([title,text])=>
-          <button key={title} onClick={()=>go(title)}>{title} ↗<em>{text}</em></button>)}</div></>}
+          <button key={title} onClick={()=>{if(title==="Modpacks")change("");go(title);}}>{title} ↗<em>{text}</em></button>)}</div></>}
       <div className="row"><h2>{page==="Meine Server"?page:"Minecraft · Java Edition"}</h2><fieldset disabled={busy||!!s?.step||!s}>
         <button className="quiet" onClick={()=>contact.current?.showModal()}>PaperMC-Kontakt</button>
+        {!d&&<button onClick={()=>{change("");go("Modpacks");}}>Modpack wählen</button>}
         {(d||page==="Meine Server")&&<button onClick={()=>action("prepare")}>{d?"Installation fortsetzen":"+ Server anlegen"}</button>}
       </fieldset></div>
       {message}
@@ -117,19 +152,29 @@ function App(){
       {page==="Meine Server"&&s&&!i&&<section><h2>Noch keine Server</h2><p>Wähle „Server anlegen“ und deine Serverart. Das Panel ermittelt Minecraft, Java und bei Bedarf den passenden Mod-Loader.</p></section>}
       {page==="Meine Server"&&i&&s&&<div className="layout"><aside>{s.servers.map(v=><button key={v.owner} className={v===i?"active":"quiet"} onClick={()=>select(v.owner)}>
         {v.name}<small>{profile(v.release.kind)?.label} · :{v.port} · {v.status.split(" ·")[0]}</small></button>)}</aside>
-        <ServerPanel key={i.owner} i={i} run={run} busy={busy||!!s.step} action={action} reload={load} contact={s.contact} terms={s.termsUrl}/></div>}
+        <ServerPanel key={i.owner+":"+i.release.pack?.file} i={i} startPack={startPack} run={run} busy={busy||!!s.step} action={action} reload={load} contact={s.contact} terms={s.termsUrl}/></div>}
+      </>}
       <dialog ref={dialog} onCancel={e=>{e.preventDefault();if(!busy)invalid?dialog.current?.close():action("save");}}>
         {d&&s&&<>
           <small>SCHRITT {d.accepted?"2":"1"} VON 2</small>
           <h2>{d.accepted?"Server einrichten":"Minecraft-EULA"}</h2>
+          {pack&&<><strong>{pack.title} · {pack.version}</strong>
+            <p>{pack.count} Dateien · {pack.ram?`RAM-Empfehlung: ${pack.ram} MiB`:"Keine RAM-Empfehlung im Manifest"} · Speicherprüfung: {(pack.space/1073741824).toFixed(1)} GiB</p>
+            {pack.skipped.length>0&&<details><summary>Client-Dateien und optionale Mods übersprungen ({pack.skipped.length})</summary>{pack.skipped.map(f=><p key={f}>{f}</p>)}</details>}
+            {d.update&&<p>Vor dem Update wird eine vollständige Sicherung erstellt. Eigene Einstellungen haben bei Konflikten Vorrang. Der Server bleibt gestoppt.</p>}
+            <p>Mods führen Code im Spielcontainer aus. Installiere nur vertrauenswürdige Packs.</p>
+            {pack.missing.map(m=><label key={m.path}>Manueller Download: <a href={m.manual} target="_blank" rel="noreferrer">{m.path} ↗</a>
+              {uploaded.includes(m.hash)?" ✓ geprüft":<input type="file" accept=".jar" disabled={busy} onChange={e=>{
+                const file=e.target.files?.[0];if(file)run(async()=>{await api("upload?hash="+m.hash,file);mark(old=>[...old,m.hash]);});
+              }}/>}</label>)}</>}
           <p>{profile(d.release.kind)?.label} {d.release.version}{d.release.build?` · Build ${d.release.build}`:""}{d.release.loader?` · Loader ${d.release.loader}`:""} · Java {d.release.java}</p>
           {!d.accepted?<><p>Für den Betrieb des Servers ist deine Zustimmung zur Minecraft-Lizenz erforderlich. Bei Ablehnung wird die Installation abgebrochen.</p>
             <a href={s.termsUrl} target="_blank" rel="noreferrer">Vollständige EULA lesen ↗</a>
             <fieldset disabled={busy}><button onClick={()=>action("decline")}>Ablehnen</button>
               <button onClick={()=>action("accept")}>Annehmen</button></fieldset></>:
             <>{d.secrets.map(e=><SecretField key={e.kind+e.scope} entry={e} refresh={load}/>)}
-              <label>Servername<input value={name} onChange={e=>rename(e.target.value)} maxLength={48}/></label>
-              <label>Minecraft-Version<select disabled={busy} value={version} onChange={e=>{
+              <label>Servername<input disabled={!!d.update} value={name} onChange={e=>rename(e.target.value)} maxLength={48}/></label>
+              <label>Minecraft-Version<select disabled={busy||!!pack} value={version} onChange={e=>{
                 const next=e.target.value;
                 run(async()=>{
                   await api("action",{action:"save",version:next});
@@ -140,7 +185,7 @@ function App(){
               <label>{s.heap.label}<input type="number" value={ram||""} min={s.heap.min} max={s.heap.max}
               onChange={e=>edit(Number(e.target.value))}/></label>
               <p>{invalid?`Bitte ${s.heap.min} bis ${s.heap.max} ganze MiB eingeben.`:"Docker benötigt zusätzlich 1024 MiB für die Laufzeit."}</p>
-              <button disabled={busy||invalid||!name.trim()||d.secrets.some(e=>e.status==="fehlt")} onClick={()=>action("install")}>Installieren und starten</button></>}
+              <button disabled={busy||invalid||!name.trim()||pack?.missing.some(m=>!uploaded.includes(m.hash))||d.secrets.some(e=>e.status==="fehlt")} onClick={()=>action("install")}>{d.update?"Sichern und aktualisieren":"Installieren und starten"}</button></>}
           <button className="quiet" disabled={busy} onClick={()=>invalid?dialog.current?.close():action("save")}>Später fortsetzen</button>
           {d.accepted&&<button className="danger" disabled={busy} onClick={()=>action("decline")}>Installation abbrechen</button>}
           {message}

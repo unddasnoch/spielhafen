@@ -45,6 +45,7 @@ export async function latest(version?:string) {
 }
 export type Release = Awaited<ReturnType<typeof latest>>&{
   kind?:import("./minecraft.ts").Kind;loader?:string;installer?:string;
+  pack?:import("./packs.ts").Pack;
   digest?:{algorithm:"sha1"|"sha256"|"md5";value:string}
 };
 export async function download(r: Release) {

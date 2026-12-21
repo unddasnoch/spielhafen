@@ -99,6 +99,10 @@ h3{margin:30px 0 12px}
 .cards p{margin:0 0 20px;font-size:15px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .cards footer,.cards a{margin-top:auto;display:flex;gap:10px;flex-wrap:wrap}
 .cards button{padding:10px 14px}
+.versions{display:grid;gap:8px;margin:12px 0;min-width:0}
+.versions select{width:100%;min-width:0}
+.modrow,dialog{overflow-wrap:anywhere}
+.modrow button{padding:6px 12px}
 .cover{position:relative;margin:0 -20px}
 .cover canvas,.harbor canvas{display:block;width:100%;image-rendering:pixelated}
 .cover b{position:absolute;bottom:12px;left:16px;background:#071420da;border-radius:20px;padding:5px 12px;font-size:13px}

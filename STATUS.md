@@ -1,4 +1,6 @@
-# Etappe 5a – Abnahme, 21.12.2026
+# Etappe 5b – Abnahme, 21.12.2026
+
+**5b:** Eigene EULA-Zustimmung für temporäre Pack-Tests, unveränderte Revision. Pure Vanilla Server über API installiert: Fabric 0.16.5, Java 21, sieben Mods, Done (16.433s), Statusping 1.21.1. Mod-Entfernung im Betrieb abgelehnt. Browser: Suche, Versionswahl, Pack-Details und Popup bei fehlendem CurseForge-Key geprüft. Server Optimization 2.0 → 2.1 zweimal bestanden: Sicherung, 11 Mods, ScalableLux entfernen und hochladen im Stopp, max-players=17 und Ping 1.21.11 bestätigt. Testcontainer und Volumes entfernt. PokeClash: 39 Einträge beim Lesen des Manifests übersprungen. Zusätzlicher VanillaPlus-Test: Ping 26.3, REI-Rezeptfehler; Done in letzten 100 Zeilen nicht gefunden. Test sucht jetzt zusätzlich im Containerlog. 45 Tests bestanden, CurseForge nur mit simulierten Antworten. Freigabe abwarten.
 
 **Startseite und Katalog:** Originalbilder lokal: GitHub-Avatare von PaperMC, PurpurMC, MinecraftForge, NeoForged, QuiltMC und Modrinth, Fabric API von Modrinth, Minecraft-Favicon und CurseForge-Favicon über Google. Alle neun Bildrouten mit Anmeldung HTTP 200. Rechte vor Veröffentlichung prüfen. Browser: Fabric-Karte öffnet zwölf Modrinth-Treffer. API: für Quilt, Forge und NeoForge jeweils zwölf Treffer. CurseForge ohne echten Schlüssel nicht live geprüft. Pack-Installation und Versionsprüfung folgen in 5b.
 

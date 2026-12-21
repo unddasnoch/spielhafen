@@ -7,6 +7,10 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { download,sha, type Release } from "../sources/paper.ts";
 import {artifact} from "../sources/minecraft.ts";
+import {clientJar,downloadItem,verify,type plan} from "../sources/packs.ts";
+import {mergeConfig} from "../config/merge.ts";
+import {mkdir,statfs,readFile,chmod} from "node:fs/promises";
+import {dirname} from "node:path";
 import { properties } from "../config/properties.ts";
 import { paperArgs } from "../templates/paper.ts";
 import type { Template } from "../templates/index.ts";
@@ -86,6 +90,7 @@ export function minecraftArgs(t:Template,i:Instance){
   const args=paperArgs(t,i.heap);
   const r=i.release;
   if(!r.loader)return args;
+  if(r.kind==="forge"&&r.java===8)return [...args.slice(0,3),"forge-launch.jar","nogui"];
   if(!/^[\d.]+$/.test(r.loader)||!/^[\d.]+$/.test(r.version))throw Error("Ungültige Loader-Version.");
   if(r.kind==="fabric"||r.kind==="quilt")return [...args.slice(0,3),r.kind==="fabric"?"panel-source.jar":"quilt-server-launch.jar","nogui"];
   const path=r.kind==="forge"?`net/minecraftforge/forge/${r.version}-${r.loader}`:`net/neoforged/neoforge/${r.loader}`;
@@ -99,8 +104,9 @@ async function create(t:Template,i:Instance,defaults=false){
     "--memory",`${i.heap+1024}m`,"--cpus","2",...(defaults?[]:["-p",`127.0.0.1:${i.port}:25565/tcp`]),
     "-v",`${volume}:/game`,"-w","/game","-e","HOME=/game","--entrypoint","/bin/sh",image,
     "-ec",'rm -f /tmp/panel-input; mkfifo -m 600 /tmp/panel-input; exec "$@" <>/tmp/panel-input',
-    "minecraft",...minecraftArgs(t,i),...(defaults&&i.release.kind!=="neoforge"?["--initSettings"]:[]));
+    "minecraft",...minecraftArgs(t,i),...(defaults&&!fullInit(i.release)?["--initSettings"]:[]));
 }
+const fullInit=(r:Release)=>r.kind==="neoforge"||r.java===8;
 export async function install(t: Template,r: Release,heap: number, step: (s:string)=>void,port=25565,name="Paper",defaults=false,archive?:(raw:string)=>void): Promise<Instance> {
   paperArgs(t,heap);
   if (heap+1024 > await capacity()) throw Error("Docker hat zu wenig RAM. Heap verkleinern oder Docker mehr Speicher geben.");
@@ -131,6 +137,14 @@ export async function install(t: Template,r: Release,heap: number, step: (s:stri
       await docker("run","--rm","--user","1000:1000","--cap-drop","ALL","--security-opt","no-new-privileges",
         "--memory","3g","--cpus","2","-v",`${volume}:/game`,"-w","/game","-e","HOME=/game",
         "--entrypoint","java",image,"-Duser.home=/game","-jar",source,...installer);
+      if(r.kind==="forge"&&r.java===8){
+        const id=`${r.version}-${r.loader}`;
+        await docker("run","--rm","--network","none","--user","1000:1000","-v",`${volume}:/game`,"node:24-alpine","node","-e",`
+          const fs=require("fs"),id=process.argv[1];
+          const jar=["forge-"+id+".jar","forge-"+id+"-universal.jar"].find(f=>fs.existsSync("/game/"+f));
+          if(!jar)throw Error();
+          fs.copyFileSync("/game/"+jar,"/game/forge-launch.jar");`,id);
+      }
     }
     const instance={owner,container,release:r,heap,port,name,console:true};
     if(archive){
@@ -150,18 +164,18 @@ export async function install(t: Template,r: Release,heap: number, step: (s:stri
 }
 async function initialize(tmp:Instance){
   await docker("start",tmp.container);
-  if(tmp.release.kind==="neoforge"){
+  if(fullInit(tmp.release)){
     const deadline=Date.now()+180000;
     while(true){
       const log=await docker("logs","--tail","100",tmp.container);
       if(log.includes("Done ("))break;
-      if(Date.now()>deadline||!await inspect(tmp))throw Error("NeoForge konnte die Standardwelt nicht initialisieren.");
+      if(Date.now()>deadline||!await inspect(tmp))throw Error("Die Standardwelt konnte nicht initialisiert werden.");
       await new Promise(resolve=>setTimeout(resolve,1500));
     }
     await control(tmp,"stop");
   }
   const {stdout}=await exec("docker",["wait",tmp.container],{timeout:150000,windowsHide:true});
-  if(stdout.trim()!=="0"&&!(tmp.release.kind==="neoforge"&&stdout.trim()==="143"))throw Error("Server konnte keine Standarddateien erzeugen.");
+  if(stdout.trim()!=="0"&&!(fullInit(tmp.release)&&stdout.trim()==="143"))throw Error("Server konnte keine Standarddateien erzeugen.");
   const {raw,values}=await files(tmp);
   if(!values["max-players"]||!values.difficulty)throw Error("Unvollständige Standarddatei.");
   return raw;
@@ -200,6 +214,152 @@ function input(args:string[],data:string|Buffer){
 function helper(i:Instance,write=false){
   return ["run","--rm","-i","--network","none","--cap-drop","ALL","--security-opt","no-new-privileges",
     "--user","1000:1000","-v",`panel-${i.owner}:/game${write?"":":ro"}`,"node:24-alpine","node","-e"];
+}
+type Plan=Awaited<ReturnType<typeof plan>>;
+export async function packSpace(bytes:number){
+  const info=await statfs(tmpdir());
+  const free=Number(await docker("run","--rm","--network","none","node:24-alpine","node","-e",
+    `const f=require("fs").statfsSync("/");console.log(f.bavail*f.bsize)`));
+  if(!(Math.min(info.bavail*info.bsize,free)>=bytes))throw Error("Zu wenig Speicher für Pack, Entpacken und Laufzeit.");
+}
+const modScript=`
+const fs=require("fs"),dir="/game/mods";
+if(fs.existsSync(dir)&&!fs.lstatSync(dir).isDirectory())throw Error();
+if(process.argv[1]){
+ const file=dir+"/"+process.argv[2];
+ if(process.argv[1]==="add"){
+  fs.mkdirSync(dir,{recursive:true});
+  const data=fs.readFileSync(0);
+  if(require("crypto").createHash("sha256").update(data).digest("hex")!==process.argv[3])throw Error();
+  fs.writeFileSync(file,data,{flag:"wx"});
+ }else if(fs.lstatSync(file).isFile())fs.unlinkSync(file);
+}else console.log(JSON.stringify(fs.existsSync(dir)?fs.readdirSync(dir,{withFileTypes:true}).filter(f=>f.isFile()&&/\\.jar$/i.test(f.name)).map(f=>f.name).sort():[]));`;
+export async function mods(i:Instance,name?:string,data?:Buffer){
+  if(!i.release.loader)throw Error("Dieser Server hat keinen Mod-Loader.");
+  const running=await inspect(i);
+  if(!name)return JSON.parse(await docker(...helper(i),modScript)) as string[];
+  if(running)throw Error("Server zuerst stoppen.");
+  if(data&&await clientJar(data))throw Error("Diese Mod ist nur für Clients vorgesehen.");
+  if(!/^[^/\\:\x00-\x1f]{1,220}\.jar$/i.test(name)||name.startsWith(".")||data&&data.readUInt32LE(0)!==0x04034b50)throw Error("Ungültige Mod-Datei.");
+  await input([...helper(i,true),modScript,data?"add":"remove",name,data?sha(data):""],data??"");
+}
+export function mergePackText(path:string,old:string,mine:string,next:string){
+  if(mine===old)return next;
+  const format=path.split(".").at(-1)!.replace(/^yml$/,"yaml");
+  try{
+    const result=mergeConfig(format,old,mine,next);
+    if(!result.conflicts.length)return result.text;
+    return mergeConfig(format,old,mine,next,Object.fromEntries(result.conflicts.map(c=>[c.id,"mine" as const]))).text;
+  }catch{return mine;}
+}
+export async function applyPack(i:Instance,p:Plan,uploads:Map<string,Buffer>,progress:(s:string)=>void,runtime?:Instance){
+  if(await inspect(i)||runtime&&await inspect(runtime))throw Error("Server zuerst stoppen.");
+  const dir=await mkdtemp(join(tmpdir(),"pack-"));
+  try{
+    if(process.platform!=="win32")await chmod(dir,0o711);
+    let done=0;
+    const managed:string[]=[];
+    for(const f of p.files){
+      progress(`Pack-Dateien prüfen und laden: ${++done} / ${p.files.length}`);
+      const bytes=f.manual?verify(uploads.get(f.hash)??Buffer.alloc(0),f):await downloadItem(f);
+      if(/^mods\/.*\.jar$/i.test(f.path)&&await clientJar(bytes)){
+        p.pack.skipped.push(f.path);
+        p.pack.count--;
+        continue;
+      }
+      managed.push(f.path);
+      const dest=join(dir,f.path);
+      await mkdir(dirname(dest),{recursive:true});
+      await writeFile(dest,bytes,{flag:"wx"});
+    }
+    progress("Mods und Konfiguration zusammenführen");
+    const args=helper(i,true);
+    args.splice(2,0,"-v",`${dir}:/incoming:ro`,...(runtime?["-v",`panel-${runtime.owner}:/runtime:ro`]:[]));
+    const current=runtime?JSON.parse(await docker(...helper(i),`
+      const fs=require("fs"),root="/game/",base=root+".panel-pack/";
+      const out=[];
+      if(fs.existsSync(base)){
+        if(!fs.lstatSync(base).isDirectory())throw Error();
+        for(const file of fs.readdirSync(base)){
+          if(!/^[a-f0-9]{64}$/.test(file)||!fs.lstatSync(base+file).isFile())continue;
+          const [path,old]=JSON.parse(fs.readFileSync(base+file,"utf8"));
+          if(!/^(config|defaultconfigs)\\//.test(path)||path.includes(".."))throw Error();
+          const dest=root+path;
+          if(fs.existsSync(dest)&&fs.realpathSync(dest)===dest&&fs.statSync(dest).isFile()&&fs.statSync(dest).size<=262144)
+            out.push([path,old,fs.readFileSync(dest,"utf8")]);
+        }
+      }console.log(JSON.stringify(out));`)) as string[][]:[];
+    const merged:Record<string,string>={};
+    for(const [path,old,mine] of current){
+      const f=p.files.find(f=>f.path===path);
+      if(!f||f.size>262144)continue;
+      merged[path]=mergePackText(path,old,mine,await readFile(join(dir,path),"utf8"));
+    }
+    await input([...args,`
+      const fs=require("fs"),crypto=require("crypto"),root="/game/",base=root+".panel-pack";
+      const {managed,merged}=JSON.parse(fs.readFileSync(0,"utf8"));
+      const journal=[];
+      function swap(file,tmp){
+        const old=root+".previous-"+crypto.randomUUID();
+        let saved=false;
+        if(fs.existsSync(file)){
+          if(fs.lstatSync(file).isSymbolicLink())throw Error();
+          fs.renameSync(file,old);saved=true;
+        }
+        journal.push({file,old:saved?old:null});
+        if(tmp)fs.renameSync(tmp,file);
+      }
+      function ensure(dir){
+        if(dir===root.slice(0,-1))return;
+        ensure(require("path").dirname(dir));
+        if(!fs.existsSync(dir))fs.mkdirSync(dir);
+        if(!fs.lstatSync(dir).isDirectory())throw Error();
+      }
+      ensure(base);
+      function put(file,bytes){
+        const tmp=root+".tmp-"+crypto.randomUUID();
+        fs.writeFileSync(tmp,bytes,{flag:"wx"});swap(file,tmp);
+      }
+      try{
+      if(fs.existsSync("/runtime")){
+        for(const name of ["libraries","panel-source.jar","quilt-server-launch.jar","server.jar","versions","forge-launch.jar",...fs.readdirSync("/runtime").filter(n=>/^minecraft_server\\.[\\d.]+\\.jar$/.test(n))]){
+          const src="/runtime/"+name;
+          if(!fs.existsSync(src))continue;
+          const tmp=root+".tmp-"+crypto.randomUUID();
+          fs.cpSync(src,tmp,{recursive:true,errorOnExist:true,force:false});
+          swap(root+name,tmp);
+        }
+        if(fs.existsSync(base+"/mods.json")){
+          if(!fs.lstatSync(base+"/mods.json").isFile())throw Error();
+          ensure(root+"mods");
+          for(const path of JSON.parse(fs.readFileSync(base+"/mods.json","utf8")))
+            if(/^mods\\/[^/]+\\.jar$/i.test(path)&&!managed.includes(path))swap(root+path);
+        }
+      }
+      for(const path of managed){
+        const dest=root+path;
+        ensure(require("path").dirname(dest));
+        const bytes=fs.readFileSync("/incoming/"+path);
+        if(/^(config|defaultconfigs)\\//.test(path)&&bytes.length<=262144&&!bytes.includes(0))
+          put(base+"/"+crypto.createHash("sha256").update(path).digest("hex"),JSON.stringify([path,bytes.toString()]));
+        if(fs.existsSync(dest)&&!path.startsWith("mods/")&&!Object.hasOwn(merged,path))continue;
+        put(dest,merged[path]??bytes);
+      }
+      put(base+"/mods.json",JSON.stringify(managed.filter(x=>x.startsWith("mods/"))));
+      }catch(error){
+        for(const {file,old} of journal.reverse()){
+          fs.rmSync(file,{recursive:true,force:true});
+          if(old)fs.renameSync(old,file);
+        }
+        throw error;
+      }
+      for(const {old} of journal)if(old)fs.rmSync(old,{recursive:true,force:true});`],JSON.stringify({managed,merged}));
+  }finally{await rm(dir,{recursive:true,force:true});}
+}
+export async function packContainer(t:Template,i:Instance,r:Release){
+  const next={...i,release:r};
+  next.container=await create(t,next);
+  return next;
 }
 const readSource=`
 const fs=require("fs"),c=fs.constants;
@@ -260,6 +420,7 @@ export async function cloneBackup(t:Template,i:Instance,b:Backup,port:number){
   }catch(e){await docker("volume","rm",volume).catch(()=>{});throw e;}
 }
 export async function rollback(t:Template,i:Instance,b:Backup){
+  if(i.release.pack||b.release.pack)throw Error("Modpack-Sicherung als vollständige Kopie wiederherstellen.");
   if((i.release.kind??"paper")!==(b.release.kind??"paper"))throw Error("Sicherung gehört zu einer anderen Serverart.");
   if(await inspect(i))throw Error("Server zuerst stoppen.");
   await checkBackup(i,b);

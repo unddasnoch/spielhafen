@@ -58,26 +58,61 @@ export function Landscape({id}:{id:string}){
   },[id]);
   return <canvas aria-hidden="true" ref={ref} width="240" height="100"/>;
 }
-type Pack={title:string;text:string;image?:string;url:string};
-export function Packs({loader,change}:{loader:string;change:(v:string)=>void}){
+import {SecretField,type Entry} from "./secrets.tsx";
+type Pack={project:string;title:string;text:string;image?:string;url:string;downloads:number;mc:string;loader:string};
+export type StartPack=(source:string,project:string,file:string,update?:string)=>void;
+export function Versions({source,project,start,update,current,locked}:{source:string;project:string;start:StartPack;update?:string;current?:string;locked:boolean}){
+  const [versions,list]=useState<{file:string;version:string;loader:string;mc:string;downloads:number}[]>();
+  const [file,pick]=useState(""),[error,warn]=useState("");
+  function load(){
+    api("pack-versions?"+new URLSearchParams({source,project})).then(items=>{
+      const currentIndex=items.findIndex((v:{file:string})=>v.file===current);
+      const choices=currentIndex<0?items:items.slice(0,currentIndex);
+      list(choices);pick(choices[0]?.file??"");
+    }).catch(e=>warn(e.message));
+  }
+  return <div className="versions">
+    {error&&<p role="alert">{error}</p>}
+    {!versions?<button disabled={locked} onClick={load}>{update?"Pack aktualisieren":"Version wählen"}</button>:
+      !versions.some(v=>v.file!==current)?<p>Keine weitere Pack-Version verfügbar.</p>:<>
+        <select aria-label="Pack-Version" value={file} onChange={e=>pick(e.target.value)}>
+          {versions.filter(v=>v.file!==current).map(v=><option key={v.file} value={v.file}>{v.version} · {v.loader} · MC {v.mc}</option>)}
+        </select>
+        <button disabled={locked||!file} onClick={()=>start(source,project,file,update)}>{update?"Update prüfen":"Pack prüfen →"}</button>
+      </>}
+  </div>;
+}
+export function Packs({loader,change,start,locked}:{loader:string;change:(v:string)=>void;start:StartPack;locked:boolean}){
   const [source,pick]=useState("Modrinth"),[q,search]=useState("");
   const [packs,set]=useState<Pack[]>(),[error,warn]=useState("");
+  const [key,show]=useState<Entry>();
+  const popup=useRef<HTMLDialogElement>(null);
+  async function provider(v:string){
+    if(v==="CurseForge"){
+      const e=(await api("secrets") as Entry[]).find(e=>e.kind==="curseforge-api-key")!;
+      if(e.status==="fehlt"){show(e);popup.current?.showModal();return;}
+      popup.current?.close();show(undefined);
+    }
+    pick(v);
+  }
   useEffect(()=>{
     let active=true;set(undefined);warn("");
-    const timer=setTimeout(()=>api("packs?"+new URLSearchParams({loader,source,q}))
+    const timer=setTimeout(()=>api("packs?"+new URLSearchParams({...(loader?{loader}:{}),source,q}))
       .then(items=>{if(active)set(items);}).catch(e=>{if(active)warn(e.message);}),300);
     return ()=>{active=false;clearTimeout(timer);};
   },[loader,source,q]);
   return <><small>MINECRAFT JAVA</small><h1>Modpacks entdecken</h1>
-    <div className="row"><nav>{["Modrinth","CurseForge"].map(v=><button key={v} className={source===v?"":"quiet"} onClick={()=>pick(v)}><img className="provider" src={"/brands/"+v.toLowerCase()} alt=""/>{v}</button>)}</nav>
-      <select aria-label="Loader" value={loader} onChange={e=>change(e.target.value)}>
-        {["Fabric","Forge","NeoForge","Quilt"].map(v=><option key={v} value={v.toLowerCase()}>{v}</option>)}</select></div>
+    <dialog ref={popup}>{key&&<SecretField entry={key} refresh={()=>provider("CurseForge")}/>}<button className="quiet" onClick={()=>popup.current?.close()}>Schließen</button></dialog>
+    <div className="row"><nav>{["Modrinth","CurseForge"].map(v=><button key={v} className={source===v?"":"quiet"} onClick={()=>provider(v).catch(e=>warn(e.message))}><img className="provider" src={"/brands/"+v.toLowerCase()} alt=""/>{v}</button>)}</nav>
+      {loader&&<button className="quiet" onClick={()=>change("")}>Filter: {loader} ×</button>}</div>
     <input type="search" aria-label="Modpacks suchen" maxLength={80} placeholder="Nach Modpacks suchen …" value={q} onChange={e=>search(e.target.value)}/>
-    <p>Vorschau · Prüfe die Minecraft-Version beim Anbieter. Die direkte Installation folgt in Etappe 5b.</p>
+    <p>Die gewählte Pack-Version bestimmt Minecraft, Loader und Java automatisch.</p>
     {error?<p role="alert">{error}</p>:!packs?<progress/>:!packs.length?<p>Keine passenden Packs in den ersten Treffern.</p>:
       <div className="cards">{packs.map(p=><article key={p.url}>
-        <div className={"cover brand "+loader}><img loading="lazy" referrerPolicy="no-referrer" src={p.image&&/^https:\/\/(cdn\.modrinth\.com|media\.forgecdn\.net)\//.test(p.image)?p.image:"/brands/"+loader} alt=""/></div>
+        <div className={"cover brand "+loader}><img loading="lazy" referrerPolicy="no-referrer" src={p.image&&/^https:\/\/(cdn\.modrinth\.com|media\.forgecdn\.net)\//.test(p.image)?p.image:"/brands/"+source.toLowerCase()} alt=""/></div>
         <h3>{p.title}</h3><p>{p.text}</p><a target="_blank" rel="noreferrer" href={p.url}>Auf {source} ansehen ↗</a>
+        <p>{p.loader} · MC {p.mc}<br/>{p.downloads.toLocaleString("de-DE")} Downloads</p>
+        <Versions project={p.project} source={source} locked={locked} start={start}/>
       </article>)}</div>}
   </>;
 }

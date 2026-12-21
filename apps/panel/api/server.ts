@@ -15,6 +15,8 @@ import {mergeConfig} from "../../../packages/config/merge.ts";
 import {cloneBackup,dropBackup,generateDefaults,rollback,snapshot,type Backup} from "../../../packages/docker/paper.ts";
 import {consoleOutput,sendConsole} from "../../../packages/docker/paper.ts";
 import {Vault,keyPath,kinds} from "../../../packages/secrets/vault.ts";
+import {choice,packVersions,plan,ManualArchive} from "../../../packages/sources/packs.ts";
+import {applyPack,mods,packContainer,packSpace} from "../../../packages/docker/paper.ts";
 
 const template = parseTemplate(readFileSync("templates/paper.yaml","utf8"));
 const data = process.env.PANEL_DATA || "data";
@@ -91,7 +93,7 @@ app.post("/api/logout",async(_,reply)=>{
   return {ok:true};
 });
 
-type Draft={release:Release;revision:string;heap:number;accepted:boolean;name:string;scope:string};
+type Draft={release:Release;revision:string;heap:number;accepted:boolean;name:string;scope:string;update?:string};
 const draft=()=>get<Draft>("draft");
 const legacy=get<Instance>("instance");
 if(!get("servers"))set("servers",legacy?[{...legacy,port:25565,name:"Paper"}]:[]);
@@ -109,26 +111,80 @@ for(const name of [...profiles.map(p=>p.id),"modrinth","curseforge"]){
   app.get(`/brands/${name}`,async(_,reply)=>reply.type(`image/${ext}`).send(image));
 }
 app.get("/api/packs",async req=>{
-  const {loader,source,q}=z.object({loader:z.enum(["forge","fabric","neoforge","quilt"]),
+  const {loader,source,q}=z.object({loader:z.enum(["forge","fabric","neoforge","quilt"]).optional(),
     source:z.enum(["Modrinth","CurseForge"]),q:z.string().max(80)}).parse(req.query);
   const options={signal:AbortSignal.timeout(12000),redirect:"error" as const};
   if(source==="Modrinth"){
-    const facets=[["project_type:modpack"],["categories:"+loader],["server_side:required","server_side:optional"]];
+    const facets=[["project_type:modpack"],loader?["categories:"+loader]:["categories:fabric","categories:forge","categories:neoforge","categories:quilt"],["server_side:required","server_side:optional"]];
     const params=new URLSearchParams({facets:JSON.stringify(facets),limit:"12",query:q,index:"downloads"});
     const r=await fetch("https://api.modrinth.com/v2/search?"+params,{...options,headers:{"User-Agent":"Spielhafen/0.5"}});
     if(!r.ok)throw Error("Modrinth ist momentan nicht verfügbar.");
-    const {hits}=z.object({hits:z.array(z.object({title:z.string(),description:z.string(),slug:z.string(),icon_url:z.string().nullish()}))}).parse(await r.json());
-    return hits.map(p=>({title:p.title,text:p.description,image:p.icon_url,url:"https://modrinth.com/modpack/"+encodeURIComponent(p.slug)}));
+    const {hits}=z.object({hits:z.array(z.object({project_id:z.string(),versions:z.array(z.string()),categories:z.array(z.string()),downloads:z.number(),title:z.string(),description:z.string(),slug:z.string(),icon_url:z.string().nullish()}))}).parse(await r.json());
+    return hits.map(p=>({project:p.project_id,downloads:p.downloads,mc:p.versions.slice(-3).join(", "),loader:p.categories.filter(l=>["fabric","forge","neoforge","quilt"].includes(l)).join(", "),title:p.title,text:p.description,image:p.icon_url,url:"https://modrinth.com/modpack/"+encodeURIComponent(p.slug)}));
   }
   const key=vault.read("curseforge-api-key","global");
   if(!key)throw Error("Bitte zuerst unter „Schlüssel & Tokens“ den CurseForge-API-Key speichern.");
-  const params=new URLSearchParams({gameId:"432",classId:"4471",modLoaderType:String({forge:1,fabric:4,quilt:5,neoforge:6}[loader]),searchFilter:q,pageSize:"12"});
+  const params=new URLSearchParams({gameId:"432",classId:"4471",searchFilter:q,pageSize:"12"});
+  if(loader)params.set("modLoaderType",String({forge:1,fabric:4,quilt:5,neoforge:6}[loader]));
   const r=await fetch("https://api.curseforge.com/v1/mods/search?"+params,{...options,headers:{"x-api-key":key}});
   if(!r.ok)throw Error("CurseForge-Anfrage fehlgeschlagen. API-Key und Berechtigung prüfen.");
-  const {data}=z.object({data:z.array(z.object({name:z.string(),summary:z.string(),slug:z.string(),logo:z.object({thumbnailUrl:z.string()}).nullish(),
+  const {data}=z.object({data:z.array(z.object({id:z.number(),downloadCount:z.number(),name:z.string(),summary:z.string(),slug:z.string(),logo:z.object({thumbnailUrl:z.string()}).nullish(),
     latestFiles:z.array(z.object({serverPackFileId:z.number().nullish(),gameVersions:z.array(z.string())}))}))}).parse(await r.json());
-  return data.filter(p=>p.latestFiles.some(f=>f.serverPackFileId&&f.gameVersions.some(v=>v.toLowerCase()===loader)))
-    .map(p=>({title:p.name,text:p.summary,image:p.logo?.thumbnailUrl,url:"https://www.curseforge.com/minecraft/modpacks/"+encodeURIComponent(p.slug)}));
+  return data.flatMap(p=>{
+    const file=p.latestFiles.find(f=>f.serverPackFileId&&(!loader||f.gameVersions.some(v=>v.toLowerCase()===loader)));
+    return file?[{project:String(p.id),downloads:p.downloadCount,loader:file.gameVersions.filter(v=>/^(neo)?forge$|^fabric$|^quilt$/i.test(v)).join(", "),
+      mc:file.gameVersions.filter(v=>/^\d+\./.test(v)).join(", "),title:p.name,text:p.summary,image:p.logo?.thumbnailUrl,url:"https://www.curseforge.com/minecraft/modpacks/"+encodeURIComponent(p.slug)}]:[];
+  });
+});
+const uploads=new Map<string,Buffer>();
+let archiveRequest="";
+const cfKey=()=>vault.read("curseforge-api-key","global")??undefined;
+app.get("/api/pack-versions",async req=>{
+  const {source,project}=choice.omit({file:true}).parse(req.query);
+  return packVersions(source,project,cfKey());
+});
+app.post("/api/pack",async req=>{
+  if(step||draft())throw Error("Offene Installation zuerst abschließen oder abbrechen.");
+  const {update,...selection}=choice.extend({update:z.uuid().optional()}).parse(req.body);
+  step="Pack-Manifest und Loader prüfen";
+  try{
+    const i=update?find(update):undefined;
+    if(i&&(await inspect(i)||i.release.pack?.project!==selection.project||i.release.pack.source!==selection.source))
+      throw Error("Zum Aktualisieren denselben Server und dasselbe Pack im Stopp wählen.");
+    const {release,pack}=await plan(selection,cfKey(),s=>{step=s;},uploads);
+    if(i&&(i.release.kind!==release.kind||compare(release.version,i.release.version)<0||i.release.pack?.file===selection.file))
+      throw Error("Andere Version mit gleichem Loader wählen. Minecraft-Downgrades sind gesperrt.");
+    await packSpace(pack.space);
+    archiveRequest="";
+    const d:Draft={release,update,scope:token(),accepted:false,revision:await revision(),name:i?.name??pack.title.slice(0,48),
+      heap:i?.heap??Math.max(template.heapMiB!.min,Math.min(template.heapMiB!.max,pack.ram??4096))};
+    set("draft",d);
+    return {ok:true};
+  }catch(e){
+    if(e instanceof ManualArchive){archiveRequest=e.details.hash;return {missing:e.details};}
+    throw e;
+  }finally{step="";}
+});
+app.addContentTypeParser("application/octet-stream",{parseAs:"buffer",bodyLimit:134217728},(_,body,done)=>done(null,body));
+app.post("/api/upload",{bodyLimit:134217728},async req=>{
+  const {hash}=z.object({hash:z.hash("sha1")}).parse(req.query);
+  if(step||hash!==archiveRequest&&!draft()?.release.pack?.missing.some(m=>m.hash===hash)||!Buffer.isBuffer(req.body))throw Error("Keine passende Dateianforderung.");
+  if((await import("node:crypto")).createHash("sha1").update(req.body).digest("hex")!==hash)throw Error("Prüfsumme falsch. Bitte die verlinkte Datei auswählen.");
+  if([...uploads.values()].reduce((s,b)=>s+b.length,req.body.length)>536870912)throw Error("Upload-Limit erreicht.");
+  uploads.set(hash,req.body);
+  return {ok:true};
+});
+app.get("/api/:id/mods",async req=>mods(selected(req)));
+app.post("/api/:id/mods",{bodyLimit:134217728},async req=>{
+  const i=selected(req);
+  const {name,action}=z.object({name:z.string().min(1),action:z.enum(["add","remove"])}).parse(req.query);
+  if(step)throw Error("Vorgang läuft.");
+  step="Mod-Liste ändern";
+  try{
+    if(action==="add"&&!Buffer.isBuffer(req.body))throw Error("JAR-Datei auswählen.");
+    await mods(i,name,action==="add"?req.body as Buffer:undefined);
+    return {ok:true};
+  }finally{step="";}
 });
 app.post("/api/secrets",async req=>{
   const {kind,scope,action,value}=z.strictObject({kind:kinds,scope:z.string(),action:z.enum(["save","delete","verify"]),value:z.string().optional()}).parse(req.body);
@@ -375,7 +431,7 @@ app.post("/api/action",async req=>{
       }
       return {ok:true};
     }
-    if(action==="decline"){const d=draft();if(d?.scope)vault.forget(d.scope);set("draft",null);return {ok:true};}
+    if(action==="decline"){uploads.clear();archiveRequest="";const d=draft();if(d?.scope)vault.forget(d.scope);set("draft",null);return {ok:true};}
     if(action==="prepare"){
       const prev=draft();
       const current=prev?.release.kind??kind??"paper";
@@ -383,12 +439,13 @@ app.post("/api/action",async req=>{
       const profile=profiles.find(p=>p.id===current)!;
       step=`${profile.label}: kompatible Versionen ermitteln`;
       const [release,rev]=await Promise.all([prev?.release ?? resolveRelease(current),revision()]);
-      set("draft",{scope:prev?.scope??token(),release,revision:rev,heap:prev?.heap??(profile.content==="mods"?3072:template.heapMiB!.default),name:prev?.name??`${profile.label} ${servers().length+1}`,
+      set("draft",{update:prev?.update,scope:prev?.scope??token(),release,revision:rev,heap:prev?.heap??(profile.content==="mods"?3072:template.heapMiB!.default),name:prev?.name??`${profile.label} ${servers().length+1}`,
         accepted:prev?.revision===rev && prev.accepted});
       return {ok:true};
     }
     const d=draft();
     if(!d) throw Error("Bitte Installation erneut öffnen.");
+    if(d.release.pack&&requested&&requested!==d.release.version)throw Error("Minecraft-Version wird vom Pack festgelegt.");
     if(name)d.name=name;
     if(requested&&requested!==d.release.version)d.release=await resolveRelease(d.release.kind??"paper",requested);
     set("draft",d);
@@ -406,12 +463,47 @@ app.post("/api/action",async req=>{
     }
     if(!d.accepted) throw Error("Die Lizenzentscheidung fehlt.");
     for(const r of vault.requirements(template,d.scope))if(!vault.read(r.kind,r.scope))throw Error("Benötigter Schlüssel fehlt.");
-    await capacity();
+    if(d.heap+1024>await capacity())throw Error("Docker hat zu wenig RAM. Heap verkleinern oder Docker mehr Speicher geben.");
+    const pack=d.release.pack;
+    const prepared=pack?await plan(choice.parse(pack),cfKey(),s=>{step=s;},uploads).catch(e=>{
+      if(e instanceof ManualArchive){archiveRequest=e.details.hash;return e;}
+      throw e;
+    }):undefined;
+    if(prepared instanceof ManualArchive)return {missing:prepared.details};
+    if(pack&&prepared){
+      if(prepared.pack.digest!==pack.digest||prepared.release.loader!==d.release.loader)throw Error("Pack wurde geändert. Bitte neu auswählen.");
+      if(prepared.pack.missing.some(m=>!uploads.has(m.hash))){
+        d.release.pack=prepared.pack;set("draft",d);
+        throw Error("Fehlende Dateien hochladen.");
+      }
+      await packSpace(pack.space);
+      if(d.update){
+        const i=find(d.update);
+        if(await inspect(i)||i.release.pack?.project!==pack.project)throw Error("Server zuerst stoppen.");
+        await backup(i,"upgrade");
+        const runtime=await install(template,d.release,d.heap,s=>{step=s;},i.port,d.name,false);
+        try{
+          const next=await packContainer(template,{...i,heap:d.heap},d.release);
+          try{await applyPack(i,prepared,uploads,s=>{step=s;},runtime);}
+          catch(e){await retire(next);throw e;}
+          next.release.pack=prepared.pack;
+          store(next);set("draft",null);uploads.clear();
+          await retire(i);
+        }finally{await retire(runtime,true);}
+        return {ok:true};
+      }
+    }
     const port=await portFor(servers());
     const created=await install(template,d.release,d.heap,s=>{step=s;},port,d.name,false,raw=>{
       const key=standardKey(d.release);
       if(!get(key))set(key,{raw,hash:sha(raw)});
     });
+    if(prepared){
+      try{await applyPack(created,prepared,uploads,s=>{step=s;});}
+      catch(e){await retire(created,true);throw e;}
+      created.release.pack=prepared.pack;
+      uploads.clear();
+    }
     vault.bind(template,d.scope,created.owner);
     set("servers",[...servers(),created]);
     set("draft",null);

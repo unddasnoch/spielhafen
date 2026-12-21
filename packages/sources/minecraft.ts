@@ -26,8 +26,8 @@ const neo="https://maven.neoforged.net/releases/net/neoforged/neoforge";
 const meta={quilt:"https://meta.quiltmc.org/v3/versions",fabric:"https://meta.fabricmc.net/v2/versions"};
 const promos="https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json";
 type Game={id:string;type:string;url:string;sha1:string};
-async function games():Promise<Game[]>{
-  return (await json(manifest)).versions.filter((v:Game)=>v.type==="release"&&numeric.test(v.id)&&newest(v.id,"1.20")<=0);
+async function games(min="1.20"):Promise<Game[]>{
+  return (await json(manifest)).versions.filter((v:Game)=>v.type==="release"&&numeric.test(v.id)&&newest(v.id,min)<=0);
 }
 export function neoGame(loader:string){
   const [major,minor,patch]=loader.split(".").map(Number);
@@ -60,15 +60,18 @@ export async function versionList(kind:Kind){
   const [groups,stable]=await Promise.all([releases(),latest()]);
   return [...new Set(Object.values(groups).flat())].filter(v=>numeric.test(v)&&newest(v,"1.20")<=0&&newest(v,stable.version)>=0).sort(newest);
 }
-export async function resolveRelease(kind:Kind,requested?:string):Promise<Release>{
+export async function resolveRelease(kind:Kind,requested?:string,pin?:string):Promise<Release>{
+  if(pin)simple.parse(pin);
   if(kind==="paper")return {...await latest(requested),kind};
-  const game=(await choices(kind,await games())).find(g=>!requested||g.id===requested);
+  const all=await games(pin?"1.12.2":"1.20");
+  const game=pin&&(kind==="forge"||kind==="neoforge")?all.map(g=>({...g,loader:pin})).find(g=>g.id===requested):
+    (await choices(kind,all)).find(g=>!requested||g.id===requested);
   if(!game)return noVersion();
   if(!/^https:\/\/piston-meta\.mojang\.com\/v1\/packages\/[a-f0-9]{40}\//.test(game.url))return noVersion();
   const metadata=await (await get(game.url)).text();
   if(createHash("sha1").update(metadata).digest("hex")!==game.sha1)throw Error("Versionsdaten beschädigt.");
   const data=JSON.parse(metadata),version=game.id;
-  const r:Release={version,kind,java:z.union([z.literal(17),z.literal(21),z.literal(25)]).parse(data.javaVersion.majorVersion),
+  const r:Release={version,kind,java:z.union([z.literal(8),z.literal(17),z.literal(21),z.literal(25)]).parse(data.javaVersion.majorVersion),
     build:0,url:"",size:0,checksums:{sha256:""}};
   if(kind==="vanilla"){
     const server=data.downloads.server;
@@ -84,7 +87,7 @@ export async function resolveRelease(kind:Kind,requested?:string):Promise<Releas
   }else if(kind==="fabric"||kind==="quilt"){
     const [loaders,installers]=await Promise.all([json(`${meta[kind]}/loader/${version}`),json(`${meta[kind]}/installer`)]);
     const stable=(x:{version:string;stable?:boolean})=>numeric.test(x.version)&&x.stable!==false;
-    const loader=loaders.filter((l:any)=>stable(l.loader)).sort((a:any,b:any)=>newest(a.loader.version,b.loader.version))[0];
+    const loader=loaders.filter((l:any)=>pin?l.loader.version===pin:stable(l.loader)).sort((a:any,b:any)=>newest(a.loader.version,b.loader.version))[0];
     const installer=installers.filter(stable).sort((a:any,b:any)=>newest(a.version,b.version))[0];
     if(!loader||!installer)return noVersion();
     r.loader=simple.parse(loader.loader.version);r.installer=simple.parse(installer.version);
@@ -97,6 +100,7 @@ export async function resolveRelease(kind:Kind,requested?:string):Promise<Releas
   }else{
     r.loader=simple.parse(game.loader);
     const forge=kind==="forge";
+    if(!forge&&neoGame(r.loader)!==version)return noVersion();
     const id=forge?`${version}-${r.loader}`:r.loader;
     r.url=forge?`https://maven.minecraftforge.net/net/minecraftforge/forge/${id}/forge-${id}-installer.jar`:
       `${neo}/${id}/neoforge-${id}-installer.jar`;

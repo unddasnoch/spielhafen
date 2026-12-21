@@ -4,6 +4,8 @@ Aktueller Umsetzungs- und Teststand: STATUS.md.
 
 ## Aufbau und Etappen
 
+Quellen für 5b, geprüft am 21.12.2026: [Modrinth-Format](https://support.modrinth.com/en/articles/8802351-modrinth-modpack-format-mrpack), [CurseForge-API](https://docs.curseforge.com/rest-api/), [Mojang-Versionsmanifest](https://piston-meta.mojang.com/mc/game/version_manifest_v2.json). Die Installation verwendet die genaue Loader-Version aus dem Pack. CurseForge benötigt eine prüfbare Mod-Liste im Serverarchiv. Ohne Downloadfreigabe werden Originaldateien per Upload mit Prüfsumme angefordert. Nur manuell ausgewählte vertrauenswürdige Packs installieren.
+
 Quellen für 5a, geprüft am 21.12.2026: [Paper Fill](https://docs.papermc.io/misc/downloads-service/), [Purpur](https://purpurmc.org/docs/purpur/installation/), [Vanilla](https://www.minecraft.net/en-us/download/server), [Fabric](https://fabricmc.net/use/server/), [Quilt](https://quiltmc.org/en/install/server/), [Forge](https://files.minecraftforge.net/net/minecraftforge/forge/), [NeoForge](https://docs.neoforged.net/user/docs/server/).
 `templates/minecraft.yaml` gruppiert die sieben Profile. Die Auswahl beginnt bei Minecraft 1.20 und hängt vom Anbieter ab. Forge verwendet empfohlene Builds, NeoForge numerische Releases. Versionswechsel bestehender Instanzen unterstützt derzeit nur Paper.
 

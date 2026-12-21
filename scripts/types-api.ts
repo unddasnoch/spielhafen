@@ -1,4 +1,4 @@
-import {spawn} from "node:child_process";
+import {spawn,execFileSync} from "node:child_process";
 import {once} from "node:events";
 import {randomBytes} from "node:crypto";
 import {mkdtempSync,rmSync} from "node:fs";
@@ -9,9 +9,13 @@ import {setTimeout as delay} from "node:timers/promises";
 import assert from "node:assert/strict";
 import {kindSchema,profiles} from "../packages/sources/minecraft.ts";
 import {ping,type Instance} from "../packages/docker/paper.ts";
+import {downloadItem,plan} from "../packages/sources/packs.ts";
 
 const revision=process.env.TEST_EULA_REVISION;
-assert.ok(revision&&process.env.PAPER_CONTACT);
+const packTest=process.env.TEST_MODPACK==="1";
+const updateTest=packTest&&process.env.TEST_PACK_UPDATE==="1";
+const first=updateTest?{project:"2wkV8mHp",file:"TlBzBeXb",source:"Modrinth" as const}:{project:"cm9Ke4UE",file:"G2xrUEZf",source:"Modrinth" as const};
+assert.ok(revision&&(packTest||process.env.PAPER_CONTACT));
 const kinds=process.argv.length>2?process.argv.slice(2).map(k=>kindSchema.parse(k)):profiles.map(p=>p.id);
 const root=mkdtempSync(join(tmpdir(),"api-minecraft-"));
 const port=process.env.TEST_PANEL_PORT??"31871";
@@ -37,13 +41,23 @@ try{
   await api("login",{code,password:randomBytes(24).toString("hex")});
   for(const kind of kinds){
     try{
-      await action("prepare",{kind});
+      if(packTest){
+        assert.equal(kind,"fabric");
+        await api("pack",first);
+      }else await action("prepare",{kind});
       const {draft}=await api("status");
       assert.equal(draft.release.kind,kind);
       assert.equal(draft.revision,revision);
       await action("accept",{revision});
       await action("install",{revision,name:"API-Test "+kind});
       const i:Instance=(await api("status")).servers[0];
+      if(packTest){
+        assert.equal(i.release.loader,updateTest?"0.18.4":"0.16.5");
+        const mods=await api(i.owner+"/mods");
+        console.log("Mod-Liste",mods);
+        assert.ok(updateTest?mods.length>0:mods.length===7);
+        await assert.rejects(api(i.owner+"/mods?action=remove&name="+encodeURIComponent(mods[0]),{}),/stoppen/);
+      }
       const db=new DatabaseSync(join(root,"panel.db"),{readOnly:true});
       const record=db.prepare("SELECT v FROM settings WHERE k LIKE ?").get(`defaults:${kind}:%`);
       db.close();
@@ -52,14 +66,54 @@ try{
       for(let n=0;n<65;n++){
         const status=await api(i.owner+"/live");
         if(!status.running)throw Error(status.log.slice(-600));
-        if(status.ping&&status.log.includes("Done (")){
+        const done=status.ping&&(status.log.includes("Done (")?status.log:
+          execFileSync("docker",["logs",i.container],{encoding:"utf8",maxBuffer:16777216,stdio:["ignore","pipe","ignore"]}))
+          .split("\n").find((s:string)=>s.includes("Done ("));
+        if(done){
           console.log("OK",kind,"Java",i.release.java,i.release.loader??i.release.build,await ping(i.port),
-            status.log.split("\n").find((s:string)=>s.includes("Done (")));
+            done);
           ok=true;break;
         }
         await delay(1200);
       }
-      assert.ok(ok);
+      if(!ok){
+        const status=await api(i.owner+"/live");
+        throw Error(`Start nicht bestätigt: Ping ${JSON.stringify(status.ping)} ${status.log.slice(-1800)}`);
+      }
+      if(updateTest){
+        await action("stop",{id:i.owner});
+        const mod=(await plan(first)).files.find(f=>f.path.startsWith("mods/")&&f.path.endsWith(".jar"))!;
+        const jar=await downloadItem(mod);
+        const name=mod.path.slice(5);
+        await api(i.owner+"/mods?action=remove&name="+encodeURIComponent(name),{});
+        assert.ok(!(await api(i.owner+"/mods")).includes(name));
+        const upload=await fetch(origin+"/api/"+i.owner+"/mods?action=add&name="+encodeURIComponent(name),{
+          method:"POST",headers:{origin,cookie,"Content-Type":"application/octet-stream"},body:new Uint8Array(jar)});
+        assert.ok(upload.ok,await upload.text());
+        assert.ok((await api(i.owner+"/mods")).includes(name));
+        console.log("Entfernen und Hochladen im Stopp bestätigt",name);
+        const files=await api(i.owner+"/files");
+        await api(i.owner+"/manage",{action:"edit",name:i.name,port:i.port,heap:i.heap,version:i.release.version,
+          hash:files.hash,changes:{"max-players":"17"},start:false});
+        await api("pack",{...first,file:"mFGJP1Ye",update:i.owner});
+        await action("save");
+        await action("prepare");
+        assert.equal((await api("status")).draft.update,i.owner);
+        assert.equal((await api("status")).draft.revision,revision);
+        await action("accept",{revision});
+        await action("install",{revision});
+        assert.equal((await api(i.owner+"/files")).values["max-players"],"17");
+        assert.equal((await api(i.owner+"/mods")).length,11);
+        assert.equal((await api(i.owner+"/backups")).backups[0].reason,"upgrade");
+        await action("start",{id:i.owner});
+        let version="";
+        for(let n=0;n<100&&!version;n++){
+          await delay(1200);
+          version=await ping(i.port).catch(()=>"");
+        }
+        assert.ok(version);
+        console.log("Update 2.0 → 2.1: Backup, 11 Mods, max-players=17, Ping",version);
+      }
     }catch(e){process.exitCode=1;console.error(kind,(e as Error).message);}
     finally{
       const state=await api("status");
