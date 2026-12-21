@@ -89,6 +89,9 @@ h3{margin:30px 0 12px}
 .secret{padding:18px 0;border-top:1px solid #304451}
 .secret .row{margin:0 0 8px}
 .secret fieldset{margin-top:12px}
+.chooser{width:min(580px,95%)}
+.chooser .actions{justify-content:flex-start;gap:10px}
+.chooser h3{margin:20px 0 8px;font-size:15px;color:#b6c8d4}
 .secret input{max-width:560px}
 .backup{padding:18px 0;border-top:1px solid #304451}
 .backup strong{font-size:17px}

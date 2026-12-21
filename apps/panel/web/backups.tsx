@@ -53,10 +53,10 @@ export function Backups({i,busy,run,reload}:{i:Server;busy:boolean;run:(fn:()=>P
       {state?.policy.error&&<p role="alert">{state.policy.error}</p>}
       <p role="status">{note}</p>
       <h3>Verlauf · {state?.backups.length??0}</h3>
-      <p>Rollback ersetzt beim gestoppten Server die aktuelle Paper-Version und server.properties. Zum Wiederherstellen der Welt eine separate Kopie anlegen.</p>
+      <p>Rollback ersetzt beim gestoppten Server die Serverdatei und server.properties. Für die vollständige Welt und Loader-Dateien eine separate Kopie anlegen.</p>
       {state?.backups.map(b=><div key={b.name} className="backup">
         <strong>{labels[b.reason]} · {date(b.at)}</strong>
-        <p>Paper {b.version} · Build {b.build}</p>
+        <p>Minecraft {b.version}{b.build?` · Build ${b.build}`:""}</p>
         <button className="danger" disabled={i.status!=="Gestoppt"} onClick={()=>send("rollback",b.name)}>Rollback</button>{" "}
         <button className="quiet" onClick={()=>send("clone",b.name)}>Als neuen Server kopieren</button>
       </div>)}

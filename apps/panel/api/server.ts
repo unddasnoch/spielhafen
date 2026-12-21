@@ -6,7 +6,8 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { z } from "zod";
 import { parseTemplate } from "../../../packages/templates/index.ts";
 import { paperArgs } from "../../../packages/templates/paper.ts";
-import { latest, releases,revision, sha, termsUrl, type Release } from "../../../packages/sources/paper.ts";
+import {revision, sha, termsUrl, type Release } from "../../../packages/sources/paper.ts";
+import {kindSchema,profiles,resolveRelease,versionList} from "../../../packages/sources/minecraft.ts";
 import { capacity,command,compare,control,files,inspect,install,portFor,reconfigure,retire,state,telemetry,playerList,restoreComments,type Instance } from "../../../packages/docker/paper.ts";
 import {fields} from "../../../packages/config/properties.ts";
 import {properties} from "../../../packages/config/properties.ts";
@@ -131,10 +132,9 @@ app.get("/api/:id/files",async req=>{
   const {raw,...rest}=await files(selected(req));
   return {...rest,fields};
 });
-app.get("/api/versions",async()=>{
-  const [groups,stable]=await Promise.all([releases(),latest()]);
-  return [...new Set(Object.values(groups).flat())].filter(v=>version.safeParse(v).success&&compare(v,"1.20")>=0&&compare(v,stable.version)<=0)
-    .sort((a,b)=>compare(b,a));
+app.get("/api/versions",async req=>{
+  const {kind}=z.object({kind:kindSchema.default("paper")}).parse(req.query);
+  return versionList(kind);
 });
 app.post("/api/contact",async req=>{
   const {contact}=z.strictObject({contact:z.string().trim().max(200).regex(/^[\x21-\x7e]+$/)
@@ -163,11 +163,12 @@ async function start(i:Instance){
   await control(i,"start");
   store({...i,worldVersion:i.release.version});
 }
+const standardKey=(r:Release)=>`defaults:${r.kind??"paper"}:${r.version}:${r.build}:${r.loader?r.loader+":":""}${r.checksums.sha256}:server.properties`;
 async function standard(r:Release){
-  const key=`defaults:paper:${r.version}:${r.build}:${r.checksums.sha256}:server.properties`;
+  const key=standardKey(r);
   const saved=get<{raw:string;hash:string}>(key);
   if(saved&&saved.hash===sha(saved.raw))return saved;
-  step=`Originale Einstellungen für ${r.version} · Build ${r.build} erzeugen`;
+  step=`Originale Einstellungen für ${r.version} erzeugen`;
   const raw=await generateDefaults(template,r);
   const record={raw,hash:sha(raw)};
   set(key,record);
@@ -247,7 +248,7 @@ setInterval(()=>void runDue(),30000).unref();
 app.get("/api/status",async()=>{
   const list=await Promise.all(servers().map(async i=>({...i,status:await state(i).catch(()=>"Docker nicht erreichbar")})));
   const d=draft();
-  return {draft:d?{...d,secrets:vault.requirements(template,d.scope)}:null,step,heap:template.heapMiB,termsUrl,servers:list,contact:get("contact")||"",
+  return {profiles,draft:d?{...d,secrets:vault.requirements(template,d.scope)}:null,step,heap:template.heapMiB,termsUrl,servers:list,contact:get("contact")||"",
     instance:list[0]??null,status:list[0]?.status??null};
 });
 app.post("/api/:id/manage",async req=>{
@@ -282,12 +283,13 @@ app.post("/api/:id/manage",async req=>{
     let release=i.release;
     let merge:{text:string;backup:Backup}|undefined;
     if(body.version!==i.release.version||body.updateBuild){
+      if(i.release.kind&&i.release.kind!=="paper")throw Error("Für diese Serverart die neue Version als eigenen Server installieren.");
       const rev=await revision();
       if(!db.prepare("SELECT 1 FROM consents WHERE revision=? AND url=?").get(rev,termsUrl)){
         if(body.consent!==rev)return {consent:rev};
         db.prepare("INSERT INTO consents VALUES(?,?,?,?)").run("admin",termsUrl,rev,new Date().toISOString());
       }
-      release=await latest(body.version);
+      release=await resolveRelease("paper",body.version);
       if(release.checksums.sha256===i.release.checksums.sha256)throw Error("Der neueste stabile Build ist bereits installiert.");
       const old=await standard(i.release),fresh=await standard(release);
       const current=await files(i);
@@ -320,9 +322,9 @@ app.post("/api/:id/manage",async req=>{
   }finally{step="";}
 });
 app.post("/api/action",async req=>{
-  const {action,heap,revision:seen,id,name,version:requested}=z.strictObject({
+  const {action,heap,revision:seen,id,name,version:requested,kind}=z.strictObject({
     action:z.enum(["prepare","save","decline","accept","install","start","restart","stop"]),
-    id:z.uuid().optional(),name:serverName.optional(),version:version.optional(),
+    id:z.uuid().optional(),name:serverName.optional(),version:version.optional(),kind:kindSchema.optional(),
     heap:z.int().optional(),revision:z.string().optional()
   }).parse(req.body);
   if(step) throw Error("Ein Vorgang läuft bereits. Bitte warten.");
@@ -349,15 +351,19 @@ app.post("/api/action",async req=>{
     if(action==="decline"){const d=draft();if(d?.scope)vault.forget(d.scope);set("draft",null);return {ok:true};}
     if(action==="prepare"){
       const prev=draft();
-      const [release,rev]=await Promise.all([prev?.release ?? latest(),revision()]);
-      set("draft",{scope:prev?.scope??token(),release,revision:rev,heap:prev?.heap??template.heapMiB!.default,name:prev?.name??`Paper ${servers().length+1}`,
+      const current=prev?.release.kind??kind??"paper";
+      if(prev&&kind&&kind!==(prev.release.kind??"paper"))throw Error("Bitte zuerst die offene Installation abschließen oder abbrechen.");
+      const profile=profiles.find(p=>p.id===current)!;
+      step=`${profile.label}: kompatible Versionen ermitteln`;
+      const [release,rev]=await Promise.all([prev?.release ?? resolveRelease(current),revision()]);
+      set("draft",{scope:prev?.scope??token(),release,revision:rev,heap:prev?.heap??(profile.content==="mods"?3072:template.heapMiB!.default),name:prev?.name??`${profile.label} ${servers().length+1}`,
         accepted:prev?.revision===rev && prev.accepted});
       return {ok:true};
     }
     const d=draft();
     if(!d) throw Error("Bitte Installation erneut öffnen.");
     if(name)d.name=name;
-    if(requested&&requested!==d.release.version)d.release=await latest(requested);
+    if(requested&&requested!==d.release.version)d.release=await resolveRelease(d.release.kind??"paper",requested);
     set("draft",d);
     if(heap!==undefined){paperArgs(template,heap);d.heap=heap;set("draft",d);}
     if(action==="save") return {ok:true};
@@ -374,9 +380,11 @@ app.post("/api/action",async req=>{
     if(!d.accepted) throw Error("Die Lizenzentscheidung fehlt.");
     for(const r of vault.requirements(template,d.scope))if(!vault.read(r.kind,r.scope))throw Error("Benötigter Schlüssel fehlt.");
     await capacity();
-    await standard(d.release);
     const port=await portFor(servers());
-    const created=await install(template,d.release,d.heap,s=>{step=s;},port,d.name);
+    const created=await install(template,d.release,d.heap,s=>{step=s;},port,d.name,false,raw=>{
+      const key=standardKey(d.release);
+      if(!get(key))set(key,{raw,hash:sha(raw)});
+    });
     vault.bind(template,d.scope,created.owner);
     set("servers",[...servers(),created]);
     set("draft",null);

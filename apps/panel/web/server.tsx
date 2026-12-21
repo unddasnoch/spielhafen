@@ -35,6 +35,9 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms}:Props){
   const eula=useRef<HTMLDialogElement>(null);
   const stopped=i.status==="Gestoppt";
   const ready=i.status.startsWith("Online");
+  const kind=i.release.kind??"paper";
+  const paper=kind==="paper";
+  const typeName={paper:"Paper",purpur:"Purpur",vanilla:"Vanilla",fabric:"Fabric",quilt:"Quilt",forge:"Forge",neoforge:"NeoForge"}[kind];
   const manage=(body:object)=>api(i.owner+"/manage",body);
   const read=()=>api(i.owner+"/files");
   useEffect(()=>{
@@ -66,7 +69,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms}:Props){
     config(undefined);change({});notify("");write(null);
     set({name:i.name,heap:i.heap,port:i.port,version:i.release.version});
     read().then(f=>{if(active)config(f);}).catch(()=>{if(active)notify("Dateien konnten nicht gelesen werden. Server einmal vollständig starten.");});
-    if(tab==="Einstellungen"&&contact)api("versions").then(list).catch(()=>list([]));
+    if(tab==="Einstellungen"&&contact&&paper)api("versions").then(list).catch(()=>list([]));
     return ()=>{active=false;};
   },[tab,stopped,i.container,contact]);
   const save=(start:boolean,consent?:string,ticket?:string)=>run(async()=>{
@@ -112,7 +115,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms}:Props){
     change(next);write(null);notify("Änderungen ins Formular übernommen. Bitte speichern.");
   }
   return <section className="server">
-    <small>PAPER {i.release.version} · BUILD {i.release.build}</small>
+    <small>{typeName} {i.release.version}{i.release.build?` · BUILD ${i.release.build}`:""}{i.release.loader?` · LOADER ${i.release.loader} · MODS`:paper||kind==="purpur"?" · PLUGINS":""}</small>
     <h2>{i.name}</h2><p><span>{i.status}</span> · <code>127.0.0.1:{i.port}</code></p>
     <fieldset disabled={busy}>
       {stopped?<button disabled={!!i.worldVersion&&i.worldVersion.localeCompare(i.release.version,"en",{numeric:true})>0} onClick={()=>action("start")}>Starten</button>:<>
@@ -139,11 +142,12 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms}:Props){
           <label>Name<input value={form.name} maxLength={48} onChange={e=>set({...form,name:e.target.value})}/></label>
           <label>RAM (MiB)<input type="number" min={1024} max={65536} value={form.heap||""} onChange={e=>set({...form,heap:+e.target.value})}/></label>
           <label>Port<input type="number" min={1024} max={65535} value={form.port||""} onChange={e=>set({...form,port:+e.target.value})}/></label>
-          <label>Minecraft-Version<select value={form.version} onChange={e=>set({...form,version:e.target.value})}>
+          <label>Minecraft-Version<select disabled={!paper} value={form.version} onChange={e=>set({...form,version:e.target.value})}>
             {[...new Set([i.release.version,...versions.filter(v=>v.localeCompare(i.release.version,"en",{numeric:true})>0)])].map(v=><option key={v}>{v}</option>)}</select></label>
         </div>
-        {!contact&&<p>Für die Versionsauswahl zuerst den PaperMC-Kontakt hinterlegen.</p>}
-        {form.version===i.release.version&&contact&&<label className="option">Auf neuesten stabilen Build dieser Version aktualisieren<input type="checkbox" role="switch" checked={updateBuild} onChange={e=>upgrade(e.target.checked)}/></label>}
+        {!paper&&<p>Für einen Versions- oder Serverartwechsel bitte einen neuen Server anlegen. Diese Instanz bleibt erhalten.</p>}
+        {paper&&!contact&&<p>Für die Versionsauswahl zuerst den PaperMC-Kontakt hinterlegen.</p>}
+        {paper&&form.version===i.release.version&&contact&&<label className="option">Auf neuesten stabilen Build dieser Version aktualisieren<input type="checkbox" role="switch" checked={updateBuild} onChange={e=>upgrade(e.target.checked)}/></label>}
         {(form.version!==i.release.version||updateBuild)&&<p>Das Panel vergleicht die Standarddateien, fragt bei Konflikten nach und sichert vor dem Upgrade das gesamte Volume. Ein Downgrade ist gesperrt.</p>}
       </fieldset>
       <h3>server.properties</h3>

@@ -1,0 +1,9 @@
+schema: 1
+profiles:
+  - { id: paper, label: Paper, content: plugins, provider: fill-v3 }
+  - { id: purpur, label: Purpur, content: plugins, provider: purpur-v2 }
+  - { id: vanilla, label: Vanilla, content: none, provider: mojang }
+  - { id: fabric, label: Fabric, content: mods, provider: fabric-meta }
+  - { id: quilt, label: Quilt, content: mods, provider: quilt-meta }
+  - { id: forge, label: Forge, content: mods, provider: forge-promotions }
+  - { id: neoforge, label: NeoForge, content: mods, provider: neoforge-maven }

@@ -1,0 +1,118 @@
+import {readFileSync} from "node:fs";
+import {createHash} from "node:crypto";
+import {parse} from "yaml";
+import {z} from "zod";
+import {latest,releases,sha,download,type Release} from "./paper.ts";
+
+export const kindSchema=z.enum(["paper","purpur","vanilla","fabric","quilt","forge","neoforge"]);
+export type Kind=z.infer<typeof kindSchema>;
+const profile=z.strictObject({id:kindSchema,label:z.string(),content:z.enum(["none","plugins","mods"]),provider:z.string()});
+export const profiles=z.strictObject({schema:z.literal(1),profiles:z.array(profile).length(7)})
+  .parse(parse(readFileSync("templates/minecraft.yaml","utf8"))).profiles;
+if(new Set(profiles.map(p=>p.id)).size!==7)throw Error("Doppelte Serverart.");
+const numeric=/^\d+\.\d+(?:\.\d+){0,2}$/;
+const newest=(a:string,b:string)=>b.localeCompare(a,"en",{numeric:true});
+const simple=z.string().regex(numeric);
+const noVersion=()=>{throw Error("Keine passende stabile Version verfügbar. Andere Minecraft-Version wählen.");};
+async function get(url:string){
+  const res=await fetch(url,{signal:AbortSignal.timeout(60000),redirect:"error",headers:{"User-Agent":"Spielhafen/0.5"}});
+  if(!res.ok)throw Error(`Download von ${new URL(url).hostname} fehlgeschlagen (HTTP ${res.status}). Später erneut versuchen.`);
+  return res;
+}
+const json=async(url:string)=> (await get(url)).json() as Promise<any>;
+const manifest="https://piston-meta.mojang.com/mc/game/version_manifest_v2.json";
+const purpur="https://api.purpurmc.org/v2/purpur";
+const neo="https://maven.neoforged.net/releases/net/neoforged/neoforge";
+const meta={quilt:"https://meta.quiltmc.org/v3/versions",fabric:"https://meta.fabricmc.net/v2/versions"};
+const promos="https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json";
+type Game={id:string;type:string;url:string;sha1:string};
+async function games():Promise<Game[]>{
+  return (await json(manifest)).versions.filter((v:Game)=>v.type==="release"&&numeric.test(v.id)&&newest(v.id,"1.20")<=0);
+}
+export function neoGame(loader:string){
+  const [major,minor,patch]=loader.split(".").map(Number);
+  return major>=26?`${major}.${minor}${patch?"."+patch:""}`:`1.${major}${minor?"."+minor:""}`;
+}
+async function choices(kind:Exclude<Kind,"paper">,all:Game[]){
+  const options=new Map<string,string>();
+  const put=(mc:string,loader="")=>{if(!options.has(mc))options.set(mc,loader);};
+  if(kind==="vanilla")all.forEach(g=>put(g.id));
+  if(kind==="purpur"){
+    const data=await json(purpur);
+    for(const v of data.versions)if(newest(v,data.metadata.current)>=0)put(v);
+  }
+  if(kind==="fabric"||kind==="quilt"){
+    for(const v of await json(`${meta[kind]}/game`))if(v.stable)put(v.version);
+  }
+  if(kind==="forge"){
+    for(const [key,val] of Object.entries((await json(promos)).promos))
+      if(key.endsWith("-recommended")&&typeof val==="string"&&numeric.test(val))put(key.split("-")[0],val);
+  }
+  if(kind==="neoforge"){
+    const xml=await (await get(`${neo}/maven-metadata.xml`)).text();
+    const versions=[...xml.matchAll(/<version>([\d.]+)<\/version>/g)].map(m=>m[1]).filter(v=>numeric.test(v)).sort(newest);
+    for(const v of versions)put(neoGame(v),v);
+  }
+  return all.filter(g=>options.has(g.id)).map(g=>({...g,loader:options.get(g.id)!}));
+}
+export async function versionList(kind:Kind){
+  if(kind!=="paper")return (await choices(kind,await games())).map(x=>x.id);
+  const [groups,stable]=await Promise.all([releases(),latest()]);
+  return [...new Set(Object.values(groups).flat())].filter(v=>numeric.test(v)&&newest(v,"1.20")<=0&&newest(v,stable.version)>=0).sort(newest);
+}
+export async function resolveRelease(kind:Kind,requested?:string):Promise<Release>{
+  if(kind==="paper")return {...await latest(requested),kind};
+  const game=(await choices(kind,await games())).find(g=>!requested||g.id===requested);
+  if(!game)return noVersion();
+  if(!/^https:\/\/piston-meta\.mojang\.com\/v1\/packages\/[a-f0-9]{40}\//.test(game.url))return noVersion();
+  const metadata=await (await get(game.url)).text();
+  if(createHash("sha1").update(metadata).digest("hex")!==game.sha1)throw Error("Versionsdaten beschädigt.");
+  const data=JSON.parse(metadata),version=game.id;
+  const r:Release={version,kind,java:z.union([z.literal(17),z.literal(21),z.literal(25)]).parse(data.javaVersion.majorVersion),
+    build:0,url:"",size:0,checksums:{sha256:""}};
+  if(kind==="vanilla"){
+    const server=data.downloads.server;
+    r.url=z.string().regex(/^https:\/\/piston-data\.mojang\.com\/v1\/objects\/[a-f0-9]{40}\/server\.jar$/).parse(server.url);
+    r.size=server.size;r.digest={algorithm:"sha1",value:server.sha1};
+  }else if(kind==="purpur"){
+    const b=await json(`${purpur}/${version}/latest`);
+    if(b.result!=="SUCCESS")return noVersion();
+    r.build=z.coerce.number().int().positive().parse(b.build);
+    r.url=`${purpur}/${version}/${r.build}/download`;
+    r.digest={algorithm:"md5",value:b.md5};
+    r.java=Math.max(r.java,version.startsWith("26.")?25:21);
+  }else if(kind==="fabric"||kind==="quilt"){
+    const [loaders,installers]=await Promise.all([json(`${meta[kind]}/loader/${version}`),json(`${meta[kind]}/installer`)]);
+    const stable=(x:{version:string;stable?:boolean})=>numeric.test(x.version)&&x.stable!==false;
+    const loader=loaders.filter((l:any)=>stable(l.loader)).sort((a:any,b:any)=>newest(a.loader.version,b.loader.version))[0];
+    const installer=installers.filter(stable).sort((a:any,b:any)=>newest(a.version,b.version))[0];
+    if(!loader||!installer)return noVersion();
+    r.loader=simple.parse(loader.loader.version);r.installer=simple.parse(installer.version);
+    if((loader.launcherMeta?.min_java_version??0)>r.java)return noVersion();
+    if(kind==="fabric")r.url=`${meta.fabric}/loader/${version}/${r.loader}/${r.installer}/server/jar`;
+    else{
+      r.url=`https://maven.quiltmc.org/repository/release/org/quiltmc/quilt-installer/${r.installer}/quilt-installer-${r.installer}.jar`;
+      r.checksums.sha256=z.hash("sha256").parse(installer.hashes.sha256);
+    }
+  }else{
+    r.loader=simple.parse(game.loader);
+    const forge=kind==="forge";
+    const id=forge?`${version}-${r.loader}`:r.loader;
+    r.url=forge?`https://maven.minecraftforge.net/net/minecraftforge/forge/${id}/forge-${id}-installer.jar`:
+      `${neo}/${id}/neoforge-${id}-installer.jar`;
+    const algorithm=forge?"sha1":"sha256";
+    r.digest={algorithm,value:(await (await get(`${r.url}.${algorithm}`)).text()).trim().split(/\s+/)[0]};
+  }
+  return r;
+}
+export async function artifact(r:Release){
+  if(!r.kind||r.kind==="paper")return download(r);
+  const response=await get(r.url);
+  const bytes=Buffer.from(await response.arrayBuffer());
+  if(bytes.length>200_000_000||bytes.length<1024||bytes[0]!==80||bytes[1]!==75||
+    r.size&&r.size!==bytes.length||r.checksums.sha256&&sha(bytes)!==r.checksums.sha256||
+    r.digest&&createHash(r.digest.algorithm).update(bytes).digest("hex")!==r.digest.value)
+    throw Error("Serverdatei konnte nicht verifiziert werden. Download wiederholen.");
+  r.checksums.sha256=sha(bytes);r.size=bytes.length;
+  return bytes;
+}

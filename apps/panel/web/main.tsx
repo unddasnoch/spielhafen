@@ -4,8 +4,9 @@ import "./style.css";
 import {ServerPanel,type Server} from "./server.tsx";
 import {Secrets,SecretField,type Entry} from "./secrets.tsx";
 
-type Release={version:string;build:number;java:number};
-type Status={servers:Server[];contact:string;draft:null|{secrets:Entry[];name:string;release:Release;revision:string;heap:number;accepted:boolean};
+type Release={version:string;build:number;java:number;kind?:string;loader?:string};
+type Profile={id:string;label:string;content:"none"|"mods"|"plugins"};
+type Status={profiles:Profile[];servers:Server[];contact:string;draft:null|{secrets:Entry[];name:string;release:Release;revision:string;heap:number;accepted:boolean};
   instance:null|{release:Release;heap:number};step:string;status:string;termsUrl:string;
   heap:{label:string;min:number;max:number}};
 export async function api(path:string,body?:object){
@@ -27,6 +28,7 @@ function App(){
   const [version,choose]=useState("");
   const [versions,list]=useState<string[]>([]);
   const contact=useRef<HTMLDialogElement>(null);
+  const chooser=useRef<HTMLDialogElement>(null);
   const dialog=useRef<HTMLDialogElement>(null);
   async function load(){
     const data:Status=await api("status");
@@ -48,12 +50,14 @@ function App(){
   }
   const d=s?.draft,i=s?.servers.find(v=>v.owner===selected)??s?.servers[0];
   const invalid=!Number.isInteger(ram)||ram<(s?.heap.min??0)||ram>(s?.heap.max??0);
-  function action(action:string){
-    if(action==="prepare"&&!s?.contact){contact.current?.showModal();return;}
+  const profile=(id?:string)=>s?.profiles.find(p=>p.id===(id??"paper"));
+  function action(action:string,kind?:string){
+    if(action==="prepare"&&!d&&!kind){chooser.current?.showModal();return;}
+    if(action==="prepare"&&(kind??d?.release.kind??"paper")==="paper"&&!s?.contact){contact.current?.showModal();return;}
     run(async()=>{
       try{
-        await api("action",{action,revision:d?.revision,id:i?.owner,
-          name:d&&name.trim()?name:undefined,version:d&&version?version:undefined,
+        await api("action",{action,kind,revision:d?.revision,id:i?.owner,
+          name:d&&name.trim()?name:undefined,version:d&&version&&action!=="decline"?version:undefined,
           heap:["save","install","accept"].includes(action)?ram:undefined});
         if(["decline","save","install"].includes(action))dialog.current?.close();
       }finally{
@@ -64,7 +68,8 @@ function App(){
           edit(fresh.draft.heap);
           rename(fresh.draft.name);
           choose(fresh.draft.release.version);
-          api("versions").then(list).catch(()=>list([]));
+          list([]);
+          api("versions?kind="+(fresh.draft.release.kind??"paper")).then(list).catch(()=>list([]));
           dialog.current?.showModal();
         }
       }
@@ -90,9 +95,19 @@ function App(){
     </section>:keys?<Secrets/>:<>
       <div className="row"><h1>Meine Server</h1><fieldset disabled={busy||!!s?.step||!s}>
         <button className="quiet" onClick={()=>contact.current?.showModal()}>PaperMC-Kontakt</button>
-        <button onClick={()=>action("prepare")}>{d?"Installation fortsetzen":"+ Paper installieren"}</button>
+        <button onClick={()=>action("prepare")}>{d?"Installation fortsetzen":"+ Server anlegen"}</button>
       </fieldset></div>
       {message}
+      <dialog className="chooser" ref={chooser}>
+        <h2>Serverart wählen</h2>
+        <p>Jede Installation erhält einen eigenen Port und eine eigene Welt. Andere Server bleiben erhalten.</p>
+        {(["none","plugins","mods"] as const).map(group=><div key={group}>
+          <h3>{{none:"Ohne Erweiterungen",plugins:"Plugins",mods:"Mods"}[group]}</h3>
+          <div className="actions">{s?.profiles.filter(p=>p.content===group).map(p=>
+            <button key={p.id} onClick={()=>{chooser.current?.close();action("prepare",p.id);}}>{p.label}</button>)}</div>
+        </div>)}
+        <button className="quiet" onClick={()=>chooser.current?.close()}>Abbrechen</button>
+      </dialog>
       {s&&<dialog ref={contact}><form onSubmit={e=>{e.preventDefault();const body=Object.fromEntries(new FormData(e.currentTarget));
         run(async()=>{await api("contact",body);await load();contact.current?.close();});}}>
         <h2>PaperMC-Kontakt</h2><p>PaperMC verlangt eine Kontaktadresse für API-Anfragen. Sie wird lokal gespeichert und im User-Agent an PaperMC gesendet.</p>
@@ -100,28 +115,35 @@ function App(){
         <label>E-Mail oder HTTPS-Kontaktseite<input required name="contact" defaultValue={s.contact} maxLength={200} pattern="https://.+|[^@ ]+@[^@ ]+\..+"/></label>
         <button disabled={busy}>Speichern</button> <button type="button" className="quiet" onClick={()=>contact.current?.close()}>Abbrechen</button>{message}
       </form></dialog>}
-      {s&&!i&&<section><h2>Minecraft · Paper</h2><p>Wähle „Paper installieren“. Die neueste stabile Version und die passende Java-Laufzeit werden automatisch ermittelt.</p></section>}
+      {s&&!i&&<section><h2>Minecraft · Java Edition</h2><p>Wähle „Server anlegen“ und deine Serverart. Das Panel ermittelt Minecraft, Java und bei Bedarf den passenden Mod-Loader.</p></section>}
       {i&&s&&<div className="layout"><aside>{s.servers.map(v=><button key={v.owner} className={v===i?"active":"quiet"} onClick={()=>select(v.owner)}>
-        {v.name}<small>:{v.port} · {v.status.split(" ·")[0]}</small></button>)}</aside>
+        {v.name}<small>{profile(v.release.kind)?.label} · :{v.port} · {v.status.split(" ·")[0]}</small></button>)}</aside>
         <ServerPanel key={i.owner} i={i} run={run} busy={busy||!!s.step} action={action} reload={load} contact={s.contact} terms={s.termsUrl}/></div>}
       <dialog ref={dialog} onCancel={e=>{e.preventDefault();if(!busy)invalid?dialog.current?.close():action("save");}}>
         {d&&s&&<>
           <small>SCHRITT {d.accepted?"2":"1"} VON 2</small>
           <h2>{d.accepted?"Server einrichten":"Minecraft-EULA"}</h2>
-          <p>Paper {d.release.version} · Build {d.release.build} · Java {d.release.java}</p>
+          <p>{profile(d.release.kind)?.label} {d.release.version}{d.release.build?` · Build ${d.release.build}`:""}{d.release.loader?` · Loader ${d.release.loader}`:""} · Java {d.release.java}</p>
           {!d.accepted?<><p>Für den Betrieb des Servers ist deine Zustimmung zur Minecraft-Lizenz erforderlich. Bei Ablehnung wird die Installation abgebrochen.</p>
             <a href={s.termsUrl} target="_blank" rel="noreferrer">Vollständige EULA lesen ↗</a>
             <fieldset disabled={busy}><button onClick={()=>action("decline")}>Ablehnen</button>
               <button onClick={()=>action("accept")}>Annehmen</button></fieldset></>:
             <>{d.secrets.map(e=><SecretField key={e.kind+e.scope} entry={e} refresh={load}/>)}
               <label>Servername<input value={name} onChange={e=>rename(e.target.value)} maxLength={48}/></label>
-              <label>Minecraft-Version<select value={version} onChange={e=>choose(e.target.value)}>
+              <label>Minecraft-Version<select disabled={busy} value={version} onChange={e=>{
+                const next=e.target.value;
+                run(async()=>{
+                  await api("action",{action:"save",version:next});
+                  await load();choose(next);
+                });
+              }}>
                 {[...new Set([d.release.version,...versions])].map(v=><option key={v}>{v}</option>)}</select></label>
               <label>{s.heap.label}<input type="number" value={ram||""} min={s.heap.min} max={s.heap.max}
               onChange={e=>edit(Number(e.target.value))}/></label>
               <p>{invalid?`Bitte ${s.heap.min} bis ${s.heap.max} ganze MiB eingeben.`:"Docker benötigt zusätzlich 1024 MiB für die Laufzeit."}</p>
               <button disabled={busy||invalid||!name.trim()||d.secrets.some(e=>e.status==="fehlt")} onClick={()=>action("install")}>Installieren und starten</button></>}
           <button className="quiet" disabled={busy} onClick={()=>invalid?dialog.current?.close():action("save")}>Später fortsetzen</button>
+          {d.accepted&&<button className="danger" disabled={busy} onClick={()=>action("decline")}>Installation abbrechen</button>}
           {message}
         </>}
       </dialog>

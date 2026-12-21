@@ -43,7 +43,10 @@ export async function latest(version?:string) {
   }) }).parse(list.find(b => b.id === selected.build)?.downloads)["server:default"];
   return { ...selected, ...file };
 }
-export type Release = Awaited<ReturnType<typeof latest>>;
+export type Release = Awaited<ReturnType<typeof latest>>&{
+  kind?:import("./minecraft.ts").Kind;loader?:string;installer?:string;
+  digest?:{algorithm:"sha1"|"sha256"|"md5";value:string}
+};
 export async function download(r: Release) {
   const res = await fetch(r.url, { headers: headers(), redirect: "error", signal: AbortSignal.timeout(180000) });
   if (!res.ok) throw Error("Paper-Download fehlgeschlagen. Bitte erneut versuchen.");

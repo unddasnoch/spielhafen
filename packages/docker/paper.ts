@@ -6,13 +6,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { download,sha, type Release } from "../sources/paper.ts";
+import {artifact} from "../sources/minecraft.ts";
 import { properties } from "../config/properties.ts";
 import { paperArgs } from "../templates/paper.ts";
 import type { Template } from "../templates/index.ts";
 
 const exec = promisify(execFile);
 async function docker(...args: string[]) {
-  const { stdout } = await exec("docker", args, { timeout: 300000, windowsHide: true });
+  const { stdout } = await exec("docker", args, { timeout: 300000, windowsHide: true,maxBuffer:8388608 });
   return stdout.trim();
 }
 export async function capacity() {
@@ -78,6 +79,18 @@ export async function control(i: Instance, action: "start"|"stop"|"restart") {
   if (running && action !== "start") await docker("stop","--time","120",i.container);
   if (action !== "stop" && (!running || action === "restart")) await docker("start",i.container);
 }
+function sourceFile(r:Release){
+  return r.loader?"panel-source.jar":"server.jar";
+}
+export function minecraftArgs(t:Template,i:Instance){
+  const args=paperArgs(t,i.heap);
+  const r=i.release;
+  if(!r.loader)return args;
+  if(!/^[\d.]+$/.test(r.loader)||!/^[\d.]+$/.test(r.version))throw Error("Ungültige Loader-Version.");
+  if(r.kind==="fabric"||r.kind==="quilt")return [...args.slice(0,3),r.kind==="fabric"?"panel-source.jar":"quilt-server-launch.jar","nogui"];
+  const path=r.kind==="forge"?`net/minecraftforge/forge/${r.version}-${r.loader}`:`net/neoforged/neoforge/${r.loader}`;
+  return [...args.slice(0,2),`@libraries/${path}/unix_args.txt`,"nogui"];
+}
 async function create(t:Template,i:Instance,defaults=false){
   const image=`eclipse-temurin:${i.release.java}-jre`;
   const volume=`panel-${i.owner}`;
@@ -86,9 +99,9 @@ async function create(t:Template,i:Instance,defaults=false){
     "--memory",`${i.heap+1024}m`,"--cpus","2",...(defaults?[]:["-p",`127.0.0.1:${i.port}:25565/tcp`]),
     "-v",`${volume}:/game`,"-w","/game","-e","HOME=/game","--entrypoint","/bin/sh",image,
     "-ec",'rm -f /tmp/panel-input; mkfifo -m 600 /tmp/panel-input; exec "$@" <>/tmp/panel-input',
-    "paper",...paperArgs(t,i.heap),...(defaults?["--initSettings"]:[]));
+    "minecraft",...minecraftArgs(t,i),...(defaults?["--initSettings"]:[]));
 }
-export async function install(t: Template,r: Release,heap: number, step: (s:string)=>void,port=25565,name="Paper",defaults=false): Promise<Instance> {
+export async function install(t: Template,r: Release,heap: number, step: (s:string)=>void,port=25565,name="Paper",defaults=false,archive?:(raw:string)=>void): Promise<Instance> {
   paperArgs(t,heap);
   if (heap+1024 > await capacity()) throw Error("Docker hat zu wenig RAM. Heap verkleinern oder Docker mehr Speicher geben.");
   const owner = randomUUID();
@@ -98,8 +111,9 @@ export async function install(t: Template,r: Release,heap: number, step: (s:stri
   let container = "";
   let created = false;
   try {
-    step("Paper herunterladen und prüfen");
-    await writeFile(join(dir,"server.jar"),await download(r));
+    step("Serverdatei herunterladen und prüfen");
+    const source=sourceFile(r);
+    await writeFile(join(dir,source),await artifact(r));
     await writeFile(join(dir,"eula.txt"),"eula=true\n");
     step("Java-Laufzeit vorbereiten");
     await docker("pull",image);
@@ -108,24 +122,44 @@ export async function install(t: Template,r: Release,heap: number, step: (s:stri
     step("Server einrichten");
     container = await create(t,{owner,container,release:r,heap,port,name},defaults);
     if (!/^[a-f0-9]{64}$/.test(container)) throw Error("Docker lieferte keine Container-ID");
-    for (const file of ["server.jar","eula.txt"]) await docker("cp",join(dir,file),`${container}:/game/${file}`);
+    for (const file of [source,"eula.txt"]) await docker("cp",join(dir,file),`${container}:/game/${file}`);
     await docker("run","--rm","--network","none","-v",`${volume}:/game`,
       "--entrypoint","chown",image,"1000:1000","/game");
-    return {owner,container,release:r,heap,port,name,console:true};
+    if(r.kind==="quilt"||r.kind==="forge"||r.kind==="neoforge"){
+      step("Loader und Bibliotheken installieren");
+      const installer=r.kind==="quilt"?["install","server",r.version,r.loader!,"--install-dir=/game","--download-server"]:["--installServer"];
+      await docker("run","--rm","--user","1000:1000","--cap-drop","ALL","--security-opt","no-new-privileges",
+        "--memory","3g","--cpus","2","-v",`${volume}:/game`,"-w","/game","-e","HOME=/game",
+        "--entrypoint","java",image,"-Duser.home=/game","-jar",source,...installer);
+    }
+    const instance={owner,container,release:r,heap,port,name,console:true};
+    if(archive){
+      step("Standarddateien ohne öffentliche Ports erzeugen");
+      const init=await create(t,instance,true);
+      try{
+        const raw=await initialize({...instance,container:init});
+        archive(raw);
+      }finally{await docker("rm","-f",init);}
+    }
+    return instance;
   } catch (e) {
     if (/^[a-f0-9]{64}$/.test(container)) await docker("rm",container).catch(()=>{});
     if (created) await docker("volume","rm",volume).catch(()=>{});
     throw e;
   } finally { await rm(dir,{recursive:true,force:true}); }
 }
+async function initialize(tmp:Instance){
+  await docker("start",tmp.container);
+  const {stdout}=await exec("docker",["wait",tmp.container],{timeout:150000,windowsHide:true});
+  if(stdout.trim()!=="0")throw Error("Server konnte keine Standarddateien erzeugen.");
+  const {raw,values}=await files(tmp);
+  if(!values["max-players"]||!values.difficulty)throw Error("Unvollständige Standarddatei.");
+  return raw;
+}
 export async function generateDefaults(t:Template,r:Release){
   const tmp=await install(t,r,2048,()=>{},0,"Standard",true);
   try{
-    await docker("start",tmp.container);
-    if(await docker("wait",tmp.container)!=="0")throw Error("Paper konnte keine Standarddateien erzeugen.");
-    const {raw,values}=await files(tmp);
-    if(!values["max-players"]||!values.difficulty)throw Error("Unvollständige Standarddatei.");
-    return raw;
+    return await initialize(tmp);
   }finally{
     await docker("rm","-f",tmp.container);
     await docker("volume","rm",`panel-${tmp.owner}`);
@@ -216,6 +250,7 @@ export async function cloneBackup(t:Template,i:Instance,b:Backup,port:number){
   }catch(e){await docker("volume","rm",volume).catch(()=>{});throw e;}
 }
 export async function rollback(t:Template,i:Instance,b:Backup){
+  if((i.release.kind??"paper")!==(b.release.kind??"paper"))throw Error("Sicherung gehört zu einer anderen Serverart.");
   if(await inspect(i))throw Error("Server zuerst stoppen.");
   await checkBackup(i,b);
   const next={...i,release:b.release,worldVersion:i.worldVersion??i.release.version,console:true};
@@ -225,7 +260,7 @@ export async function rollback(t:Template,i:Instance,b:Backup){
     await docker("run","--rm","--network","none","--user","1000:1000","--cap-drop","ALL",
       "-v",`${b.name}:/src:ro`,"-v",`panel-${i.owner}:/game`,"node:24-alpine","node","-e",`
       const fs=require("fs"),crypto=require("crypto"),id=crypto.randomUUID();
-      const stage=["server.jar","server.properties"].map((file,n)=>{
+      const stage=[process.argv[3],"server.properties"].map((file,n)=>{
         const path="/src/"+file, dest="/game/"+file, tmp="/game/."+id+n;
         if(!fs.lstatSync(path).isFile()||!fs.lstatSync(dest).isFile())throw Error();
         const data=fs.readFileSync(path);
@@ -236,7 +271,7 @@ export async function rollback(t:Template,i:Instance,b:Backup){
       });
       try{for(const f of stage)fs.renameSync(f.tmp,f.dest)}
       catch(err){for(const f of stage)fs.renameSync(f.tmp+".old",f.dest);throw err}
-      for(const f of stage)fs.unlinkSync(f.tmp+".old");`,b.release.checksums.sha256,b.hash);
+      for(const f of stage)fs.unlinkSync(f.tmp+".old");`,b.release.checksums.sha256,b.hash,sourceFile(b.release));
     return next;
   }catch(e){await docker("rm",next.container);throw e;}
 }
