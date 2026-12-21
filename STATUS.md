@@ -1,6 +1,6 @@
-# Etappe 5a – in Arbeit, 21.12.2026
+# Etappe 5a – Abnahme, 21.12.2026
 
-**Startseite und Katalog:** Sieben Karten mit lokaler Pixel-Art, Navigation und Modpack-Vorschau. Browser: Fabric-Karte öffnet zwölf Modrinth-Treffer. API: für Quilt, Forge und NeoForge jeweils zwölf Treffer. CurseForge ohne echten Schlüssel nicht live geprüft. Pack-Installation und Versionsprüfung folgen in 5b. NeoForge-Nachtest mit isoliertem Erststart läuft nach erneutem Docker-Fehler.
+**Startseite und Katalog c5e2935:** Sieben Karten mit lokaler Pixel-Art, Navigation und Modpack-Vorschau. Browser: Fabric-Karte öffnet zwölf Modrinth-Treffer. API: für Quilt, Forge und NeoForge jeweils zwölf Treffer. CurseForge ohne echten Schlüssel nicht live geprüft. Pack-Installation und Versionsprüfung folgen in 5b.
 
 Panel aktualisiert und unter http://127.0.0.1:3000 gestartet, bestehendes Passwort. Nutzerinstanz 0b1ccf28df76 war gestoppt und bleibt gestoppt. EULA für isolierte Tests einschließlich Standarddateien, Upgrade und Rollback am 21.12.2026 erneut angenommen (SHA-256 73fedea04d8565306f0c5580c86b07c3bb12acd95b54f633b710bd1b332d4beb).
 
@@ -10,4 +10,4 @@ Panel aktualisiert und unter http://127.0.0.1:3000 gestartet, bestehendes Passwo
 
 **Schlüsselverwaltung 9446163:** Typprüfung und Tresortest bestanden. Browser mit Zufallswert: Speichern, Maske, negative Live-Prüfung bei CurseForge und API-Löschung geprüft. Positiver Anbietercheck nur mit Testantwort; kein echter Key vorhanden. Zuordnung zum Entwurf und Übernahme je Server im Test geprüft. Noch kein aktuelles Spiel benötigt einen Token. ZFS nur nach 9 vorgemerkt.
 
-**5a:** Eigene EULA-Zustimmung für sieben temporäre Testserver. Alle sieben direkt installiert, Done-Log, Ping, Dateien und Stopp bestätigt. Browser: Vanilla installiert. API mit Standarddateien: sechs erfolgreich, NeoForge scheiterte bei der Initialisierung. Separater Nachtest läuft. 39 Tests, Typ- und Vorlagenprüfung bestanden.
+**5a 65fd505:** Eigene EULA-Zustimmung für sieben temporäre Testserver. Alle sieben direkt installiert, Done-Log, Ping, Dateien und Stopp bestätigt. Browser: Vanilla installiert. API mit Standarddateien: sechs sofort erfolgreich. NeoForge nach Fehlern mit isoliertem Erststart ohne Portfreigabe erfolgreich: 26.3.0.119, Minecraft 26.3, Java 25, Done und Ping bestätigt. Testcontainer und Testvolumes entfernt. 39 Tests, Typ- und Vorlagenprüfung bestanden. Freigabe für 5b abwarten.

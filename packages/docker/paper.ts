@@ -99,7 +99,7 @@ async function create(t:Template,i:Instance,defaults=false){
     "--memory",`${i.heap+1024}m`,"--cpus","2",...(defaults?[]:["-p",`127.0.0.1:${i.port}:25565/tcp`]),
     "-v",`${volume}:/game`,"-w","/game","-e","HOME=/game","--entrypoint","/bin/sh",image,
     "-ec",'rm -f /tmp/panel-input; mkfifo -m 600 /tmp/panel-input; exec "$@" <>/tmp/panel-input',
-    "minecraft",...minecraftArgs(t,i),...(defaults?["--initSettings"]:[]));
+    "minecraft",...minecraftArgs(t,i),...(defaults&&i.release.kind!=="neoforge"?["--initSettings"]:[]));
 }
 export async function install(t: Template,r: Release,heap: number, step: (s:string)=>void,port=25565,name="Paper",defaults=false,archive?:(raw:string)=>void): Promise<Instance> {
   paperArgs(t,heap);
@@ -150,8 +150,18 @@ export async function install(t: Template,r: Release,heap: number, step: (s:stri
 }
 async function initialize(tmp:Instance){
   await docker("start",tmp.container);
+  if(tmp.release.kind==="neoforge"){
+    const deadline=Date.now()+180000;
+    while(true){
+      const log=await docker("logs","--tail","100",tmp.container);
+      if(log.includes("Done ("))break;
+      if(Date.now()>deadline||!await inspect(tmp))throw Error("NeoForge konnte die Standardwelt nicht initialisieren.");
+      await new Promise(resolve=>setTimeout(resolve,1500));
+    }
+    await control(tmp,"stop");
+  }
   const {stdout}=await exec("docker",["wait",tmp.container],{timeout:150000,windowsHide:true});
-  if(stdout.trim()!=="0")throw Error("Server konnte keine Standarddateien erzeugen.");
+  if(stdout.trim()!=="0"&&!(tmp.release.kind==="neoforge"&&stdout.trim()==="143"))throw Error("Server konnte keine Standarddateien erzeugen.");
   const {raw,values}=await files(tmp);
   if(!values["max-players"]||!values.difficulty)throw Error("Unvollständige Standarddatei.");
   return raw;
