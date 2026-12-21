@@ -1,4 +1,6 @@
-# Etappe 5b – Abnahme, 21.12.2026
+# CurseForge – Vorab-Untersuchung, 21.12.2026
+
+**Live-Diagnose:** Minecraft und Kategorien HTTP 200, Klasse 4471 bestätigt. Modpack-Suche HTTP 403 „Forbidden: API Key missing or invalid“, auch ohne Suchfilter. Tresor-Rundlauf und x-api-key unverändert. „Geprüft“ erfordert jetzt gültige Suchantwort. Neuer Live-Test: 403, Status gespeichert. 45 Tests und Typprüfung bestanden. Vor weiteren Arbeiten Drittanbieter-Freigabe und Speicherbedingungen klären; keine Downloads getestet.
 
 **5b:** Eigene EULA-Zustimmung für temporäre Pack-Tests, unveränderte Revision. Pure Vanilla Server über API installiert: Fabric 0.16.5, Java 21, sieben Mods, Done (16.433s), Statusping 1.21.1. Mod-Entfernung im Betrieb abgelehnt. Browser: Suche, Versionswahl, Pack-Details und Popup bei fehlendem CurseForge-Key geprüft. Server Optimization 2.0 → 2.1 zweimal bestanden: Sicherung, 11 Mods, ScalableLux entfernen und hochladen im Stopp, max-players=17 und Ping 1.21.11 bestätigt. Testcontainer und Volumes entfernt. PokeClash: 39 Einträge beim Lesen des Manifests übersprungen. Zusätzlicher VanillaPlus-Test: Ping 26.3, REI-Rezeptfehler; Done in letzten 100 Zeilen nicht gefunden. Test sucht jetzt zusätzlich im Containerlog. 45 Tests bestanden, CurseForge nur mit simulierten Antworten. Freigabe abwarten.
 

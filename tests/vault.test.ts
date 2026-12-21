@@ -23,8 +23,21 @@ test("Tresor: Speicherung, Prüfung, Ersetzen und Serverbindung",async t=>{
   assert.throws(()=>new Vault(db,join(dir,"missing.key")));
   await assert.rejects(v.verify(kind,"global",async()=>Response.json({},{status:403})));
   assert.equal(v.status(kind,"global").status,"gespeichert");
-  await v.verify(kind,"global",async()=>Response.json({data:{id:432}}));
+  await assert.rejects(v.verify(kind,"global",async()=>Response.json({data:{id:432}})),/gültige Modpack-Liste/);
+  await v.verify(kind,"global",async()=>Response.json({data:[]}));
   assert.equal(v.status(kind,"global").status,"geprüft");
+  await assert.rejects(v.searchPacks("",undefined,async()=>new Response("Forbidden",{status:403})),/HTTP 403/);
+  assert.equal(v.status(kind,"global").status,"gespeichert");
+  const sample=value+"$+/%=!?&";
+  v.save(kind,"global",sample);
+  for(const suffix of [" ","\n","\r","\t"])assert.throws(()=>v.save(kind,"global",sample+suffix));
+  await v.verify(kind,"global",async(url,init)=>{
+    assert.equal(new Headers(init?.headers).get("x-api-key"),sample);
+    assert.equal(String(url),"https://api.curseforge.com/v1/mods/search?gameId=432&classId=4471&pageSize=12");
+    return Response.json({data:[]});
+  });
+  await assert.rejects(v.verify(kind,"global",async()=>{throw Error();}),/nicht erreichbar/);
+  assert.equal(v.status(kind,"global").status,"gespeichert");
   v.save(kind,"global",randomBytes(20).toString("hex"));
   assert.equal(v.status(kind,"global").status,"gespeichert");
   v.remove(kind,"global");

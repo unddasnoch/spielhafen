@@ -122,19 +122,14 @@ app.get("/api/packs",async req=>{
     const {hits}=z.object({hits:z.array(z.object({project_id:z.string(),versions:z.array(z.string()),categories:z.array(z.string()),downloads:z.number(),title:z.string(),description:z.string(),slug:z.string(),icon_url:z.string().nullish()}))}).parse(await r.json());
     return hits.map(p=>({project:p.project_id,downloads:p.downloads,mc:p.versions.slice(-3).join(", "),loader:p.categories.filter(l=>["fabric","forge","neoforge","quilt"].includes(l)).join(", "),title:p.title,text:p.description,image:p.icon_url,url:"https://modrinth.com/modpack/"+encodeURIComponent(p.slug)}));
   }
-  const key=vault.read("curseforge-api-key","global");
-  if(!key)throw Error("Bitte zuerst unter „Schlüssel & Tokens“ den CurseForge-API-Key speichern.");
-  const params=new URLSearchParams({gameId:"432",classId:"4471",searchFilter:q,pageSize:"12"});
-  if(loader)params.set("modLoaderType",String({forge:1,fabric:4,quilt:5,neoforge:6}[loader]));
-  const r=await fetch("https://api.curseforge.com/v1/mods/search?"+params,{...options,headers:{"x-api-key":key}});
-  if(!r.ok)throw Error("CurseForge-Anfrage fehlgeschlagen. API-Key und Berechtigung prüfen.");
-  const {data}=z.object({data:z.array(z.object({id:z.number(),downloadCount:z.number(),name:z.string(),summary:z.string(),slug:z.string(),logo:z.object({thumbnailUrl:z.string()}).nullish(),
-    latestFiles:z.array(z.object({serverPackFileId:z.number().nullish(),gameVersions:z.array(z.string())}))}))}).parse(await r.json());
-  return data.flatMap(p=>{
+  const data=await vault.searchPacks(q,loader);
+  const packs=data.flatMap(p=>{
     const file=p.latestFiles.find(f=>f.serverPackFileId&&(!loader||f.gameVersions.some(v=>v.toLowerCase()===loader)));
     return file?[{project:String(p.id),downloads:p.downloadCount,loader:file.gameVersions.filter(v=>/^(neo)?forge$|^fabric$|^quilt$/i.test(v)).join(", "),
       mc:file.gameVersions.filter(v=>/^\d+\./.test(v)).join(", "),title:p.name,text:p.summary,image:p.logo?.thumbnailUrl,url:"https://www.curseforge.com/minecraft/modpacks/"+encodeURIComponent(p.slug)}]:[];
   });
+  if(data.length&&!packs.length)throw Error(`CurseForge: Unter ${data.length} Treffern ist kein passendes Serverpaket. Suche oder Filter ändern.`);
+  return packs;
 });
 const uploads=new Map<string,Buffer>();
 let archiveRequest="";

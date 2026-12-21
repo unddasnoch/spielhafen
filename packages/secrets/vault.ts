@@ -9,7 +9,7 @@ import {z} from "zod";
 export const kinds=z.enum(["curseforge-api-key","steam-token","server-key","game-key"]);
 type Kind=z.infer<typeof kinds>;
 export const catalog={
-  "curseforge-api-key":{title:"CurseForge-API-Key",description:"Zugang zur CurseForge-API.",purpose:"Suche und Download von Modpacks in Etappe 5b.",url:"https://console.curseforge.com/"},
+  "curseforge-api-key":{title:"CurseForge-API-Key",description:"Zugang zur Drittanbieter-API für Minecraft.",purpose:"„Prüfen“ testet die Modpack-Suche mit dem gespeicherten Key.",url:"https://support.curseforge.com/en/support/solutions/articles/9000208346-about-the-curseforge-api-and-how-to-apply-for-a-key"},
   "steam-token":{title:"Steam-Server-Token (GSLT)",description:"Verknüpft einen Spielserver mit deinem Steam-Konto.",purpose:"Anmeldung eines CS2-Servers in Etappe 8. Pro Server ein Token.",url:"https://steamcommunity.com/dev/managegameservers"},
   "server-key":{title:"Serverschlüssel",description:"Individueller Schlüssel des Anbieters.",purpose:"Aktivierung dieses Spielservers.",url:""},
   "game-key":{title:"Spielschlüssel",description:"Lizenz des jeweiligen Spiels.",purpose:"Lizenznachweis für diesen Server.",url:""}
@@ -55,7 +55,9 @@ export class Vault{
   }
   status(kind:Kind,scope:string){
     const row=this.db.prepare("SELECT verified FROM secrets WHERE kind=? AND scope=?").get(kind,scope);
-    return {...catalog[kind],kind,scope,status:!row?"fehlt":row.verified?"geprüft":"gespeichert",verified:row?.verified??null};
+    const stamp=String(row?.verified??"");
+    const verified=kind==="curseforge-api-key"?(stamp.startsWith("search:")?stamp.slice(7):null):row?.verified??null;
+    return {...catalog[kind],kind,scope,status:!row?"fehlt":verified?"geprüft":"gespeichert",verified};
   }
   requirements(t:Template,owner:string){
     return t.requirements.flatMap(r=>{
@@ -75,16 +77,34 @@ export class Vault{
     this.forget(from);
   }
   async verify(kind:Kind,scope:string,request:typeof fetch=fetch){
-    const value=this.read(kind,scope);
-    if(!value||kind!=="curseforge-api-key")throw Error("Prüfung erst bei der Serveranmeldung möglich.");
-    const response=await request("https://api.curseforge.com/v1/games/432",{
-      headers:{"x-api-key":value},redirect:"error",signal:AbortSignal.timeout(10000)
-    }).catch(()=>null);
-    if(!response)throw Error("CurseForge nicht erreichbar. Später erneut versuchen.");
-    const body=await response.json().catch(()=>null) as {data?:{id:number}}|null;
-    if(this.read(kind,scope)!==value)throw Error("Eintrag wurde inzwischen geändert.");
-    const ok=response.ok&&body?.data?.id===432;
-    this.db.prepare("UPDATE secrets SET verified=? WHERE kind=? AND scope=?").run(ok?new Date().toISOString():null,kind,scope);
-    if(!ok)throw Error("CurseForge hat den Schlüssel nicht bestätigt. Zugang und Berechtigung prüfen.");
+    if(kind!=="curseforge-api-key"||scope!=="global")throw Error("Prüfung erst bei der Serveranmeldung möglich.");
+    await this.searchPacks("",undefined,request);
+  }
+  async searchPacks(q:string,loader?:"forge"|"fabric"|"quilt"|"neoforge",request:typeof fetch=fetch){
+    const kind="curseforge-api-key",scope="global",value=this.read(kind,scope);
+    if(!value)throw Error("CurseForge-Key fehlt. Bitte unter „Schlüssel & Tokens“ speichern.");
+    const params=new URLSearchParams({gameId:"432",classId:"4471",pageSize:"12"});
+    if(q)params.set("searchFilter",q);
+    if(loader)params.set("modLoaderType",String({forge:1,fabric:4,quilt:5,neoforge:6}[loader]));
+    let ok=false;
+    try{
+      const response=await request("https://api.curseforge.com/v1/mods/search?"+params,{
+        headers:{"x-api-key":value,Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(12000)
+      }).catch(()=>null);
+      if(!response)throw Error("CurseForge nicht erreichbar. Verbindung prüfen und erneut versuchen.");
+      const status=response.status;
+      if(status===401)throw Error("CurseForge: Key fehlt oder ist ungültig (HTTP 401). Bitte unter „Schlüssel & Tokens“ prüfen.");
+      if(status===403)throw Error("CurseForge lehnt den Key für die Modpack-Suche ab (HTTP 403). Bitte Key und Freigabe für die Drittanbieter-API prüfen.");
+      if(status===429)throw Error("CurseForge: Zu viele Anfragen (HTTP 429). Bitte später erneut versuchen.");
+      if(status!==200)throw Error(`CurseForge: Modpack-Suche fehlgeschlagen (HTTP ${status}).`);
+      const result=z.object({data:z.array(z.object({id:z.number(),downloadCount:z.number(),name:z.string(),summary:z.string(),slug:z.string(),logo:z.object({thumbnailUrl:z.string()}).nullish(),
+        latestFiles:z.array(z.object({serverPackFileId:z.number().nullish(),gameVersions:z.array(z.string())}))}))}).safeParse(await response.json().catch(()=>null));
+      if(!result.success)throw Error("CurseForge hat keine gültige Modpack-Liste geliefert (HTTP 200).");
+      ok=true;
+      return result.data.data;
+    }finally{
+      if(this.read(kind,scope)!==value)throw Error("Eintrag wurde inzwischen geändert.");
+      this.db.prepare("UPDATE secrets SET verified=? WHERE kind=? AND scope=?").run(ok?"search:"+new Date().toISOString():null,kind,scope);
+    }
   }
 }
