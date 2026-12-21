@@ -1,0 +1,92 @@
+# Gameserver-Panel – Architektur und Etappen
+
+Aktueller Umsetzungs- und Teststand: STATUS.md.
+
+## Aufbau und Etappen
+
+| Etappe | Verzeichnis | Ergebnis und Abnahmetest |
+|---|---|---|
+| 1 | `packages/templates`, `templates`, `scripts`, `tests` | YAML einlesen, Typen prüfen, fehlerhafte Vorlagen ablehnen |
+| 2 | `apps/panel/api`, `apps/panel/web`, `packages/docker`, `packages/sources`, `images/runtime` | Login, fortsetzbarer Popup-Assistent, EULA inklusive Ablehnung und Textänderung, Fill v3, Java-Automatik, RAM-Feld, Paper installieren, verbinden, stoppen, erneut starten; Persistenz prüfen |
+| 3 | `apps/panel/web/locales`, `packages/config` | Deutsch mit Übersetzungsschlüsseln, Live-Daten, Log, Optionen und Editor; Zugriff auf fremde Dateien testen |
+| 4 | `packages/config`, `apps/panel/api`, `tests` | Backup, Vorschau, Konfliktentscheidungen und Rollback; Dateiinhalte und Weltprüfsummen bei Erfolg und Abbruch vergleichen |
+| 5 | `packages/sources`, `templates` | Minecraft-Modpacks zuerst Modrinth, danach CurseForge mit eigenem API-Key. Loader samt Version aus Pack-Metadaten wählen. Java nach Loader-Anforderungen, nie nach Paper-Tabelle (Forge 1.12.2: Java 8). Inkompatibilität vorab melden |
+| 6 | `templates`, `apps/panel` | GTA San Andreas Multiplayer über open.mp; eigene Gamemodes sicher hochladen und starten |
+| 7 | `images/runtime`, `templates` | Enshrouded als Windows-Server mit Wine/Proton; Start, Verbindung und Persistenz prüfen |
+| 8 | `packages/sources`, `templates` | CS2: freien Platz auf Zielvolume vor Download prüfen, Steam-Token abfragen; Mangel und ungültige Eingaben testen |
+| 9 | `deploy`, Projektwurzel | Erste Veröffentlichung: docker-compose.yml, Installationsscript, Image-Build, README; Neuinstallation auf leerem Linux-Host prüfen |
+| 10 | `templates`, `packages/sources`, `apps/panel` | CS:GO Legacy und Battlefield 3 (Venice Unleashed, eigene Spieldateien und Keys) nur nach Machbarkeitsprüfung, in der UI als „Experimentell“ markieren. Battlefield 4 ausschließlich recherchieren; ohne belegte Selbsthosting-Möglichkeit kein Installationsangebot |
+
+Nach jeder Etappe Testergebnisse und offene Punkte vorlegen und Freigabe abwarten. Vor jeder Spielintegration aktuelle offizielle Anleitungen prüfen, Quellen und Datum festhalten. Keine unbestätigten Downloadwege anbieten.
+
+## Ein-Klick-Installation und Popups ab Etappe 2
+
+Automatisch ermittelbare Angaben selbst beschaffen. Vor dem Spieledownload Metadaten, Speicher, Laufzeit, Ports und alle bekannten Anforderungen prüfen. Nur bei fehlenden Angaben ein Popup mit Bezeichnung, Zweck, Bezugslink, passendem Eingabefeld und sofortiger Prüfung zeigen. Lokale Formatprüfung und tatsächliche Anbieterbestätigung getrennt ausweisen. Bei später erkannten Anforderungen pausieren.
+
+EULA-Popup mit Volltextlink, zwei gleichwertigen Schaltflächen „Annehmen“ und „Ablehnen“, ohne Vorauswahl oder automatische Bestätigung. Ablehnung beendet den Job und räumt temporäre Daten und Reservierungen auf. Schließen pausiert den Assistenten; Job, Schritt und geprüfte Eingaben persistent speichern und beim Fortsetzen erneut prüfen. Geheimnisse verschlüsselt mit getrennt verwaltetem Schlüssel halten, nur Referenzen im Job, keine Werte in Logs, URLs oder Startargumenten. Uploads isoliert prüfen, keine vom Nutzer bestimmten Zielpfade.
+
+Zustimmung pro Nutzer, Lizenz-ID, URL und SHA-256 des maßgeblichen Lizenztexts mit UTC-Datum speichern. Bei geändertem Text vor Fortsetzung, Installation oder Update neu fragen. Bei unerreichbarem oder unklarem Lizenzstand pausieren.
+
+### Paper: Auswahlvertrag
+
+Geprüfte Quellen: [PaperMC Downloads Service](https://docs.papermc.io/misc/downloads-service/) und [Java-Tabelle](https://docs.papermc.io/paper/getting-started/) (21.12.2026).
+Etappe 2: `https://fill.papermc.io/v3/projects/paper` zur Laufzeit mit identifizierendem User-Agent inklusive echter Kontaktadresse abrufen. Alle Versionsgruppen numerisch absteigend durchsuchen, je Version `/versions/{version}/builds` anhängen. Nur reguläre Releases und exakt `STABLE` berücksichtigen. Fehlt ein stabiler Build, ältere Version prüfen. Bei API-Fehler abbrechen und Wiederholung anbieten. `server:default` und SHA-256 prüfen, Auswahl am Job fixieren. Keine stillen Updates.
+
+`packages/templates/paper.ts` prüft die Auswahlregeln offline. 26.x → Java 25, 1.20/1.21 → Java 21, ältere Versionen nach Tabelle. Unbekannte Versionsfamilien sperren. Im Panel `heapMiB` als editierbares Zahlenfeld vor Installation und bei späteren Änderungen anbieten. Standard 2048 MiB, Vorlagengrenzen 1024–65536 MiB, zusätzlich Host- und Containerlimit mit JVM-Reserve berücksichtigen. Änderung greift beim nächsten Start.
+
+## Geplanter Betrieb
+
+Ein Panel-Container liefert React und die Fastify-API unter derselben Origin aus. SQLite liegt auf einem persistenten Panel-Volume. Tabellen: Benutzer, Sitzungen, Server, Portreservierungen, Lizenzbestätigungen, Jobs, Releases, Standarddateien, Backups und Konfliktentscheidungen. Pro Server höchstens ein schreibender Job. Nach Neustart Jobzustand mit Docker und dem aktiven Release abgleichen.
+
+Ersteinrichtung über kurzlebigen Einmalcode aus der lokalen Installation. Passwort mit Argon2id speichern, Anmeldung begrenzen, Sitzungen widerrufbar machen. HttpOnly-/SameSite-Cookies, Secure über HTTPS, CSRF-Schutz. Nur Einrichtung und Anmeldung öffentlich; auch Logs und Ereignisstreams erfordern Berechtigung. Standardmäßig lokal binden, Fernzugriff über TLS.
+
+1. Nutzer wählt Spiel und bestätigt die verlinkte Lizenz ausdrücklich. Nutzer, Zeitpunkt, URL und Vorlagenstand speichern. Erst dann herunterladen oder `eula.txt` erzeugen.
+2. API reserviert Ports und erzeugt interne IDs. Fortschritt als persistente Schritte: Vorbereiten → Herunterladen → Prüfen → Einrichten → Starten → Erreichbarkeit prüfen. Prozentwerte nur bei bekannter Gesamtgröße. Aufklappbares, begrenztes Log ohne Geheimnisse. Beispiel: „Der Port ist belegt. Wähle einen anderen Port oder lass das Panel einen freien suchen.“
+3. Offizielle API auf konkrete Build-ID auflösen, Downloadziel und Prüfsumme prüfen. SteamCMD später mit fester Argumentliste, App-ID und eigenem Zielverzeichnis. Keine Spieldateien im Runtime-Image.
+4. Pro Instanz ein eigener Container und ein eigenes benanntes Volume. Release-Dateien getrennt von persistenten Nutzerdaten halten. Ressourcen begrenzen, als unprivilegierter Benutzer starten, Capabilities entfernen, kein Host-Netzwerk. Status aus Docker, Bereitschaft und Spielerzahl über unterstützte Spielprotokolle; fehlende Werte als „unbekannt“ anzeigen.
+
+### Vertrauensgrenzen
+
+Nur das interne Docker-Modul darf den Socket ansprechen. Operationen wie `create(serverId)`, `start`, `stop`, `restart`, `stats`, `logs` verwenden intern erzeugte Namen, geprüfte Eigentümer-Labels und fest zugeordnete Images. Kein generischer Docker-Proxy, kein freies Exec, keine Hostpfade oder Shell-Strings. Spiele erhalten keinen Socket. Ein kompromittierter Panel-Prozess mit Socket-Zugriff kann dennoch den Host übernehmen.
+
+Dateizugriff über einen fest definierten Helfer am jeweiligen Volume. Unter Linux relativ zu einem geöffneten Verzeichnis mit `openat2` und `RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS | RESOLVE_NO_XDEV`. Nur reguläre Dateien, keine Mehrfachlinks, Größenlimit, atomarer Austausch und Versionsprüfung. Bei fehlender Unterstützung Zugriff verweigern. Editor zunächst nur für freigegebene Konfigurationsdateien. Weltpfade einschließlich abweichender Weltverzeichnisse zur Laufzeit ausschließen. YAML-Pfadprüfung allein genügt nicht.
+
+## Vorlagenvertrag v2
+
+Referenz: `templates/paper.yaml`. Verbindliche Regeln: `packages/templates/index.ts`.
+Nur lokal geprüfte, schreibgeschützt bereitgestellte Vorlagen, keine Uploads aus dem Browser. Dateiname `<id>.yaml`, UTF-8, maximal 64 KiB, ein Dokument, keine Aliase. Bei Installation den geprüften Vorlagenstand festhalten.
+
+| Feld | Bedeutung |
+|---|---|
+| `schema`, `id`, `name`, `experimental` | Version 2, eindeutige ID, Anzeigename und experimenteller Status. Legacy und VU erfordern `true`. |
+| `source.kind` | `paper` (fill-v3, latest-stable, STABLE), `modpack` (provider modrinth/curseforge, loader auto), `steamcmd` (appId, optional branch), `openmp`, `venice-unleashed`. BF4 bleibt Forschungsfrage. |
+| `requirements` | Geordnete Liste mit eindeutiger `id`, `label`, `purpose`, HTTPS-`url` und `type`. Mindestens eine `eula` mit `revision: content-sha256`. Weitere Lizenzen separat bestätigen. |
+| `type: secret` | `validator`: `curseforge-api-key`, `steam-token`, `server-key` oder `game-key`. Ausschließlich Abfragebeschreibung. |
+| `type: upload` | `required` und `validator`: `gamemode`, `game-files` oder `key-file`. |
+| `type: pack` | `validator: catalog` für Pack- und Versionsauswahl. |
+| `diskMiB` | `auto` für Ermittlung durch Anbieteradapter oder positiver Mindestplatz in MiB. Bei CS2 Pflicht; bei unbekanntem Bedarf pausieren. |
+| `runtime`, `start`, `heapMiB` | `java-auto`, `linux`, `wine` oder `proton`. Paper nutzt eine feste Argumentliste mit typisiertem Heap-Platzhalter. Weitere Spiele referenzieren geprüfte Startprofile. Java-Profile benötigen Heap-Feld mit Label, Minimum, Standard und Maximum. |
+| `ports` | Logische ID, interner Port 1–65535 und `tcp` oder `udp`. Externe Ports verwaltet das Panel. |
+| `protected` | Relative, von Änderungen ausgeschlossene Pfade; keine Freigabe anderer Dateien durch Weglassen. |
+| `configs` | Relative Datei, `format`, optionale Formularfelder `options`. Nur deklarierte Dateien kommen für den Merge infrage. |
+| `options` | `key` als Pfadsegmentliste, `label.de` und ggf. weitere Sprachen; `boolean`, `integer` mit Grenzen oder `choice` mit Werteliste. Standardwerte aus Originaldateien lesen. |
+
+Bei `properties` ist der Schlüssel ein einzelnes Segment, bei `ini` optional mit Abschnitt davor, bei `json` und `yaml` ein verschachtelter Pfad. `unknown` erlaubt keine Formularfelder. Neue Spiele innerhalb vorhandener Quellen und Startprofile sollen allein per YAML hinzukommen. Weitere API-Protokolle, Binärtypen oder Startmechanismen benötigen zunächst eine geprüfte Erweiterung. Die synthetischen Beispiele in `tests/templates.test.ts` prüfen nur das Format. Die zugehörigen Adapter folgen in der jeweiligen Etappe.
+
+## Update und Rollback (Entwurf für Etappe 4)
+
+Für jede konkrete Build-ID in einem leeren, isolierten Arbeitsbereich unveränderte Standarddateien erzeugen und mit Pfad, Format und Prüfsumme archivieren. Niemals eine vorhandene Nutzerdatei als Standard übernehmen. Falls die Erzeugung einen Start erfordert, nur nach Lizenzbestätigung und ohne Zugriff auf die echte Welt.
+
+Vor jedem Update Server sauber stoppen, vollständiges Backup einschließlich Spielständen in separatem Speicher anlegen und prüfen. Bei Fehler abbrechen. Neue Version separat vorbereiten. Für jede Option alten Standard A, Nutzerstand U und neuen Standard N vergleichen. „Fehlt“ unterscheidet sich von `null`. Regeln in Reihenfolge:
+
+1. Entfernter Standardschlüssel oder mögliche Umbenennung: Entscheidung anfordern, keine automatische Zuordnung. Beide Werte gegenüber A geändert: ebenfalls nachfragen.
+2. Nur Nutzeränderung: U behalten, einschließlich eigener Schlüssel und bewusster Löschungen. Nur Standardänderung oder neue Option: N übernehmen. Sonst U beibehalten.
+3. Bei unbekanntem Format, fehlendem Ausgangsstand, mehrdeutigen Schlüsseln oder nicht verlustfrei lesbaren Dateien die Originaldatei erhalten und manuelle Prüfung verlangen. Listen zunächst als einen Wert betrachten.
+
+Konfliktdialog zeigt Pfad, Schlüssel, A/U/N und Auswahl pro Konflikt. Bis zur Freigabe bleibt das aktive Release unverändert. Vor Übernahme Nutzerstand erneut prüfen. Formatbewusst schreiben, Kommentare und unbekannte Inhalte erhalten. Release und Konfiguration über protokollierten Wechsel aktivieren. Bei Fehler vorherigen Stand reaktivieren.
+
+Ein-Klick-Rollback stellt Release und Konfiguration wieder her. Backup von Spielständen niemals automatisch zurückspielen. Das Spiel selbst kann beim Start Weltdaten migrieren; bei unklarer Rückwärtskompatibilität automatischen Start blockieren und warnen. Eine Weltwiederherstellung erfordert eine getrennte ausdrückliche Entscheidung.
+
+## Lokale Prüfung
+
+Node.js ab 24, `npm ci`, `npm run check`, `npm run templates`, `npm test`. Diese Prüfungen benötigen weder Docker noch einen Spieledownload.

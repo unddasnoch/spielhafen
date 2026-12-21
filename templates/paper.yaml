@@ -1,0 +1,37 @@
+schema: 2
+id: paper
+name: Minecraft (Paper)
+source:
+  kind: paper
+  provider: fill-v3
+  version: latest-stable
+  channel: STABLE
+requirements:
+  - type: eula
+    id: minecraft
+    label: Minecraft-Endbenutzerlizenzvertrag
+    purpose: Für den Betrieb eines Minecraft-Servers erforderlich.
+    url: https://www.minecraft.net/eula
+    revision: content-sha256
+runtime: java-auto
+heapMiB: { label: "Maximaler Java-Arbeitsspeicher (MiB)", min: 1024, default: 2048, max: 65536 }
+start: [java, "-Xmx{heapMiB}M", "-jar", server.jar, --nogui]
+ports:
+  - { id: game, container: 25565, protocol: tcp }
+protected: [world, world_nether, world_the_end]
+configs:
+  - path: server.properties
+    format: properties
+    options:
+      - key: [max-players]
+        label: { de: Maximale Spielerzahl }
+        type: integer
+        min: 1
+        max: 100
+      - key: [white-list]
+        label: { de: Nur zugelassene Spieler }
+        type: boolean
+      - key: [difficulty]
+        label: { de: Schwierigkeit }
+        type: choice
+        values: [peaceful, easy, normal, hard]

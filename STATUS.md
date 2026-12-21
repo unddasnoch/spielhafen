@@ -1,0 +1,6 @@
+# Etappe 2 – Abnahme, 21.12.2026
+Typprüfung, Vorlagenprüfung, 25 Tests und `npm run live` bestanden. Fill v3: Paper 26.3 Build 277 STABLE, Java 25. Lizenztext live gehasht. UI mit `npm start` im Browser geprüft: Einrichtung, EULA-Link und gleichwertige Knöpfe, Fortsetzen nach Neuladen, Ablehnen, Abmelden.
+
+Echter Integrationstest über Fastify und Docker Desktop Linux: Login/Logout, Zugriffsschutz, Ablehnung, Entwurf mit 2304 MiB nach Panel-Neustart, veraltete Revision abgewiesen. Nutzerzustimmung nur für lokalen Testserver am 21.12.2026 ca. 15:57 MEZ, SHA-256 73fedea04d8565306f0c5580c86b07c3bb12acd95b54f633b710bd1b332d4beb. Download und Prüfsumme, Installation, Start, Stopp, erneuter Start und Neustart bestanden. Minecraft-Protokoll auf 127.0.0.1:25565 dreimal „Paper 26.3“, nach Stopp keine Antwort. Fehler /game/cache durch Rechtevergabe nach Kopieren behoben. Temporärer Testcontainer und Volume entfernt.
+
+Manueller Test: Nutzer hat eigene Installation im Panel gestartet. Container 34c17999f4fe lief bei Prüfung, Minecraft-Ping auf 127.0.0.1:25565 ergab Paper 26.3. Nutzerinstanz und Volume erhalten! Panel lokal als Node-Prozess auf 127.0.0.1:3000, eine Instanz, RAM bei Installation. Für künftige Starts eigenes PAPER_CONTACT setzen. Client-Beitritt noch offen, echter Lizenztextwechsel nicht beobachtet. Auf Rückmeldung und OK für Etappe 3 warten.

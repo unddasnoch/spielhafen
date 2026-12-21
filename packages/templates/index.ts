@@ -1,0 +1,106 @@
+import { parseDocument } from "yaml";
+import { z } from "zod";
+
+const id = z.string().regex(/^[a-z][a-z0-9-]{0,62}$/);
+const text = z.string().trim().min(1).max(256);
+const path = z.string().max(256).regex(/^[A-Za-z0-9_-][A-Za-z0-9_.-]*(\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$/);
+const unique = (items: string[]) => new Set(items).size === items.length;
+const field = {
+  key: z.array(text.refine(k => !["__proto__", "prototype", "constructor"].includes(k))).min(1),
+  label: z.object({ de: text }).catchall(text)
+};
+const option = z.discriminatedUnion("type", [
+  z.strictObject({ ...field, type: z.literal("boolean") }),
+  z.strictObject({ ...field, type: z.literal("integer"), min: z.int(), max: z.int() }),
+  z.strictObject({ ...field, type: z.literal("choice"), values: z.array(text).min(2).refine(unique) })
+]).refine(o => o.type !== "integer" || o.min <= o.max, "Ungültiger Zahlenbereich");
+
+const config = z.strictObject({
+  path,
+  format: z.enum(["properties", "ini", "json", "yaml", "unknown"]),
+  options: z.array(option).default([])
+}).refine(c => unique(c.options.map(o => JSON.stringify(o.key))) &&
+  c.options.every(o => c.format !== "unknown" &&
+    (c.format !== "properties" || o.key.length === 1) &&
+    (c.format !== "ini" || o.key.length <= 2)), "Ungültige oder doppelte Optionsschlüssel");
+
+const prompt = { id, label: text, purpose: text, url: z.url({ protocol: /^https$/ }) };
+const requirement = z.discriminatedUnion("type", [
+  z.strictObject({ ...prompt, type: z.literal("eula"), revision: z.literal("content-sha256") }),
+  z.strictObject({ ...prompt, type: z.literal("secret"),
+    validator: z.enum(["curseforge-api-key", "steam-token", "server-key", "game-key"]) }),
+  z.strictObject({ ...prompt, type: z.literal("upload"), required: z.boolean(),
+    validator: z.enum(["gamemode", "game-files", "key-file"]) }),
+  z.strictObject({ ...prompt, type: z.literal("pack"), validator: z.literal("catalog") })
+]);
+const heap = z.strictObject({ label: text, min: z.int().positive(), default: z.int(),
+  max: z.int().max(1048576) }).refine(h => h.min <= h.default && h.default <= h.max);
+const template = z.strictObject({
+  schema: z.literal(2), id, name: text,
+  experimental: z.boolean().default(false),
+  source: z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("paper"), provider: z.literal("fill-v3"),
+      version: z.literal("latest-stable"), channel: z.literal("STABLE") }),
+    z.strictObject({ kind: z.literal("modpack"), provider: z.enum(["modrinth", "curseforge"]),
+      loader: z.literal("auto") }),
+    z.strictObject({ kind: z.literal("openmp") }),
+    z.strictObject({ kind: z.literal("venice-unleashed") }),
+    z.strictObject({ kind: z.literal("steamcmd"), appId: z.int().positive().max(4294967295),
+      branch: id.optional() })
+  ]),
+  requirements: z.array(requirement).min(1),
+  diskMiB: z.union([z.literal("auto"), z.int().positive()]).optional(),
+  runtime: z.enum(["java-auto", "linux", "wine", "proton"]),
+  heapMiB: heap.optional(),
+  start: z.union([z.tuple([z.literal("java"), z.literal("-Xmx{heapMiB}M"),
+    z.literal("-jar"), z.literal("server.jar"), z.literal("--nogui")]),
+    z.enum(["modpack", "openmp", "enshrouded", "cs2", "csgo-legacy", "venice-unleashed"])]),
+  ports: z.array(z.strictObject({ id, container: z.int().min(1).max(65535),
+    protocol: z.enum(["tcp", "udp"]) })).min(1),
+  protected: z.array(path).min(1),
+  configs: z.array(config)
+}).superRefine((t, ctx) => {
+  const fail = (message: string) => ctx.addIssue({ code: "custom", message });
+  if (!unique(t.ports.map(p => p.id)) || !unique(t.ports.map(p => `${p.container}/${p.protocol}`)))
+    fail("Doppelte Portbelegung");
+  const files = t.configs.map(c => c.path.toLowerCase());
+  const overlaps = (a: string, b: string) =>
+    a === b || a.startsWith(b + "/") || b.startsWith(a + "/");
+  if (files.some((f, i) => [...files.slice(0, i), ...t.protected, "eula.txt", "server.jar"]
+    .some(p => overlaps(f, p.toLowerCase())))) fail("Konfigurationspfad kollidiert mit reserviertem Pfad");
+  const req = t.requirements;
+  if (!unique(req.map(r => r.id)) || !req.some(r => r.type === "eula")) fail("EULA fehlt oder doppelte ID");
+  const secret = (key: string) => req.some(r => r.type === "secret" && r.validator === key);
+  const windows = t.runtime === "wine" || t.runtime === "proton";
+  const kind = t.source.kind;
+  if (kind === "paper" || kind === "modpack") {
+    if (t.runtime !== "java-auto" || !t.heapMiB ||
+      !req.some(r => r.type === "eula" && r.id === "minecraft" && r.url === "https://www.minecraft.net/eula"))
+      fail("Automatische Java-Auswahl, Heap und Minecraft-EULA erforderlich");
+    if (kind === "paper" && !Array.isArray(t.start)) fail("Paper-Start fehlt");
+    if (t.source.kind === "modpack" && (t.start !== "modpack" || !req.some(r => r.type === "pack") ||
+      (t.source.provider === "curseforge" && !secret("curseforge-api-key")))) fail("Modpack-Auswahl oder API-Key fehlt");
+  } else if (t.heapMiB || t.runtime === "java-auto") fail("Kein Java-Profil");
+  if (kind === "openmp" && (t.start !== kind || t.runtime !== "linux" ||
+    !req.some(r => r.type === "upload" && r.validator === "gamemode"))) fail("open.mp-Profil unvollständig");
+  if (kind === "steamcmd") {
+    if (t.start === "cs2") {
+      if (!t.diskMiB || !secret("steam-token") || t.runtime !== "linux") fail("CS2: Speicherprüfung, Linux und Token erforderlich");
+    } else if (t.start === "enshrouded" ? !windows :
+      t.start !== "csgo-legacy" || !t.experimental || t.runtime !== "linux") fail("Steam-Profil ungültig");
+  }
+  if (kind === "venice-unleashed" && (t.start !== kind || !t.experimental ||
+    !req.some(r => r.type === "upload" && r.required && r.validator === "game-files") ||
+    !(secret("server-key") || secret("game-key") ||
+      req.some(r => r.type === "upload" && r.required && r.validator === "key-file"))))
+    fail("Experimentelles VU-Profil benötigt eigene Dateien und Schlüssel");
+});
+
+export type Template = z.infer<typeof template>;
+
+export function parseTemplate(input: string): Template {
+  if (Buffer.byteLength(input) > 65536) throw Error("Vorlage größer als 64 KiB");
+  const doc = parseDocument(input, { uniqueKeys: true });
+  if (doc.errors.length || doc.warnings.length) throw doc.errors[0] ?? doc.warnings[0];
+  return template.parse(doc.toJS({ maxAliasCount: 0 }));
+}
