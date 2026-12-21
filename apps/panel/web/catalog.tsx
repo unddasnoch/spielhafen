@@ -69,21 +69,21 @@ export function Packs({loader,change}:{loader:string;change:(v:string)=>void}){
     return ()=>{active=false;clearTimeout(timer);};
   },[loader,source,q]);
   return <><small>MINECRAFT JAVA</small><h1>Modpacks entdecken</h1>
-    <div className="row"><nav>{["Modrinth","CurseForge"].map(v=><button key={v} className={source===v?"":"quiet"} onClick={()=>pick(v)}>{v}</button>)}</nav>
+    <div className="row"><nav>{["Modrinth","CurseForge"].map(v=><button key={v} className={source===v?"":"quiet"} onClick={()=>pick(v)}><img className="provider" src={"/brands/"+v.toLowerCase()} alt=""/>{v}</button>)}</nav>
       <select aria-label="Loader" value={loader} onChange={e=>change(e.target.value)}>
         {["Fabric","Forge","NeoForge","Quilt"].map(v=><option key={v} value={v.toLowerCase()}>{v}</option>)}</select></div>
     <input type="search" aria-label="Modpacks suchen" maxLength={80} placeholder="Nach Modpacks suchen …" value={q} onChange={e=>search(e.target.value)}/>
     <p>Vorschau · Prüfe die Minecraft-Version beim Anbieter. Die direkte Installation folgt in Etappe 5b.</p>
     {error?<p role="alert">{error}</p>:!packs?<progress/>:!packs.length?<p>Keine passenden Packs in den ersten Treffern.</p>:
       <div className="cards">{packs.map(p=><article key={p.url}>
-        <div className="cover"><Landscape id={loader}/>{p.image&&/^https:\/\/(cdn\.modrinth\.com|media\.forgecdn\.net)\//.test(p.image)&&<img loading="lazy" referrerPolicy="no-referrer" src={p.image} alt=""/>}</div>
+        <div className={"cover brand "+loader}><img loading="lazy" referrerPolicy="no-referrer" src={p.image&&/^https:\/\/(cdn\.modrinth\.com|media\.forgecdn\.net)\//.test(p.image)?p.image:"/brands/"+loader} alt=""/></div>
         <h3>{p.title}</h3><p>{p.text}</p><a target="_blank" rel="noreferrer" href={p.url}>Auf {source} ansehen ↗</a>
       </article>)}</div>}
   </>;
 }
 export function Catalog({profiles,install,packs,locked}:{profiles:{id:string;label:string;content:string}[];install:(id:string)=>void;packs:(id:string)=>void;locked:boolean}){
   return <div className="cards">{profiles.map(({id,label,content})=><article key={id}>
-    <div className="cover"><Landscape id={id}/><b>{scenes[id][4]}　{content==="mods"?"Mods":content==="plugins"?"Plugins":"Original"}</b></div>
+    <div className={"cover brand "+id}><img src={"/brands/"+id} alt={id==="fabric"?"Fabric API":label}/><b>{content==="mods"?"Mods":content==="plugins"?"Plugins":"Original"}</b></div>
     <h3>{label}</h3><p>{scenes[id][5]}</p>
     <footer><button disabled={locked} onClick={()=>install(id)}>Einrichten →</button>
       {content==="mods"&&<button className="quiet" onClick={()=>packs(id)}>Modpacks</button>}</footer>

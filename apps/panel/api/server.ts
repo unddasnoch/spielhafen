@@ -103,6 +103,11 @@ function entries(){
     ...(d?vault.requirements(template,d.scope).filter(r=>r.scope!=="global").map(r=>({...r,server:d.name+" (Installation)"})):[])];
 }
 app.get("/api/secrets",async()=>entries());
+for(const name of [...profiles.map(p=>p.id),"modrinth","curseforge"]){
+  const ext=["forge","modrinth"].includes(name)?"jpeg":"png";
+  const image=readFileSync(`apps/panel/web/brands/${name}.${ext}`);
+  app.get(`/brands/${name}`,async(_,reply)=>reply.type(`image/${ext}`).send(image));
+}
 app.get("/api/packs",async req=>{
   const {loader,source,q}=z.object({loader:z.enum(["forge","fabric","neoforge","quilt"]),
     source:z.enum(["Modrinth","CurseForge"]),q:z.string().max(80)}).parse(req.query);

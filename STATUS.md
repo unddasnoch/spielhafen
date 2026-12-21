@@ -1,6 +1,6 @@
 # Etappe 5a – Abnahme, 21.12.2026
 
-**Startseite und Katalog c5e2935:** Sieben Karten mit lokaler Pixel-Art, Navigation und Modpack-Vorschau. Browser: Fabric-Karte öffnet zwölf Modrinth-Treffer. API: für Quilt, Forge und NeoForge jeweils zwölf Treffer. CurseForge ohne echten Schlüssel nicht live geprüft. Pack-Installation und Versionsprüfung folgen in 5b.
+**Startseite und Katalog:** Originalbilder lokal: GitHub-Avatare von PaperMC, PurpurMC, MinecraftForge, NeoForged, QuiltMC und Modrinth, Fabric API von Modrinth, Minecraft-Favicon und CurseForge-Favicon über Google. Alle neun Bildrouten mit Anmeldung HTTP 200. Rechte vor Veröffentlichung prüfen. Browser: Fabric-Karte öffnet zwölf Modrinth-Treffer. API: für Quilt, Forge und NeoForge jeweils zwölf Treffer. CurseForge ohne echten Schlüssel nicht live geprüft. Pack-Installation und Versionsprüfung folgen in 5b.
 
 Panel aktualisiert und unter http://127.0.0.1:3000 gestartet, bestehendes Passwort. Nutzerinstanz 0b1ccf28df76 war gestoppt und bleibt gestoppt. EULA für isolierte Tests einschließlich Standarddateien, Upgrade und Rollback am 21.12.2026 erneut angenommen (SHA-256 73fedea04d8565306f0c5580c86b07c3bb12acd95b54f633b710bd1b332d4beb).
 

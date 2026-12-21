@@ -103,6 +103,18 @@ h3{margin:30px 0 12px}
 .cover canvas,.harbor canvas{display:block;width:100%;image-rendering:pixelated}
 .cover b{position:absolute;bottom:12px;left:16px;background:#071420da;border-radius:20px;padding:5px 12px;font-size:13px}
 .cover img{position:absolute;inset:0;margin:auto;width:28%;border-radius:16px;box-shadow:0 6px 24px #08112288}
+.provider{width:24px;height:24px;vertical-align:middle;border-radius:5px;margin-right:9px}
+.brand{height:184px;background:radial-gradient(ellipse at 50% 40%,var(--glow,#38485c),#0b1421)}
+.brand.purpur{--glow:#442674}
+.brand.vanilla{--glow:#245d3e}
+.brand.fabric{--glow:#68573f}
+.brand.neoforge{--glow:#703920}
+.brand.quilt{--glow:#1b112a}
+.brand.forge{--glow:#1e2d43}
+.brand img{width:116px;height:116px;object-fit:contain;box-shadow:none;border-radius:0;filter:drop-shadow(0 10px 12px #070d1844)}
+.brand:is(.quilt,.forge,.vanilla) img{border-radius:18px}
+.brand:is(.fabric,.neoforge,.vanilla) img{image-rendering:pixelated}
+.brand b{font-size:11px;bottom:9px;left:10px}
 .harbor{position:relative;isolation:isolate;padding:clamp(24px,4vw,48px)}
 .harbor canvas,.harbor:after{position:absolute;inset:0;height:100%;z-index:-2}
 .harbor:after{content:"";background:linear-gradient(90deg,#091829fa,#091829ad 40%,transparent 90%);z-index:-1}
