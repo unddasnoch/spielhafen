@@ -2,9 +2,10 @@ import { useState,useEffect,useRef } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 import {ServerPanel,type Server} from "./server.tsx";
+import {Secrets,SecretField,type Entry} from "./secrets.tsx";
 
 type Release={version:string;build:number;java:number};
-type Status={servers:Server[];contact:string;draft:null|{name:string;release:Release;revision:string;heap:number;accepted:boolean};
+type Status={servers:Server[];contact:string;draft:null|{secrets:Entry[];name:string;release:Release;revision:string;heap:number;accepted:boolean};
   instance:null|{release:Release;heap:number};step:string;status:string;termsUrl:string;
   heap:{label:string;min:number;max:number}};
 export async function api(path:string,body?:object){
@@ -15,6 +16,7 @@ export async function api(path:string,body?:object){
   return result;
 }
 function App(){
+  const [keys,showKeys]=useState(false);
   const [auth,setAuth]=useState<{setup:boolean;authenticated:boolean}>();
   const [s,set]=useState<Status>();
   const [busy,wait]=useState(false);
@@ -71,6 +73,7 @@ function App(){
   const message=<>{error&&<p role="alert">{error}</p>}{(busy||s?.step)&&<><p>{s?.step||"Bitte warten …"}</p><progress/></>}</>;
   return <main>
     <header><strong><span>◈</span> Spielhafen</strong>
+      {auth?.authenticated&&<button className="quiet" onClick={()=>showKeys(!keys)}>{keys?"Meine Server":"Schlüssel & Tokens"}</button>}
       {auth?.authenticated&&<button className="quiet" onClick={()=>run(async()=>{await api("logout",{});location.reload();})}>Abmelden</button>}
     </header>
     {!auth?.authenticated ? <section className="login">
@@ -84,7 +87,7 @@ function App(){
         {auth.setup&&<p>Mindestens 12 Zeichen. Der Code ist 15 Minuten gültig.</p>}
         <button disabled={busy}>{auth.setup?"Zugang erstellen":"Anmelden"}</button>
       </form>}{message}
-    </section>:<>
+    </section>:keys?<Secrets/>:<>
       <div className="row"><h1>Meine Server</h1><fieldset disabled={busy||!!s?.step||!s}>
         <button className="quiet" onClick={()=>contact.current?.showModal()}>PaperMC-Kontakt</button>
         <button onClick={()=>action("prepare")}>{d?"Installation fortsetzen":"+ Paper installieren"}</button>
@@ -110,13 +113,14 @@ function App(){
             <a href={s.termsUrl} target="_blank" rel="noreferrer">Vollständige EULA lesen ↗</a>
             <fieldset disabled={busy}><button onClick={()=>action("decline")}>Ablehnen</button>
               <button onClick={()=>action("accept")}>Annehmen</button></fieldset></>:
-            <><label>Servername<input value={name} onChange={e=>rename(e.target.value)} maxLength={48}/></label>
+            <>{d.secrets.map(e=><SecretField key={e.kind+e.scope} entry={e} refresh={load}/>)}
+              <label>Servername<input value={name} onChange={e=>rename(e.target.value)} maxLength={48}/></label>
               <label>Minecraft-Version<select value={version} onChange={e=>choose(e.target.value)}>
                 {[...new Set([d.release.version,...versions])].map(v=><option key={v}>{v}</option>)}</select></label>
               <label>{s.heap.label}<input type="number" value={ram||""} min={s.heap.min} max={s.heap.max}
               onChange={e=>edit(Number(e.target.value))}/></label>
               <p>{invalid?`Bitte ${s.heap.min} bis ${s.heap.max} ganze MiB eingeben.`:"Docker benötigt zusätzlich 1024 MiB für die Laufzeit."}</p>
-              <button disabled={busy||invalid||!name.trim()} onClick={()=>action("install")}>Installieren und starten</button></>}
+              <button disabled={busy||invalid||!name.trim()||d.secrets.some(e=>e.status==="fehlt")} onClick={()=>action("install")}>Installieren und starten</button></>}
           <button className="quiet" disabled={busy} onClick={()=>invalid?dialog.current?.close():action("save")}>Später fortsetzen</button>
           {message}
         </>}

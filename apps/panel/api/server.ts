@@ -13,11 +13,13 @@ import {properties} from "../../../packages/config/properties.ts";
 import {mergeConfig} from "../../../packages/config/merge.ts";
 import {cloneBackup,dropBackup,generateDefaults,rollback,snapshot,type Backup} from "../../../packages/docker/paper.ts";
 import {consoleOutput,sendConsole} from "../../../packages/docker/paper.ts";
+import {Vault,keyPath,kinds} from "../../../packages/secrets/vault.ts";
 
 const template = parseTemplate(readFileSync("templates/paper.yaml","utf8"));
 const data = process.env.PANEL_DATA || "data";
 mkdirSync(data,{recursive:true,mode:0o700});
 const db = new DatabaseSync(`${data}/panel.db`);
+const vault=new Vault(db,keyPath(data));
 db.exec(`CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS consents(user TEXT, url TEXT, revision TEXT, at TEXT)`);
 function get<T>(key:string): T | null {
@@ -88,11 +90,27 @@ app.post("/api/logout",async(_,reply)=>{
   return {ok:true};
 });
 
-type Draft={release:Release;revision:string;heap:number;accepted:boolean;name:string};
+type Draft={release:Release;revision:string;heap:number;accepted:boolean;name:string;scope:string};
 const draft=()=>get<Draft>("draft");
 const legacy=get<Instance>("instance");
 if(!get("servers"))set("servers",legacy?[{...legacy,port:25565,name:"Paper"}]:[]);
 const servers=()=>get<Instance[]>("servers")!;
+function entries(){
+  const d=draft();
+  return [vault.status("curseforge-api-key","global"),
+    ...servers().map(i=>({...vault.status("steam-token",i.owner),server:i.name})),
+    ...(d?vault.requirements(template,d.scope).filter(r=>r.scope!=="global").map(r=>({...r,server:d.name+" (Installation)"})):[])];
+}
+app.get("/api/secrets",async()=>entries());
+app.post("/api/secrets",async req=>{
+  const {kind,scope,action,value}=z.strictObject({kind:kinds,scope:z.string(),action:z.enum(["save","delete","verify"]),value:z.string().optional()}).parse(req.body);
+  if(!entries().some(r=>r.kind===kind&&r.scope===scope))throw Error("Zuordnung nicht gefunden.");
+  if(step)throw Error("Bitte laufenden Vorgang abwarten.");
+  if(action==="save")vault.save(kind,scope,value??"");
+  if(action==="delete")vault.remove(kind,scope);
+  if(action==="verify")await vault.verify(kind,scope);
+  return vault.status(kind,scope);
+});
 if(get<string>("contact"))process.env.PAPER_CONTACT=get<string>("contact")!;
 function find(id:unknown){
   const i=servers().find(i=>i.owner===id);
@@ -228,7 +246,8 @@ async function runDue(){
 setInterval(()=>void runDue(),30000).unref();
 app.get("/api/status",async()=>{
   const list=await Promise.all(servers().map(async i=>({...i,status:await state(i).catch(()=>"Docker nicht erreichbar")})));
-  return {draft:draft(),step,heap:template.heapMiB,termsUrl,servers:list,contact:get("contact")||"",
+  const d=draft();
+  return {draft:d?{...d,secrets:vault.requirements(template,d.scope)}:null,step,heap:template.heapMiB,termsUrl,servers:list,contact:get("contact")||"",
     instance:list[0]??null,status:list[0]?.status??null};
 });
 app.post("/api/:id/manage",async req=>{
@@ -254,6 +273,7 @@ app.post("/api/:id/manage",async req=>{
       await prune(i,0);
       await retire(i,true);
       set("servers",remaining);
+      vault.forget(i.owner);
       set("comments:"+i.owner,null);
       return {ok:true};
     }
@@ -326,11 +346,11 @@ app.post("/api/action",async req=>{
       }
       return {ok:true};
     }
-    if(action==="decline"){set("draft",null);return {ok:true};}
+    if(action==="decline"){const d=draft();if(d?.scope)vault.forget(d.scope);set("draft",null);return {ok:true};}
     if(action==="prepare"){
       const prev=draft();
       const [release,rev]=await Promise.all([prev?.release ?? latest(),revision()]);
-      set("draft",{release,revision:rev,heap:prev?.heap??template.heapMiB!.default,name:prev?.name??`Paper ${servers().length+1}`,
+      set("draft",{scope:prev?.scope??token(),release,revision:rev,heap:prev?.heap??template.heapMiB!.default,name:prev?.name??`Paper ${servers().length+1}`,
         accepted:prev?.revision===rev && prev.accepted});
       return {ok:true};
     }
@@ -352,10 +372,12 @@ app.post("/api/action",async req=>{
       return {ok:true};
     }
     if(!d.accepted) throw Error("Die Lizenzentscheidung fehlt.");
+    for(const r of vault.requirements(template,d.scope))if(!vault.read(r.kind,r.scope))throw Error("Benötigter Schlüssel fehlt.");
     await capacity();
     await standard(d.release);
     const port=await portFor(servers());
     const created=await install(template,d.release,d.heap,s=>{step=s;},port,d.name);
+    vault.bind(template,d.scope,created.owner);
     set("servers",[...servers(),created]);
     set("draft",null);
     step="Server starten";

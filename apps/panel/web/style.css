@@ -86,6 +86,10 @@ select{display:block;background:#0e1922;border:1px solid #466171;color:white;pad
 .option input:checked:before{transform:translateX(20px);background:#12333a}
 .save{position:sticky;bottom:0;padding:16px 0;background:#15232f;border-top:1px solid #304451}
 h3{margin:30px 0 12px}
+.secret{padding:18px 0;border-top:1px solid #304451}
+.secret .row{margin:0 0 8px}
+.secret fieldset{margin-top:12px}
+.secret input{max-width:560px}
 .backup{padding:18px 0;border-top:1px solid #304451}
 .backup strong{font-size:17px}
 dialog.review{width:min(720px,94%);overflow-wrap:anywhere}

@@ -16,6 +16,7 @@ Aktueller Umsetzungs- und Teststand: STATUS.md.
 | 7 | `images/runtime`, `templates` | Enshrouded als Windows-Server mit Wine/Proton; Start, Verbindung und Persistenz prüfen |
 | 8 | `packages/sources`, `templates` | CS2: freien Platz auf Zielvolume vor Download prüfen, Steam-Token abfragen; Mangel und ungültige Eingaben testen |
 | 9 | `deploy`, Projektwurzel | Erste Veröffentlichung: docker-compose.yml, Installationsscript, Image-Build, README; Neuinstallation auf leerem Linux-Host prüfen |
+| nach 9 | Optional: ZFS auf Linux | Nur vormerken: Auf Linux-Hosts mit ZFS Snapshot-Backups anbieten. Bisherige Backups bleiben Standard. Für konsistente Snapshots den Server kurz anhalten oder Speichervorgänge pausieren und anschließend fortsetzen. Zusätzlich Export auf anderes Laufwerk oder anderen Rechner ermöglichen. |
 | 10 | `templates`, `packages/sources`, `apps/panel` | CS:GO Legacy und Battlefield 3 (Venice Unleashed, eigene Spieldateien und Keys) nur nach Machbarkeitsprüfung, in der UI als „Experimentell“ markieren. Battlefield 4 ausschließlich recherchieren; ohne belegte Selbsthosting-Möglichkeit kein Installationsangebot |
 
 Plugins (Paper/Purpur) und Mods (Fabric, Quilt, Forge, NeoForge) getrennt verwalten. Vanilla bietet beides nicht an. Wechsel der Serverart legt eine neue Instanz mit eigenem Volume an. Die bestehende Instanz bleibt erhalten.
@@ -23,6 +24,8 @@ Plugins (Paper/Purpur) und Mods (Fabric, Quilt, Forge, NeoForge) getrennt verwal
 Nach jeder Etappe, einschließlich 5a, Testergebnisse und offene Punkte vorlegen und Freigabe abwarten. Vor jeder Spielintegration aktuelle offizielle Anleitungen prüfen, Quellen und Datum festhalten. Keine unbestätigten Downloadwege anbieten.
 
 ## Ein-Klick-Installation und Popups ab Etappe 2
+
+„Schlüssel & Tokens“ und Installationsdialog verwenden denselben Speicher. CurseForge gilt panelweit, Steam-Tokens pro Server. Nur ein positiver Anbietercheck ergibt „geprüft“. Verschlüsselte SQLite-Daten und die separate Schlüsseldatei unabhängig sichern. Beim Umzug die Originaldatei über `PANEL_KEY_FILE` einbinden. Ohne sie lassen sich gespeicherte Werte nicht wiederherstellen.
 
 Automatisch ermittelbare Angaben selbst beschaffen. Vor dem Spieledownload Metadaten, Speicher, Laufzeit, Ports und alle bekannten Anforderungen prüfen. Nur bei fehlenden Angaben ein Popup mit Bezeichnung, Zweck, Bezugslink, passendem Eingabefeld und sofortiger Prüfung zeigen. Lokale Formatprüfung und tatsächliche Anbieterbestätigung getrennt ausweisen. Bei später erkannten Anforderungen pausieren.
 
