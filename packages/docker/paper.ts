@@ -223,7 +223,7 @@ const commands={add:"whitelist add",remove:"whitelist remove",on:"whitelist on",
 export async function command(i:Instance,action:string,name:string){
   if(!i.console||!await inspect(i))throw Error("Server stoppen, Einstellungen speichern und starten, um die Verwaltung zu aktivieren.");
   if(!Object.hasOwn(commands,action)||(!["on","off","list"].includes(action)&&!/^[A-Za-z0-9_]{1,16}$/.test(name)))
-    throw Error("Ungültiger Spielername. Nur Buchstaben, Zahlen und Unterstriche verwenden.");
+    throw Error("Ungültiger Spielername. Bitte 1 bis 16 Zeichen aus A–Z, a–z, Zahlen oder Unterstrichen eingeben.");
   const suffix=["on","off","list"].includes(action)?"":" "+name;
   const line=commands[action as keyof typeof commands]+suffix;
   await input(["exec","-i",i.container,"timeout","3","tee","/tmp/panel-input"],line+"\n");

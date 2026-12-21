@@ -16,7 +16,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms}:Props){
   const [error,warn]=useState("");
   const [query,search]=useState("");
   const [source,write]=useState<string|null>(null);
-  const [player,select]=useState("");
+  const [inputs,select]=useState<Record<string,string>>({});
   const [versions,list]=useState<string[]>([]);
   const [form,set]=useState({name:i.name,heap:i.heap,port:i.port,version:i.release.version});
   const [changes,change]=useState<Record<string,string>>({});
@@ -66,15 +66,21 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms}:Props){
     await reload();change({});notify("Gespeichert.");
     if(start)open("Übersicht");else config(await read());
   });
-  const send=(command:string,name=player)=>run(async()=>{
+  const send=(command:string,name="")=>run(async()=>{
     await manage({action:"player",command,player:name});
     notify("Befehl gesendet. Ergebnis im Serverlog prüfen.");
     await new Promise(resolve=>setTimeout(resolve,1100));
-    config(await read());update(await api(i.owner+"/live"));
+    const updated:Files=await read();
+    config(updated);update(await api(i.owner+"/live"));
+    for(const [group,add,remove] of [["whitelist","add","remove"],["ops","op","deop"],["bans","ban","pardon"]] as const){
+      if(command!==add&&command!==remove)continue;
+      const present=updated[group].some(n=>n.toLowerCase()===name.toLowerCase());
+      notify(present===(command===add)?`${name}: Liste aktualisiert.`:
+        `Änderung für ${name} nicht bestätigt. Schreibweise und Minecraft-Konto prüfen, dann Liste neu laden.`);
+    }
     players((await api(i.owner+"/players",{})).names);
   });
   const names=roster??live?.ping?.names??[];
-  const valid=/^\w{1,16}$/.test(player);
   const groups=["Allgemein","Gameplay","Welt","Netzwerk","Erweitert"];
   function applyText(){
     if(!data||source===null)return;
@@ -161,11 +167,17 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms}:Props){
         <h3>Angemeldet</h3>
         {names.map(n=><div className="row" key={n}>{n}<button className="quiet" onClick={()=>send("kick",n)}>Kicken</button><button className="danger" onClick={()=>send("ban",n)}>Bannen</button></div>)}
         {!names.length&&<p>{live?.ping?.online?"Keine Namen in der Statusantwort.":"Niemand online."}</p>}
-        <label>Spielername<input value={player} maxLength={16} onChange={e=>select(e.target.value)}/></label>
-        {player&&!valid&&<p>Nur Buchstaben, Ziffern und Unterstriche.</p>}
-        {([["Whitelist","whitelist","add","remove"],["Operatoren","ops","op","deop"],["Bans","bans","ban","pardon"]] as const).map(([label,key,add,remove])=>
-          <div key={key}><h3>{label}</h3><button disabled={!valid} onClick={()=>send(add)}>Hinzufügen</button> <button className="quiet" disabled={!valid} onClick={()=>send(remove)}>Entfernen</button>
-            {data[key].map(n=><div className="row" key={n}>{n}<button className="quiet" onClick={()=>send(remove,n)}>Entfernen</button></div>)}</div>)}
+        <datalist id="online">{names.map(n=><option key={n} value={n}/>)}</datalist>
+        {([["Whitelist","whitelist","add","remove"],["Operatoren","ops","op","deop"],["Bans","bans","ban","pardon"]] as const).map(([label,key,add,remove])=>{
+          const name=inputs[key]??"";
+          const valid=/^[a-zA-Z0-9_]{1,16}$/.test(name);
+          return <div key={key}><h3>{label}</h3>
+            <label>Spielername · {label}<input list="online" placeholder="Auch Offline-Spieler" autoComplete="off" value={name}
+              aria-invalid={!!name&&!valid} onChange={e=>select({...inputs,[key]:e.target.value})}/></label>
+            {!!name&&!valid&&<p role="alert">Bitte 1 bis 16 Zeichen eingeben: A–Z, a–z, Zahlen oder Unterstrich. Keine Leerzeichen.</p>}
+            <button disabled={!valid} onClick={()=>send(add,name)}>Hinzufügen</button> <button className="quiet" disabled={!valid} onClick={()=>send(remove,name)}>Entfernen</button>
+            {data[key].map(n=><div className="row" key={n}>{n}<button className="quiet" onClick={()=>send(remove,n)}>Entfernen</button></div>)}</div>;
+        })}
       </fieldset>}
       <pre>{live?.log.split("\n").slice(-4).join("\n")}</pre>
     </>}

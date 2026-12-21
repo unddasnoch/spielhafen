@@ -177,7 +177,12 @@ try{
   }
   if(mode==="players"){
     const player="Notch";
-    await manage(b,{action:"player",command:"op",player:"bad\nstop"},400);
+    assert.deepEqual((await api(b.owner+"/players",{})).names,[]);
+    console.log("Offline-Test: Niemand online");
+    for(const invalid of ["","bad\nstop","Test Name","01234567890123456","@a"]){
+      const {error}=await manage(b,{action:"player",command:"op",player:invalid},400);
+      assert.match(error,/Ungültiger Spielername/);
+    }
     for(const [command,key,want] of [["on","white-list",true],["add","whitelist",true],["remove","whitelist",false],
       ["off","white-list",false],["op","ops",true],["deop","ops",false],["ban","bans",true],["pardon","bans",false]] as const){
       await manage(b,{action:"player",command,player});
