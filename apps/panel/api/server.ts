@@ -12,6 +12,7 @@ import {fields} from "../../../packages/config/properties.ts";
 import {properties} from "../../../packages/config/properties.ts";
 import {mergeConfig} from "../../../packages/config/merge.ts";
 import {cloneBackup,dropBackup,generateDefaults,rollback,snapshot,type Backup} from "../../../packages/docker/paper.ts";
+import {consoleOutput,sendConsole} from "../../../packages/docker/paper.ts";
 
 const template = parseTemplate(readFileSync("templates/paper.yaml","utf8"));
 const data = process.env.PANEL_DATA || "data";
@@ -124,6 +125,17 @@ app.post("/api/contact",async req=>{
   return {ok:true};
 });
 let step="";
+app.get("/api/:id/console",async req=>consoleOutput(selected(req)));
+app.post("/api/:id/console",async req=>{
+  const i=selected(req);
+  const {line}=z.strictObject({line:z.string()}).parse(req.body);
+  if(step)throw Error("Ein Vorgang läuft bereits. Bitte warten.");
+  step="Befehl senden";
+  try{
+    await sendConsole(i,line);
+    return {ok:true};
+  }finally{step="";}
+});
 type Policy={hours:number;keep:number;due:number;error?:string};
 const policy=(i:Instance)=>get<Policy>("policy:"+i.owner)??{hours:0,keep:5,due:0};
 const copies=(i:Instance)=>get<Backup[]>("copies:"+i.owner)??[];

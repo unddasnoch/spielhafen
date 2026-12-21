@@ -47,7 +47,7 @@ export function Backups({i,busy,run,reload}:{i:Server;busy:boolean;run:(fn:()=>P
           <label>Maximale Anzahl<input required type="number" min={1} max={100} value={keep||""} onChange={e=>limit(+e.target.value)}/></label>
         </div>
         <p>Das Limit umfasst auch manuelle und Upgrade-Sicherungen. Die ältesten werden zuerst entfernt.</p>
-        <button className="quiet">Zeitplan speichern</button>
+        <button className={state&&keep<state.backups.length?"danger":"quiet"}>Zeitplan speichern</button>
       </form>
       <p>{state?.policy.due?`Nächste Sicherung: ${date(state.policy.due)}`:"Zeitplan ausgeschaltet"}</p>
       {state?.policy.error&&<p role="alert">{state.policy.error}</p>}
@@ -57,7 +57,7 @@ export function Backups({i,busy,run,reload}:{i:Server;busy:boolean;run:(fn:()=>P
       {state?.backups.map(b=><div key={b.name} className="backup">
         <strong>{labels[b.reason]} · {date(b.at)}</strong>
         <p>Paper {b.version} · Build {b.build}</p>
-        <button disabled={i.status!=="Gestoppt"} onClick={()=>send("rollback",b.name)}>Rollback</button>{" "}
+        <button className="danger" disabled={i.status!=="Gestoppt"} onClick={()=>send("rollback",b.name)}>Rollback</button>{" "}
         <button className="quiet" onClick={()=>send("clone",b.name)}>Als neuen Server kopieren</button>
       </div>)}
     </fieldset>

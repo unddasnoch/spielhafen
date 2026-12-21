@@ -44,7 +44,35 @@ nav .current{color:#70edcd;border-bottom:2px solid}
 pre{background:#081118;border-radius:10px;padding:16px;overflow:auto;max-height:400px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
 summary{padding:14px 0;cursor:pointer}
 textarea{width:100%;height:280px;color:#d9f6f1;background:#081118;border:1px solid #466171;border-radius:10px;padding:12px;margin:12px 0}
-.danger{color:#ffb7a3;background:#492930;margin:12px 0}
+.danger{color:#ff9ba4;background:#431f2b;border-color:#a44555}
+.danger:enabled:hover,.danger[aria-pressed=true]{color:white;background:#ad273e;border-color:#ed6475}
+button:disabled{cursor:not-allowed;filter:none}
+.danger:disabled{opacity:1;color:#aa8088;background:#322934;border-color:#60414d}
+.people{container-type:inline-size}
+.people h3,.people h4{margin:0}
+.people small,.people span{font-size:12px;background:#22403f;padding:2px 7px;border-radius:20px;margin-left:4px}
+.people button,.people .list>input{padding:7px 10px;font-size:14px;border-radius:7px}
+.person,.actions,.list-title,.list li{display:flex;align-items:center;gap:6px;justify-content:space-between}
+.person{padding:12px 0;flex-wrap:wrap;border-bottom:1px solid #304451}
+.actions{flex-wrap:wrap}
+.lists{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px}
+.list{background:#101b25;border:1px solid #304451;border-radius:12px;padding:12px;min-width:0}
+.list-title{min-height:28px}
+.list .option{margin:0;padding:0;border:0}
+.list .option input[type=checkbox]{transform:scale(.8);transform-origin:right}
+.list .actions{margin-top:8px}
+.list .actions button{flex:1;padding:7px 5px;font-size:13px}
+.list ul{list-style:none;padding:0;margin:6px 0 0;max-height:180px;overflow:auto}
+.list li{margin-top:5px;font-size:14px}
+.list li button{font-size:18px;line-height:1;padding:4px 8px}
+.list p{font-size:13px}
+@container(max-width:680px){.lists{grid-template-columns:1fr}.person .actions{margin-left:auto}}
+.console pre{margin:0;height:clamp(240px,45vh,510px);max-height:none;line-height:1.55;overscroll-behavior:contain}
+.console form{display:flex;margin-top:10px;gap:8px}
+.console input{min-width:0;margin:0;font:15px monospace}
+.console input:disabled{opacity:.55}
+.console button{display:grid;place-items:center}
+.console p{font-size:14px}
 .settings{display:block;min-width:0}
 .settings:disabled input,.settings:disabled select{opacity:.55;cursor:not-allowed}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}

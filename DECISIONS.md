@@ -7,6 +7,7 @@
 - Bereitschaft über Minecraft Server List Ping prüfen. Ein offener TCP-Port allein belegt keinen antwortenden Spielserver.
 - Je Server eine UUID, ein eigenes Volume und ein reservierter lokaler Port. RAM-/Portwechsel ersetzen nur den gestoppten Container.
 - Spielerbefehle gehen über eine private FIFO mit geprüften Namen an die Konsole. Kein RCON-Port und keine freie Befehlsausführung.
+- Nur die angemeldete Admin-Sitzung darf Konsolenzeilen senden. Einzeilige Texte gelangen per stdin an die Spiel-FIFO, nie in Shell oder Docker-Argumente. Die letzten 50 Befehle bleiben nur im Speicher der geöffneten Serveransicht.
 - Upgrade nur mit gestopptem Server und verglichener Volume-Kopie. Downgrades können Welten beschädigen und bleiben gesperrt.
 - Paper schreibt server.properties beim Start neu. Das Panel merkt sich eigene Kommentare und stellt fehlende Zeilen beim kontrollierten Stopp wieder her.
 - Paper-Standards werden mit `--initSettings` ohne Port in einem frischen Volume erzeugt. Build, JAR-Prüfsumme und Dateihash identifizieren das Original.

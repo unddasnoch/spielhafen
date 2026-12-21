@@ -279,10 +279,16 @@ export async function retire(i:Instance,erase=false){
   await docker("rm",i.container);
   if(erase)await docker("volume","rm",volume);
 }
-export async function telemetry(i:Instance){
-  const running=await inspect(i);
-  const log=(await docker("logs","--tail","100",i.container)).slice(-24000)
+async function tail(i:Instance){
+  return (await docker("logs","--tail","100",i.container)).slice(-24000)
     .replace(/^.*(?:password|secret|token|key=).*$/gim,"[vertrauliche Zeile]");
+}
+export async function consoleOutput(i:Instance){
+  const running=await inspect(i);
+  return {running,log:await tail(i)};
+}
+export async function telemetry(i:Instance){
+  const {running,log}=await consoleOutput(i);
   if(!running)return {running,log};
   const [stats,ping]=await Promise.all([
     docker("stats","--no-stream","--format","{{json .}}",i.container).then(JSON.parse),
@@ -291,13 +297,25 @@ export async function telemetry(i:Instance){
 }
 const commands={add:"whitelist add",remove:"whitelist remove",on:"whitelist on",off:"whitelist off",
   op:"op",deop:"deop",ban:"ban",pardon:"pardon",kick:"kick",list:"list"};
+export function consoleLine(text:string){
+  if(/[\x00-\x1f\x7f-\x9f\u2028\u2029]/.test(text))throw Error("Nur ein einzeiliger Befehl ist erlaubt.");
+  const line=text.trim().replace(/^\//,"").trim();
+  if(!line||Buffer.byteLength(line)>2048)throw Error("Bitte einen Befehl mit höchstens 2048 Bytes eingeben.");
+  return line+"\n";
+}
+export async function sendConsole(i:Instance,text:string){
+  const data=consoleLine(text);
+  if(!i.console||!await inspect(i))throw Error("Die Konsole ist nicht aktiv. Server starten oder neu starten.");
+  await docker("exec",i.container,"test","-p","/tmp/panel-input");
+  // Only stdin carries game commands. Never interpolate them into argv or a shell.
+  await input(["exec","-i",i.container,"timeout","3","tee","/tmp/panel-input"],data);
+}
 export async function command(i:Instance,action:string,name:string){
-  if(!i.console||!await inspect(i))throw Error("Server stoppen, Einstellungen speichern und starten, um die Verwaltung zu aktivieren.");
   if(!Object.hasOwn(commands,action)||(!["on","off","list"].includes(action)&&!/^[A-Za-z0-9_]{1,16}$/.test(name)))
     throw Error("Ungültiger Spielername. Bitte 1 bis 16 Zeichen aus A–Z, a–z, Zahlen oder Unterstrichen eingeben.");
   const suffix=["on","off","list"].includes(action)?"":" "+name;
   const line=commands[action as keyof typeof commands]+suffix;
-  await input(["exec","-i",i.container,"timeout","3","tee","/tmp/panel-input"],line+"\n");
+  await sendConsole(i,line);
 }
 
 // Paper normalisiert die Datei beim Start. Eigene Kommentarzeilen separat erhalten.

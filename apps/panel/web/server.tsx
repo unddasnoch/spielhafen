@@ -4,6 +4,7 @@ import type {Instance} from "../../../packages/docker/paper.ts";
 import type {fields} from "../../../packages/config/properties.ts";
 import type {Conflict,Choice} from "../../../packages/config/merge.ts";
 import {Backups} from "./backups.tsx";
+import {GameConsole} from "./console.tsx";
 
 export type Server=Instance&{status:string};
 type Files={fields:typeof fields;hash:string;values:Record<string,string>;ops:string[];whitelist:string[];bans:string[]};
@@ -41,10 +42,11 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms}:Props){
     let active=true;
     const refresh=()=>api(i.owner+"/players",{}).then(r=>{if(active)players(r.names);}).catch(()=>{if(active)players(null);});
     refresh();
-    const timer=setInterval(refresh,10000);
+    const timer=setInterval(refresh,5000);
     return ()=>{active=false;clearInterval(timer);};
   },[tab,ready,i.container]);
   useEffect(()=>{
+    if(tab==="Konsole")return;
     let active=true;
     let timer:ReturnType<typeof setTimeout>;
     async function refresh(){
@@ -56,9 +58,9 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms}:Props){
     }
     refresh();
     return ()=>{active=false;clearTimeout(timer);};
-  },[i.container,stopped]);
+  },[i.container,stopped,tab]);
   useEffect(()=>{
-    if(tab==="Übersicht"||tab==="Backups")return;
+    if(tab!=="Spieler"&&tab!=="Einstellungen")return;
     upgrade(false);
     let active=true;
     config(undefined);change({});notify("");write(null);
@@ -91,6 +93,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms}:Props){
     players((await api(i.owner+"/players",{})).names);
   });
   const names=roster??live?.ping?.names??[];
+  const contains=(list:string[],name:string)=>list.some(v=>v.toLowerCase()===name.toLowerCase());
   const groups=["Allgemein","Gameplay","Welt","Netzwerk","Erweitert"];
   function applyText(){
     if(!data||source===null)return;
@@ -113,11 +116,12 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms}:Props){
     <h2>{i.name}</h2><p><span>{i.status}</span> · <code>127.0.0.1:{i.port}</code></p>
     <fieldset disabled={busy}>
       {stopped?<button disabled={!!i.worldVersion&&i.worldVersion.localeCompare(i.release.version,"en",{numeric:true})>0} onClick={()=>action("start")}>Starten</button>:<>
-        <button className="quiet" onClick={()=>action("stop")}>Stoppen</button>
+        <button className="danger" onClick={()=>action("stop")}>Stoppen</button>
         <button className="quiet" onClick={()=>action("restart")}>Neu starten</button></>}
     </fieldset>
     {i.worldVersion&&i.worldVersion.localeCompare(i.release.version,"en",{numeric:true})>0&&<p role="alert">Diese Welt wurde mit {i.worldVersion} gestartet. Zum Schutz der Daten die passende Version installieren oder unter Backups eine separate Weltkopie anlegen.</p>}
-    <nav>{["Übersicht","Einstellungen","Spieler","Backups"].map(t=><button key={t} className={tab===t?"current":"quiet"} onClick={()=>open(t)}>{t}</button>)}</nav>
+    <nav>{["Übersicht","Einstellungen","Spieler","Konsole","Backups"].map(t=><button key={t} className={tab===t?"current":"quiet"} onClick={()=>open(t)}>{t}</button>)}</nav>
+    <GameConsole owner={i.owner} enabled={!!i.console&&!stopped&&i.status!=="Docker nicht erreichbar"} visible={tab==="Konsole"}/>
     {tab==="Backups"&&<Backups {...{i,run,busy,reload}}/>}
     {error&&<p role="alert">{error}</p>}
     {tab==="Übersicht"&&<>
@@ -129,7 +133,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms}:Props){
       {!stopped&&<p>Zum Löschen zuerst stoppen.</p>}
     </>}
     {tab==="Einstellungen"&&<>
-      {!stopped&&<button disabled={busy} onClick={()=>action("stop")}>Server stoppen und bearbeiten</button>}
+      {!stopped&&<button className="danger" disabled={busy} onClick={()=>action("stop")}>Server stoppen und bearbeiten</button>}
       <fieldset className="settings" disabled={!stopped||busy||!data}>
         <div className="grid">
           <label>Name<input value={form.name} maxLength={48} onChange={e=>set({...form,name:e.target.value})}/></label>
@@ -173,33 +177,48 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms}:Props){
     {tab==="Spieler"&&<>
       {!i.console&&<p>Einmal „Neu starten“ wählen, um die Spielersteuerung für diesen bestehenden Server zu aktivieren.</p>}
       {!ready&&<p>Zum Verwalten der Spieler muss der Server online sein.</p>}
-      {data&&<fieldset className="settings" disabled={!ready||busy||!i.console}>
-        <label className="option">Whitelist aktiv<input type="checkbox" role="switch" checked={data.values["white-list"]==="true"}
-          onChange={e=>send(e.target.checked?"on":"off")}/></label>
-        <h3>Angemeldet</h3>
-        {names.map(n=><div className="row" key={n}>{n}<button className="quiet" onClick={()=>send("kick",n)}>Kicken</button><button className="danger" onClick={()=>send("ban",n)}>Bannen</button></div>)}
+      {data&&<fieldset className="settings people" disabled={!ready||busy||!i.console}>
+        <h3>Angemeldet <span>{ready?names.length:0}</span></h3>
+        {ready&&names.map(n=>{
+          const op=contains(data.ops,n);
+          return <div className="person" key={n}>
+            <b>{n}{op&&<small>OP</small>}</b>
+            <div className="actions">
+              <button disabled={op} onClick={()=>send("op",n)}>Op</button>
+              <button className="danger" disabled={!op} onClick={()=>send("deop",n)}>Deop</button>
+              <button className="danger" onClick={()=>send("kick",n)}>Kicken</button>
+              <button className="danger" disabled={contains(data.bans,n)} onClick={()=>send("ban",n)}>Bannen</button>
+            </div>
+          </div>;
+        })}
         {!names.length&&<p>{live?.ping?.online?"Keine Namen in der Statusantwort.":"Niemand online."}</p>}
         <datalist id="online">{names.map(n=><option key={n} value={n}/>)}</datalist>
-        {([["Whitelist","whitelist","add","remove"],["Operatoren","ops","op","deop"],["Bans","bans","ban","pardon"]] as const).map(([label,key,add,remove])=>{
+        <div className="lists">{([["Whitelist","whitelist","add","remove"],["Operatoren","ops","op","deop"],["Bans","bans","ban","pardon"]] as const).map(([label,key,add,remove])=>{
           const name=inputs[key]??"";
           const valid=/^[a-zA-Z0-9_]{1,16}$/.test(name);
-          return <div key={key}><h3>{label}</h3>
-            <label>Spielername · {label}<input list="online" placeholder="Auch Offline-Spieler" autoComplete="off" value={name}
-              aria-invalid={!!name&&!valid} onChange={e=>select({...inputs,[key]:e.target.value})}/></label>
+          const listed=contains(data[key],name);
+          return <div className="list" key={key}><div className="list-title"><h4>{label} <span>{data[key].length}</span></h4>
+            {key==="whitelist"&&<label className="option"><input aria-label="Whitelist aktiv" type="checkbox" role="switch" checked={data.values["white-list"]==="true"}
+              onChange={e=>send(e.target.checked?"on":"off")}/></label>}</div>
+            <input aria-label={`Spielername · ${label}`} list="online" placeholder="Spielername" autoComplete="off" value={name}
+              aria-invalid={!!name&&!valid} onChange={e=>select({...inputs,[key]:e.target.value})}/>
             {!!name&&!valid&&<p role="alert">Bitte 1 bis 16 Zeichen eingeben: A–Z, a–z, Zahlen oder Unterstrich. Keine Leerzeichen.</p>}
-            <button disabled={!valid} onClick={()=>send(add,name)}>Hinzufügen</button> <button className="quiet" disabled={!valid} onClick={()=>send(remove,name)}>Entfernen</button>
-            {data[key].map(n=><div className="row" key={n}>{n}<button className="quiet" onClick={()=>send(remove,n)}>Entfernen</button></div>)}</div>;
-        })}
+            <div className="actions">
+              <button className={key==="bans"?"danger":""} disabled={!valid||listed} onClick={()=>send(add,name)}>{key==="ops"?"Op":key==="bans"?"Bannen":"Hinzufügen"}</button>
+              <button className="danger" disabled={!valid||!listed} onClick={()=>send(remove,name)}>{key==="ops"?"Deop":key==="bans"?"Entbannen":"Entfernen"}</button>
+            </div>
+            <ul>{data[key].map(n=><li key={n}>{n}<button className="danger" aria-label={`${n} aus ${label} entfernen`} onClick={()=>send(remove,n)}>×</button></li>)}</ul>
+          </div>;
+        })}</div>
       </fieldset>}
-      <pre>{live?.log.split("\n").slice(-4).join("\n")}</pre>
     </>}
-    {feedback&&<p role="status">{feedback}</p>}
+    {feedback&&tab!=="Konsole"&&<p role="status">{feedback}</p>}
     <dialog className="review" ref={conflicts}><h2>Einstellungen vergleichen</h2>
       <p>server.properties · Entscheide für jede Option. Bis zur Freigabe bleibt die Datei unverändert.</p>
       {review?.conflicts.map(c=><section key={c.id}><strong>{c.key}</strong>
         <p>{c.removed?"Option entfernt oder umbenannt":"Beide Seiten wurden geändert"} · Alter Standard: <code>{c.old}</code></p>
         <fieldset><button className={choices[c.id]==="mine"?"":"quiet"} onClick={()=>decide({...choices,[c.id]:"mine"})}>Eigener Wert: {c.mine}</button>
-        <button className={choices[c.id]==="new"?"":"quiet"} onClick={()=>decide({...choices,[c.id]:"new"})}>{c.removed?"Option entfernen":`Neuer Standard: ${c.next}`}</button></fieldset>
+        <button aria-pressed={choices[c.id]==="new"} className={c.removed?"danger":choices[c.id]==="new"?"":"quiet"} onClick={()=>decide({...choices,[c.id]:"new"})}>{c.removed?"Option entfernen":`Neuer Standard: ${c.next}`}</button></fieldset>
       </section>)}
       <fieldset><button className="quiet" onClick={()=>conflicts.current?.close()}>Abbrechen</button>
       <button disabled={busy||!review||review.conflicts.some(c=>!choices[c.id])} onClick={()=>{conflicts.current?.close();save(review!.start,undefined,review!.ticket);}}>Auswahl anwenden und aktualisieren</button></fieldset>
