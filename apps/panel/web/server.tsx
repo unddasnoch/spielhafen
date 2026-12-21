@@ -2,6 +2,8 @@ import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
 import type {Instance} from "../../../packages/docker/paper.ts";
 import type {fields} from "../../../packages/config/properties.ts";
+import type {Conflict,Choice} from "../../../packages/config/merge.ts";
+import {Backups} from "./backups.tsx";
 
 export type Server=Instance&{status:string};
 type Files={fields:typeof fields;hash:string;values:Record<string,string>;ops:string[];whitelist:string[];bans:string[]};
@@ -22,6 +24,10 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms}:Props){
   const [changes,change]=useState<Record<string,string>>({});
   const [confirm,confirmName]=useState("");
   const [request,pending]=useState<{start:boolean;revision:string}>();
+  const [updateBuild,upgrade]=useState(false);
+  const [review,preview]=useState<{start:boolean;ticket:string;conflicts:Conflict[]}>();
+  const [choices,decide]=useState<Record<string,Choice>>({});
+  const conflicts=useRef<HTMLDialogElement>(null);
   const [feedback,notify]=useState("");
   const [roster,players]=useState<string[]|null>(null);
   const removal=useRef<HTMLDialogElement>(null);
@@ -52,7 +58,8 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms}:Props){
     return ()=>{active=false;clearTimeout(timer);};
   },[i.container,stopped]);
   useEffect(()=>{
-    if(tab==="Übersicht")return;
+    if(tab==="Übersicht"||tab==="Backups")return;
+    upgrade(false);
     let active=true;
     config(undefined);change({});notify("");write(null);
     set({name:i.name,heap:i.heap,port:i.port,version:i.release.version});
@@ -60,9 +67,12 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms}:Props){
     if(tab==="Einstellungen"&&contact)api("versions").then(list).catch(()=>list([]));
     return ()=>{active=false;};
   },[tab,stopped,i.container,contact]);
-  const save=(start:boolean,consent?:string)=>run(async()=>{
-    const result=await manage({action:"edit",...form,changes,hash:data!.hash,start,consent});
+  const save=(start:boolean,consent?:string,ticket?:string)=>run(async()=>{
+    const result=await manage({action:"edit",...form,changes,hash:data!.hash,start,consent,updateBuild,ticket,choices:ticket?choices:undefined});
     if(result.consent){pending({start,revision:result.consent});eula.current?.showModal();return;}
+    if(result.conflicts){
+      preview({...result,start});decide({});conflicts.current?.showModal();return;
+    }
     await reload();change({});notify("Gespeichert.");
     if(start)open("Übersicht");else config(await read());
   });
@@ -102,17 +112,18 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms}:Props){
     <small>PAPER {i.release.version} · BUILD {i.release.build}</small>
     <h2>{i.name}</h2><p><span>{i.status}</span> · <code>127.0.0.1:{i.port}</code></p>
     <fieldset disabled={busy}>
-      {stopped?<button onClick={()=>action("start")}>Starten</button>:<>
+      {stopped?<button disabled={!!i.worldVersion&&i.worldVersion.localeCompare(i.release.version,"en",{numeric:true})>0} onClick={()=>action("start")}>Starten</button>:<>
         <button className="quiet" onClick={()=>action("stop")}>Stoppen</button>
         <button className="quiet" onClick={()=>action("restart")}>Neu starten</button></>}
     </fieldset>
-    <nav>{["Übersicht","Einstellungen","Spieler"].map(t=><button key={t} className={tab===t?"current":"quiet"} onClick={()=>open(t)}>{t}</button>)}</nav>
+    {i.worldVersion&&i.worldVersion.localeCompare(i.release.version,"en",{numeric:true})>0&&<p role="alert">Diese Welt wurde mit {i.worldVersion} gestartet. Zum Schutz der Daten die passende Version installieren oder unter Backups eine separate Weltkopie anlegen.</p>}
+    <nav>{["Übersicht","Einstellungen","Spieler","Backups"].map(t=><button key={t} className={tab===t?"current":"quiet"} onClick={()=>open(t)}>{t}</button>)}</nav>
+    {tab==="Backups"&&<Backups {...{i,run,busy,reload}}/>}
     {error&&<p role="alert">{error}</p>}
     {tab==="Übersicht"&&<>
       <div className="metrics">{[["CPU",live?.cpu],["Arbeitsspeicher",live?.memory],["Spieler",live?.ping?.online!=null?`${live.ping.online} / ${live.ping.max}`:null]].map(([k,v])=>
         <div key={k}><small>{k}</small><strong>{v??"–"}</strong></div>)}</div>
       <p>Java {i.release.java} · {i.heap} MiB Heap</p>
-      {i.backup&&<p>Letzte Upgrade-Sicherung: <code>{i.backup}</code></p>}
       <details><summary>Serverlog · letzte 100 Zeilen</summary><pre>{live?.log||"Noch keine Einträge"}</pre></details>
       <button className="danger" disabled={busy||!stopped} onClick={()=>{confirmName("");removal.current?.showModal();}}>Server löschen</button>
       {!stopped&&<p>Zum Löschen zuerst stoppen.</p>}
@@ -128,7 +139,8 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms}:Props){
             {[...new Set([i.release.version,...versions.filter(v=>v.localeCompare(i.release.version,"en",{numeric:true})>0)])].map(v=><option key={v}>{v}</option>)}</select></label>
         </div>
         {!contact&&<p>Für die Versionsauswahl zuerst den PaperMC-Kontakt hinterlegen.</p>}
-        {form.version!==i.release.version&&<p>Vor dem Upgrade wird das gesamte Server-Volume gesichert. Ein Downgrade ist gesperrt.</p>}
+        {form.version===i.release.version&&contact&&<label className="option">Auf neuesten stabilen Build dieser Version aktualisieren<input type="checkbox" role="switch" checked={updateBuild} onChange={e=>upgrade(e.target.checked)}/></label>}
+        {(form.version!==i.release.version||updateBuild)&&<p>Das Panel vergleicht die Standarddateien, fragt bei Konflikten nach und sichert vor dem Upgrade das gesamte Volume. Ein Downgrade ist gesperrt.</p>}
       </fieldset>
       <h3>server.properties</h3>
       {data&&<details onToggle={e=>{if(!e.currentTarget.open)write(null);}}>
@@ -182,7 +194,17 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms}:Props){
       <pre>{live?.log.split("\n").slice(-4).join("\n")}</pre>
     </>}
     {feedback&&<p role="status">{feedback}</p>}
-    <dialog ref={removal}><h2>Server löschen?</h2><p>Alle Daten und Welten dieses Servers werden dauerhaft gelöscht. Zur Bestätigung „{i.name}“ eingeben.</p>
+    <dialog className="review" ref={conflicts}><h2>Einstellungen vergleichen</h2>
+      <p>server.properties · Entscheide für jede Option. Bis zur Freigabe bleibt die Datei unverändert.</p>
+      {review?.conflicts.map(c=><section key={c.id}><strong>{c.key}</strong>
+        <p>{c.removed?"Option entfernt oder umbenannt":"Beide Seiten wurden geändert"} · Alter Standard: <code>{c.old}</code></p>
+        <fieldset><button className={choices[c.id]==="mine"?"":"quiet"} onClick={()=>decide({...choices,[c.id]:"mine"})}>Eigener Wert: {c.mine}</button>
+        <button className={choices[c.id]==="new"?"":"quiet"} onClick={()=>decide({...choices,[c.id]:"new"})}>{c.removed?"Option entfernen":`Neuer Standard: ${c.next}`}</button></fieldset>
+      </section>)}
+      <fieldset><button className="quiet" onClick={()=>conflicts.current?.close()}>Abbrechen</button>
+      <button disabled={busy||!review||review.conflicts.some(c=>!choices[c.id])} onClick={()=>{conflicts.current?.close();save(review!.start,undefined,review!.ticket);}}>Auswahl anwenden und aktualisieren</button></fieldset>
+    </dialog>
+    <dialog ref={removal}><h2>Server löschen?</h2><p>Alle Daten, Welten und zugeordneten Sicherungen dieses Servers werden dauerhaft gelöscht. Zur Bestätigung „{i.name}“ eingeben.</p>
       <input value={confirm} onChange={e=>confirmName(e.target.value)}/>
       <button className="quiet" onClick={()=>removal.current?.close()}>Abbrechen</button> <button className="danger" disabled={confirm!==i.name||busy}
         onClick={()=>run(async()=>{removal.current?.close();await manage({action:"delete",confirm});await reload();})}>Endgültig löschen</button></dialog>

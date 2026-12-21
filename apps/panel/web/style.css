@@ -58,4 +58,10 @@ select{display:block;background:#0e1922;border:1px solid #466171;color:white;pad
 .option input:checked:before{transform:translateX(20px);background:#12333a}
 .save{position:sticky;bottom:0;padding:16px 0;background:#15232f;border-top:1px solid #304451}
 h3{margin:30px 0 12px}
+.backup{padding:18px 0;border-top:1px solid #304451}
+.backup strong{font-size:17px}
+dialog.review{width:min(720px,94%);overflow-wrap:anywhere}
+.review section{padding:16px;margin-top:12px}
+.review fieldset{margin-top:12px}
+.review button{max-width:100%;overflow-wrap:anywhere}
 @media(max-width:780px){.layout{display:block}aside{width:100%;margin-bottom:20px}.grid{grid-template-columns:1fr}nav button,nav .quiet{font-size:14px;padding:8px}.option{flex-wrap:wrap}.option input:not([type=checkbox]),.option select{width:100%}}

@@ -10,14 +10,17 @@ Aktueller Umsetzungs- und Teststand: STATUS.md.
 | 2 | `apps/panel/api`, `apps/panel/web`, `packages/docker`, `packages/sources`, `images/runtime` | Login, fortsetzbarer Popup-Assistent, EULA inklusive Ablehnung und Textänderung, Fill v3, Java-Automatik, RAM-Feld, Paper installieren, verbinden, stoppen, erneut starten; Persistenz prüfen |
 | 3 | `apps/panel`, `packages/config`, `packages/docker` | Mehrserververwaltung, Ports, Kontakt, RAM, Version mit Upgrade-Sicherung, Live-Daten, Logs, gruppierte Properties mit Suche, Editor und Spielerverwaltung; zwei echte Server testen |
 | 4 | `packages/config`, `apps/panel/api`, `tests` | Backup, Vorschau, Konfliktentscheidungen und Rollback; Dateiinhalte und Weltprüfsummen bei Erfolg und Abbruch vergleichen |
-| 5 | `packages/sources`, `templates` | Minecraft-Modpacks zuerst Modrinth, danach CurseForge mit eigenem API-Key. Loader samt Version aus Pack-Metadaten wählen. Java nach Loader-Anforderungen, nie nach Paper-Tabelle (Forge 1.12.2: Java 8). Inkompatibilität vorab melden |
+| 5a | `packages/sources`, `templates`, `apps/panel` | Serverart beim Anlegen wählen: Paper, Purpur, Vanilla, Fabric, Quilt, Forge, NeoForge. Kompatible Minecraft-, Loader- und Java-Version automatisch ermitteln. Jede Art nach aktueller offizieller Anleitung echt installieren und starten. |
+| 5b | `packages/sources`, `apps/panel` | Modpacks zuerst Modrinth, danach CurseForge mit eigenem API-Key. Nur serverfähige Inhalte passend zu Loader und Version anzeigen. RAM und freien Speicher inklusive Entpacken vorab prüfen. Java nach Loader-Anforderungen, nie nach Paper-Tabelle (Forge 1.12.2: Java 8). |
 | 6 | `templates`, `apps/panel` | GTA San Andreas Multiplayer über open.mp; eigene Gamemodes sicher hochladen und starten |
 | 7 | `images/runtime`, `templates` | Enshrouded als Windows-Server mit Wine/Proton; Start, Verbindung und Persistenz prüfen |
 | 8 | `packages/sources`, `templates` | CS2: freien Platz auf Zielvolume vor Download prüfen, Steam-Token abfragen; Mangel und ungültige Eingaben testen |
 | 9 | `deploy`, Projektwurzel | Erste Veröffentlichung: docker-compose.yml, Installationsscript, Image-Build, README; Neuinstallation auf leerem Linux-Host prüfen |
 | 10 | `templates`, `packages/sources`, `apps/panel` | CS:GO Legacy und Battlefield 3 (Venice Unleashed, eigene Spieldateien und Keys) nur nach Machbarkeitsprüfung, in der UI als „Experimentell“ markieren. Battlefield 4 ausschließlich recherchieren; ohne belegte Selbsthosting-Möglichkeit kein Installationsangebot |
 
-Nach jeder Etappe Testergebnisse und offene Punkte vorlegen und Freigabe abwarten. Vor jeder Spielintegration aktuelle offizielle Anleitungen prüfen, Quellen und Datum festhalten. Keine unbestätigten Downloadwege anbieten.
+Plugins (Paper/Purpur) und Mods (Fabric, Quilt, Forge, NeoForge) getrennt verwalten. Vanilla bietet beides nicht an. Wechsel der Serverart legt eine neue Instanz mit eigenem Volume an. Die bestehende Instanz bleibt erhalten.
+
+Nach jeder Etappe, einschließlich 5a, Testergebnisse und offene Punkte vorlegen und Freigabe abwarten. Vor jeder Spielintegration aktuelle offizielle Anleitungen prüfen, Quellen und Datum festhalten. Keine unbestätigten Downloadwege anbieten.
 
 ## Ein-Klick-Installation und Popups ab Etappe 2
 
@@ -73,7 +76,9 @@ Nur lokal geprüfte, schreibgeschützt bereitgestellte Vorlagen, keine Uploads a
 
 Bei `properties` ist der Schlüssel ein einzelnes Segment, bei `ini` optional mit Abschnitt davor, bei `json` und `yaml` ein verschachtelter Pfad. `unknown` erlaubt keine Formularfelder. Neue Spiele innerhalb vorhandener Quellen und Startprofile sollen allein per YAML hinzukommen. Weitere API-Protokolle, Binärtypen oder Startmechanismen benötigen zunächst eine geprüfte Erweiterung. Die synthetischen Beispiele in `tests/templates.test.ts` prüfen nur das Format. Die zugehörigen Adapter folgen in der jeweiligen Etappe.
 
-## Update und Rollback (Entwurf für Etappe 4)
+## Update, Backups und Rollback (Etappe 4)
+
+Manuelle und zeitgesteuerte Sicherungen sowie Upgrade-Backups teilen ein konfigurierbares Limit je Server (1–100, Standard 5). Laufende Instanzen für eine konsistente Kopie kurz stoppen und anschließend wieder starten. Zeitplan (0 = aus, sonst 1–720 Stunden), Sicherungsverzeichnis und nächste Fälligkeit in SQLite speichern. Nach Panel-Ausfall eine fällige Sicherung nachholen. Alte Sicherungen erst nach erfolgreicher Prüfung der neuen Kopie entfernen. Eine manuelle Senkung des Limits löscht überzählige Kopien nach Bestätigung. Docker-Volumes liegen auf demselben Host und schützen nicht vor dessen Ausfall.
 
 Für jede konkrete Build-ID in einem leeren, isolierten Arbeitsbereich unveränderte Standarddateien erzeugen und mit Pfad, Format und Prüfsumme archivieren. Niemals eine vorhandene Nutzerdatei als Standard übernehmen. Falls die Erzeugung einen Start erfordert, nur nach Lizenzbestätigung und ohne Zugriff auf die echte Welt.
 
@@ -85,7 +90,7 @@ Vor jedem Update Server sauber stoppen, vollständiges Backup einschließlich Sp
 
 Konfliktdialog zeigt Pfad, Schlüssel, A/U/N und Auswahl pro Konflikt. Bis zur Freigabe bleibt das aktive Release unverändert. Vor Übernahme Nutzerstand erneut prüfen. Formatbewusst schreiben, Kommentare und unbekannte Inhalte erhalten. Release und Konfiguration über protokollierten Wechsel aktivieren. Bei Fehler vorherigen Stand reaktivieren.
 
-Ein-Klick-Rollback stellt Release und Konfiguration wieder her. Backup von Spielständen niemals automatisch zurückspielen. Das Spiel selbst kann beim Start Weltdaten migrieren; bei unklarer Rückwärtskompatibilität automatischen Start blockieren und warnen. Eine Weltwiederherstellung erfordert eine getrennte ausdrückliche Entscheidung.
+Ein-Klick-Rollback stellt bei Paper `server.jar` und `server.properties` wieder her. Backup von Spielständen niemals automatisch zurückspielen. Das Spiel selbst kann beim Start Weltdaten migrieren; bei älterer Minecraft-Version Start blockieren und warnen. Die separate Aktion „Als neuen Server kopieren“ stellt eine vollständige Sicherung in ein neues Volume mit eigenem Port wieder her. Das Original bleibt erhalten.
 
 ## Lokale Prüfung
 

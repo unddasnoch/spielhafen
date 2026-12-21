@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { DatabaseSync } from "node:sqlite";
 import { resolve } from "node:path";
-import { readFileSync,writeFileSync,mkdirSync,existsSync } from "node:fs";
+import { readFileSync,writeFileSync,mkdirSync,existsSync,unlinkSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import assert from "node:assert/strict";
 import { ping,type Instance } from "../packages/docker/paper.ts";
@@ -14,6 +14,7 @@ const secret=root+"/test-session";
 if(mode==="create"){
   assert.ok(process.env.TEST_EULA_REVISION);
   assert.ok(!existsSync(secret));
+  assert.ok(!existsSync(root+"/panel.db"));
 }
 mkdirSync(root,{recursive:true});
 let cookie=existsSync(secret)?readFileSync(secret,"utf8"):"";
@@ -75,6 +76,79 @@ try{
     await Promise.all(list.map(online));
   }
   const [a,b]=await all();
+  if(mode==="backups"){
+    await control(a,"stop");
+    await control(b,"stop");
+    const path=a.owner+"/backups";
+    await api(path,{action:"schedule",hours:1,keep:2});
+    await api(path,{action:"schedule",hours:1,keep:0},400);
+    await api(path,{action:"manual"});
+    let result=await api(path);
+    assert.equal(result.backups[0].reason,"manual");
+    const first=result.backups[0].name;
+    await api(b.owner+"/backups",{action:"rollback",name:first},400);
+    console.log("Manuell, Limit und fremde Sicherung OK");
+    const config={action:"edit",name:a.name,heap:a.heap,port:25589,version:"26.2",hash:(await read(a)).hash,
+      changes:{motd:"Bleibt nach Upgrade","max-players":"16"},start:false};
+    await manage(a,config);
+    const db=new DatabaseSync(root+"/panel.db");
+    db.prepare("UPDATE settings SET v=? WHERE k=?").run(JSON.stringify({...result.policy,due:Date.now()-1}),"policy:"+a.owner);
+    db.close();
+    for(let n=0;n<40;n++){
+      result=await api(path);
+      if(result.backups[0].reason==="scheduled")break;
+      await delay(1000);
+    }
+    assert.equal(result.backups[0].reason,"scheduled");
+    await api(path,{action:"schedule",hours:0,keep:2});
+    console.log("Fällige Sicherung OK");
+    const body={...config,version:"26.3",changes:{},hash:(await read(a)).hash};
+    let upgrade=await manage(a,body);
+    if(upgrade.conflicts){
+      console.log("Konflikte",upgrade.conflicts.map((c:any)=>c.key));
+      const choices=Object.fromEntries(upgrade.conflicts.map((c:any)=>[c.id,"mine"]));
+      upgrade=await manage(a,{...body,ticket:upgrade.ticket,choices});
+    }
+    assert.ok(upgrade.ok);
+    result=await api(path);
+    assert.equal(result.backups.length,2);
+    assert.equal(result.backups[0].reason,"upgrade");
+    assert.ok(!result.backups.some((v:any)=>v.name===first));
+    const f=await read(a);
+    assert.equal(f.values.motd,"Bleibt nach Upgrade");
+    assert.equal(f.values["max-players"],"16");
+    const updated=(await all())[0];
+    await control(updated,"start");await online(updated);
+    assert.equal(await ping(updated.port),"Paper 26.3");
+    console.log("Merge, Upgrade, Aufbewahrung OK");
+  }
+  if(mode==="restore"){
+    const path=a.owner+"/backups";
+    const saved=(await api(path)).backups.find((v:any)=>v.reason==="upgrade");
+    assert.ok(saved);
+    await api(path,{action:"rollback",name:saved.name},400);
+    await control(a,"stop");
+    const world=()=>execFileSync("docker",["run","--rm","--network","none","-v",`panel-${a.owner}:/game:ro`,
+      "node:24-alpine","sh","-ec","cd /game; find world -type f -exec sha256sum {} + | sort"],{encoding:"utf8"});
+    const before=world();
+    assert.ok(before.includes("level.dat"));
+    await api(path,{action:"rollback",name:saved.name});
+    assert.equal(world(),before);
+    assert.equal((await all())[0].release.version,"26.2");
+    assert.equal((await read(a)).values.motd,"Bleibt nach Upgrade");
+    await api("action",{action:"start",id:a.owner},400);
+    console.log("Rollback: Welt identisch, Schutz vor Downgrade OK");
+    await api(path,{action:"clone",name:saved.name});
+    const copy=(await all())[2];
+    assert.notEqual(copy.owner,a.owner);
+    await control(copy,"start");await online(copy);
+    assert.equal(await ping(copy.port),"Paper 26.2");
+    await api(copy.owner+"/backups",{action:"manual"});
+    await online(copy);
+    await control(copy,"stop");
+    await manage(copy,{action:"delete",confirm:copy.name});
+    console.log("Getrennte Weltkopie, Live-Sicherung und Neustart OK");
+  }
   if(mode==="legacy"){
     await control(b,"restart");
     const updated=(await all())[1];
@@ -109,10 +183,9 @@ try{
   if(mode==="cleanup"){
     for(const i of [a,b]){
       assert.match(i.name,/^Test [AB]( neu)?$/);
-      assert.notEqual(i.port,25565);
+      assert.equal(i.console,true);
       await control(i,"stop");
       await manage(i,{action:"delete",confirm:i.name});
-      if(i.backup?.startsWith(`backup-${i.owner}-`))execFileSync("docker",["volume","rm",i.backup]);
       console.log(i.name,"gelöscht");
     }
     assert.equal((await all()).length,0);
@@ -139,7 +212,7 @@ try{
     }
   }
   if(mode==="edit"){
-    const config={action:"edit",name:"Test A neu",heap:2304,port:25579,version:"26.2",hash:"",changes:{},start:false};
+    const config={action:"edit",name:"Test A neu",heap:2304,port:25579,version:"26.2",hash:(await read(a)).hash,changes:{},start:false};
     await manage(a,config,400);
     await control(a,"stop");
     await assert.rejects(ping(a.port));
@@ -208,4 +281,8 @@ try{
 }finally{
   server.kill();
   if(server.exitCode===null&&!server.signalCode)await once(server,"exit");
+}
+if(mode==="cleanup"){
+  unlinkSync(secret);
+  unlinkSync(root+"/panel.db");
 }

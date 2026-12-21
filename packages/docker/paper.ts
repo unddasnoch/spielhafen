@@ -59,7 +59,7 @@ export function statusPing(port:number): Promise<{version:string;online:number;m
 }
 
 const label = "local.gameserverpanel.owner";
-export type Instance = { owner: string; container: string; release: Release; heap: number;port:number;name:string;console?:boolean;backup?:string };
+export type Instance = { owner: string; container: string; release: Release; heap: number;port:number;name:string;console?:boolean;backup?:string;worldVersion?:string };
 export async function inspect(i: Instance) {
   const result = JSON.parse(await docker("inspect","--type","container","--format","{{json .}}",i.container));
   if (result.Id !== i.container || result.Config.Labels[label] !== i.owner ||
@@ -72,21 +72,23 @@ export async function state(i: Instance) {
   return await ping(i.port).then(v => `Online · ${v}`, () => "Startet oder antwortet noch nicht");
 }
 export async function control(i: Instance, action: "start"|"stop"|"restart") {
+  if(action!=="stop"&&i.worldVersion&&compare(i.worldVersion,i.release.version)>0)
+    throw Error("Die Welt stammt aus einer neueren Version. Passende Version wählen oder Sicherung als eigenen Server öffnen.");
   const running = await inspect(i);
   if (running && action !== "start") await docker("stop","--time","120",i.container);
   if (action !== "stop" && (!running || action === "restart")) await docker("start",i.container);
 }
-async function create(t:Template,i:Instance){
+async function create(t:Template,i:Instance,defaults=false){
   const image=`eclipse-temurin:${i.release.java}-jre`;
   const volume=`panel-${i.owner}`;
   return docker("create","--name",`${volume}-${randomUUID().slice(0,8)}`,"--label",`${label}=${i.owner}`,
     "--user","1000:1000","--cap-drop","ALL","--security-opt","no-new-privileges",
-    "--memory",`${i.heap+1024}m`,"--cpus","2","-p",`127.0.0.1:${i.port}:25565/tcp`,
+    "--memory",`${i.heap+1024}m`,"--cpus","2",...(defaults?[]:["-p",`127.0.0.1:${i.port}:25565/tcp`]),
     "-v",`${volume}:/game`,"-w","/game","-e","HOME=/game","--entrypoint","/bin/sh",image,
     "-ec",'rm -f /tmp/panel-input; mkfifo -m 600 /tmp/panel-input; exec "$@" <>/tmp/panel-input',
-    "paper",...paperArgs(t,i.heap));
+    "paper",...paperArgs(t,i.heap),...(defaults?["--initSettings"]:[]));
 }
-export async function install(t: Template,r: Release,heap: number, step: (s:string)=>void,port=25565,name="Paper"): Promise<Instance> {
+export async function install(t: Template,r: Release,heap: number, step: (s:string)=>void,port=25565,name="Paper",defaults=false): Promise<Instance> {
   paperArgs(t,heap);
   if (heap+1024 > await capacity()) throw Error("Docker hat zu wenig RAM. Heap verkleinern oder Docker mehr Speicher geben.");
   const owner = randomUUID();
@@ -104,7 +106,7 @@ export async function install(t: Template,r: Release,heap: number, step: (s:stri
     await docker("volume","create","--label",`${label}=${owner}`,volume);
     created = true;
     step("Server einrichten");
-    container = await create(t,{owner,container,release:r,heap,port,name});
+    container = await create(t,{owner,container,release:r,heap,port,name},defaults);
     if (!/^[a-f0-9]{64}$/.test(container)) throw Error("Docker lieferte keine Container-ID");
     for (const file of ["server.jar","eula.txt"]) await docker("cp",join(dir,file),`${container}:/game/${file}`);
     await docker("run","--rm","--network","none","-v",`${volume}:/game`,
@@ -115,6 +117,19 @@ export async function install(t: Template,r: Release,heap: number, step: (s:stri
     if (created) await docker("volume","rm",volume).catch(()=>{});
     throw e;
   } finally { await rm(dir,{recursive:true,force:true}); }
+}
+export async function generateDefaults(t:Template,r:Release){
+  const tmp=await install(t,r,2048,()=>{},0,"Standard",true);
+  try{
+    await docker("start",tmp.container);
+    if(await docker("wait",tmp.container)!=="0")throw Error("Paper konnte keine Standarddateien erzeugen.");
+    const {raw,values}=await files(tmp);
+    if(!values["max-players"]||!values.difficulty)throw Error("Unvollständige Standarddatei.");
+    return raw;
+  }finally{
+    await docker("rm","-f",tmp.container);
+    await docker("volume","rm",`panel-${tmp.owner}`);
+  }
 }
 
 export async function portFor(all:Instance[],requested?:number){
@@ -165,24 +180,80 @@ async function replace(i:Instance,file:"server.properties"|"server.jar",bytes:Bu
     if(require("crypto").createHash("sha256").update(data).digest("hex")!==process.argv[2])throw Error();
     fs.writeFileSync(tmp,data,{flag:"wx"});fs.renameSync(tmp,"/game/"+process.argv[1]);`,file,sha(bytes)],bytes);
 }
-async function snapshot(i:Instance){
+export type Backup={name:string;at:number;reason:"manual"|"scheduled"|"upgrade";release:Release;hash:string;worldVersion?:string};
+async function checkBackup(i:Instance,b:Backup){
+  if(!b.name.startsWith(`backup-${i.owner}-`)||!/^backup-[a-f0-9-]+$/.test(b.name))throw Error("Fremde Sicherung.");
+  const [v]=JSON.parse(await docker("volume","inspect",b.name));
+  if(v.Labels[label]!==i.owner)throw Error("Sicherung gehört zu einem anderen Server.");
+}
+export async function dropBackup(i:Instance,b:Backup){
+  await checkBackup(i,b);
+  await docker("volume","rm",b.name);
+}
+async function copyVolume(from:string,to:string){
+  await docker("run","--rm","--network","none","-v",`${from}:/src:ro`,"-v",`${to}:/dst`,
+    "node:24-alpine","sh","-ec","cp -a /src/. /dst/ && diff -qr /src /dst");
+}
+export async function snapshot(i:Instance,reason:Backup["reason"]){
+  if(await inspect(i))throw Error("Zum Sichern muss der Server gestoppt sein.");
+  const {hash}=await files(i);
   const name=`backup-${i.owner}-${Date.now()}`;
   await docker("volume","create","--label",`${label}=${i.owner}`,name);
-  await docker("run","--rm","--network","none","-v",`panel-${i.owner}:/src:ro`,"-v",`${name}:/dst`,
-    "node:24-alpine","sh","-ec","cp -a /src/. /dst/ && diff -qr /src /dst");
-  return name;
+  try{
+    await copyVolume(`panel-${i.owner}`,name);
+    return {name,at:Date.now(),reason,release:i.release,hash,worldVersion:i.worldVersion};
+  }catch(e){await docker("volume","rm",name).catch(()=>{});throw e;}
 }
-export async function reconfigure(t:Template,i:Instance,next:Instance,changes:Record<string,string>,hash?:string){
+export async function cloneBackup(t:Template,i:Instance,b:Backup,port:number){
+  await checkBackup(i,b);
+  const owner=randomUUID(),volume=`panel-${owner}`;
+  const next:Instance={owner,container:"",name:i.name.slice(0,34)+" · Kopie",release:b.release,heap:i.heap,port,console:true,worldVersion:b.worldVersion};
+  await docker("volume","create","--label",`${label}=${owner}`,volume);
+  try{
+    await copyVolume(b.name,volume);
+    next.container=await create(t,next);
+    return next;
+  }catch(e){await docker("volume","rm",volume).catch(()=>{});throw e;}
+}
+export async function rollback(t:Template,i:Instance,b:Backup){
+  if(await inspect(i))throw Error("Server zuerst stoppen.");
+  await checkBackup(i,b);
+  const next={...i,release:b.release,worldVersion:i.worldVersion??i.release.version,console:true};
+  next.container=await create(t,next);
+  try{
+    // Both files are staged and verified before either is switched. Never mount a world as a restore target.
+    await docker("run","--rm","--network","none","--user","1000:1000","--cap-drop","ALL",
+      "-v",`${b.name}:/src:ro`,"-v",`panel-${i.owner}:/game`,"node:24-alpine","node","-e",`
+      const fs=require("fs"),crypto=require("crypto"),id=crypto.randomUUID();
+      const stage=["server.jar","server.properties"].map((file,n)=>{
+        const path="/src/"+file, dest="/game/"+file, tmp="/game/."+id+n;
+        if(!fs.lstatSync(path).isFile()||!fs.lstatSync(dest).isFile())throw Error();
+        const data=fs.readFileSync(path);
+        if(crypto.createHash("sha256").update(data).digest("hex")!==process.argv[n+1])throw Error();
+        fs.writeFileSync(tmp,data,{flag:"wx"});
+        fs.copyFileSync(dest,tmp+".old",fs.constants.COPYFILE_EXCL);
+        return {tmp,dest};
+      });
+      try{for(const f of stage)fs.renameSync(f.tmp,f.dest)}
+      catch(err){for(const f of stage)fs.renameSync(f.tmp+".old",f.dest);throw err}
+      for(const f of stage)fs.unlinkSync(f.tmp+".old");`,b.release.checksums.sha256,b.hash);
+    return next;
+  }catch(e){await docker("rm",next.container);throw e;}
+}
+export async function reconfigure(t:Template,i:Instance,next:Instance,changes:Record<string,string>,hash?:string,merge?:{text:string;backup:Backup}){
   if(await inspect(i))throw Error("Server zuerst stoppen.");
   paperArgs(t,next.heap);
   if(next.heap+1024>await capacity())throw Error("Docker hat zu wenig RAM.");
   const before=await files(i);
   if(hash && hash!==before.hash)throw Error("Einstellungen geändert. Bitte neu laden.");
-  const text=properties(before.raw,changes).text;
-  const upgrade=next.release.version!==i.release.version;
+  const text=merge?.text??properties(before.raw,changes).text;
+  const upgrade=next.release.checksums.sha256!==i.release.checksums.sha256;
   if(upgrade){
-    if(compare(next.release.version,i.release.version)<=0)throw Error("Downgrade gesperrt.");
-    next.backup=await snapshot(i);
+    if(compare(next.release.version,i.release.version)<0||next.release.version===i.release.version&&next.release.build<i.release.build)throw Error("Downgrade gesperrt.");
+    if(!merge||merge.backup.hash!==before.hash)throw Error("Aktuelle Sicherung und Merge erforderlich.");
+    await checkBackup(i,merge.backup);
+    next.backup=merge.backup.name;
+    next.worldVersion=i.worldVersion??i.release.version;
     await docker("pull",`eclipse-temurin:${next.release.java}-jre`);
   }
   const bytes=upgrade?await download(next.release):null;

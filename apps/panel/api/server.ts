@@ -9,6 +9,9 @@ import { paperArgs } from "../../../packages/templates/paper.ts";
 import { latest, releases,revision, sha, termsUrl, type Release } from "../../../packages/sources/paper.ts";
 import { capacity,command,compare,control,files,inspect,install,portFor,reconfigure,retire,state,telemetry,playerList,restoreComments,type Instance } from "../../../packages/docker/paper.ts";
 import {fields} from "../../../packages/config/properties.ts";
+import {properties} from "../../../packages/config/properties.ts";
+import {mergeConfig} from "../../../packages/config/merge.ts";
+import {cloneBackup,dropBackup,generateDefaults,rollback,snapshot,type Backup} from "../../../packages/docker/paper.ts";
 
 const template = parseTemplate(readFileSync("templates/paper.yaml","utf8"));
 const data = process.env.PANEL_DATA || "data";
@@ -121,6 +124,96 @@ app.post("/api/contact",async req=>{
   return {ok:true};
 });
 let step="";
+type Policy={hours:number;keep:number;due:number;error?:string};
+const policy=(i:Instance)=>get<Policy>("policy:"+i.owner)??{hours:0,keep:5,due:0};
+const copies=(i:Instance)=>get<Backup[]>("copies:"+i.owner)??[];
+function store(i:Instance){set("servers",servers().map(s=>s.owner===i.owner?i:s));}
+async function start(i:Instance){
+  if(i.worldVersion&&compare(i.worldVersion,i.release.version)>0)throw Error("Zum Schutz der Welt ist der Start gesperrt. Sicherung als eigenen Server öffnen.");
+  await control(i,"start");
+  store({...i,worldVersion:i.release.version});
+}
+async function standard(r:Release){
+  const key=`defaults:paper:${r.version}:${r.build}:${r.checksums.sha256}:server.properties`;
+  const saved=get<{raw:string;hash:string}>(key);
+  if(saved&&saved.hash===sha(saved.raw))return saved;
+  step=`Originale Einstellungen für ${r.version} · Build ${r.build} erzeugen`;
+  const raw=await generateDefaults(template,r);
+  const record={raw,hash:sha(raw)};
+  set(key,record);
+  return record;
+}
+async function prune(i:Instance,keep:number){
+  const items=copies(i);
+  while(items.length>keep){
+    await dropBackup(i,items.at(-1)!);
+    items.pop();
+    set("copies:"+i.owner,items);
+  }
+}
+async function backup(i:Instance,reason:Backup["reason"]){
+  const running=await inspect(i);
+  if(running)await control(i,"stop");
+  try{
+    step="Sicherung kopieren und vergleichen";
+    if(running)await restoreComments(i,get<string[]>("comments:"+i.owner)??[]);
+    const b=await snapshot(i,reason);
+    set("copies:"+i.owner,[b,...copies(i)]);
+    await prune(i,policy(i).keep);
+    return b;
+  }finally{if(running)await start(i);}
+}
+app.get("/api/:id/backups",async req=>{
+  const i=selected(req);
+  return {policy:policy(i),backups:copies(i).map(({name,at,reason,release})=>({name,at,reason,version:release.version,build:release.build}))};
+});
+app.post("/api/:id/backups",async req=>{
+  const i=selected(req);
+  const body=z.discriminatedUnion("action",[
+    z.strictObject({action:z.literal("schedule"),hours:z.int().min(0).max(720),keep:z.int().min(1).max(100)}),
+    z.strictObject({action:z.literal("manual")}),
+    z.strictObject({action:z.enum(["rollback","clone"]),name:z.string()})
+  ]).parse(req.body);
+  if(step)throw Error("Ein Vorgang läuft bereits.");
+  step="Sicherung vorbereiten";
+  try{
+    if(body.action==="schedule"){
+      await prune(i,body.keep);
+      set("policy:"+i.owner,{hours:body.hours,keep:body.keep,due:body.hours?Date.now()+body.hours*3600000:0});
+    }else if(body.action==="manual")await backup(i,"manual");
+    else{
+      const b=copies(i).find(b=>b.name===body.name);
+      if(!b)throw Error("Sicherung nicht gefunden. Bitte neu laden.");
+      if(body.action==="clone"){
+        step="Sicherung in neues Volume kopieren";
+        const clone=await cloneBackup(template,i,b,await portFor(servers()));
+        set("servers",[...servers(),clone]);
+      }else{
+        step="Version und Einstellungen zurücksetzen";
+        const next=await rollback(template,i,b);
+        store(next);
+        await retire(i);
+        await remember(next);
+      }
+    }
+    return {ok:true};
+  }finally{step="";}
+});
+async function runDue(){
+  if(step)return;
+  for(const i of servers()){
+    const p=policy(i);
+    if(!p.hours||p.due>Date.now())continue;
+    step="Geplante Sicherung";
+    try{
+      await backup(i,"scheduled");
+      set("policy:"+i.owner,{...p,due:Date.now()+p.hours*3600000,error:undefined});
+    }catch{
+      set("policy:"+i.owner,{...p,due:Date.now()+900000,error:"Sicherung oder Neustart fehlgeschlagen. Server, Docker und Speicher prüfen. Neuer Versuch in 15 Minuten."});
+    }finally{step="";}
+  }
+}
+setInterval(()=>void runDue(),30000).unref();
 app.get("/api/status",async()=>{
   const list=await Promise.all(servers().map(async i=>({...i,status:await state(i).catch(()=>"Docker nicht erreichbar")})));
   return {draft:draft(),step,heap:template.heapMiB,termsUrl,servers:list,contact:get("contact")||"",
@@ -132,7 +225,8 @@ app.post("/api/:id/manage",async req=>{
     z.strictObject({action:z.literal("delete"),confirm:serverName}),
     z.strictObject({action:z.literal("player"),command:z.string(),player:z.string().default("")}),
     z.strictObject({action:z.literal("edit"),name:serverName,port:z.int().min(1024).max(65535),heap:z.int(),
-      version,hash:z.string(),changes:z.record(z.string(),z.string()),start:z.boolean(),consent:z.string().optional()})
+      version,hash:z.hash("sha256"),changes:z.record(z.string(),z.string()),start:z.boolean(),consent:z.string().optional(),
+      updateBuild:z.boolean().optional(),ticket:z.string().optional(),choices:z.record(z.string(),z.enum(["mine","new"])).optional()})
   ]).parse(req.body);
   if(step)throw Error("Ein Vorgang läuft bereits.");
   step="Server prüfen";
@@ -145,6 +239,7 @@ app.post("/api/:id/manage",async req=>{
     const remaining=servers().filter(s=>s.owner!==i.owner);
     if(body.action==="delete"){
       if(body.confirm!==i.name)throw Error("Servername stimmt nicht überein.");
+      await prune(i,0);
       await retire(i,true);
       set("servers",remaining);
       set("comments:"+i.owner,null);
@@ -153,19 +248,42 @@ app.post("/api/:id/manage",async req=>{
     if(compare(body.version,i.release.version)<0)throw Error("Downgrade gesperrt.");
     if(body.port!==i.port)await portFor(remaining,body.port);
     let release=i.release;
-    if(body.version!==i.release.version){
+    let merge:{text:string;backup:Backup}|undefined;
+    if(body.version!==i.release.version||body.updateBuild){
       const rev=await revision();
       if(!db.prepare("SELECT 1 FROM consents WHERE revision=? AND url=?").get(rev,termsUrl)){
         if(body.consent!==rev)return {consent:rev};
         db.prepare("INSERT INTO consents VALUES(?,?,?,?)").run("admin",termsUrl,rev,new Date().toISOString());
       }
       release=await latest(body.version);
-      step="Welt sichern und Upgrade vorbereiten";
+      if(release.checksums.sha256===i.release.checksums.sha256)throw Error("Der neueste stabile Build ist bereits installiert.");
+      const old=await standard(i.release),fresh=await standard(release);
+      const current=await files(i);
+      if(body.hash!==current.hash)throw Error("Einstellungen geändert. Bitte neu laden.");
+      const edited=properties(current.raw,body.changes).text;
+      const ticket=sha(JSON.stringify([old.hash,sha(edited),fresh.hash,release.checksums.sha256]));
+      const result=mergeConfig("properties",old.raw,edited,fresh.raw,body.ticket===ticket?body.choices:{});
+      if(result.conflicts.length)return {ticket,conflicts:result.conflicts};
+      merge={text:result.text,backup:await backup(i,"upgrade")};
+      step="Geprüftes Upgrade anwenden";
     }else step="Einstellungen speichern";
-    const updated=await reconfigure(template,i,{...i,name:body.name,heap:body.heap,port:body.port,release},body.changes,body.hash);
-    set("servers",servers().map(s=>s.owner===i.owner?updated:s));
+    const updated=await reconfigure(template,i,{...i,name:body.name,heap:body.heap,port:body.port,release,
+      backup:merge?.backup.name??i.backup},body.changes,body.hash,merge);
+    store(updated);
     if(i.container!==updated.container)await retire(i);
-    if(body.start){await remember(updated);await control(updated,"start");}
+    if(body.start){
+      try{
+        await remember(updated);
+        await start(updated);
+      }catch(error){
+        if(!merge||await inspect(updated))throw error;
+        const reverted=await rollback(template,updated,merge.backup);
+        store(reverted);
+        await retire(updated);
+        await remember(reverted);
+        throw Error("Start fehlgeschlagen. Vorherige Version und Einstellungen wiederhergestellt. Docker und Port prüfen.");
+      }
+    }
     return {ok:true};
   }finally{step="";}
 });
@@ -192,7 +310,7 @@ app.post("/api/action",async req=>{
           await retire(i);i=updated;
         }
         await remember(i).catch(()=>{});
-        await control(i,"start");
+        await start(i);
       }
       return {ok:true};
     }
@@ -223,14 +341,16 @@ app.post("/api/action",async req=>{
     }
     if(!d.accepted) throw Error("Die Lizenzentscheidung fehlt.");
     await capacity();
+    await standard(d.release);
     const port=await portFor(servers());
     const created=await install(template,d.release,d.heap,s=>{step=s;},port,d.name);
     set("servers",[...servers(),created]);
     set("draft",null);
     step="Server starten";
-    await control(created,"start");
+    await start(created);
     return {ok:true};
   } finally {step="";}
 });
 await app.listen({host:"127.0.0.1",port});
+void runDue();
 console.log(origin);

@@ -9,3 +9,7 @@
 - Spielerbefehle gehen über eine private FIFO mit geprüften Namen an die Konsole. Kein RCON-Port und keine freie Befehlsausführung.
 - Upgrade nur mit gestopptem Server und verglichener Volume-Kopie. Downgrades können Welten beschädigen und bleiben gesperrt.
 - Paper schreibt server.properties beim Start neu. Das Panel merkt sich eigene Kommentare und stellt fehlende Zeilen beim kontrollierten Stopp wieder her.
+- Paper-Standards werden mit `--initSettings` ohne Port in einem frischen Volume erzeugt. Build, JAR-Prüfsumme und Dateihash identifizieren das Original.
+- Manuelle, geplante und Upgrade-Sicherungen teilen ein Limit (anfangs 5). Konsistente Kopien erfordern einen kurzen Stopp; Zeitpläne sind standardmäßig aus.
+- Rollback wechselt nur JAR und server.properties. Eine ältere Version darf keine neuere Welt starten. Vollständige Sicherungen werden als eigene Instanz geklont.
+- 5a und 5b getrennt abnehmen: erst Serverarten und Laufzeiten, dann kompatible Modpacks. Ein Wechsel der Art erzeugt eine eigene Instanz.
