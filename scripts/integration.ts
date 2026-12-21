@@ -80,19 +80,19 @@ try{
   container=i.container;volume=`panel-${i.owner}`;
   console.log("Docker",container);
   await online();
-  await api("action",{action:"stop"});
+  await api("action",{action:"stop",id:i.owner});
   assert.equal((await api("status")).status,"Gestoppt");
   await assert.rejects(ping());
   console.log("Stopp bestätigt, keine Statusantwort");
-  await api("action",{action:"start"});
+  await api("action",{action:"start",id:i.owner});
   await online();
-  await api("action",{action:"restart"});
+  await api("action",{action:"restart",id:i.owner});
   await online();
-  await api("action",{action:"stop"});
+  await api("action",{action:"stop",id:i.owner});
   console.log(docker("logs","--tail","12",container));
 }finally{
   server.kill();
-  if(container && docker("inspect","-f","{{.Name}}",container)===`/${volume}`){
+  if(container && docker("inspect","-f","{{.Name}}",container).startsWith(`/${volume}-`)){
     docker("stop","-t","120",container);
     docker("rm",container);
     docker("volume","rm",volume);

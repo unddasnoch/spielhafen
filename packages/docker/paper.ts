@@ -1,11 +1,12 @@
-import { execFile } from "node:child_process";
+import { execFile,spawn } from "node:child_process";
 import { promisify } from "node:util";
-import { createConnection } from "node:net";
+import { createConnection,createServer } from "node:net";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { download, type Release } from "../sources/paper.ts";
+import { download,sha, type Release } from "../sources/paper.ts";
+import { properties } from "../config/properties.ts";
 import { paperArgs } from "../templates/paper.ts";
 import type { Template } from "../templates/index.ts";
 
@@ -24,7 +25,8 @@ export async function capacity() {
 }
 
 // Java Edition Server List Ping: handshake, status request and JSON status response.
-export function ping(port = 25565): Promise<string> {
+export async function ping(port=25565){return (await statusPing(port)).version;}
+export function statusPing(port:number): Promise<{version:string;online:number;max:number;names:string[]}> {
   return new Promise((resolve,reject) => {
     const s = createConnection(port,"127.0.0.1");
     const fail = () => { s.destroy(); reject(Error("Keine Minecraft-Statusantwort")); };
@@ -46,7 +48,8 @@ export function ping(port = 25565): Promise<string> {
         try {
           const response = JSON.parse(data.subarray(pos,i+1+n).toString());
           if (typeof response.version.name !== "string") return fail();
-          resolve(response.version.name);
+          resolve({version:response.version.name,online:response.players?.online,max:response.players?.max,
+            names:(response.players?.sample??[]).map((p:{name:string})=>p.name).filter((n:string)=>/^\w{1,16}$/.test(n))});
           s.destroy();
         } catch { fail(); }
         return;
@@ -56,24 +59,35 @@ export function ping(port = 25565): Promise<string> {
 }
 
 const label = "local.gameserverpanel.owner";
-export type Instance = { owner: string; container: string; release: Release; heap: number };
-async function inspect(i: Instance) {
+export type Instance = { owner: string; container: string; release: Release; heap: number;port:number;name:string;console?:boolean;backup?:string };
+export async function inspect(i: Instance) {
   const result = JSON.parse(await docker("inspect","--type","container","--format","{{json .}}",i.container));
-  if (result.Id !== i.container || result.Config.Labels[label] !== i.owner)
+  if (result.Id !== i.container || result.Config.Labels[label] !== i.owner ||
+      !result.Mounts.some((m:{Name:string;Destination:string})=>m.Name===`panel-${i.owner}`&&m.Destination==="/game"))
     throw Error("Containerzuordnung ungültig. Docker-Konfiguration prüfen.");
   return Boolean(result.State.Running);
 }
 export async function state(i: Instance) {
   if (!await inspect(i)) return "Gestoppt";
-  return await ping().then(v => `Online · ${v}`, () => "Startet oder antwortet noch nicht");
+  return await ping(i.port).then(v => `Online · ${v}`, () => "Startet oder antwortet noch nicht");
 }
 export async function control(i: Instance, action: "start"|"stop"|"restart") {
   const running = await inspect(i);
   if (running && action !== "start") await docker("stop","--time","120",i.container);
   if (action !== "stop" && (!running || action === "restart")) await docker("start",i.container);
 }
-export async function install(t: Template,r: Release,heap: number, step: (s:string)=>void): Promise<Instance> {
-  const args = paperArgs(t,heap);
+async function create(t:Template,i:Instance){
+  const image=`eclipse-temurin:${i.release.java}-jre`;
+  const volume=`panel-${i.owner}`;
+  return docker("create","--name",`${volume}-${randomUUID().slice(0,8)}`,"--label",`${label}=${i.owner}`,
+    "--user","1000:1000","--cap-drop","ALL","--security-opt","no-new-privileges",
+    "--memory",`${i.heap+1024}m`,"--cpus","2","-p",`127.0.0.1:${i.port}:25565/tcp`,
+    "-v",`${volume}:/game`,"-w","/game","-e","HOME=/game","--entrypoint","/bin/sh",image,
+    "-ec",'rm -f /tmp/panel-input; mkfifo -m 600 /tmp/panel-input; exec "$@" <>/tmp/panel-input',
+    "paper",...paperArgs(t,i.heap));
+}
+export async function install(t: Template,r: Release,heap: number, step: (s:string)=>void,port=25565,name="Paper"): Promise<Instance> {
+  paperArgs(t,heap);
   if (heap+1024 > await capacity()) throw Error("Docker hat zu wenig RAM. Heap verkleinern oder Docker mehr Speicher geben.");
   const owner = randomUUID();
   const volume = `panel-${owner}`;
@@ -90,18 +104,145 @@ export async function install(t: Template,r: Release,heap: number, step: (s:stri
     await docker("volume","create","--label",`${label}=${owner}`,volume);
     created = true;
     step("Server einrichten");
-    container = await docker("create","--name",volume,"--label",`${label}=${owner}`,
-      "--user","1000:1000","--cap-drop","ALL","--security-opt","no-new-privileges",
-      "--memory",`${heap+1024}m`,"--cpus","2","-p","127.0.0.1:25565:25565/tcp",
-      "-v",`${volume}:/game`,"-w","/game","-e","HOME=/game",image,...args);
+    container = await create(t,{owner,container,release:r,heap,port,name});
     if (!/^[a-f0-9]{64}$/.test(container)) throw Error("Docker lieferte keine Container-ID");
     for (const file of ["server.jar","eula.txt"]) await docker("cp",join(dir,file),`${container}:/game/${file}`);
     await docker("run","--rm","--network","none","-v",`${volume}:/game`,
       "--entrypoint","chown",image,"1000:1000","/game");
-    return {owner,container,release:r,heap};
+    return {owner,container,release:r,heap,port,name,console:true};
   } catch (e) {
     if (/^[a-f0-9]{64}$/.test(container)) await docker("rm",container).catch(()=>{});
     if (created) await docker("volume","rm",volume).catch(()=>{});
     throw e;
   } finally { await rm(dir,{recursive:true,force:true}); }
+}
+
+export async function portFor(all:Instance[],requested?:number){
+  for(let port=requested??25565;port<=(requested??65535);port++){
+    if(all.some(i=>i.port===port))continue;
+    const free=await new Promise<boolean>(resolve=>{
+      const server=createServer();
+      server.once("error",()=>resolve(false));
+      server.listen(port,"127.0.0.1",()=>server.close(()=>resolve(true)));
+    });
+    if(free)return port;
+  }
+  throw Error("Port bereits belegt. Einen anderen Port auswählen.");
+}
+function input(args:string[],data:string|Buffer){
+  return new Promise<void>((resolve,reject)=>{
+    const p=spawn("docker",args,{stdio:["pipe","ignore","ignore"],timeout:120000,windowsHide:true});
+    p.on("error",reject);
+    p.stdin.on("error",reject);
+    p.on("close",code=>code===0?resolve():reject(Error("Docker konnte den Vorgang nicht ausführen. Speicher und Serverstatus prüfen.")));
+    p.stdin.end(data);
+  });
+}
+function helper(i:Instance,write=false){
+  return ["run","--rm","-i","--network","none","--cap-drop","ALL","--security-opt","no-new-privileges",
+    "--user","1000:1000","-v",`panel-${i.owner}:/game${write?"":":ro"}`,"node:24-alpine","node","-e"];
+}
+const readSource=`
+const fs=require("fs"),c=fs.constants;
+function read(name){
+ const fd=fs.openSync("/game/"+name,c.O_RDONLY|c.O_NOFOLLOW|c.O_NONBLOCK);
+ const info=fs.fstatSync(fd);
+ if(!info.isFile()||info.nlink!==1||info.size>262144)throw Error();
+ return new TextDecoder("utf-8",{fatal:true}).decode(fs.readFileSync(fd));
+}`;
+export async function files(i:Instance){
+  await inspect(i);
+  const result=await docker(...helper(i),readSource+`
+    function names(file){return fs.existsSync("/game/"+file)?JSON.parse(read(file)).map(p=>p.name):[]}
+    console.log(JSON.stringify({raw:read("server.properties"),ops:names("ops.json"),whitelist:names("whitelist.json"),bans:names("banned-players.json")}));`);
+  const data=JSON.parse(result) as {raw:string;ops:string[];whitelist:string[];bans:string[]};
+  return {...data,hash:sha(data.raw),values:properties(data.raw).values};
+}
+async function replace(i:Instance,file:"server.properties"|"server.jar",bytes:Buffer){
+  await input([...helper(i,true),`
+    const fs=require("fs"),tmp="/game/.panel-"+require("crypto").randomUUID();
+    const data=fs.readFileSync(0);
+    if(require("crypto").createHash("sha256").update(data).digest("hex")!==process.argv[2])throw Error();
+    fs.writeFileSync(tmp,data,{flag:"wx"});fs.renameSync(tmp,"/game/"+process.argv[1]);`,file,sha(bytes)],bytes);
+}
+async function snapshot(i:Instance){
+  const name=`backup-${i.owner}-${Date.now()}`;
+  await docker("volume","create","--label",`${label}=${i.owner}`,name);
+  await docker("run","--rm","--network","none","-v",`panel-${i.owner}:/src:ro`,"-v",`${name}:/dst`,
+    "node:24-alpine","sh","-ec","cp -a /src/. /dst/ && diff -qr /src /dst");
+  return name;
+}
+export async function reconfigure(t:Template,i:Instance,next:Instance,changes:Record<string,string>,hash?:string){
+  if(await inspect(i))throw Error("Server zuerst stoppen.");
+  paperArgs(t,next.heap);
+  if(next.heap+1024>await capacity())throw Error("Docker hat zu wenig RAM.");
+  const before=await files(i);
+  if(hash && hash!==before.hash)throw Error("Einstellungen geändert. Bitte neu laden.");
+  const text=properties(before.raw,changes).text;
+  const upgrade=next.release.version!==i.release.version;
+  if(upgrade){
+    if(compare(next.release.version,i.release.version)<=0)throw Error("Downgrade gesperrt.");
+    next.backup=await snapshot(i);
+    await docker("pull",`eclipse-temurin:${next.release.java}-jre`);
+  }
+  const bytes=upgrade?await download(next.release):null;
+  const rebuild=upgrade||i.port!==next.port||i.heap!==next.heap||!i.console;
+  if(rebuild)next.container=await create(t,next);
+  try{
+    if(text!==before.raw)await replace(i,"server.properties",Buffer.from(text));
+    if(bytes)await replace(i,"server.jar",bytes);
+  }catch(err){
+    if(rebuild)await docker("rm",next.container);
+    if(text!==before.raw)await replace(i,"server.properties",Buffer.from(before.raw));
+    throw err;
+  }
+  next.console=true;
+  return next;
+}
+export const compare=(a:string,b:string)=>a.localeCompare(b,"en",{numeric:true});
+export async function retire(i:Instance,erase=false){
+  if(await inspect(i))throw Error("Server zuerst stoppen.");
+  const volume=`panel-${i.owner}`;
+  const v=JSON.parse(await docker("volume","inspect",volume))[0];
+  if(v.Labels[label]!==i.owner)throw Error("Volume-Zuordnung ungültig.");
+  await docker("rm",i.container);
+  if(erase)await docker("volume","rm",volume);
+}
+export async function telemetry(i:Instance){
+  const running=await inspect(i);
+  const log=(await docker("logs","--tail","100",i.container)).slice(-24000)
+    .replace(/^.*(?:password|secret|token|key=).*$/gim,"[vertrauliche Zeile]");
+  if(!running)return {running,log};
+  const [stats,ping]=await Promise.all([
+    docker("stats","--no-stream","--format","{{json .}}",i.container).then(JSON.parse),
+    statusPing(i.port).catch(()=>null)]);
+  return {running,log,cpu:stats.CPUPerc,memory:stats.MemUsage,ping};
+}
+const commands={add:"whitelist add",remove:"whitelist remove",on:"whitelist on",off:"whitelist off",
+  op:"op",deop:"deop",ban:"ban",pardon:"pardon",kick:"kick",list:"list"};
+export async function command(i:Instance,action:string,name:string){
+  if(!i.console||!await inspect(i))throw Error("Server stoppen, Einstellungen speichern und starten, um die Verwaltung zu aktivieren.");
+  if(!Object.hasOwn(commands,action)||(!["on","off","list"].includes(action)&&!/^[A-Za-z0-9_]{1,16}$/.test(name)))
+    throw Error("Ungültiger Spielername. Nur Buchstaben, Zahlen und Unterstriche verwenden.");
+  const suffix=["on","off","list"].includes(action)?"":" "+name;
+  const line=commands[action as keyof typeof commands]+suffix;
+  await input(["exec","-i",i.container,"timeout","3","tee","/tmp/panel-input"],line+"\n");
+}
+
+// Paper normalisiert die Datei beim Start. Eigene Kommentarzeilen separat erhalten.
+export async function restoreComments(i:Instance,comments:string[]){
+  if(!comments.length||await inspect(i))return;
+  const {raw}=await files(i);
+  const lines=raw.split(/\r?\n/);
+  const lost=comments.filter(c=>/^\s*[#!]/.test(c)&&!lines.includes(c));
+  if(lost.length)await replace(i,"server.properties",Buffer.from(lost.join("\n")+"\n"+raw));
+}
+export async function playerList(i:Instance){
+  await command(i,"list","");
+  await new Promise(resolve=>setTimeout(resolve,450));
+  const lines=(await docker("logs","--since","3s","--tail","30",i.container)).split("\n");
+  const found=lines.reverse().map(l=>/There are (\d+) of a max of \d+ players online:\s*(.*)$/.exec(l)).find(Boolean);
+  if(!found)return null;
+  const names=found[2].split(",").map(n=>n.trim()).filter(n=>/^\w{1,16}$/.test(n));
+  return names.length===Number(found[1])?names:null;
 }

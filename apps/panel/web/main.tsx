@@ -1,12 +1,13 @@
 import { useState,useEffect,useRef } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
+import {ServerPanel,type Server} from "./server.tsx";
 
 type Release={version:string;build:number;java:number};
-type Status={draft:null|{release:Release;revision:string;heap:number;accepted:boolean};
+type Status={servers:Server[];contact:string;draft:null|{name:string;release:Release;revision:string;heap:number;accepted:boolean};
   instance:null|{release:Release;heap:number};step:string;status:string;termsUrl:string;
   heap:{label:string;min:number;max:number}};
-async function api(path:string,body?:object){
+export async function api(path:string,body?:object){
   const res=await fetch(`/api/${path}`,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});
   const result=await res.json();
   if(res.status===401) location.reload();
@@ -19,6 +20,11 @@ function App(){
   const [busy,wait]=useState(false);
   const [error,warn]=useState("");
   const [ram,edit]=useState(2048);
+  const [name,rename]=useState("");
+  const [selected,select]=useState("");
+  const [version,choose]=useState("");
+  const [versions,list]=useState<string[]>([]);
+  const contact=useRef<HTMLDialogElement>(null);
   const dialog=useRef<HTMLDialogElement>(null);
   async function load(){
     const data:Status=await api("status");
@@ -38,18 +44,25 @@ function App(){
     try {await fn();}catch(e){warn(e instanceof Error?e.message:"Bitte erneut versuchen.");}
     finally{wait(false);}
   }
-  const d=s?.draft,i=s?.instance;
+  const d=s?.draft,i=s?.servers.find(v=>v.owner===selected)??s?.servers[0];
   const invalid=!Number.isInteger(ram)||ram<(s?.heap.min??0)||ram>(s?.heap.max??0);
   function action(action:string){
+    if(action==="prepare"&&!s?.contact){contact.current?.showModal();return;}
     run(async()=>{
       try{
-        await api("action",{action,revision:d?.revision,heap:["save","install","accept"].includes(action)?ram:undefined});
+        await api("action",{action,revision:d?.revision,id:i?.owner,
+          name:d&&name.trim()?name:undefined,version:d&&version?version:undefined,
+          heap:["save","install","accept"].includes(action)?ram:undefined});
         if(["decline","save","install"].includes(action))dialog.current?.close();
       }finally{
         const fresh=await load();
-        if(fresh.instance)dialog.current?.close();
+        if(!fresh.draft)dialog.current?.close();
+        if(action==="install"&&!fresh.draft)select(fresh.servers.at(-1)?.owner??"");
         if(action==="prepare" && fresh.draft){
           edit(fresh.draft.heap);
+          rename(fresh.draft.name);
+          choose(fresh.draft.release.version);
+          api("versions").then(list).catch(()=>list([]));
           dialog.current?.showModal();
         }
       }
@@ -72,19 +85,22 @@ function App(){
         <button disabled={busy}>{auth.setup?"Zugang erstellen":"Anmelden"}</button>
       </form>}{message}
     </section>:<>
-      <small>ÜBERSICHT</small><h1>Mein Server</h1>
-      <section>
-        <small>MINECRAFT · JAVA EDITION</small>
-        <h2>Paper {i?.release.version}</h2>
-        <p>{i?`${s.status} · Build ${i.release.build} · ${i.heap} MiB RAM`:"Die neueste stabile Version und die passende Java-Laufzeit werden automatisch ausgewählt."}</p>
-        {i&&<p>Lokale Adresse: <code>127.0.0.1:25565</code></p>}
-        <fieldset disabled={busy||!!s?.step||!s}>
-          {i?<><button onClick={()=>action("start")}>Starten</button>
-            <button className="quiet" onClick={()=>action("stop")}>Stoppen</button>
-            <button className="quiet" onClick={()=>action("restart")}>Neu starten</button></>:
-            <button onClick={()=>action("prepare")}>{d?"Installation fortsetzen":"Installieren"}</button>}
-        </fieldset>{message}
-      </section>
+      <div className="row"><h1>Meine Server</h1><fieldset disabled={busy||!!s?.step||!s}>
+        <button className="quiet" onClick={()=>contact.current?.showModal()}>PaperMC-Kontakt</button>
+        <button onClick={()=>action("prepare")}>{d?"Installation fortsetzen":"+ Paper installieren"}</button>
+      </fieldset></div>
+      {message}
+      {s&&<dialog ref={contact}><form onSubmit={e=>{e.preventDefault();const body=Object.fromEntries(new FormData(e.currentTarget));
+        run(async()=>{await api("contact",body);await load();contact.current?.close();});}}>
+        <h2>PaperMC-Kontakt</h2><p>PaperMC verlangt eine Kontaktadresse für API-Anfragen. Sie wird lokal gespeichert und im User-Agent an PaperMC gesendet.</p>
+        <a href="https://docs.papermc.io/misc/downloads-service/" target="_blank" rel="noreferrer">Vorgaben lesen ↗</a>
+        <label>E-Mail oder HTTPS-Kontaktseite<input required name="contact" defaultValue={s.contact} maxLength={200} pattern="https://.+|[^@ ]+@[^@ ]+\..+"/></label>
+        <button disabled={busy}>Speichern</button> <button type="button" className="quiet" onClick={()=>contact.current?.close()}>Abbrechen</button>{message}
+      </form></dialog>}
+      {s&&!i&&<section><h2>Minecraft · Paper</h2><p>Wähle „Paper installieren“. Die neueste stabile Version und die passende Java-Laufzeit werden automatisch ermittelt.</p></section>}
+      {i&&s&&<div className="layout"><aside>{s.servers.map(v=><button key={v.owner} className={v===i?"active":"quiet"} onClick={()=>select(v.owner)}>
+        {v.name}<small>:{v.port} · {v.status.split(" ·")[0]}</small></button>)}</aside>
+        <ServerPanel key={i.owner} i={i} run={run} busy={busy||!!s.step} action={action} reload={load} contact={s.contact} terms={s.termsUrl}/></div>}
       <dialog ref={dialog} onCancel={e=>{e.preventDefault();if(!busy)invalid?dialog.current?.close():action("save");}}>
         {d&&s&&<>
           <small>SCHRITT {d.accepted?"2":"1"} VON 2</small>
@@ -94,10 +110,13 @@ function App(){
             <a href={s.termsUrl} target="_blank" rel="noreferrer">Vollständige EULA lesen ↗</a>
             <fieldset disabled={busy}><button onClick={()=>action("decline")}>Ablehnen</button>
               <button onClick={()=>action("accept")}>Annehmen</button></fieldset></>:
-            <><label>{s.heap.label}<input type="number" value={ram||""} min={s.heap.min} max={s.heap.max}
+            <><label>Servername<input value={name} onChange={e=>rename(e.target.value)} maxLength={48}/></label>
+              <label>Minecraft-Version<select value={version} onChange={e=>choose(e.target.value)}>
+                {[...new Set([d.release.version,...versions])].map(v=><option key={v}>{v}</option>)}</select></label>
+              <label>{s.heap.label}<input type="number" value={ram||""} min={s.heap.min} max={s.heap.max}
               onChange={e=>edit(Number(e.target.value))}/></label>
               <p>{invalid?`Bitte ${s.heap.min} bis ${s.heap.max} ganze MiB eingeben.`:"Docker benötigt zusätzlich 1024 MiB für die Laufzeit."}</p>
-              <button disabled={busy||invalid} onClick={()=>action("install")}>Installieren und starten</button></>}
+              <button disabled={busy||invalid||!name.trim()} onClick={()=>action("install")}>Installieren und starten</button></>}
           <button className="quiet" disabled={busy} onClick={()=>invalid?dialog.current?.close():action("save")}>Später fortsetzen</button>
           {message}
         </>}

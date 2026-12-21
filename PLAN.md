@@ -8,7 +8,7 @@ Aktueller Umsetzungs- und Teststand: STATUS.md.
 |---|---|---|
 | 1 | `packages/templates`, `templates`, `scripts`, `tests` | YAML einlesen, Typen prüfen, fehlerhafte Vorlagen ablehnen |
 | 2 | `apps/panel/api`, `apps/panel/web`, `packages/docker`, `packages/sources`, `images/runtime` | Login, fortsetzbarer Popup-Assistent, EULA inklusive Ablehnung und Textänderung, Fill v3, Java-Automatik, RAM-Feld, Paper installieren, verbinden, stoppen, erneut starten; Persistenz prüfen |
-| 3 | `apps/panel/web/locales`, `packages/config` | Deutsch mit Übersetzungsschlüsseln, Live-Daten, Log, Optionen und Editor; Zugriff auf fremde Dateien testen |
+| 3 | `apps/panel`, `packages/config`, `packages/docker` | Mehrserververwaltung, Ports, Kontakt, RAM, Version mit Upgrade-Sicherung, Live-Daten, Logs, gruppierte Properties mit Suche, Editor und Spielerverwaltung; zwei echte Server testen |
 | 4 | `packages/config`, `apps/panel/api`, `tests` | Backup, Vorschau, Konfliktentscheidungen und Rollback; Dateiinhalte und Weltprüfsummen bei Erfolg und Abbruch vergleichen |
 | 5 | `packages/sources`, `templates` | Minecraft-Modpacks zuerst Modrinth, danach CurseForge mit eigenem API-Key. Loader samt Version aus Pack-Metadaten wählen. Java nach Loader-Anforderungen, nie nach Paper-Tabelle (Forge 1.12.2: Java 8). Inkompatibilität vorab melden |
 | 6 | `templates`, `apps/panel` | GTA San Andreas Multiplayer über open.mp; eigene Gamemodes sicher hochladen und starten |

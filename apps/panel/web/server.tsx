@@ -1,0 +1,180 @@
+import {useEffect,useRef,useState} from "react";
+import {api} from "./main.tsx";
+import type {Instance} from "../../../packages/docker/paper.ts";
+import type {fields} from "../../../packages/config/properties.ts";
+
+export type Server=Instance&{status:string};
+type Files={fields:typeof fields;hash:string;values:Record<string,string>;ops:string[];whitelist:string[];bans:string[]};
+type Live={running:boolean;cpu?:string;memory?:string;log:string;ping?:{online:number;max:number;names:string[]}};
+type Props={i:Server;action:(action:string)=>void;busy:boolean;run:(fn:()=>Promise<void>)=>Promise<void>;
+  reload:()=>Promise<unknown>;contact:string;terms:string};
+
+export function ServerPanel({i,action,busy,run,reload,contact,terms}:Props){
+  const [tab,open]=useState("Übersicht");
+  const [live,update]=useState<Live>();
+  const [data,config]=useState<Files>();
+  const [error,warn]=useState("");
+  const [query,search]=useState("");
+  const [source,write]=useState<string|null>(null);
+  const [player,select]=useState("");
+  const [versions,list]=useState<string[]>([]);
+  const [form,set]=useState({name:i.name,heap:i.heap,port:i.port,version:i.release.version});
+  const [changes,change]=useState<Record<string,string>>({});
+  const [confirm,confirmName]=useState("");
+  const [request,pending]=useState<{start:boolean;revision:string}>();
+  const [feedback,notify]=useState("");
+  const [roster,players]=useState<string[]|null>(null);
+  const removal=useRef<HTMLDialogElement>(null);
+  const eula=useRef<HTMLDialogElement>(null);
+  const stopped=i.status==="Gestoppt";
+  const ready=i.status.startsWith("Online");
+  const manage=(body:object)=>api(i.owner+"/manage",body);
+  const read=()=>api(i.owner+"/files");
+  useEffect(()=>{
+    if(tab!=="Spieler"||!ready||!i.console){players(null);return;}
+    let active=true;
+    const refresh=()=>api(i.owner+"/players",{}).then(r=>{if(active)players(r.names);}).catch(()=>{if(active)players(null);});
+    refresh();
+    const timer=setInterval(refresh,10000);
+    return ()=>{active=false;clearInterval(timer);};
+  },[tab,ready,i.container]);
+  useEffect(()=>{
+    let active=true;
+    let timer:ReturnType<typeof setTimeout>;
+    async function refresh(){
+      try{
+        const stats=await api(i.owner+"/live");
+        if(active){update(stats);warn("");}
+      }catch(e){if(active)warn("Status nicht verfügbar. Docker prüfen.");}
+      finally{if(active)timer=setTimeout(refresh,3000);}
+    }
+    refresh();
+    return ()=>{active=false;clearTimeout(timer);};
+  },[i.container,stopped]);
+  useEffect(()=>{
+    if(tab==="Übersicht")return;
+    let active=true;
+    config(undefined);change({});notify("");write(null);
+    set({name:i.name,heap:i.heap,port:i.port,version:i.release.version});
+    read().then(f=>{if(active)config(f);}).catch(()=>{if(active)notify("Dateien konnten nicht gelesen werden. Server einmal vollständig starten.");});
+    if(tab==="Einstellungen"&&contact)api("versions").then(list).catch(()=>list([]));
+    return ()=>{active=false;};
+  },[tab,stopped,i.container,contact]);
+  const save=(start:boolean,consent?:string)=>run(async()=>{
+    const result=await manage({action:"edit",...form,changes,hash:data!.hash,start,consent});
+    if(result.consent){pending({start,revision:result.consent});eula.current?.showModal();return;}
+    await reload();change({});notify("Gespeichert.");
+    if(start)open("Übersicht");else config(await read());
+  });
+  const send=(command:string,name=player)=>run(async()=>{
+    await manage({action:"player",command,player:name});
+    notify("Befehl gesendet. Ergebnis im Serverlog prüfen.");
+    await new Promise(resolve=>setTimeout(resolve,1100));
+    config(await read());update(await api(i.owner+"/live"));
+    players((await api(i.owner+"/players",{})).names);
+  });
+  const names=roster??live?.ping?.names??[];
+  const valid=/^\w{1,16}$/.test(player);
+  const groups=["Allgemein","Gameplay","Welt","Netzwerk","Erweitert"];
+  function applyText(){
+    if(!data||source===null)return;
+    const seen=new Set<string>();
+    const next={...changes};
+    for(const line of source.split(/\r?\n/)){
+      if(!line.trim())continue;
+      const pos=line.indexOf("="),key=line.slice(0,pos);
+      if(pos<=0||!Object.hasOwn(data.values,key)||seen.has(key)){
+        notify("Unbekannter oder doppelter Schlüssel: "+key);return;
+      }
+      seen.add(key);
+      const value=line.slice(pos+1);
+      if(value===data.values[key])delete next[key];else next[key]=value;
+    }
+    change(next);write(null);notify("Änderungen ins Formular übernommen. Bitte speichern.");
+  }
+  return <section className="server">
+    <small>PAPER {i.release.version} · BUILD {i.release.build}</small>
+    <h2>{i.name}</h2><p><span>{i.status}</span> · <code>127.0.0.1:{i.port}</code></p>
+    <fieldset disabled={busy}>
+      {stopped?<button onClick={()=>action("start")}>Starten</button>:<>
+        <button className="quiet" onClick={()=>action("stop")}>Stoppen</button>
+        <button className="quiet" onClick={()=>action("restart")}>Neu starten</button></>}
+    </fieldset>
+    <nav>{["Übersicht","Einstellungen","Spieler"].map(t=><button key={t} className={tab===t?"current":"quiet"} onClick={()=>open(t)}>{t}</button>)}</nav>
+    {error&&<p role="alert">{error}</p>}
+    {tab==="Übersicht"&&<>
+      <div className="metrics">{[["CPU",live?.cpu],["Arbeitsspeicher",live?.memory],["Spieler",live?.ping?.online!=null?`${live.ping.online} / ${live.ping.max}`:null]].map(([k,v])=>
+        <div key={k}><small>{k}</small><strong>{v??"–"}</strong></div>)}</div>
+      <p>Java {i.release.java} · {i.heap} MiB Heap</p>
+      {i.backup&&<p>Letzte Upgrade-Sicherung: <code>{i.backup}</code></p>}
+      <details><summary>Serverlog · letzte 100 Zeilen</summary><pre>{live?.log||"Noch keine Einträge"}</pre></details>
+      <button className="danger" disabled={busy||!stopped} onClick={()=>{confirmName("");removal.current?.showModal();}}>Server löschen</button>
+      {!stopped&&<p>Zum Löschen zuerst stoppen.</p>}
+    </>}
+    {tab==="Einstellungen"&&<>
+      {!stopped&&<button disabled={busy} onClick={()=>action("stop")}>Server stoppen und bearbeiten</button>}
+      <fieldset className="settings" disabled={!stopped||busy||!data}>
+        <div className="grid">
+          <label>Name<input value={form.name} maxLength={48} onChange={e=>set({...form,name:e.target.value})}/></label>
+          <label>RAM (MiB)<input type="number" min={1024} max={65536} value={form.heap||""} onChange={e=>set({...form,heap:+e.target.value})}/></label>
+          <label>Port<input type="number" min={1024} max={65535} value={form.port||""} onChange={e=>set({...form,port:+e.target.value})}/></label>
+          <label>Minecraft-Version<select value={form.version} onChange={e=>set({...form,version:e.target.value})}>
+            {[...new Set([i.release.version,...versions.filter(v=>v.localeCompare(i.release.version,"en",{numeric:true})>0)])].map(v=><option key={v}>{v}</option>)}</select></label>
+        </div>
+        {!contact&&<p>Für die Versionsauswahl zuerst den PaperMC-Kontakt hinterlegen.</p>}
+        {form.version!==i.release.version&&<p>Vor dem Upgrade wird das gesamte Server-Volume gesichert. Ein Downgrade ist gesperrt.</p>}
+      </fieldset>
+      <h3>server.properties</h3>
+      {data&&<details onToggle={e=>{if(!e.currentTarget.open)write(null);}}>
+        <summary>Texteditor für freigegebene Schlüssel</summary>
+        <p>Eine Zeile pro Schlüssel. Nicht aufgeführte Werte bleiben erhalten. Passwörter und interne Einstellungen sind ausgeblendet.</p>
+        <textarea disabled={!stopped||busy} aria-label="Eigenschaften als Text" spellCheck={false}
+          value={source??Object.entries({...data.values,...changes}).filter(([,v])=>!/[\r\n]/.test(v)).map(([k,v])=>`${k}=${v}`).join("\n")}
+          onChange={e=>write(e.target.value)}/>
+        <button disabled={!stopped||busy||source===null} onClick={applyText}>Ins Formular übernehmen</button>
+        {feedback&&<p>{feedback}</p>}
+      </details>}
+      <input type="search" aria-label="Einstellungen suchen" placeholder="Einstellungen suchen …" value={query} onChange={e=>search(e.target.value)}/>
+      {data&&<fieldset className="settings" disabled={!stopped||busy||source!==null}>
+        {groups.map(group=>{
+          const options=Object.entries(data.fields).filter(([k,f])=>f.group===group&&k in data.values&&
+            `${group} ${k} ${f.label} ${f.help}`.toLowerCase().includes(query.toLowerCase()));
+          if(!options.length)return null;
+          return <div key={group}><h3>{group}</h3>{options.map(([k,f])=>{
+            const value=changes[k]??data.values[k];
+            const put=(v:string)=>change({...changes,[k]:v});
+            return <label className="option" key={k}><div>{f.label}<p>{f.help}</p></div>
+              {f.type==="boolean"?<input type="checkbox" role="switch" checked={value==="true"} onChange={e=>put(String(e.target.checked))}/>:
+              f.type==="choice"?<select value={value} onChange={e=>put(e.target.value)}>{Object.entries(f.choices!).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>:
+              <input type={f.type==="int"?"number":"text"} min={f.min} max={f.max} maxLength={256} value={value} onChange={e=>put(e.target.value)}/>}</label>;
+          })}</div>;
+        })}
+        <div className="save"><button className="quiet" onClick={()=>save(false)}>Speichern</button> <button onClick={()=>save(true)}>Speichern und starten</button></div>
+      </fieldset>}
+    </>}
+    {tab==="Spieler"&&<>
+      {!i.console&&<p>Einmal „Neu starten“ wählen, um die Spielersteuerung für diesen bestehenden Server zu aktivieren.</p>}
+      {!ready&&<p>Zum Verwalten der Spieler muss der Server online sein.</p>}
+      {data&&<fieldset className="settings" disabled={!ready||busy||!i.console}>
+        <label className="option">Whitelist aktiv<input type="checkbox" role="switch" checked={data.values["white-list"]==="true"}
+          onChange={e=>send(e.target.checked?"on":"off")}/></label>
+        <h3>Angemeldet</h3>
+        {names.map(n=><div className="row" key={n}>{n}<button className="quiet" onClick={()=>send("kick",n)}>Kicken</button><button className="danger" onClick={()=>send("ban",n)}>Bannen</button></div>)}
+        {!names.length&&<p>{live?.ping?.online?"Keine Namen in der Statusantwort.":"Niemand online."}</p>}
+        <label>Spielername<input value={player} maxLength={16} onChange={e=>select(e.target.value)}/></label>
+        {player&&!valid&&<p>Nur Buchstaben, Ziffern und Unterstriche.</p>}
+        {([["Whitelist","whitelist","add","remove"],["Operatoren","ops","op","deop"],["Bans","bans","ban","pardon"]] as const).map(([label,key,add,remove])=>
+          <div key={key}><h3>{label}</h3><button disabled={!valid} onClick={()=>send(add)}>Hinzufügen</button> <button className="quiet" disabled={!valid} onClick={()=>send(remove)}>Entfernen</button>
+            {data[key].map(n=><div className="row" key={n}>{n}<button className="quiet" onClick={()=>send(remove,n)}>Entfernen</button></div>)}</div>)}
+      </fieldset>}
+      <pre>{live?.log.split("\n").slice(-4).join("\n")}</pre>
+    </>}
+    {feedback&&<p role="status">{feedback}</p>}
+    <dialog ref={removal}><h2>Server löschen?</h2><p>Alle Daten und Welten dieses Servers werden dauerhaft gelöscht. Zur Bestätigung „{i.name}“ eingeben.</p>
+      <input value={confirm} onChange={e=>confirmName(e.target.value)}/>
+      <button className="quiet" onClick={()=>removal.current?.close()}>Abbrechen</button> <button className="danger" disabled={confirm!==i.name||busy}
+        onClick={()=>run(async()=>{removal.current?.close();await manage({action:"delete",confirm});await reload();})}>Endgültig löschen</button></dialog>
+    <dialog ref={eula}><h2>Lizenz geändert</h2><a href={terms} target="_blank" rel="noreferrer">Vollständige EULA lesen ↗</a>
+      <fieldset><button onClick={()=>eula.current?.close()}>Ablehnen</button><button onClick={()=>{eula.current?.close();save(request!.start,request!.revision);}}>Annehmen</button></fieldset></dialog>
+  </section>;
+}

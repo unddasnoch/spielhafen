@@ -6,8 +6,9 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { z } from "zod";
 import { parseTemplate } from "../../../packages/templates/index.ts";
 import { paperArgs } from "../../../packages/templates/paper.ts";
-import { latest, revision, sha, termsUrl, type Release } from "../../../packages/sources/paper.ts";
-import { capacity, control, install, state, type Instance } from "../../../packages/docker/paper.ts";
+import { latest, releases,revision, sha, termsUrl, type Release } from "../../../packages/sources/paper.ts";
+import { capacity,command,compare,control,files,inspect,install,portFor,reconfigure,retire,state,telemetry,playerList,restoreComments,type Instance } from "../../../packages/docker/paper.ts";
+import {fields} from "../../../packages/config/properties.ts";
 
 const template = parseTemplate(readFileSync("templates/paper.yaml","utf8"));
 const data = process.env.PANEL_DATA || "data";
@@ -29,7 +30,7 @@ if (!get("admin")) console.log(`Einrichtungscode (15 Minuten): ${code}`);
 const hash = (message:string,salt:string) => argon2Sync("argon2id",
   {message,nonce:salt,memory:65536,passes:3,parallelism:1,tagLength:32});
 let attempts:number[] = [];
-const app = Fastify({bodyLimit:4096});
+const app = Fastify({bodyLimit:16384});
 await app.register(cookie);
 const port = Number(process.env.PANEL_PORT || 3000);
 const host = `127.0.0.1:${port}`;
@@ -83,41 +84,131 @@ app.post("/api/logout",async(_,reply)=>{
   return {ok:true};
 });
 
-type Draft={release:Release;revision:string;heap:number;accepted:boolean};
+type Draft={release:Release;revision:string;heap:number;accepted:boolean;name:string};
 const draft=()=>get<Draft>("draft");
-const instance=()=>get<Instance>("instance");
+const legacy=get<Instance>("instance");
+if(!get("servers"))set("servers",legacy?[{...legacy,port:25565,name:"Paper"}]:[]);
+const servers=()=>get<Instance[]>("servers")!;
+if(get<string>("contact"))process.env.PAPER_CONTACT=get<string>("contact")!;
+function find(id:unknown){
+  const i=servers().find(i=>i.owner===id);
+  if(!i)throw Error("Server nicht gefunden. Bitte neu laden.");
+  return i;
+}
+const version=z.string().regex(/^\d+\.\d+(?:\.\d+)?$/);
+const serverName=z.string().trim().min(1).max(48).regex(/^[^\x00-\x1f]+$/);
+const selected=(req:{params:unknown})=>find(z.object({id:z.uuid()}).parse(req.params).id);
+app.get("/api/:id/live",async req=>telemetry(selected(req)));
+app.post("/api/:id/players",async req=>({names:await playerList(selected(req))}));
+const comments=(raw:string)=>raw.split(/\r?\n/).filter(l=>/^\s*[#!]/.test(l)&&!/^#(Minecraft server properties|[A-Za-z]{3} [A-Za-z]{3} \d+ )/.test(l));
+async function remember(i:Instance){
+  const {raw}=await files(i);
+  set("comments:"+i.owner,comments(raw));
+}
+app.get("/api/:id/files",async req=>{
+  const {raw,...rest}=await files(selected(req));
+  return {...rest,fields};
+});
+app.get("/api/versions",async()=>{
+  const [groups,stable]=await Promise.all([releases(),latest()]);
+  return [...new Set(Object.values(groups).flat())].filter(v=>version.safeParse(v).success&&compare(v,"1.20")>=0&&compare(v,stable.version)<=0)
+    .sort((a,b)=>compare(b,a));
+});
+app.post("/api/contact",async req=>{
+  const {contact}=z.strictObject({contact:z.string().trim().max(200).regex(/^[\x21-\x7e]+$/)
+    .pipe(z.union([z.email(),z.url({protocol:/^https$/})]))}).parse(req.body);
+  set("contact",contact);process.env.PAPER_CONTACT=contact;
+  return {ok:true};
+});
 let step="";
 app.get("/api/status",async()=>{
-  const i=instance();
-  return {draft:draft(),step,heap:template.heapMiB,termsUrl,instance:i,
-    status:i && !step ? await state(i).catch(()=>"Docker nicht erreichbar") : null};
+  const list=await Promise.all(servers().map(async i=>({...i,status:await state(i).catch(()=>"Docker nicht erreichbar")})));
+  return {draft:draft(),step,heap:template.heapMiB,termsUrl,servers:list,contact:get("contact")||"",
+    instance:list[0]??null,status:list[0]?.status??null};
+});
+app.post("/api/:id/manage",async req=>{
+  const i=selected(req);
+  const body=z.discriminatedUnion("action",[
+    z.strictObject({action:z.literal("delete"),confirm:serverName}),
+    z.strictObject({action:z.literal("player"),command:z.string(),player:z.string().default("")}),
+    z.strictObject({action:z.literal("edit"),name:serverName,port:z.int().min(1024).max(65535),heap:z.int(),
+      version,hash:z.string(),changes:z.record(z.string(),z.string()),start:z.boolean(),consent:z.string().optional()})
+  ]).parse(req.body);
+  if(step)throw Error("Ein Vorgang läuft bereits.");
+  step="Server prüfen";
+  try{
+    if(body.action==="player"){
+      await command(i,body.command,body.player);
+      return {ok:true};
+    }
+    if(await inspect(i))throw Error("Server zuerst stoppen.");
+    const remaining=servers().filter(s=>s.owner!==i.owner);
+    if(body.action==="delete"){
+      if(body.confirm!==i.name)throw Error("Servername stimmt nicht überein.");
+      await retire(i,true);
+      set("servers",remaining);
+      set("comments:"+i.owner,null);
+      return {ok:true};
+    }
+    if(compare(body.version,i.release.version)<0)throw Error("Downgrade gesperrt.");
+    if(body.port!==i.port)await portFor(remaining,body.port);
+    let release=i.release;
+    if(body.version!==i.release.version){
+      const rev=await revision();
+      if(!db.prepare("SELECT 1 FROM consents WHERE revision=? AND url=?").get(rev,termsUrl)){
+        if(body.consent!==rev)return {consent:rev};
+        db.prepare("INSERT INTO consents VALUES(?,?,?,?)").run("admin",termsUrl,rev,new Date().toISOString());
+      }
+      release=await latest(body.version);
+      step="Welt sichern und Upgrade vorbereiten";
+    }else step="Einstellungen speichern";
+    const updated=await reconfigure(template,i,{...i,name:body.name,heap:body.heap,port:body.port,release},body.changes,body.hash);
+    set("servers",servers().map(s=>s.owner===i.owner?updated:s));
+    if(i.container!==updated.container)await retire(i);
+    if(body.start){await remember(updated);await control(updated,"start");}
+    return {ok:true};
+  }finally{step="";}
 });
 app.post("/api/action",async req=>{
-  const {action,heap,revision:seen}=z.strictObject({
+  const {action,heap,revision:seen,id,name,version:requested}=z.strictObject({
     action:z.enum(["prepare","save","decline","accept","install","start","restart","stop"]),
+    id:z.uuid().optional(),name:serverName.optional(),version:version.optional(),
     heap:z.int().optional(),revision:z.string().optional()
   }).parse(req.body);
   if(step) throw Error("Ein Vorgang läuft bereits. Bitte warten.");
   step="Voraussetzungen prüfen";
   try {
-    const i=instance();
     if(action==="start" || action==="restart" || action==="stop"){
-      if(!i) throw Error("Bitte zuerst installieren.");
+      let i=find(id);
       step=action==="start"?"Server starten":action==="stop"?"Server stoppen":"Server neu starten";
-      await control(i,action);
+      if(action!=="start"){
+        await control(i,"stop");
+        await restoreComments(i,get<string[]>("comments:"+i.owner)??[]);
+      }
+      if(action!=="stop"&&!await inspect(i)){
+        if(!i.console){
+          const updated=await reconfigure(template,i,{...i},{});
+          set("servers",servers().map(s=>s.owner===i.owner?updated:s));
+          await retire(i);i=updated;
+        }
+        await remember(i).catch(()=>{});
+        await control(i,"start");
+      }
       return {ok:true};
     }
-    if(i) throw Error("Paper ist bereits installiert.");
     if(action==="decline"){set("draft",null);return {ok:true};}
     if(action==="prepare"){
       const prev=draft();
       const [release,rev]=await Promise.all([prev?.release ?? latest(),revision()]);
-      set("draft",{release,revision:rev,heap:prev?.heap??template.heapMiB!.default,
+      set("draft",{release,revision:rev,heap:prev?.heap??template.heapMiB!.default,name:prev?.name??`Paper ${servers().length+1}`,
         accepted:prev?.revision===rev && prev.accepted});
       return {ok:true};
     }
     const d=draft();
     if(!d) throw Error("Bitte Installation erneut öffnen.");
+    if(name)d.name=name;
+    if(requested&&requested!==d.release.version)d.release=await latest(requested);
+    set("draft",d);
     if(heap!==undefined){paperArgs(template,heap);d.heap=heap;set("draft",d);}
     if(action==="save") return {ok:true};
     const rev=await revision();
@@ -132,8 +223,9 @@ app.post("/api/action",async req=>{
     }
     if(!d.accepted) throw Error("Die Lizenzentscheidung fehlt.");
     await capacity();
-    const created=await install(template,d.release,d.heap,s=>{step=s;});
-    set("instance",created);
+    const port=await portFor(servers());
+    const created=await install(template,d.release,d.heap,s=>{step=s;},port,d.name);
+    set("servers",[...servers(),created]);
     set("draft",null);
     step="Server starten";
     await control(created,"start");

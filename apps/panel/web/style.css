@@ -25,3 +25,37 @@ fieldset{border:0;padding:0;margin:28px 0 0}
 dialog fieldset button{flex:1}
 [role=alert]{color:#ffb7a3}
 progress{accent-color:#70edcd;width:100%}
+main{width:min(1180px,94%);padding-bottom:80px}
+header{margin-bottom:40px}
+.row,.layout,nav,.option,.metrics,.save{display:flex;align-items:center;gap:12px}
+.row,.option{justify-content:space-between;margin:16px 0}
+.row,.save,nav,.metrics{flex-wrap:wrap}
+.row fieldset{margin:0}
+.layout{align-items:flex-start;gap:24px}
+aside{width:242px;display:grid;gap:12px;flex-shrink:0}
+aside button{text-align:left;overflow-wrap:anywhere;min-width:0}
+aside small{display:block;color:inherit;letter-spacing:0;font-weight:500;opacity:.85}
+.server{flex:1;min-width:0;overflow-wrap:anywhere}
+nav{border-bottom:1px solid #304451;margin:26px 0 20px;gap:4px}
+nav button,nav .quiet{border:0;background:none;color:#b6c8d4;border-radius:0;padding:12px}
+nav .current{color:#70edcd;border-bottom:2px solid}
+.metrics div{background:#0e1922;border-radius:12px;padding:16px;flex:1;min-width:135px}
+.metrics strong{display:block;font-size:17px}
+pre{background:#081118;border-radius:10px;padding:16px;overflow:auto;max-height:400px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+summary{padding:14px 0;cursor:pointer}
+textarea{width:100%;height:280px;color:#d9f6f1;background:#081118;border:1px solid #466171;border-radius:10px;padding:12px;margin:12px 0}
+.danger{color:#ffb7a3;background:#492930;margin:12px 0}
+.settings{display:block;min-width:0}
+.settings:disabled input,.settings:disabled select{opacity:.55;cursor:not-allowed}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+select{display:block;background:#0e1922;border:1px solid #466171;color:white;padding:12px;font:inherit;border-radius:10px;margin-top:8px;width:100%}
+.option{border-top:1px solid #304451;padding:14px 0;margin:0}
+.option p{font-size:14px;margin:4px 0}
+.option input,.option select{width:40%;margin:0}
+.option input[type=checkbox]{appearance:none;flex:none;width:48px;height:28px;padding:3px;border-radius:20px;cursor:pointer}
+.option input[type=checkbox]:before{content:"";display:block;width:20px;height:20px;border-radius:50%;background:#ccdce8;transition:transform .15s}
+.option input:checked{background:#70edcd}
+.option input:checked:before{transform:translateX(20px);background:#12333a}
+.save{position:sticky;bottom:0;padding:16px 0;background:#15232f;border-top:1px solid #304451}
+h3{margin:30px 0 12px}
+@media(max-width:780px){.layout{display:block}aside{width:100%;margin-bottom:20px}.grid{grid-template-columns:1fr}nav button,nav .quiet{font-size:14px;padding:8px}.option{flex-wrap:wrap}.option input:not([type=checkbox]),.option select{width:100%}}

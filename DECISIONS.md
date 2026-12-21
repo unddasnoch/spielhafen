@@ -1,7 +1,11 @@
 # Entscheidungen
 - Fill v3, ausschließlich STABLE: keine Vorabversionen auf produktiven Servern.
 - Die Java-Tabelle gilt nur für Paper. Modpacks folgen Loader und Pack-Metadaten (Forge 1.12.2: Java 8).
-- Entwicklungsbetrieb lokal auf Loopback, vorerst eine Paper-Instanz. Docker-CLI mit festen Argumenten begrenzt die Operationen.
+- Entwicklungsbetrieb lokal auf Loopback. Docker-CLI mit festen Argumenten begrenzt die Operationen.
 - Lizenztext vor Zustimmung und Installation prüfen. Die Zustimmung bleibt immer beim Nutzer.
 - Paper läuft als UID 1000 ohne Capabilities. Volume-Besitz erst nach dem Kopieren setzen, damit Paper den Cache erstellen kann.
 - Bereitschaft über Minecraft Server List Ping prüfen. Ein offener TCP-Port allein belegt keinen antwortenden Spielserver.
+- Je Server eine UUID, ein eigenes Volume und ein reservierter lokaler Port. RAM-/Portwechsel ersetzen nur den gestoppten Container.
+- Spielerbefehle gehen über eine private FIFO mit geprüften Namen an die Konsole. Kein RCON-Port und keine freie Befehlsausführung.
+- Upgrade nur mit gestopptem Server und verglichener Volume-Kopie. Downgrades können Welten beschädigen und bleiben gesperrt.
+- Paper schreibt server.properties beim Start neu. Das Panel merkt sich eigene Kommentare und stellt fehlende Zeilen beim kontrollierten Stopp wieder her.

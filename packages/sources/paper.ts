@@ -26,8 +26,12 @@ async function fill(path: string) {
   return res.json();
 }
 const build = z.object({ id: z.int().positive(), channel: z.string(), downloads: z.unknown() });
-export async function latest() {
+export async function releases() {
   const { versions } = z.object({ versions: z.record(z.string(),z.array(z.string())) }).parse(await fill(""));
+  return versions;
+}
+export async function latest(version?:string) {
+  const versions = version ? {requested:[version]} : await releases();
   let list: z.infer<typeof build>[] = [];
   const selected = await selectPaper(versions, async v => {
     list = z.array(build).parse(await fill(`/versions/${v}/builds`));
