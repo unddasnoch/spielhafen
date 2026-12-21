@@ -1,5 +1,7 @@
 # Etappe 5a – in Arbeit, 21.12.2026
 
+**Startseite und Katalog:** Sieben Karten mit lokaler Pixel-Art, Navigation und Modpack-Vorschau. Browser: Fabric-Karte öffnet zwölf Modrinth-Treffer. API: für Quilt, Forge und NeoForge jeweils zwölf Treffer. CurseForge ohne echten Schlüssel nicht live geprüft. Pack-Installation und Versionsprüfung folgen in 5b. NeoForge-Nachtest mit isoliertem Erststart läuft nach erneutem Docker-Fehler.
+
 Panel aktualisiert und unter http://127.0.0.1:3000 gestartet, bestehendes Passwort. Nutzerinstanz 0b1ccf28df76 war gestoppt und bleibt gestoppt. EULA für isolierte Tests einschließlich Standarddateien, Upgrade und Rollback am 21.12.2026 erneut angenommen (SHA-256 73fedea04d8565306f0c5580c86b07c3bb12acd95b54f633b710bd1b332d4beb).
 
 **Etappe 4:** Plan 5a/5b angepasst. Im Docker-Test: Standarddateien, manuelle und zeitgesteuerte Backups, Aufbewahrung, Upgrade 26.2 auf 26.3, Rollback mit identischen Weltprüfsummen, Startblockade und separat gestartete Weltkopie bestanden.

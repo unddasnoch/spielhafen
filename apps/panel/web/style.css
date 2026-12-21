@@ -89,9 +89,29 @@ h3{margin:30px 0 12px}
 .secret{padding:18px 0;border-top:1px solid #304451}
 .secret .row{margin:0 0 8px}
 .secret fieldset{margin-top:12px}
-.chooser{width:min(580px,95%)}
-.chooser .actions{justify-content:flex-start;gap:10px}
-.chooser h3{margin:20px 0 8px;font-size:15px;color:#b6c8d4}
+.top button{background:none;color:#b8cbd7;padding:9px;font-size:15px}
+.top button[aria-current],.top button:hover{background:#234340;color:#83fcdc}
+.cards,.shortcuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:20px}
+.cards article,.shortcuts button,.harbor{background:#142330;border:1px solid #314854;border-radius:18px;overflow:hidden}
+.cards article{display:flex;flex-direction:column;padding:0 20px 22px;transition:transform .2s,border-color .2s}
+.cards article:hover{transform:translateY(-3px);border-color:#5ac8b1}
+.cards h3{font-size:24px;margin:18px 0 6px;overflow-wrap:anywhere}
+.cards p{margin:0 0 20px;font-size:15px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.cards footer,.cards a{margin-top:auto;display:flex;gap:10px;flex-wrap:wrap}
+.cards button{padding:10px 14px}
+.cover{position:relative;margin:0 -20px}
+.cover canvas,.harbor canvas{display:block;width:100%;image-rendering:pixelated}
+.cover b{position:absolute;bottom:12px;left:16px;background:#071420da;border-radius:20px;padding:5px 12px;font-size:13px}
+.cover img{position:absolute;inset:0;margin:auto;width:28%;border-radius:16px;box-shadow:0 6px 24px #08112288}
+.harbor{position:relative;isolation:isolate;padding:clamp(24px,4vw,48px)}
+.harbor canvas,.harbor:after{position:absolute;inset:0;height:100%;z-index:-2}
+.harbor:after{content:"";background:linear-gradient(90deg,#091829fa,#091829ad 40%,transparent 90%);z-index:-1}
+.harbor h1{margin-bottom:0}
+.harbor p{color:white}
+.shortcuts{margin:18px 0 40px}
+.shortcuts button{text-align:left;color:white;padding:18px 22px}
+.shortcuts em{display:block;color:#a6c2ce;font:14px system-ui;margin-top:5px}
+@media(max-width:850px){header .top{order:3;gap:3px;flex-wrap:wrap}header{margin-bottom:20px}}
 .secret input{max-width:560px}
 .backup{padding:18px 0;border-top:1px solid #304451}
 .backup strong{font-size:17px}

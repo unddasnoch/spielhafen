@@ -1,0 +1,91 @@
+import {useEffect,useRef,useState} from "react";
+import {api} from "./main.tsx";
+
+const scenes:Record<string,string[]>={
+  paper:["#316bd1","#ffd9a1","#245976","#143240","✈","Schnelle Welten mit Plugins und vielen Möglichkeiten für Communities."],
+  purpur:["#432287","#fe97cf","#6c3e9a","#241747","♛","Auf Paper aufgebaut, mit zusätzlichen Regeln für Mobs und Spielmechaniken."],
+  vanilla:["#348ed9","#ffe6ad","#438b55","#173d36","◆","Das originale Minecraft von Mojang. Ideal für eine gemeinsame Survival-Welt."],
+  fabric:["#ba553e","#ffdf89","#9a6337","#492c31","✦","Schlanker Loader für individuelle Mods und kleine, schnelle Modsammlungen."],
+  quilt:["#35439c","#fd92ad","#554588","#251f48","❖","Offener Mod-Loader für Quilt-Mods und viele Fabric-Erweiterungen."],
+  forge:["#501738","#ff8c39","#9e3a23","#291528","⚒","Der Klassiker für umfangreiche Technik-, Magie- und Abenteuerpacks."],
+  neoforge:["#123775","#68f7e0","#22618a","#122848","⚙","Moderne Plattform für große Modpacks und neue Minecraft-Versionen."],
+  home:["#183479","#ffbe86","#365577","#112644","⚓",""]
+};
+export function Landscape({id}:{id:string}){
+  const ref=useRef<HTMLCanvasElement>(null);
+  useEffect(()=>{
+    const c=ref.current!.getContext("2d")!;
+    const [sky,haze,mountain,tree]=scenes[id];
+    let seed=id.charCodeAt(0)*id.length;
+    const rand=()=>((seed=seed*16807%2147483647)/2147483647);
+    const rect=(color:string,x:number,y:number,w:number,h:number)=>{
+      c.fillStyle=color;c.fillRect(Math.floor(x),Math.floor(y),Math.ceil(w),Math.ceil(h));
+    };
+    const g=c.createLinearGradient(0,0,0,72);
+    g.addColorStop(0,sky);g.addColorStop(1,haze);c.fillStyle=g;c.fillRect(0,0,240,100);
+    const sun=id==="home"?184:60+Math.floor(rand()*125);
+    for(let i=0;i<80;i++)rect("#fff8",rand()*240,rand()*44,1,1);
+    for(let y=-15;y<=15;y++){
+      const w=Math.round(Math.sqrt(225-y*y));rect("#fff7ce",sun-w,39+y,2*w,1);
+    }
+    for(let i=0;i<23;i++)rect("#ffffff38",rand()*240,rand()*46+10,rand()*40,1+rand()*2);
+    for(let j=0;j<3;j++){
+      const phase=rand()*8;
+      for(let x=0;x<240;x+=2){
+        const y=52+j*9+Math.sin(x/17+phase)*8+Math.sin(x/7+phase)*4+rand()*3;
+        rect(mountain+["66","aa","ff"][j],x,y,2,80-y);
+      }
+    }
+    rect(sky,77,0,1,1);
+    rect(sky,0,76,240,24);
+    for(let i=0;i<170;i++)rect(haze+"55",rand()*240,76+rand()*24,rand()*16,1);
+    for(let y=76;y<100;y+=2)rect("#fff2bd99",sun-rand()*14,y,rand()*22,1);
+    for(let i=0;i<48;i++){
+      const x=rand()*240,edge=Math.abs(x-120)/120;
+      if(edge<.53)continue;
+      const h=10+rand()*42*edge,y=76+rand()*20;
+      rect(tree,x-9,y,18,4);rect(tree,x-1,y-h,3,h);
+      for(let n=0;n<5;n++)rect(tree,x-2-n,y-h+n*h/7,5+n*2,h/6);
+    }
+    const tower=id==="home"?153:rand()>.5?72:164;
+    rect(tree,tower-14,73,30,4);
+    for(let j=0;j<3;j++){
+      const x=tower+j*8-12,h=14+rand()*22;
+      rect(tree,x,74-h,9,h);rect(tree,x-1,74-h,11,3);
+      for(let k=0;k<3;k++)rect(tree,x-1+k*4,72-h,3,3);
+      for(let k=0;k<h-7;k+=6)rect("#ffd388",x+3,79-h+k,2,3);
+    }
+  },[id]);
+  return <canvas aria-hidden="true" ref={ref} width="240" height="100"/>;
+}
+type Pack={title:string;text:string;image?:string;url:string};
+export function Packs({loader,change}:{loader:string;change:(v:string)=>void}){
+  const [source,pick]=useState("Modrinth"),[q,search]=useState("");
+  const [packs,set]=useState<Pack[]>(),[error,warn]=useState("");
+  useEffect(()=>{
+    let active=true;set(undefined);warn("");
+    const timer=setTimeout(()=>api("packs?"+new URLSearchParams({loader,source,q}))
+      .then(items=>{if(active)set(items);}).catch(e=>{if(active)warn(e.message);}),300);
+    return ()=>{active=false;clearTimeout(timer);};
+  },[loader,source,q]);
+  return <><small>MINECRAFT JAVA</small><h1>Modpacks entdecken</h1>
+    <div className="row"><nav>{["Modrinth","CurseForge"].map(v=><button key={v} className={source===v?"":"quiet"} onClick={()=>pick(v)}>{v}</button>)}</nav>
+      <select aria-label="Loader" value={loader} onChange={e=>change(e.target.value)}>
+        {["Fabric","Forge","NeoForge","Quilt"].map(v=><option key={v} value={v.toLowerCase()}>{v}</option>)}</select></div>
+    <input type="search" aria-label="Modpacks suchen" maxLength={80} placeholder="Nach Modpacks suchen …" value={q} onChange={e=>search(e.target.value)}/>
+    <p>Vorschau · Prüfe die Minecraft-Version beim Anbieter. Die direkte Installation folgt in Etappe 5b.</p>
+    {error?<p role="alert">{error}</p>:!packs?<progress/>:!packs.length?<p>Keine passenden Packs in den ersten Treffern.</p>:
+      <div className="cards">{packs.map(p=><article key={p.url}>
+        <div className="cover"><Landscape id={loader}/>{p.image&&/^https:\/\/(cdn\.modrinth\.com|media\.forgecdn\.net)\//.test(p.image)&&<img loading="lazy" referrerPolicy="no-referrer" src={p.image} alt=""/>}</div>
+        <h3>{p.title}</h3><p>{p.text}</p><a target="_blank" rel="noreferrer" href={p.url}>Auf {source} ansehen ↗</a>
+      </article>)}</div>}
+  </>;
+}
+export function Catalog({profiles,install,packs,locked}:{profiles:{id:string;label:string;content:string}[];install:(id:string)=>void;packs:(id:string)=>void;locked:boolean}){
+  return <div className="cards">{profiles.map(({id,label,content})=><article key={id}>
+    <div className="cover"><Landscape id={id}/><b>{scenes[id][4]}　{content==="mods"?"Mods":content==="plugins"?"Plugins":"Original"}</b></div>
+    <h3>{label}</h3><p>{scenes[id][5]}</p>
+    <footer><button disabled={locked} onClick={()=>install(id)}>Einrichten →</button>
+      {content==="mods"&&<button className="quiet" onClick={()=>packs(id)}>Modpacks</button>}</footer>
+  </article>)}</div>;
+}

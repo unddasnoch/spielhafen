@@ -49,7 +49,7 @@ function authenticated(session?:string) {
 }
 app.addHook("onRequest",async(req,reply)=>{
   reply.header("Cache-Control","no-store").header("Content-Security-Policy",
-    "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    "default-src 'self'; img-src 'self' https://cdn.modrinth.com https://media.forgecdn.net; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
   if(req.headers.host!==host || (req.method==="POST" && req.headers.origin!==origin))
     return reply.code(403).send({error:"Ungültige Herkunft."});
   if(!publicPaths.includes(req.url) && !authenticated(req.cookies.sid))
@@ -103,6 +103,28 @@ function entries(){
     ...(d?vault.requirements(template,d.scope).filter(r=>r.scope!=="global").map(r=>({...r,server:d.name+" (Installation)"})):[])];
 }
 app.get("/api/secrets",async()=>entries());
+app.get("/api/packs",async req=>{
+  const {loader,source,q}=z.object({loader:z.enum(["forge","fabric","neoforge","quilt"]),
+    source:z.enum(["Modrinth","CurseForge"]),q:z.string().max(80)}).parse(req.query);
+  const options={signal:AbortSignal.timeout(12000),redirect:"error" as const};
+  if(source==="Modrinth"){
+    const facets=[["project_type:modpack"],["categories:"+loader],["server_side:required","server_side:optional"]];
+    const params=new URLSearchParams({facets:JSON.stringify(facets),limit:"12",query:q,index:"downloads"});
+    const r=await fetch("https://api.modrinth.com/v2/search?"+params,{...options,headers:{"User-Agent":"Spielhafen/0.5"}});
+    if(!r.ok)throw Error("Modrinth ist momentan nicht verfügbar.");
+    const {hits}=z.object({hits:z.array(z.object({title:z.string(),description:z.string(),slug:z.string(),icon_url:z.string().nullish()}))}).parse(await r.json());
+    return hits.map(p=>({title:p.title,text:p.description,image:p.icon_url,url:"https://modrinth.com/modpack/"+encodeURIComponent(p.slug)}));
+  }
+  const key=vault.read("curseforge-api-key","global");
+  if(!key)throw Error("Bitte zuerst unter „Schlüssel & Tokens“ den CurseForge-API-Key speichern.");
+  const params=new URLSearchParams({gameId:"432",classId:"4471",modLoaderType:String({forge:1,fabric:4,quilt:5,neoforge:6}[loader]),searchFilter:q,pageSize:"12"});
+  const r=await fetch("https://api.curseforge.com/v1/mods/search?"+params,{...options,headers:{"x-api-key":key}});
+  if(!r.ok)throw Error("CurseForge-Anfrage fehlgeschlagen. API-Key und Berechtigung prüfen.");
+  const {data}=z.object({data:z.array(z.object({name:z.string(),summary:z.string(),slug:z.string(),logo:z.object({thumbnailUrl:z.string()}).nullish(),
+    latestFiles:z.array(z.object({serverPackFileId:z.number().nullish(),gameVersions:z.array(z.string())}))}))}).parse(await r.json());
+  return data.filter(p=>p.latestFiles.some(f=>f.serverPackFileId&&f.gameVersions.some(v=>v.toLowerCase()===loader)))
+    .map(p=>({title:p.name,text:p.summary,image:p.logo?.thumbnailUrl,url:"https://www.curseforge.com/minecraft/modpacks/"+encodeURIComponent(p.slug)}));
+});
 app.post("/api/secrets",async req=>{
   const {kind,scope,action,value}=z.strictObject({kind:kinds,scope:z.string(),action:z.enum(["save","delete","verify"]),value:z.string().optional()}).parse(req.body);
   if(!entries().some(r=>r.kind===kind&&r.scope===scope))throw Error("Zuordnung nicht gefunden.");

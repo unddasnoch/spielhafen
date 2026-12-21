@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "./style.css";
 import {ServerPanel,type Server} from "./server.tsx";
 import {Secrets,SecretField,type Entry} from "./secrets.tsx";
+import {Catalog,Landscape,Packs} from "./catalog.tsx";
 
 type Release={version:string;build:number;java:number;kind?:string;loader?:string};
 type Profile={id:string;label:string;content:"none"|"mods"|"plugins"};
@@ -17,7 +18,8 @@ export async function api(path:string,body?:object){
   return result;
 }
 function App(){
-  const [keys,showKeys]=useState(false);
+  const [page,go]=useState("Start");
+  const [loader,change]=useState("fabric");
   const [auth,setAuth]=useState<{setup:boolean;authenticated:boolean}>();
   const [s,set]=useState<Status>();
   const [busy,wait]=useState(false);
@@ -28,7 +30,6 @@ function App(){
   const [version,choose]=useState("");
   const [versions,list]=useState<string[]>([]);
   const contact=useRef<HTMLDialogElement>(null);
-  const chooser=useRef<HTMLDialogElement>(null);
   const dialog=useRef<HTMLDialogElement>(null);
   async function load(){
     const data:Status=await api("status");
@@ -52,7 +53,7 @@ function App(){
   const invalid=!Number.isInteger(ram)||ram<(s?.heap.min??0)||ram>(s?.heap.max??0);
   const profile=(id?:string)=>s?.profiles.find(p=>p.id===(id??"paper"));
   function action(action:string,kind?:string){
-    if(action==="prepare"&&!d&&!kind){chooser.current?.showModal();return;}
+    if(action==="prepare"&&!d&&!kind){go("Katalog");return;}
     if(action==="prepare"&&(kind??d?.release.kind??"paper")==="paper"&&!s?.contact){contact.current?.showModal();return;}
     run(async()=>{
       try{
@@ -63,7 +64,7 @@ function App(){
       }finally{
         const fresh=await load();
         if(!fresh.draft)dialog.current?.close();
-        if(action==="install"&&!fresh.draft)select(fresh.servers.at(-1)?.owner??"");
+        if(action==="install"&&!fresh.draft){select(fresh.servers.at(-1)?.owner??"");go("Meine Server");}
         if(action==="prepare" && fresh.draft){
           edit(fresh.draft.heap);
           rename(fresh.draft.name);
@@ -78,7 +79,8 @@ function App(){
   const message=<>{error&&<p role="alert">{error}</p>}{(busy||s?.step)&&<><p>{s?.step||"Bitte warten …"}</p><progress/></>}</>;
   return <main>
     <header><strong><span>◈</span> Spielhafen</strong>
-      {auth?.authenticated&&<button className="quiet" onClick={()=>showKeys(!keys)}>{keys?"Meine Server":"Schlüssel & Tokens"}</button>}
+      {auth?.authenticated&&<nav className="top">{["Start","Meine Server","Katalog","Modpacks","Schlüssel & Tokens"].map(v=>
+        <button key={v} disabled={busy} aria-current={page===v?"page":undefined} onClick={()=>go(v)}>{v}</button>)}</nav>}
       {auth?.authenticated&&<button className="quiet" onClick={()=>run(async()=>{await api("logout",{});location.reload();})}>Abmelden</button>}
     </header>
     {!auth?.authenticated ? <section className="login">
@@ -92,22 +94,19 @@ function App(){
         {auth.setup&&<p>Mindestens 12 Zeichen. Der Code ist 15 Minuten gültig.</p>}
         <button disabled={busy}>{auth.setup?"Zugang erstellen":"Anmelden"}</button>
       </form>}{message}
-    </section>:keys?<Secrets/>:<>
-      <div className="row"><h1>Meine Server</h1><fieldset disabled={busy||!!s?.step||!s}>
+    </section>:page==="Schlüssel & Tokens"?<Secrets/>:page==="Modpacks"?<Packs loader={loader} change={change}/>:<>
+      {page==="Start"&&<><div className="harbor"><Landscape id="home"/><div><small>SPIELHAFEN / ÜBERSICHT</small>
+        <h1>Deine Spielwelten</h1>
+        <p>{s?.servers.length??0} Server · {s?.servers.filter(v=>v.status.startsWith("Online")).length??0} online</p>
+        <button onClick={()=>go("Meine Server")}>Server verwalten →</button></div></div>
+        <div className="shortcuts">{[["Modpacks","Modrinth & CurseForge"],["Schlüssel & Tokens","Zugänge verwalten"],["Meine Server","Konsole, Spieler & Backups"]].map(([title,text])=>
+          <button key={title} onClick={()=>go(title)}>{title} ↗<em>{text}</em></button>)}</div></>}
+      <div className="row"><h2>{page==="Meine Server"?page:"Minecraft · Java Edition"}</h2><fieldset disabled={busy||!!s?.step||!s}>
         <button className="quiet" onClick={()=>contact.current?.showModal()}>PaperMC-Kontakt</button>
-        <button onClick={()=>action("prepare")}>{d?"Installation fortsetzen":"+ Server anlegen"}</button>
+        {(d||page==="Meine Server")&&<button onClick={()=>action("prepare")}>{d?"Installation fortsetzen":"+ Server anlegen"}</button>}
       </fieldset></div>
       {message}
-      <dialog className="chooser" ref={chooser}>
-        <h2>Serverart wählen</h2>
-        <p>Jede Installation erhält einen eigenen Port und eine eigene Welt. Andere Server bleiben erhalten.</p>
-        {(["none","plugins","mods"] as const).map(group=><div key={group}>
-          <h3>{{none:"Ohne Erweiterungen",plugins:"Plugins",mods:"Mods"}[group]}</h3>
-          <div className="actions">{s?.profiles.filter(p=>p.content===group).map(p=>
-            <button key={p.id} onClick={()=>{chooser.current?.close();action("prepare",p.id);}}>{p.label}</button>)}</div>
-        </div>)}
-        <button className="quiet" onClick={()=>chooser.current?.close()}>Abbrechen</button>
-      </dialog>
+      {page!=="Meine Server"&&s&&<Catalog profiles={s.profiles} locked={busy||!!d||!!s.step} install={id=>action("prepare",id)} packs={id=>{change(id);go("Modpacks");}}/>}
       {s&&<dialog ref={contact}><form onSubmit={e=>{e.preventDefault();const body=Object.fromEntries(new FormData(e.currentTarget));
         run(async()=>{await api("contact",body);await load();contact.current?.close();});}}>
         <h2>PaperMC-Kontakt</h2><p>PaperMC verlangt eine Kontaktadresse für API-Anfragen. Sie wird lokal gespeichert und im User-Agent an PaperMC gesendet.</p>
@@ -115,8 +114,8 @@ function App(){
         <label>E-Mail oder HTTPS-Kontaktseite<input required name="contact" defaultValue={s.contact} maxLength={200} pattern="https://.+|[^@ ]+@[^@ ]+\..+"/></label>
         <button disabled={busy}>Speichern</button> <button type="button" className="quiet" onClick={()=>contact.current?.close()}>Abbrechen</button>{message}
       </form></dialog>}
-      {s&&!i&&<section><h2>Minecraft · Java Edition</h2><p>Wähle „Server anlegen“ und deine Serverart. Das Panel ermittelt Minecraft, Java und bei Bedarf den passenden Mod-Loader.</p></section>}
-      {i&&s&&<div className="layout"><aside>{s.servers.map(v=><button key={v.owner} className={v===i?"active":"quiet"} onClick={()=>select(v.owner)}>
+      {page==="Meine Server"&&s&&!i&&<section><h2>Noch keine Server</h2><p>Wähle „Server anlegen“ und deine Serverart. Das Panel ermittelt Minecraft, Java und bei Bedarf den passenden Mod-Loader.</p></section>}
+      {page==="Meine Server"&&i&&s&&<div className="layout"><aside>{s.servers.map(v=><button key={v.owner} className={v===i?"active":"quiet"} onClick={()=>select(v.owner)}>
         {v.name}<small>{profile(v.release.kind)?.label} · :{v.port} · {v.status.split(" ·")[0]}</small></button>)}</aside>
         <ServerPanel key={i.owner} i={i} run={run} busy={busy||!!s.step} action={action} reload={load} contact={s.contact} terms={s.termsUrl}/></div>}
       <dialog ref={dialog} onCancel={e=>{e.preventDefault();if(!busy)invalid?dialog.current?.close():action("save");}}>
