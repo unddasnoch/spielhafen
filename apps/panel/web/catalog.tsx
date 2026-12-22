@@ -65,7 +65,8 @@ export function Versions({source,project,start,update,current,locked}:{source:st
   const [versions,list]=useState<{file:string;version:string;loader:string;mc:string;downloads:number}[]>();
   const [file,pick]=useState(""),[error,warn]=useState("");
   function load(){
-    api("pack-versions?"+new URLSearchParams({source,project})).then(items=>{
+    warn("");
+    api("pack-versions?"+new URLSearchParams({source,project,...(update?{update}:{})})).then(items=>{
       const currentIndex=items.findIndex((v:{file:string})=>v.file===current);
       const choices=currentIndex<0?items:items.slice(0,currentIndex);
       list(choices);pick(choices[0]?.file??"");
@@ -74,7 +75,7 @@ export function Versions({source,project,start,update,current,locked}:{source:st
   return <div className="versions">
     {error&&<p role="alert">{error}</p>}
     {!versions?<button disabled={locked} onClick={load}>{update?"Pack aktualisieren":"Version wählen"}</button>:
-      !versions.some(v=>v.file!==current)?<p>Keine weitere Pack-Version verfügbar.</p>:<>
+      !versions.some(v=>v.file!==current)?<p>{update?"Keine neuere passende Pack-Version verfügbar.":"Keine passende Pack-Version verfügbar."}</p>:<>
         <select aria-label="Pack-Version" value={file} onChange={e=>pick(e.target.value)}>
           {versions.filter(v=>v.file!==current).map(v=><option key={v.file} value={v.file}>{v.version} · {v.loader} · MC {v.mc}</option>)}
         </select>

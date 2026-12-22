@@ -134,9 +134,16 @@ app.get("/api/packs",async req=>{
 const uploads=new Map<string,Buffer>();
 let archiveRequest="";
 const cfKey=()=>vault.read("curseforge-api-key","global")??undefined;
+async function availableVersions(source:"Modrinth"|"CurseForge",project:string,update?:string){
+  if(source==="CurseForge")return packVersions(source,project,cfKey());
+  if(!update)return packVersions(source,project);
+  const r=find(update).release;
+  if(!r.kind||r.pack?.source!==source||r.pack.project!==project)throw Error("Pack und Server passen nicht zusammen.");
+  return packVersions(source,project,undefined,{file:r.pack.file,loader:r.kind,mc:r.version});
+}
 app.get("/api/pack-versions",async req=>{
-  const {source,project}=choice.omit({file:true}).parse(req.query);
-  return packVersions(source,project,cfKey());
+  const {source,project,update}=choice.omit({file:true}).extend({update:z.uuid().optional()}).parse(req.query);
+  return availableVersions(source,project,update);
 });
 app.post("/api/pack",async req=>{
   if(step||draft())throw Error("Offene Installation zuerst abschließen oder abbrechen.");
@@ -146,6 +153,10 @@ app.post("/api/pack",async req=>{
     const i=update?find(update):undefined;
     if(i&&(await inspect(i)||i.release.pack?.project!==selection.project||i.release.pack.source!==selection.source))
       throw Error("Zum Aktualisieren denselben Server und dasselbe Pack im Stopp wählen.");
+    if(update&&selection.source==="Modrinth"){
+      const versions=await availableVersions(selection.source,selection.project,update);
+      if(!versions.some((v:{file:string})=>v.file===selection.file))throw Error("Keine neuere kompatible Modrinth-Version.");
+    }
     const {release,pack}=await plan(selection,cfKey(),s=>{step=s;},uploads);
     if(i&&(i.release.kind!==release.kind||compare(release.version,i.release.version)<0||i.release.pack?.file===selection.file))
       throw Error("Andere Version mit gleichem Loader wählen. Minecraft-Downgrades sind gesperrt.");

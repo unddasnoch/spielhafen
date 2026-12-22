@@ -14,7 +14,9 @@ import {downloadItem,plan} from "../packages/sources/packs.ts";
 const revision=process.env.TEST_EULA_REVISION;
 const packTest=process.env.TEST_MODPACK==="1";
 const updateTest=packTest&&process.env.TEST_PACK_UPDATE==="1";
-const first=updateTest?{project:"2wkV8mHp",file:"TlBzBeXb",source:"Modrinth" as const}:{project:"cm9Ke4UE",file:"G2xrUEZf",source:"Modrinth" as const};
+const vanillaPlus=packTest&&!updateTest&&process.env.TEST_VANILLA_PLUS==="1";
+const first={source:"Modrinth" as const,...(updateTest?{project:"2wkV8mHp",file:"TlBzBeXb"}:
+  vanillaPlus?{project:"Iq7FmTc8",file:"rNRTN2wp"}:{project:"cm9Ke4UE",file:"G2xrUEZf"})};
 assert.ok(revision&&(packTest||process.env.PAPER_CONTACT));
 const kinds=process.argv.length>2?process.argv.slice(2).map(k=>kindSchema.parse(k)):profiles.map(p=>p.id);
 const root=mkdtempSync(join(tmpdir(),"api-minecraft-"));
@@ -52,10 +54,10 @@ try{
       await action("install",{revision,name:"API-Test "+kind});
       const i:Instance=(await api("status")).servers[0];
       if(packTest){
-        assert.equal(i.release.loader,updateTest?"0.18.4":"0.16.5");
+        assert.equal(i.release.loader,updateTest?"0.18.4":vanillaPlus?"0.20.1":"0.16.5");
         const mods=await api(i.owner+"/mods");
         console.log("Mod-Liste",mods);
-        assert.ok(updateTest?mods.length>0:mods.length===7);
+        assert.ok(updateTest?mods.length>0:mods.length===(vanillaPlus?18:7));
         await assert.rejects(api(i.owner+"/mods?action=remove&name="+encodeURIComponent(mods[0]),{}),/stoppen/);
       }
       const db=new DatabaseSync(join(root,"panel.db"),{readOnly:true});
@@ -66,10 +68,12 @@ try{
       for(let n=0;n<65;n++){
         const status=await api(i.owner+"/live");
         if(!status.running)throw Error(status.log.slice(-600));
-        const done=status.ping&&(status.log.includes("Done (")?status.log:
-          execFileSync("docker",["logs",i.container],{encoding:"utf8",maxBuffer:16777216,stdio:["ignore","pipe","ignore"]}))
-          .split("\n").find((s:string)=>s.includes("Done ("));
+        if(!status.ping){await delay(1200);continue;}
+        const log=!vanillaPlus&&status.log.includes("Done (")?status.log:
+          execFileSync("docker",["logs",i.container],{encoding:"utf8",maxBuffer:16777216,stdio:["ignore","pipe","ignore"]});
+        const done=log.split("\n").find((s:string)=>s.includes("Done ("));
         if(done){
+          if(vanillaPlus)console.log("REI-Rezeptfehler:",log.match(/\[REI\] Failed to fill display/g)?.length??0);
           console.log("OK",kind,"Java",i.release.java,i.release.loader??i.release.build,await ping(i.port),
             done);
           ok=true;break;
@@ -82,6 +86,11 @@ try{
       }
       if(updateTest){
         await action("stop",{id:i.owner});
+        const available=await api("pack-versions?"+new URLSearchParams({source:first.source,project:first.project,update:i.owner}));
+        assert.ok(available.some((v:{file:string})=>v.file==="mFGJP1Ye"));
+        assert.ok(!available.some((v:{file:string})=>v.file==="qylADQmH"));
+        assert.equal(available[0].mc,"1.21.11");
+        await assert.rejects(api("pack",{...first,file:"qylADQmH",update:i.owner}),/kompatible Modrinth-Version/);
         const mod=(await plan(first)).files.find(f=>f.path.startsWith("mods/")&&f.path.endsWith(".jar"))!;
         const jar=await downloadItem(mod);
         const name=mod.path.slice(5);

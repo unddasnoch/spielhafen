@@ -64,11 +64,29 @@ export async function downloadItem(item:Item){
   return verify(Buffer.concat(chunks),item);
 }
 const loaders=["fabric","forge","neoforge","quilt"] as const;
-export async function packVersions(source:Choice["source"],project:string,key?:string){
+type Installed={file:string;loader:string;mc:string};
+type VersionInfo={id:string;date_published:string;environment?:string;files:{filename:string}[];loaders:string[];game_versions:string[];version_number:string;downloads:number};
+export function modrinthVersions(list:VersionInfo[],installed?:Installed){
+  const base=installed&&list.find(v=>v.id===installed.file);
+  if(installed&&(!base||!Number.isFinite(Date.parse(base.date_published))))
+    throw Error("Installierte Version bei Modrinth nicht gefunden. Update nicht sicher bestimmbar.");
+  return list.filter(v=>v.environment!=="client_only"&&v.files.some(f=>f.filename.endsWith(".mrpack"))&&
+    v.loaders.some(l=>loaders.some(k=>k===l))&&(!installed||(
+      Date.parse(v.date_published)>Date.parse(base!.date_published)&&v.loaders.includes(installed.loader)&&
+      v.game_versions.some(mc=>/^\d+\.\d+(?:\.\d+)?$/.test(mc)&&mc.localeCompare(installed.mc,"en",{numeric:true})>=0))))
+    .sort((a,b)=>{
+      if(installed){
+        const sameMC=Number(b.game_versions.includes(installed.mc))-Number(a.game_versions.includes(installed.mc));
+        if(sameMC)return sameMC;
+      }
+      return Date.parse(b.date_published)-Date.parse(a.date_published);
+    })
+    .map(v=>({file:v.id,version:v.version_number,mc:v.game_versions.join(", "),loader:v.loaders.join(", "),downloads:v.downloads}));
+}
+export async function packVersions(source:Choice["source"],project:string,key?:string,installed?:Installed){
   if(source==="Modrinth"){
     const list=await json(`${mr}/project/${project}/version`);
-    return list.filter((v:any)=>v.files.some((f:any)=>f.filename.endsWith(".mrpack"))&&v.loaders.some((l:string)=>loaders.includes(l as any)))
-      .map((v:any)=>({file:v.id,version:v.version_number,mc:v.game_versions.join(", "),loader:v.loaders.join(", "),downloads:v.downloads}));
+    return modrinthVersions(list,installed);
   }
   if(!/^\d+$/.test(project))invalid();
   const {data}=await json(`${cf}/mods/${project}/files?pageSize=50`,key);
@@ -117,7 +135,7 @@ export async function plan(c:Choice,key?:string,progress=(s:string)=>{},uploads=
   let overrides:Map<string,Item>,bytes:Buffer;
   if(modrinth){
     const [project,v]=await Promise.all([json(`${mr}/project/${c.project}`),json(`${mr}/version/${c.file}`)]);
-    if(project.project_type!=="modpack"||project.server_side==="unsupported"||v.project_id!==project.id)invalid();
+    if(project.project_type!=="modpack"||project.server_side==="unsupported"||v.environment==="client_only"||v.project_id!==project.id)invalid();
     const f=v.files.find((x:any)=>x.filename.endsWith(".mrpack"));
     if(!f)invalid();
     bytes=await downloadItem({path:"pack",url:f.url,hash:f.hashes.sha512,size:f.size});

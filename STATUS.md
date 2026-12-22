@@ -1,4 +1,6 @@
-# CurseForge – Vorab-Untersuchung, 21.12.2026
+# Modrinth – Nachprüfung, 22.12.2026
+
+**Aktuell:** VanillaPlus 1.2-26.3: 18 Mods, Fabric 0.20.1, Java 25, Done (3.801s) im vollständigen Log und Ping 26.3. 279 REI-Rezeptfehler bleiben im Pack. Modrinth-Updates prüfen Datum, Serverfähigkeit, Loader und Minecraft-Version; passende aktuelle Minecraft-Version zuerst. API-Test Server Optimization 2.0 → 2.1: NeoForge für Fabric abgelehnt, Entwurf fortgesetzt, Backup, 11 Mods, max-players=17 und Ping 1.21.11 bestätigt. 46 Tests, Typ- und Vorlagenprüfung bestanden. Testressourcen entfernt. CurseForge-Antrag zurückgestellt, vor Etappe 6 Freigabe abwarten.
 
 **Live-Diagnose:** Minecraft und Kategorien HTTP 200, Klasse 4471 bestätigt. Modpack-Suche HTTP 403 „Forbidden: API Key missing or invalid“, auch ohne Suchfilter. Tresor-Rundlauf und x-api-key unverändert. „Geprüft“ erfordert jetzt gültige Suchantwort. Neuer Live-Test: 403, Status gespeichert. 45 Tests und Typprüfung bestanden. Vor weiteren Arbeiten Drittanbieter-Freigabe und Speicherbedingungen klären; keine Downloads getestet.
 

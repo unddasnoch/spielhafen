@@ -4,6 +4,19 @@ import {createHash} from "node:crypto";
 import {safePath,serverEntry,verify,downloadItem,ManualArchive,plan,clientJar} from "../packages/sources/packs.ts";
 import {crc32} from "node:zlib";
 import {mergePackText} from "../packages/docker/paper.ts";
+import {modrinthVersions} from "../packages/sources/packs.ts";
+
+test("Modrinth: neuere Serverpacks mit gleichem Loader, aktuelle Minecraft-Version zuerst",()=>{
+  const base={id:"base",date_published:"2026-03-01",environment:"server_only",files:[{filename:"demo.mrpack"}],
+    loaders:["fabric"],game_versions:["1.21.9"],version_number:"1",downloads:2};
+  const next={...base,id:"next",date_published:"2026-04-01"};
+  const versions=[{...next,id:"other",loaders:["neoforge"]},next,{...next,id:"client",environment:"client_only"},
+    {...next,id:"old",game_versions:["1.21.8"]},base,{...next,id:"older",date_published:"2026-02-01"},
+    {...next,id:"upgrade",game_versions:["1.21.10"],date_published:"2026-05-01"}];
+  const installed={file:"base",loader:"fabric",mc:"1.21.9"};
+  assert.deepEqual(modrinthVersions(versions,installed).map(v=>v.file),["next","upgrade"]);
+  assert.throws(()=>modrinthVersions(versions,{...installed,file:"missing"}),/nicht gefunden/);
+});
 
 test("Pack: relative Ziele unter freigegebenen Ordnern",()=>{
   assert.equal(safePath("config/fabric/example.json"),"config/fabric/example.json");
