@@ -4,6 +4,11 @@ Aktueller Umsetzungs- und Teststand: STATUS.md.
 
 ## Aufbau und Etappen
 
+Anbieterprüfung 22.12.2026 (ohne Integration):
+- [FTB](https://www.feed-the-beast.com/blog/p/ftb-api): Drittanbieter-API mit eigenem User-Agent erlaubt. StoneBlock 3 und [Linux-Serverinstaller](https://docs.feed-the-beast.com/docs/support/Guides/Server) erreichbar. Bevorzugter Kandidat, Installer isolieren und [Mod-Bedingungen](https://www.feed-the-beast.com/policies/modpacks-mods-policy) beachten.
+- [ATLauncher](https://wiki.atlauncher.com/api-docs/v1/public/packs/): GET /v1/packs/full/public liefert 145 Einträge, 60 öffentliche Anfragen/Minute. Keine bestätigte generelle Serverpaket-Freigabe; [Bedingungen](https://atlauncher.com/terms-of-service) vor Integration klären.
+- [Technic](https://api.technicpack.net/): Tekkit-Metadaten mit Build-Parameter und offizieller Server-ZIP-Link erreichbar; ohne Parameter HTTP 401. Drittanbieter-Nutzungsrecht nicht bestätigt. Keine Launcher-Identität vortäuschen.
+
 Quellen für 5b, geprüft am 21.12.2026: [Modrinth-Format](https://support.modrinth.com/en/articles/8802351-modrinth-modpack-format-mrpack), [CurseForge-API](https://docs.curseforge.com/rest-api/), [Mojang-Versionsmanifest](https://piston-meta.mojang.com/mc/game/version_manifest_v2.json). Die Installation verwendet die genaue Loader-Version aus dem Pack. CurseForge benötigt eine prüfbare Mod-Liste im Serverarchiv. Ohne Downloadfreigabe werden Originaldateien per Upload mit Prüfsumme angefordert. Nur manuell ausgewählte vertrauenswürdige Packs installieren.
 
 Quellen für 5a, geprüft am 21.12.2026: [Paper Fill](https://docs.papermc.io/misc/downloads-service/), [Purpur](https://purpurmc.org/docs/purpur/installation/), [Vanilla](https://www.minecraft.net/en-us/download/server), [Fabric](https://fabricmc.net/use/server/), [Quilt](https://quiltmc.org/en/install/server/), [Forge](https://files.minecraftforge.net/net/minecraftforge/forge/), [NeoForge](https://docs.neoforged.net/user/docs/server/).

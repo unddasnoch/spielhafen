@@ -1,4 +1,6 @@
-# A – Lokale Importe, 22.12.2026
+# B – Anbieterprüfung, 22.12.2026
+
+**Anbieter:** FTB (API und Linux-Installer erreichbar) bevorzugt. ATLauncher 145 öffentliche Treffer, Technic Tekkit-Server-ZIP erreichbar. Nur Metadaten und HTTP-Header geprüft, keine Installation dieser Anbieter. Quellen in PLAN.md. Weiter mit open.mp.
 
 **Import:** .mrpack oder vollständiges Server-ZIP, 128 MiB Upload / 512 MiB entpackt. Versionen aus Manifest, variables.txt oder Loader-Dateinamen; keine Startskripte ausführen. Reine CurseForge-Verweise reichen nicht. Pure Vanilla Server per Datei hochgeladen, Entwurf fortgesetzt, 7 Mods, Done und Ping 1.21.1. Test-ZIP mit variables.txt: Config erkannt, start.sh ausgelassen. 47 Tests und Typprüfung bestanden. Als Nächstes Anbieterprüfung, open.mp, Antragsentwurf.
 
