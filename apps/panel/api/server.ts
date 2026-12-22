@@ -1,4 +1,5 @@
 import Fastify from "fastify";
+import {agreements,createWorld,worldControl,worldDisplay,type World} from "../../../packages/docker/enshrouded.ts";
 import cookie from "@fastify/cookie";
 import { DatabaseSync } from "node:sqlite";
 import { argon2Sync, randomBytes, timingSafeEqual } from "node:crypto";
@@ -108,8 +109,9 @@ function entries(){
     ...(d?vault.requirements(template,d.scope).filter(r=>r.scope!=="global").map(r=>({...r,server:d.name+" (Installation)"})):[])];
 }
 app.get("/api/secrets",async()=>entries());
-for(const name of [...profiles.map(p=>p.id),"modrinth","curseforge"]){
-  const ext=["forge","modrinth"].includes(name)?"jpeg":"png";
+const gameBanners=["satisfactory","terraria","enshrouded","cs2","gtav","bf3"];
+for(const name of [...profiles.map(p=>p.id),"modrinth","curseforge","openmp",...gameBanners]){
+  const ext=["forge","modrinth",...gameBanners].includes(name)?"jpeg":"png";
   const image=readFileSync(`apps/panel/web/brands/${name}.${ext}`);
   app.get(`/brands/${name}`,async(_,reply)=>reply.type(`image/${ext}`).send(image));
 }
@@ -249,6 +251,44 @@ app.post("/api/contact",async req=>{
   return {ok:true};
 });
 let step="";
+const worlds=()=>get<World[]>("enshrouded")??[];
+const pendingWorld=()=>get<{port:number}>("enshroudedDraft");
+app.get("/api/enshrouded",async()=>({
+  pending:pendingWorld(),list:await Promise.all(worlds().map(async w=>({owner:w.owner,port:w.port,state:await worldDisplay(w).catch(()=>"unknown")})))
+}));
+app.post("/api/enshrouded",async req=>{
+  if(step)throw Error("Ein Vorgang läuft bereits.");
+  const body=z.discriminatedUnion("action",[
+    z.strictObject({action:z.literal("prepare"),port:z.int().min(1024).max(65535)}),
+    z.strictObject({action:z.literal("decline")}),
+    z.strictObject({action:z.literal("install"),port:z.int(),revisions:z.array(z.hash("sha256")).length(2)}),
+    z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
+    z.strictObject({action:z.literal("delete"),id:z.uuid(),confirm:z.string()})
+  ]).parse(req.body);
+  step="Enshrouded prüfen";
+  try{
+    const list=worlds();
+    if(body.action==="decline"){set("enshroudedDraft",null);return {ok:true};}
+    if(body.action==="prepare"||body.action==="install"){
+      if(list.some(w=>w.port===body.port))throw Error("UDP-Port bereits vergeben.");
+      const terms=await agreements();
+      if(body.action==="prepare"){set("enshroudedDraft",{port:body.port});return {terms};}
+      if(pendingWorld()?.port!==body.port||terms.some((t,n)=>t.revision!==body.revisions[n]))
+        throw Error("Entwurf oder Lizenz geändert. Bitte neu prüfen.");
+      for(const t of terms)db.prepare("INSERT INTO consents VALUES(?,?,?,?)").run("admin",t.url,t.revision,new Date().toISOString());
+      const w=await createWorld(body.port,s=>{step=s;});
+      set("enshrouded",[...list,w]);set("enshroudedDraft",null);
+      await worldControl(w,"start");
+    }else{
+      const w=list.find(i=>i.owner===body.id);
+      if(!w)throw Error("Enshrouded-Server fehlt.");
+      if(body.action==="delete"&&body.confirm!==String(w.port))throw Error("Port stimmt nicht überein.");
+      await worldControl(w,body.action);
+      if(body.action==="delete")set("enshrouded",list.filter(i=>i!==w));
+    }
+    return {ok:true};
+  }finally{step="";}
+});
 const ompList=()=>get<Omp[]>("openmp")??[];
 app.get("/api/openmp",async()=>{
   const list=await Promise.all(ompList().map(async i=>{

@@ -3,9 +3,10 @@ import { createRoot } from "react-dom/client";
 import "./style.css";
 import {ServerPanel,type Server} from "./server.tsx";
 import {Secrets,SecretField,type Entry} from "./secrets.tsx";
-import {Catalog,Landscape,Packs,type StartPack} from "./catalog.tsx";
+import {Catalog,Games,Hosting,Landscape,Packs,type StartPack} from "./catalog.tsx";
 import type {Pack} from "../../../packages/sources/packs.ts";
 import {OpenMP} from "./openmp.tsx";
+import {Enshrouded} from "./enshrouded.tsx";
 
 type Release={version:string;build:number;java:number;kind?:string;loader?:string;pack?:Pack};
 type Profile={id:string;label:string;content:"none"|"mods"|"plugins"};
@@ -21,6 +22,9 @@ export async function api(path:string,body?:object){
 }
 function App(){
   const [page,go]=useState("Start");
+  const hosting=page==="Battlefield 3"||page==="GTA V";
+  const inCatalog=hosting||["Katalog","Minecraft","Modpacks","open.mp","Enshrouded"].includes(page);
+  const path=page==="Modpacks"?["Katalog","Minecraft","Modpacks"]:["Katalog",page];
   const [loader,change]=useState("");
   const [uploaded,mark]=useState<string[]>([]);
   const [missing,need]=useState<{path:string;hash:string;manual:string;resume:()=>void}>();
@@ -124,10 +128,13 @@ function App(){
       {message}<button className="quiet" onClick={()=>uploadDialog.current?.close()}>Schließen</button>
     </dialog>
     <header><strong><span>◈</span> Spielhafen</strong>
-      {auth?.authenticated&&<nav className="top">{["Start","Meine Server","Katalog","Modpacks","open.mp","Schlüssel & Tokens"].map(v=>
-        <button key={v} disabled={busy} aria-current={page===v?"page":undefined} onClick={()=>{if(v==="Modpacks")change("");go(v);}}>{v}</button>)}</nav>}
+      {auth?.authenticated&&<nav className="top">{["Start","Meine Server","Katalog","Schlüssel & Tokens"].map(v=>
+        <button key={v} disabled={busy} aria-current={(inCatalog?"Katalog":page)===v?"page":undefined} onClick={()=>go(v)}>{v}</button>)}</nav>}
       {auth?.authenticated&&<button className="quiet" onClick={()=>run(async()=>{await api("logout",{});location.reload();})}>Abmelden</button>}
     </header>
+    {auth?.authenticated&&inCatalog&&page!=="Katalog"&&<nav className="crumbs" aria-label="Katalogpfad">
+      {path.map(v=>v===page?<span key={v} aria-current="page">{v}</span>:<button key={v} disabled={busy} onClick={()=>go(v)}>{v}</button>)}
+    </nav>}
     {!auth?.authenticated ? <section className="login">
       <small>LOKALES PANEL</small><h1>{auth?.setup?"Panel einrichten":"Anmelden"}</h1>
       {auth&&<form onSubmit={e=>{e.preventDefault();const body=Object.fromEntries(new FormData(e.currentTarget));
@@ -146,17 +153,21 @@ function App(){
         <h1>Deine Spielwelten</h1>
         <p>{s?.servers.length??0} Minecraft-Server · {s?.servers.filter(v=>v.status.startsWith("Online")).length??0} online</p>
         <button onClick={()=>go("Meine Server")}>Minecraft verwalten →</button></div></div>
-        <div className="shortcuts">{[["Modpacks","Modrinth & CurseForge"],["open.mp","GTA San Andreas · Gamemodes"],["Meine Server","Minecraft · Konsole, Spieler & Backups"]].map(([title,text])=>
-          <button key={title} onClick={()=>{if(title==="Modpacks")change("");go(title);}}>{title} ↗<em>{text}</em></button>)}</div></>}
-      <div className="row"><h2>{page==="Meine Server"?page:"Minecraft · Java Edition"}</h2><fieldset disabled={busy||!!s?.step||!s}>
-        <button className="quiet" onClick={()=>go("open.mp")}>open.mp verwalten →</button>
-        <button className="quiet" onClick={()=>contact.current?.showModal()}>PaperMC-Kontakt</button>
+        <div className="shortcuts">{[["Katalog","Spiel auswählen und Server einrichten"],["Meine Server","Minecraft · Konsole, Spieler & Backups"]].map(([title,text])=>
+          <button key={title} onClick={()=>go(title)}>{title} ↗<em>{text}</em></button>)}</div></>}
+      {page==="Katalog"&&<Games go={go} busy={busy}/>}
+      {hosting&&<Hosting page={page}/>}
+      {page==="Enshrouded"&&<Enshrouded locked={busy||!!s?.step} run={run}/>}
+      {(page==="Minecraft"||page==="Meine Server"||d)&&<div className="row"><h2>{page==="Meine Server"?page:page==="Minecraft"?"Minecraft · Java Edition":"Offene Minecraft-Installation"}</h2><fieldset disabled={busy||!!s?.step||!s}>
+        {page==="Meine Server"&&<><button className="quiet" onClick={()=>go("open.mp")}>open.mp verwalten →</button>
+          <button className="quiet" onClick={()=>go("Enshrouded")}>Enshrouded verwalten →</button></>}
+        {page==="Minecraft"&&<><button className="quiet" onClick={()=>contact.current?.showModal()}>PaperMC-Kontakt</button>
         {!d&&<button onClick={()=>{change("");go("Modpacks");}}>Modpack wählen</button>}
-        {!d&&importButton}
+        {!d&&importButton}</>}
         {(d||page==="Meine Server")&&<button onClick={()=>action("prepare")}>{d?"Installation fortsetzen":"+ Server anlegen"}</button>}
-      </fieldset></div>
+      </fieldset></div>}
       {message}
-      {page!=="Meine Server"&&s&&<Catalog profiles={s.profiles} locked={busy||!!d||!!s.step} install={id=>action("prepare",id)} packs={id=>{change(id);go("Modpacks");}}/>}
+      {page==="Minecraft"&&s&&<Catalog profiles={s.profiles} locked={busy||!!d||!!s.step} install={id=>action("prepare",id)} packs={id=>{change(id);go("Modpacks");}}/>}
       {s&&<dialog ref={contact}><form onSubmit={e=>{e.preventDefault();const body=Object.fromEntries(new FormData(e.currentTarget));
         run(async()=>{await api("contact",body);await load();contact.current?.close();});}}>
         <h2>PaperMC-Kontakt</h2><p>PaperMC verlangt eine Kontaktadresse für API-Anfragen. Sie wird lokal gespeichert und im User-Agent an PaperMC gesendet.</p>

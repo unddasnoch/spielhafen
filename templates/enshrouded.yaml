@@ -1,0 +1,24 @@
+schema: 2
+id: enshrouded
+name: Enshrouded
+experimental: true
+source: {kind: steamcmd, appId: 2278520}
+runtime: wine
+start: enshrouded
+diskMiB: 30720
+ports: [{id: query, container: 15637, protocol: udp}]
+requirements:
+  - type: eula
+    id: enshrouded
+    label: Enshrouded-Lizenz
+    purpose: Nutzungsbedingungen von Keen Games
+    url: https://store.steampowered.com/eula/1203620_eula_0
+    revision: content-sha256
+  - type: eula
+    id: steam
+    label: Steam-Nutzungsvertrag
+    purpose: SteamCMD und Serverdateien
+    url: https://store.steampowered.com/subscriber_agreement/?l=german
+    revision: content-sha256
+protected: [savegame, enshrouded_server.exe, steamapps]
+configs: [{path: enshrouded_server.json, format: json}]
