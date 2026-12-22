@@ -1,8 +1,10 @@
-# Enshrouded und Spielekatalog, 22.12.2026
+# CS2 und Spielekatalog, 22.12.2026
+
+Etappe 8: CS2 über SteamCMD, App 730. Nutzer bestätigte Steam-Vertrag für Test. 100 GiB Zielvolume, verschlüsselter GSLT pro Server. Browser und API: fehlender und fehlerhafter Token blockiert, Entwurf verworfen. Testwert über stdin im tmpfs angekommen, weder in Docker-Logs noch Metadaten, nach Neustart entfernt. 49 Tests, Typprüfung und Vorlagen bestanden. Echter Steam-Login und Spielbeitritt offen.
 
 Browserprüfung: acht Spielkarten, nur Battlefield 3 direkt im Katalog. [FiveM](https://docs.fivem.net/docs/server-manual/setting-up-a-server-vanilla/) und [BF3/VU](https://docs.veniceunleashed.net/hosting/setup-linux/) benötigen eigene Schlüssel. Satisfactory, Terraria und CS2 noch offen. CurseForge-Antrag teilweise ausgefüllt, nicht eingereicht.
 
-Etappe 7: Experimenteller Enshrouded-Installer mit SteamCMD und Wine. Docker-Image gebaut, Lizenzdialog, Pausieren und Verwerfen im Browser geprüft. Typprüfung, Vorlagen und 48 Tests bestanden. Nutzer bestätigte beide Verträge für lokalen Test. Serverstart und Persistenz noch zu bestätigen.
+Etappe 7: Experimenteller Enshrouded-Installer mit SteamCMD und Wine. Docker-Image gebaut, Lizenzdialog, Pausieren und Verwerfen im Browser geprüft. Typprüfung, Vorlagen und 48 Tests bestanden. Nutzer bestätigte beide Verträge für lokalen Test. SteamCMD-Installation und zweimal HostOnline mit demselben Volume auf UDP 19637 bestätigt. Testcontainer und Volume entfernt. Client-Beitritt und Erhalt einer Weltänderung nach Neustart noch offen. Vor Etappe 8 Freigabe abwarten.
 
 **Etappe 6:** Nutzer bestätigte MPL 2.0 für lokalen Test. Offizielle Linux-Version 1.6.7.3218 per SHA-256 geprüft. Isolierter API-Test: GunGame und selbst kompiliertes Pawn-Skript mit Logmarker, jeweils UDP 17779 erfolgreich. Ungültige AMX und Wechsel im Betrieb abgelehnt. Kein GTA-Client-Beitritt getestet. Nächster Punkt: CurseForge-Antrag vorbereiten, keine Einreichung.
 

@@ -44,6 +44,9 @@ test("Tresor: Speicherung, Prüfung, Ersetzen und Serverbindung",async t=>{
   assert.equal(v.read(kind,"global"),null);
   const template=parseTemplate(readFileSync("templates/paper.yaml","utf8"));
   template.requirements.push({type:"secret",validator:"steam-token",id:"steam",label:"Token",purpose:"Test",url:"https://example.org"});
+  for(const bad of ["",value+" ",value.slice(1),"z".repeat(32),value+"\n"])
+    assert.throws(()=>v.save("steam-token","draft",bad),/Format/);
+  assert.equal(v.read("steam-token","draft"),null);
   v.save("steam-token","draft",value);
   assert.equal(v.requirements(template,"draft")[0].status,"gespeichert");
   v.bind(template,"draft","one");

@@ -1,0 +1,32 @@
+#!/bin/bash
+set -eu
+case "$1" in
+install)
+  /home/game/steam/steamcmd.sh +force_install_dir /data +login anonymous +app_update 730 validate +quit
+  test -x game/cs2.sh
+  test -s game/bin/linuxsteamrt64/cs2
+  cp /home/game/steam/linux64/steamclient.so /data/steamclient.so
+  ;;
+start)
+  umask 077
+  mkdir -p "$HOME/.steam/sdk64"
+  ln -sf /data/steamclient.so "$HOME/.steam/sdk64/steamclient.so"
+  cd game
+  ln -sf /run/spielhafen/login.cfg csgo/cfg/spielhafen.cfg
+  for ((n=0;n<300;n++)); do
+    if test -s /run/spielhafen/login.cfg; then
+      exec ./cs2.sh -dedicated -port 27015 +exec spielhafen.cfg +map de_dust2 >/dev/null 2>&1
+    fi
+    sleep 0.1
+  done
+  exit 1
+  ;;
+token)
+  umask 077
+  IFS= read -r token
+  [[ $token =~ ^[0-9a-fA-F]{32}$ ]] || exit 1
+  printf 'sv_setsteamaccount "%s"\n' "$token" > /run/spielhafen/pending
+  mv /run/spielhafen/pending /run/spielhafen/login.cfg
+  ;;
+*) exit 1 ;;
+esac

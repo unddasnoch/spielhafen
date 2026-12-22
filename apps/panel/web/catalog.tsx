@@ -9,7 +9,7 @@ const games=[
   ["satisfactory","Satisfactory","Fabrikbau und Automatisierung"],
   ["terraria","Terraria","Erkundung und Abenteuer"],
   ["enshrouded","Enshrouded","Experimentell · SteamCMD und Wine","Enshrouded"],
-  ["cs2","Counter-Strike 2","Taktische Teamgefechte"]
+  ["cs2","Counter-Strike 2","SteamCMD · Eigener Server mit Steam-Token","Counter-Strike 2"]
 ] as const;
 export function Games({go,busy}:{go:(page:string)=>void;busy:boolean}){
   return <><h1>Spielekatalog</h1><div className="cards games">

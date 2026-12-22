@@ -4,6 +4,8 @@ Aktueller Umsetzungs- und Teststand: STATUS.md.
 
 ## Aufbau und Etappen
 
+Etappe 8, 22.12.2026: [Valve Developer Community](https://developer.valvesoftware.com/wiki/Counter-Strike_2/Dedicated_Servers) über Suchindex geprüft (Direktzugriff mit Bot-Prüfung), [Steam-Metadaten](https://store.steampowered.com/api/appdetails?appids=730), [GSLT](https://steamcommunity.com/dev/managegameservers). App 730, SteamCMD, Linux cs2.sh, UDP 27015. Mindestplatz 100 GiB inklusive Reserve für die im Store angegebenen 85 GB. GSLT per stdin in temporäre Konfiguration statt als Prozessargument. Anmeldung mit echtem Token separat prüfen.
+
 Etappe 7, geprüft 22.12.2026: [Enshrouded-Installation](https://enshrouded.zendesk.com/hc/en-us/articles/16051370691485-Dedicated-Server-Installation-on-Steam), [Server-FAQ](https://enshrouded.zendesk.com/hc/en-us/articles/16056312924957-Dedicated-Server-FAQ), [Konfiguration](https://enshrouded.zendesk.com/hc/en-us/articles/16055441447709-Dedicated-Server-Configuration), [Steam-App 2278520](https://store.steampowered.com/api/appdetails?appids=2278520). Keen unterstützt Windows. Wine im Linux-Container ist experimentell. UDP 15637, vollständiges Datenverzeichnis als Docker-Volume.
 
 Etappe 6, geprüft 22.12.2026: [Installation](https://open.mp/docs/server/Installation), [Linux](https://open.mp/docs/server/LinuxServerInstallation), [Konfiguration](https://open.mp/docs/server/config.json), [Release 1.6.7.3218](https://github.com/openmultiplayer/open.mp/releases/tag/v1.6.7.3218). Linux x86 auf amd64, lokales UDP, RCON aus, kein Internet-Listing. Manueller Gamemode-Wechsel nur gestoppt. Eigene Pawn-Skripte sind ausführbarer Code; nur vertrauenswürdige AMX-Dateien verwenden.

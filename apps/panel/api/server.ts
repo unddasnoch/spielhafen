@@ -2,7 +2,7 @@ import Fastify from "fastify";
 import {agreements,createWorld,worldControl,worldDisplay,type World} from "../../../packages/docker/enshrouded.ts";
 import cookie from "@fastify/cookie";
 import { DatabaseSync } from "node:sqlite";
-import { argon2Sync, randomBytes, timingSafeEqual } from "node:crypto";
+import { argon2Sync, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 import { z } from "zod";
 import { parseTemplate } from "../../../packages/templates/index.ts";
@@ -105,7 +105,7 @@ const servers=()=>get<Instance[]>("servers")!;
 function entries(){
   const d=draft();
   return [vault.status("curseforge-api-key","global"),
-    ...servers().map(i=>({...vault.status("steam-token",i.owner),server:i.name})),
+    ...csEntries(),
     ...(d?vault.requirements(template,d.scope).filter(r=>r.scope!=="global").map(r=>({...r,server:d.name+" (Installation)"})):[])];
 }
 app.get("/api/secrets",async()=>entries());
@@ -251,44 +251,60 @@ app.post("/api/contact",async req=>{
   return {ok:true};
 });
 let step="";
-const worlds=()=>get<World[]>("enshrouded")??[];
-const pendingWorld=()=>get<{port:number}>("enshroudedDraft");
-app.get("/api/enshrouded",async()=>({
-  pending:pendingWorld(),list:await Promise.all(worlds().map(async w=>({owner:w.owner,port:w.port,state:await worldDisplay(w).catch(()=>"unknown")})))
+type SteamDraft={port:number;owner:string};
+function csEntries(){
+  const d=get<SteamDraft>("cs2Draft");
+  return [...(get<World[]>("cs2")??[]),...(d?[d]:[])].map(w=>({...vault.status("steam-token",w.owner),
+    server:`CS2 · ${w.port}${w===d?" (Installation)":""}`}));
+}
+for(const key of ["cs2","enshrouded"] as const){
+const game=key==="cs2"?key:undefined;
+const worlds=()=>get<World[]>(key)??[];
+const pendingWorld=()=>get<SteamDraft>(key+"Draft");
+app.get("/api/"+key,async()=>({
+  pending:pendingWorld(),tokens:game?csEntries():[],list:await Promise.all(worlds().map(async w=>({owner:w.owner,port:w.port,state:await worldDisplay(w).catch(()=>"unknown")})))
 }));
-app.post("/api/enshrouded",async req=>{
+app.post("/api/"+key,async req=>{
   if(step)throw Error("Ein Vorgang läuft bereits.");
   const body=z.discriminatedUnion("action",[
     z.strictObject({action:z.literal("prepare"),port:z.int().min(1024).max(65535)}),
     z.strictObject({action:z.literal("decline")}),
-    z.strictObject({action:z.literal("install"),port:z.int(),revisions:z.array(z.hash("sha256")).length(2)}),
+    z.strictObject({action:z.literal("install"),port:z.int(),owner:z.uuid(),revisions:z.array(z.hash("sha256")).length(game?1:2)}),
     z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
     z.strictObject({action:z.literal("delete"),id:z.uuid(),confirm:z.string()})
   ]).parse(req.body);
-  step="Enshrouded prüfen";
+  step=game?"Counter-Strike 2 prüfen":"Enshrouded prüfen";
   try{
     const list=worlds();
-    if(body.action==="decline"){set("enshroudedDraft",null);return {ok:true};}
+    const pending=pendingWorld();
+    if(body.action==="decline"){
+      if(game&&pending?.owner)vault.forget(pending.owner);
+      set(key+"Draft",null);return {ok:true};
+    }
     if(body.action==="prepare"||body.action==="install"){
       if(list.some(w=>w.port===body.port))throw Error("UDP-Port bereits vergeben.");
-      const terms=await agreements();
-      if(body.action==="prepare"){set("enshroudedDraft",{port:body.port});return {terms};}
-      if(pendingWorld()?.port!==body.port||terms.some((t,n)=>t.revision!==body.revisions[n]))
+      const terms=await agreements(game);
+      if(body.action==="prepare"){set(key+"Draft",{port:body.port,owner:pending?.owner??randomUUID()});return {terms};}
+      if(pending?.port!==body.port||pending.owner!==body.owner||terms.some((t,n)=>t.revision!==body.revisions[n]))
         throw Error("Entwurf oder Lizenz geändert. Bitte neu prüfen.");
+      const gslt=game?vault.read("steam-token",pending.owner):null;
+      if(game&&!gslt)throw Error("Steam-Token für App 730 zuerst speichern.");
       for(const t of terms)db.prepare("INSERT INTO consents VALUES(?,?,?,?)").run("admin",t.url,t.revision,new Date().toISOString());
-      const w=await createWorld(body.port,s=>{step=s;});
-      set("enshrouded",[...list,w]);set("enshroudedDraft",null);
-      await worldControl(w,"start");
+      const w=await createWorld(body.port,s=>{step=s;},game,pending.owner);
+      db.exec("BEGIN");
+      try{set(key,[...list,w]);set(key+"Draft",null);db.exec("COMMIT");}catch(e){db.exec("ROLLBACK");throw e;}
+      await worldControl(w,"start",gslt);
     }else{
       const w=list.find(i=>i.owner===body.id);
-      if(!w)throw Error("Enshrouded-Server fehlt.");
+      if(!w)throw Error("Server fehlt.");
       if(body.action==="delete"&&body.confirm!==String(w.port))throw Error("Port stimmt nicht überein.");
-      await worldControl(w,body.action);
-      if(body.action==="delete")set("enshrouded",list.filter(i=>i!==w));
+      await worldControl(w,body.action,game&&body.action==="start"?vault.read("steam-token",w.owner):null);
+      if(body.action==="delete"){set(key,list.filter(i=>i!==w));if(game)vault.forget(w.owner);}
     }
     return {ok:true};
   }finally{step="";}
 });
+}
 const ompList=()=>get<Omp[]>("openmp")??[];
 app.get("/api/openmp",async()=>{
   const list=await Promise.all(ompList().map(async i=>{

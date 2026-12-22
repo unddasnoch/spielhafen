@@ -1,0 +1,23 @@
+schema: 2
+id: cs2
+name: Counter-Strike 2
+source: {kind: steamcmd, appId: 730}
+runtime: linux
+start: cs2
+diskMiB: 102400
+ports: [{id: game, container: 27015, protocol: udp}]
+requirements:
+  - type: eula
+    id: steam
+    label: Steam-Nutzungsvertrag
+    purpose: SteamCMD und Serverdateien
+    url: https://store.steampowered.com/subscriber_agreement/?l=german
+    revision: content-sha256
+  - type: secret
+    id: gslt
+    validator: steam-token
+    label: Steam-Server-Token
+    purpose: Serveranmeldung für App 730
+    url: https://steamcommunity.com/dev/managegameservers
+protected: [game, steamapps, steamclient.so]
+configs: []

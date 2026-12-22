@@ -6,7 +6,7 @@ import {Secrets,SecretField,type Entry} from "./secrets.tsx";
 import {Catalog,Games,Hosting,Landscape,Packs,type StartPack} from "./catalog.tsx";
 import type {Pack} from "../../../packages/sources/packs.ts";
 import {OpenMP} from "./openmp.tsx";
-import {Enshrouded} from "./enshrouded.tsx";
+import {SteamGame} from "./enshrouded.tsx";
 
 type Release={version:string;build:number;java:number;kind?:string;loader?:string;pack?:Pack};
 type Profile={id:string;label:string;content:"none"|"mods"|"plugins"};
@@ -23,7 +23,7 @@ export async function api(path:string,body?:object){
 function App(){
   const [page,go]=useState("Start");
   const hosting=page==="Battlefield 3"||page==="GTA V";
-  const inCatalog=hosting||["Katalog","Minecraft","Modpacks","open.mp","Enshrouded"].includes(page);
+  const inCatalog=hosting||["Katalog","Minecraft","Modpacks","open.mp","Enshrouded","Counter-Strike 2"].includes(page);
   const path=page==="Modpacks"?["Katalog","Minecraft","Modpacks"]:["Katalog",page];
   const [loader,change]=useState("");
   const [uploaded,mark]=useState<string[]>([]);
@@ -157,10 +157,11 @@ function App(){
           <button key={title} onClick={()=>go(title)}>{title} ↗<em>{text}</em></button>)}</div></>}
       {page==="Katalog"&&<Games go={go} busy={busy}/>}
       {hosting&&<Hosting page={page}/>}
-      {page==="Enshrouded"&&<Enshrouded locked={busy||!!s?.step} run={run}/>}
+      {(page==="Enshrouded"||page==="Counter-Strike 2")&&<SteamGame key={page} title={page} locked={busy||!!s?.step} run={run}/>}
       {(page==="Minecraft"||page==="Meine Server"||d)&&<div className="row"><h2>{page==="Meine Server"?page:page==="Minecraft"?"Minecraft · Java Edition":"Offene Minecraft-Installation"}</h2><fieldset disabled={busy||!!s?.step||!s}>
         {page==="Meine Server"&&<><button className="quiet" onClick={()=>go("open.mp")}>open.mp verwalten →</button>
-          <button className="quiet" onClick={()=>go("Enshrouded")}>Enshrouded verwalten →</button></>}
+          <button className="quiet" onClick={()=>go("Enshrouded")}>Enshrouded verwalten →</button>
+          <button className="quiet" onClick={()=>go("Counter-Strike 2")}>CS2 verwalten →</button></>}
         {page==="Minecraft"&&<><button className="quiet" onClick={()=>contact.current?.showModal()}>PaperMC-Kontakt</button>
         {!d&&<button onClick={()=>{change("");go("Modpacks");}}>Modpack wählen</button>}
         {!d&&importButton}</>}

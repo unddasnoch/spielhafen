@@ -7,15 +7,17 @@ import {parseTemplate} from "../templates/index.ts";
 import {sha} from "../sources/paper.ts";
 
 const profile=parseTemplate(readFileSync("templates/enshrouded.yaml","utf8"));
-const image="spielhafen-enshrouded:1",label="local.gameserverpanel.enshrouded";
+const cs2=parseTemplate(readFileSync("templates/cs2.yaml","utf8"));
+const label="local.gameserverpanel.enshrouded";
+const csLabel="local.gameserverpanel.cs2";
 const exec=promisify(execFile);
-export type World={owner:string;container:string;port:number};
+export type World={owner:string;container:string;port:number;game?:"cs2"};
 async function docker(...args:string[]){
   const {stdout}=await exec("docker",args,{timeout:3600000,maxBuffer:16777216,windowsHide:true});
   return stdout.trim();
 }
-export async function agreements(){
-  return Promise.all(profile.requirements.map(async({id,url,label})=>{
+export async function agreements(game?:"cs2"){
+  return Promise.all((game?cs2:profile).requirements.filter(r=>r.type==="eula").map(async({id,url,label})=>{
     const r=await fetch(url,{signal:AbortSignal.timeout(20000),redirect:"error"});
     const field=id==="steam"?"ssa_body":"eula_content";
     const content=(await r.text()).split(`id="${field}"`)[1]?.split("</div>")[0];
@@ -25,34 +27,44 @@ export async function agreements(){
     return {id,url,label,revision:sha(text)};
   }));
 }
-export function checkSpace(bytes:number){
-  if(!Number.isFinite(bytes)||bytes<Number(profile.diskMiB)*1048576)throw Error("Enshrouded benötigt mindestens 30 GiB freien Speicher im Docker-Volume.");
+export function checkSpace(bytes:number,game?:"cs2"){
+  const t=game?cs2:profile,min=Number(t.diskMiB);
+  if(!Number.isFinite(min)||!Number.isFinite(bytes)||bytes<min*1048576)throw Error(`${t.name} benötigt mindestens ${min/1024} GiB freien Speicher im Docker-Volume.`);
 }
 const guard=["--cap-drop","ALL","--security-opt","no-new-privileges","--pids-limit","1024","--memory","8g"];
-export async function createWorld(port:number,progress:(s:string)=>void){
-  const owner=randomUUID(),volume=`ens-${owner}`;
+export async function createWorld(port:number,progress:(s:string)=>void,game?:"cs2",owner:string=randomUUID()){
+  const t=game?cs2:profile,image=`spielhafen-${t.id}:1`,tag=game?csLabel:label;
+  const volume=`${game??"ens"}-${owner}`;
+  const existing=await docker("volume","ls","--filter",`name=^${volume}$`,"-q");
+  if(existing)throw Error("Zielvolume existiert bereits. Bitte vorherige Installation prüfen.");
   const [arch,ram]=(await docker("info","--format","{{.Architecture}} {{.MemTotal}}")).split(" ");
-  if(arch!=="x86_64"||Number(ram)<8589934592)throw Error("Enshrouded benötigt x86-64 und mindestens 8 GiB Docker-RAM.");
+  if(arch!=="x86_64"||Number(ram)<8589934592)throw Error(`${t.name} benötigt hier x86-64 und mindestens 8 GiB Docker-RAM.`);
   const socket=createSocket("udp4");
   try{
     await new Promise<void>((ok,fail)=>{socket.once("error",()=>fail(Error("UDP-Port belegt.")));socket.bind(port,"127.0.0.1",ok);});
   }finally{socket.close();}
-  progress("Wine und SteamCMD vorbereiten");
-  await docker("build","-q","-t",image,"images/enshrouded");
-  await docker("volume","create","--label",`${label}=${owner}`,volume);
+  progress("SteamCMD vorbereiten");
+  await docker("build","-q","-t",image,"images/"+t.id);
+  await docker("volume","create","--label",`${tag}=${owner}`,volume);
   const mount=["-v",`${volume}:/data`];
   try{
     const free=await docker("run","--rm","--network","none",...guard,...mount,"--entrypoint","df",image,"-B1","--output=avail","/data");
-    checkSpace(Number(free.split("\n").at(-1)));
-    progress("Enshrouded über SteamCMD herunterladen und prüfen");
+    checkSpace(Number(free.split("\n").at(-1)),game);
+    if(game){
+      const cpu=await docker("run","--rm","--network","none",...guard,"--entrypoint","grep",image,"-m1","^flags","/proc/cpuinfo");
+      if(!cpu.includes("sse4_2")||!cpu.includes("popcnt"))throw Error("CS2 benötigt SSE4.2 und POPCNT.");
+    }
+    progress(`${t.name} über SteamCMD herunterladen und prüfen`);
     try{
       await docker("run","--rm","--name",volume+"-setup",...guard,...mount,image,"install");
     }catch{
-      throw Error("SteamCMD konnte Enshrouded nicht installieren. Steam-Verbindung und Speicherplatz prüfen.");
+      throw Error(`SteamCMD konnte ${t.name} nicht installieren. Steam-Verbindung und Speicherplatz prüfen.`);
     }
-    const container=await docker("create","--init","--label",`${label}=${owner}`,"--name",volume,...guard,...mount,
-      "--log-opt","max-size=5m","--log-opt","max-file=2","-p",`127.0.0.1:${port}:15637/udp`,image,"start");
-    return {owner,container,port};
+    const logs=game?["--log-driver","none","--tmpfs","/run/spielhafen:rw,noexec,nosuid,nodev,size=1m,uid=1000,gid=1000,mode=0700","--ulimit","core=0"]:
+      ["--log-opt","max-size=5m","--log-opt","max-file=2"];
+    const container=await docker("create","--init","--label",`${tag}=${owner}`,"--name",volume,...guard,...mount,
+      ...logs,"-p",`127.0.0.1:${port}:${t.ports[0].container}/udp`,image,"start");
+    return {owner,container,port,game};
   }catch(e){
     await docker("volume","rm",volume).catch(()=>{});
     throw e;
@@ -60,26 +72,38 @@ export async function createWorld(port:number,progress:(s:string)=>void){
 }
 export async function worldStatus(w:World){
   const [c]=JSON.parse(await docker("inspect","--type","container",w.container));
-  if(c.Id!==w.container||c.Config.Labels[label]!==w.owner||
-    !c.Mounts.some((m:{Name:string;Destination:string})=>m.Name===`ens-${w.owner}`&&m.Destination==="/data"))
+  if(c.Id!==w.container||c.Config.Labels[w.game?csLabel:label]!==w.owner||
+    !c.Mounts.some((m:{Name:string;Destination:string})=>m.Name===`${w.game??"ens"}-${w.owner}`&&m.Destination==="/data"))
     throw Error("Fremde Serverinstanz.");
   return String(c.State.Status);
 }
 export async function worldDisplay(w:World){
   const state=await worldStatus(w);
-  if(state!=="running")return state;
+  if(state!=="running"||w.game)return state;
   const since=await docker("inspect","--format","{{.State.StartedAt}}",w.container);
   const log=await docker("logs","--since",since,"--tail","3000",w.container).catch(()=>"");
   return /\[Session\].*(?:'HostOnline' \(up\)|to 'Host_Online')/.test(log)?"ready":"running";
 }
-export async function worldControl(w:World,action:"start"|"stop"|"delete"){
+export async function worldControl(w:World,action:"start"|"stop"|"delete",token?:string|null){
   const state=await worldStatus(w);
-  if(action==="start"&&state!=="running")await docker("start",w.container);
+  if(action==="start"&&state!=="running"){
+    if(w.game&&!/^[a-f0-9]{32}$/i.test(token??""))throw Error("Steam-Token für App 730 fehlt oder ist ungültig.");
+    await docker("start",w.container);
+    if(w.game)try{
+      await new Promise<void>((ok,fail)=>{
+        const p=execFile("docker",["exec","-i",w.container,"/home/game/run.sh","token"],{timeout:15000},e=>e?fail(e):ok());
+        p.stdin!.on("error",fail).end(token+"\n");
+      });
+    }catch{
+      await docker("stop",w.container).catch(()=>{});
+      throw Error("Steam-Token konnte nicht übergeben werden.");
+    }
+  }
   if(action==="stop"&&state==="running")await docker("stop","--time","90",w.container);
   if(action==="delete"){
     if(!["created","exited"].includes(state))throw Error("Server zuerst stoppen.");
-    const volume=`ens-${w.owner}`;
-    if(await docker("volume","inspect","--format",`{{index .Labels "${label}"}}`,volume)!==w.owner)throw Error("Fremdes Volume.");
+    const volume=`${w.game??"ens"}-${w.owner}`;
+    if(await docker("volume","inspect","--format",`{{index .Labels "${w.game?csLabel:label}"}}`,volume)!==w.owner)throw Error("Fremdes Volume.");
     await docker("rm",w.container);
     await docker("volume","rm",volume);
   }
