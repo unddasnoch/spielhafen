@@ -18,6 +18,7 @@ import {Vault,keyPath,kinds} from "../../../packages/secrets/vault.ts";
 import {choice,packVersions,plan,ManualArchive} from "../../../packages/sources/packs.ts";
 import {localPlan} from "../../../packages/sources/local-pack.ts";
 import {applyPack,mods,packContainer,packSpace} from "../../../packages/docker/paper.ts";
+import {installOmp,ompControl,ompPing,ompRunning,ompTerms,ompRevision,ompVersion,configureOmp,type Omp} from "../../../packages/docker/openmp.ts";
 
 const template = parseTemplate(readFileSync("templates/paper.yaml","utf8"));
 const data = process.env.PANEL_DATA || "data";
@@ -248,6 +249,52 @@ app.post("/api/contact",async req=>{
   return {ok:true};
 });
 let step="";
+const ompList=()=>get<Omp[]>("openmp")??[];
+app.get("/api/openmp",async()=>{
+  const list=await Promise.all(ompList().map(async i=>{
+    const running=await ompRunning(i).catch(()=>null);
+    const players=running?await ompPing(i.port).catch(()=>null):null;
+    return {...i,running,players};
+  }));
+  return {list,version:ompVersion,terms:ompTerms};
+});
+app.get("/api/openmp/license",async()=>({revision:await ompRevision(),terms:ompTerms}));
+app.post("/api/openmp",{bodyLimit:16777216},async req=>{
+  if(step)throw Error("Ein Vorgang läuft bereits.");
+  step="Open.mp prüfen";
+  try{
+    const list=ompList();
+    const upload=Buffer.isBuffer(req.body);
+    const body=upload?{action:"upload" as const,id:z.object({id:z.uuid()}).parse(req.query).id}:
+      z.discriminatedUnion("action",[
+        z.strictObject({action:z.literal("install"),revision:z.hash("sha256"),name:serverName,port:z.int().min(1024).max(65535)}),
+        z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
+        z.strictObject({action:z.literal("delete"),id:z.uuid(),confirm:serverName}),
+        z.strictObject({action:z.literal("mode"),id:z.uuid(),mode:z.enum(["gungame","derby","simpletdm"])})
+      ]).parse(req.body);
+    if(body.action==="install"){
+      if(body.revision!==await ompRevision())throw Error("Lizenz geändert. Bitte neu prüfen.");
+      if(list.some(i=>i.port===body.port))throw Error("UDP-Port bereits vergeben.");
+      db.prepare("INSERT INTO consents VALUES(?,?,?,?)").run("admin",ompTerms,body.revision,new Date().toISOString());
+      step="Open.mp und Linux-Laufzeit installieren";
+      const created=await installOmp(body.name,body.port);
+      set("openmp",[...list,created]);
+      await ompControl(created,"start");
+      return {id:created.owner};
+    }
+    const i=list.find(v=>v.owner===body.id);
+    if(!i)throw Error("Open.mp-Server fehlt.");
+    if(body.action==="upload"||body.action==="mode"){
+      const next=body.action==="upload"?await configureOmp(i,"custom",req.body as Buffer):await configureOmp(i,body.mode);
+      set("openmp",list.map(v=>v===i?next:v));
+    }else{
+      if(body.action==="delete"&&body.confirm!==i.name)throw Error("Servername stimmt nicht überein.");
+      await ompControl(i,body.action);
+      if(body.action==="delete")set("openmp",list.filter(v=>v!==i));
+    }
+    return {ok:true};
+  }finally{step="";}
+});
 app.get("/api/:id/console",async req=>consoleOutput(selected(req)));
 app.post("/api/:id/console",async req=>{
   const i=selected(req);

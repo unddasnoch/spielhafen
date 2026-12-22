@@ -1,5 +1,6 @@
 *{box-sizing:border-box}
 .archiveInput{display:none}
+.omp{margin-top:20px}
 body{margin:0;background:radial-gradient(ellipse at 70% 0,#173239,transparent 58%),#0c141c;color:#f0f6fa;font:16px/1.5 system-ui,sans-serif;min-height:100vh}
 main{width:min(920px,92%);margin:auto}
 header,fieldset{display:flex;align-items:center;gap:12px;flex-wrap:wrap}

@@ -5,6 +5,7 @@ import {ServerPanel,type Server} from "./server.tsx";
 import {Secrets,SecretField,type Entry} from "./secrets.tsx";
 import {Catalog,Landscape,Packs,type StartPack} from "./catalog.tsx";
 import type {Pack} from "../../../packages/sources/packs.ts";
+import {OpenMP} from "./openmp.tsx";
 
 type Release={version:string;build:number;java:number;kind?:string;loader?:string;pack?:Pack};
 type Profile={id:string;label:string;content:"none"|"mods"|"plugins"};
@@ -123,7 +124,7 @@ function App(){
       {message}<button className="quiet" onClick={()=>uploadDialog.current?.close()}>Schließen</button>
     </dialog>
     <header><strong><span>◈</span> Spielhafen</strong>
-      {auth?.authenticated&&<nav className="top">{["Start","Meine Server","Katalog","Modpacks","Schlüssel & Tokens"].map(v=>
+      {auth?.authenticated&&<nav className="top">{["Start","Meine Server","Katalog","Modpacks","open.mp","Schlüssel & Tokens"].map(v=>
         <button key={v} disabled={busy} aria-current={page===v?"page":undefined} onClick={()=>{if(v==="Modpacks")change("");go(v);}}>{v}</button>)}</nav>}
       {auth?.authenticated&&<button className="quiet" onClick={()=>run(async()=>{await api("logout",{});location.reload();})}>Abmelden</button>}
     </header>
@@ -138,16 +139,17 @@ function App(){
         {auth.setup&&<p>Mindestens 12 Zeichen. Der Code ist 15 Minuten gültig.</p>}
         <button disabled={busy}>{auth.setup?"Zugang erstellen":"Anmelden"}</button>
       </form>}{message}
-    </section>:page==="Schlüssel & Tokens"?<Secrets/>:<>
+    </section>:page==="Schlüssel & Tokens"?<Secrets/>:page==="open.mp"?<>{message}<OpenMP busy={busy} step={s?.step} run={run}/></>:<>
       {page==="Modpacks"?<>{importButton}<p>Lokales Serverpack oder Modrinth-Datei bis 128 MiB. Startskripte, Welt und Zugangsdaten vor dem Upload aus dem Archiv entfernen.</p>{message}<Packs loader={loader} change={change} locked={busy||!!d} start={startPack}/>
         {d&&<button onClick={()=>action("prepare")}>Installation fortsetzen</button>}</>:<>
       {page==="Start"&&<><div className="harbor"><Landscape id="home"/><div><small>SPIELHAFEN / ÜBERSICHT</small>
         <h1>Deine Spielwelten</h1>
-        <p>{s?.servers.length??0} Server · {s?.servers.filter(v=>v.status.startsWith("Online")).length??0} online</p>
-        <button onClick={()=>go("Meine Server")}>Server verwalten →</button></div></div>
-        <div className="shortcuts">{[["Modpacks","Modrinth & CurseForge"],["Schlüssel & Tokens","Zugänge verwalten"],["Meine Server","Konsole, Spieler & Backups"]].map(([title,text])=>
+        <p>{s?.servers.length??0} Minecraft-Server · {s?.servers.filter(v=>v.status.startsWith("Online")).length??0} online</p>
+        <button onClick={()=>go("Meine Server")}>Minecraft verwalten →</button></div></div>
+        <div className="shortcuts">{[["Modpacks","Modrinth & CurseForge"],["open.mp","GTA San Andreas · Gamemodes"],["Meine Server","Minecraft · Konsole, Spieler & Backups"]].map(([title,text])=>
           <button key={title} onClick={()=>{if(title==="Modpacks")change("");go(title);}}>{title} ↗<em>{text}</em></button>)}</div></>}
       <div className="row"><h2>{page==="Meine Server"?page:"Minecraft · Java Edition"}</h2><fieldset disabled={busy||!!s?.step||!s}>
+        <button className="quiet" onClick={()=>go("open.mp")}>open.mp verwalten →</button>
         <button className="quiet" onClick={()=>contact.current?.showModal()}>PaperMC-Kontakt</button>
         {!d&&<button onClick={()=>{change("");go("Modpacks");}}>Modpack wählen</button>}
         {!d&&importButton}

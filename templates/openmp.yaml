@@ -1,0 +1,23 @@
+schema: 2
+id: openmp
+name: GTA San Andreas · open.mp
+source: { kind: openmp }
+runtime: linux
+start: openmp
+ports: [{ id: game, container: 7777, protocol: udp }]
+requirements:
+  - type: eula
+    id: mpl
+    label: Mozilla Public License 2.0
+    purpose: Lizenz des open.mp-Servers
+    url: https://raw.githubusercontent.com/openmultiplayer/open.mp/v1.6.7.3218/LICENSE.md
+    revision: content-sha256
+  - type: upload
+    id: gamemode
+    label: Eigener Gamemode (.amx)
+    purpose: Kompiliertes Pawn-Skript, alternativ mitgeliefertes GunGame
+    validator: gamemode
+    required: false
+    url: https://open.mp/docs/server/Installation
+protected: [omp-server, gamemodes, components, plugins, scriptfiles]
+configs: [{path: config.json, format: json}]

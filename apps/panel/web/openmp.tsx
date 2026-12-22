@@ -1,0 +1,60 @@
+import {useEffect,useRef,useState} from "react";
+import {api} from "./main.tsx";
+import type {Omp} from "../../../packages/docker/openmp.ts";
+type Status={list:(Omp&{running:boolean|null;players:number|null})[];version:string;terms:string};
+export function OpenMP({busy,step,run}:{busy:boolean;step?:string;run:(fn:()=>Promise<void>)=>Promise<void>}){
+  const [status,set]=useState<Status>(),[name,rename]=useState("Mein open.mp-Server"),[port,edit]=useState(7777);
+  const [license,show]=useState<{terms:string;revision:string}>();
+  const [error,warn]=useState("");
+  const popup=useRef<HTMLDialogElement>(null);
+  const refresh=async()=>{set(await api("openmp"));warn("");};
+  useEffect(()=>{
+    const read=()=>refresh().catch(()=>warn("Serverstatus nicht erreichbar."));
+    read();const timer=setInterval(read,5000);return ()=>clearInterval(timer);
+  },[]);
+  function send(body:object,query=""){
+    run(async()=>{try{await api("openmp"+query,body);}finally{await refresh();}});
+  }
+  return <>
+    <small>GTA SAN ANDREAS · MULTIPLAYER</small><h1>open.mp</h1>
+    <p>Server {status?.version} · 32 Plätze · UDP auf 127.0.0.1 · keine öffentliche Ankündigung</p>
+    {error&&<p role="alert">{error}</p>}
+    <section>
+      <h2>Server anlegen</h2>
+      <div className="row">
+        <label>Servername<input value={name} maxLength={48} onChange={e=>rename(e.target.value)}/></label>
+        <label>UDP-Port<input type="number" min={1024} max={65535} value={port} onChange={e=>edit(+e.target.value)}/></label>
+        <button disabled={busy||!!step||!name.trim()||port<1024||port>65535} onClick={()=>run(async()=>{
+          show(await api("openmp/license"));popup.current?.showModal();
+        })}>Mit GunGame einrichten →</button>
+      </div>
+    </section>
+    <dialog ref={popup}>
+      <h2>Mozilla Public License 2.0</h2>
+      <p>Für {name} wird der offizielle open.mp-Server im Linux-Container installiert. Der erste Aufbau kann einige Minuten dauern.</p>
+      <a href={license?.terms} target="_blank" rel="noreferrer">Vollständige Lizenz lesen ↗</a>
+      <fieldset><button onClick={()=>popup.current?.close()}>Ablehnen</button>
+      <button disabled={!license} onClick={()=>{popup.current?.close();send({action:"install",name,port,revision:license?.revision});}}>Annehmen und starten</button></fieldset>
+    </dialog>
+    {status?.list.map(i=><section className="omp" key={i.owner}>
+      <small>{i.running===null?"Docker nicht erreichbar":!i.running?"Gestoppt":i.players===null?"Warte auf UDP-Antwort":`Online · ${i.players} Spieler`}</small>
+      <h2>{i.name}</h2><p>127.0.0.1:{i.port} · Aktiv: {i.mode}</p>
+      <fieldset disabled={busy||!!step||i.running===null}>
+        <button className={i.running?"danger":""} onClick={()=>send({action:i.running?"stop":"start",id:i.owner})}>{i.running?"Stoppen":"Starten"}</button>
+        <button className="danger" disabled={i.running!==false} onClick={()=>{
+          const confirm=window.prompt(`Zum endgültigen Löschen inklusive Spielerdaten „${i.name}“ eingeben.`);
+          if(confirm)send({action:"delete",id:i.owner,confirm});
+        }}>Server löschen</button>
+      </fieldset>
+      <h3>Gamemode wechseln</h3>
+      <p>Zum Wechseln stoppen. Eigene .amx-Dateien führen Code im Container aus. Nur vertrauenswürdige Skripte ohne externe Plugins verwenden.</p>
+      <fieldset disabled={busy||!!step||i.running!==false}>
+        {["gungame","derby","simpletdm"].map(mode=><button className="quiet" key={mode} disabled={mode===i.mode} onClick={()=>send({action:"mode",mode,id:i.owner})}>{mode}</button>)}
+        <label>Eigene .amx · bis 16 MiB<input type="file" accept=".amx" onChange={e=>{
+          const file=e.target.files?.[0];e.target.value="";
+          if(file)send(file,"?id="+i.owner);
+        }}/></label>
+      </fieldset>
+    </section>)}
+  </>;
+}

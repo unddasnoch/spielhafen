@@ -1,4 +1,6 @@
-# B – Anbieterprüfung, 22.12.2026
+# C – open.mp, 22.12.2026
+
+**Etappe 6:** Nutzer bestätigte MPL 2.0 für lokalen Test. Offizielle Linux-Version 1.6.7.3218 per SHA-256 geprüft. Isolierter API-Test: GunGame und selbst kompiliertes Pawn-Skript mit Logmarker, jeweils UDP 17779 erfolgreich. Ungültige AMX und Wechsel im Betrieb abgelehnt. Kein GTA-Client-Beitritt getestet. Nächster Punkt: CurseForge-Antrag vorbereiten, keine Einreichung.
 
 **Anbieter:** FTB (API und Linux-Installer erreichbar) bevorzugt. ATLauncher 145 öffentliche Treffer, Technic Tekkit-Server-ZIP erreichbar. Nur Metadaten und HTTP-Header geprüft, keine Installation dieser Anbieter. Quellen in PLAN.md. Weiter mit open.mp.
 

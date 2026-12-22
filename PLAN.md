@@ -4,6 +4,8 @@ Aktueller Umsetzungs- und Teststand: STATUS.md.
 
 ## Aufbau und Etappen
 
+Etappe 6, geprüft 22.12.2026: [Installation](https://open.mp/docs/server/Installation), [Linux](https://open.mp/docs/server/LinuxServerInstallation), [Konfiguration](https://open.mp/docs/server/config.json), [Release 1.6.7.3218](https://github.com/openmultiplayer/open.mp/releases/tag/v1.6.7.3218). Linux x86 auf amd64, lokales UDP, RCON aus, kein Internet-Listing. Manueller Gamemode-Wechsel nur gestoppt. Eigene Pawn-Skripte sind ausführbarer Code; nur vertrauenswürdige AMX-Dateien verwenden.
+
 Anbieterprüfung 22.12.2026 (ohne Integration):
 - [FTB](https://www.feed-the-beast.com/blog/p/ftb-api): Drittanbieter-API mit eigenem User-Agent erlaubt. StoneBlock 3 und [Linux-Serverinstaller](https://docs.feed-the-beast.com/docs/support/Guides/Server) erreichbar. Bevorzugter Kandidat, Installer isolieren und [Mod-Bedingungen](https://www.feed-the-beast.com/policies/modpacks-mods-policy) beachten.
 - [ATLauncher](https://wiki.atlauncher.com/api-docs/v1/public/packs/): GET /v1/packs/full/public liefert 145 Einträge, 60 öffentliche Anfragen/Minute. Keine bestätigte generelle Serverpaket-Freigabe; [Bedingungen](https://atlauncher.com/terms-of-service) vor Integration klären.
