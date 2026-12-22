@@ -27,6 +27,13 @@ fieldset{border:0;padding:0;margin:28px 0 0}
 dialog fieldset button{flex:1}
 [role=alert]{color:#ffb7a3}
 progress{accent-color:#70edcd;width:100%}
+.activity{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);width:min(590px,94vw);background:#102630;border:1px solid #408e82;box-shadow:0 12px 40px #030910aa;border-radius:16px;padding:15px 20px;z-index:20;font-variant-numeric:tabular-nums;pointer-events:none}
+.activity>div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.activity>div+progress+div{font-size:14px;color:#c7dce6}
+.activity progress{display:block;height:12px;margin:9px 0}
+.activity p{font-size:14px;color:#ffdb91;margin:10px 0 0}
+dialog>.activity{position:sticky;bottom:0;left:auto;transform:none;width:100%;margin-top:16px}
+main:has(>.activity){padding-bottom:220px}
 main{width:min(1180px,94%);padding-bottom:80px}
 header{margin-bottom:40px}
 .row,.layout,nav,.option,.metrics,.save{display:flex;align-items:center;gap:12px}

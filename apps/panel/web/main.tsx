@@ -7,6 +7,7 @@ import {Catalog,Games,Hosting,Landscape,Packs,type StartPack} from "./catalog.ts
 import type {Pack} from "../../../packages/sources/packs.ts";
 import {OpenMP} from "./openmp.tsx";
 import {SteamGame} from "./enshrouded.tsx";
+import {ActivityBar} from "./activity.tsx";
 
 type Release={version:string;build:number;java:number;kind?:string;loader?:string;pack?:Pack};
 type Profile={id:string;label:string;content:"none"|"mods"|"plugins"};
@@ -14,11 +15,17 @@ type Status={profiles:Profile[];servers:Server[];contact:string;draft:null|{upda
   instance:null|{release:Release;heap:number};step:string;status:string;termsUrl:string;
   heap:{label:string;min:number;max:number}};
 export async function api(path:string,body?:object){
+  const task=body instanceof File?"Datei hochladen und prüfen":body?"Anfrage wird bearbeitet":
+    ({packs:"Modpacks suchen","pack-versions":"Pack-Versionen laden",versions:"Serverversionen laden",secrets:"Schlüsselstatus laden"} as Record<string,string>)[path.split("?")[0]];
+  const id=Symbol();
+  if(task)window.dispatchEvent(new CustomEvent("panel-task",{detail:{id,task}}));
+  try{
   const res=await fetch(`/api/${path}`,body instanceof File?{method:"POST",headers:{"Content-Type":"application/octet-stream"},body}:body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});
   const result=await res.json();
   if(res.status===401) location.reload();
   if(!res.ok) throw Error(result.error);
   return result;
+  }finally{if(task)window.dispatchEvent(new CustomEvent("panel-task",{detail:{id}}));}
 }
 function App(){
   const [page,go]=useState("Start");
@@ -102,8 +109,9 @@ function App(){
       }
     });
   }
-  const message=<>{error&&<p role="alert">{error}</p>}{(busy||s?.step)&&<><p>{s?.step||"Bitte warten …"}</p><progress/></>}</>;
+  const message=error&&<p role="alert">{error}</p>;
   return <main>
+    <ActivityBar busy={busy} authenticated={!!auth?.authenticated}/>
     <input ref={archiveInput} className="archiveInput" type="file" accept=".zip,.mrpack" onChange={e=>{
       const file=e.target.files?.[0];e.target.value="";
       if(file)run(async()=>{

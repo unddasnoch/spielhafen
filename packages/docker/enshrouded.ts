@@ -5,6 +5,7 @@ import {randomUUID} from "node:crypto";
 import {createSocket} from "node:dgram";
 import {parseTemplate} from "../templates/index.ts";
 import {sha} from "../sources/paper.ts";
+import {followSteam,type Transfer} from "./progress.ts";
 
 const profile=parseTemplate(readFileSync("templates/enshrouded.yaml","utf8"));
 const cs2=parseTemplate(readFileSync("templates/cs2.yaml","utf8"));
@@ -32,7 +33,7 @@ export function checkSpace(bytes:number,game?:"cs2"){
   if(!Number.isFinite(min)||!Number.isFinite(bytes)||bytes<min*1048576)throw Error(`${t.name} benötigt mindestens ${min/1024} GiB freien Speicher im Docker-Volume.`);
 }
 const guard=["--cap-drop","ALL","--security-opt","no-new-privileges","--pids-limit","1024","--memory","8g"];
-export async function createWorld(port:number,progress:(s:string)=>void,game?:"cs2",owner:string=randomUUID()){
+export async function createWorld(port:number,progress:(s:string,t?:Transfer)=>void,game?:"cs2",owner:string=randomUUID()){
   const t=game?cs2:profile,image=`spielhafen-${t.id}:1`,tag=game?csLabel:label;
   const volume=`${game??"ens"}-${owner}`;
   const existing=await docker("volume","ls","--filter",`name=^${volume}$`,"-q");
@@ -43,11 +44,12 @@ export async function createWorld(port:number,progress:(s:string)=>void,game?:"c
   try{
     await new Promise<void>((ok,fail)=>{socket.once("error",()=>fail(Error("UDP-Port belegt.")));socket.bind(port,"127.0.0.1",ok);});
   }finally{socket.close();}
-  progress("SteamCMD vorbereiten");
+  progress(`${t.name} · Docker-Laufzeit und SteamCMD vorbereiten`);
   await docker("build","-q","-t",image,"images/"+t.id);
   await docker("volume","create","--label",`${tag}=${owner}`,volume);
   const mount=["-v",`${volume}:/data`];
   try{
+    progress(`${t.name} · Freien Speicher und Prozessor prüfen`);
     const free=await docker("run","--rm","--network","none",...guard,...mount,"--entrypoint","df",image,"-B1","--output=avail","/data");
     checkSpace(Number(free.split("\n").at(-1)),game);
     if(game){
@@ -58,7 +60,8 @@ export async function createWorld(port:number,progress:(s:string)=>void,game?:"c
     const setup=await docker("create","--name",volume+"-setup","--label",`${tag}=${owner}`,...guard,...mount,image,"install");
     try{
       await docker("start",setup);
-      const code=await docker("wait",setup);
+      const stop=followSteam(setup,x=>progress(`${t.name} · ${x.phase}`,x));
+      const code=await docker("wait",setup).finally(stop);
       if(code!=="0"){
         const logs=await docker("logs","--tail","40",setup).catch(()=>"");
         const reason=/disk full|not enough disk|no space left/i.test(logs)?"Speicherplatz fehlt":
@@ -68,6 +71,7 @@ export async function createWorld(port:number,progress:(s:string)=>void,game?:"c
         throw Error(`SteamCMD · ${t.name}: ${reason} (Exit ${code}).`);
       }
     }finally{await docker("rm","-f",setup);}
+    progress(`${t.name} · Servercontainer einrichten`);
     const logs=game?["--log-driver","none","--tmpfs","/run/spielhafen:rw,noexec,nosuid,nodev,size=1m,uid=1000,gid=1000,mode=0700","--ulimit","core=0"]:
       ["--log-opt","max-size=5m","--log-opt","max-file=2"];
     const container=await docker("create","--init","--label",`${tag}=${owner}`,"--name",volume,...guard,...mount,

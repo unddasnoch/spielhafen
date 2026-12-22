@@ -1,4 +1,6 @@
-# CS2 und Spielekatalog, 22.12.2026
+# Fortschrittsanzeige, 22.12.2026
+
+Panelweite Anzeige für aktive Schritte, Laufzeit, SteamCMD-Prozent und Datenmengen, Modpack-Dateizähler und Hinweis nach 60 Sekunden ohne Änderung. Docker-Logleser mit nachgestellter Steam-Zeile und Browser mit simulierten Daten geprüft (95,42 %, Laufzeit und Stillstandshinweis). Kein neuer Spieledownload. 51 Tests, Typprüfung und Vorlagen bestanden.
 
 Live-Test: Panel-Timeout nach einer Stunde, SteamCMD lief weiter und endete mit Exit 0. Installer wartet jetzt per docker wait ohne Stundenlimit (kein erneuter vollständiger Download). Isolierter LAN-Start mit temporärer Testkonfiguration: SPIELHAFEN_CONFIG_OK, 64 player server started, Host activate: Loading (de_dust2). Testvolume gelöscht. Steam-Anmeldung und Spielerbeitritt weiterhin offen.
 

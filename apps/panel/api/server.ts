@@ -1,4 +1,5 @@
 import Fastify from "fastify";
+import type {Transfer} from "../../../packages/docker/progress.ts";
 import {agreements,createWorld,worldControl,worldDisplay,type World} from "../../../packages/docker/enshrouded.ts";
 import cookie from "@fastify/cookie";
 import { DatabaseSync } from "node:sqlite";
@@ -251,6 +252,20 @@ app.post("/api/contact",async req=>{
   return {ok:true};
 });
 let step="";
+let started=0,changed=0,lastStep="",transfer:Transfer|undefined;
+function reportStep(title:string,next?:Transfer){
+  const now=Date.now();
+  if(!started)started=now;
+  if(lastStep!==title||transfer?.done!==next?.done||transfer?.total!==next?.total)changed=now;
+  lastStep=step=title;transfer=next;
+}
+app.get("/api/activity",async()=>{
+  if(!step){started=changed=0;lastStep="";transfer=undefined;return nullActivity;}
+  if(step!==lastStep)reportStep(step);
+  const now=Date.now();
+  return {step,elapsed:now-started,unchanged:now-changed,transfer};
+});
+const nullActivity={step:"",elapsed:0,unchanged:0};
 type SteamDraft={port:number;owner:string};
 function csEntries(){
   const d=get<SteamDraft>("cs2Draft");
@@ -273,7 +288,11 @@ app.post("/api/"+key,async req=>{
     z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
     z.strictObject({action:z.literal("delete"),id:z.uuid(),confirm:z.string()})
   ]).parse(req.body);
-  step=game?"Counter-Strike 2 prüfen":"Enshrouded prüfen";
+  started=Date.now();
+  reportStep((game?"Counter-Strike 2":"Enshrouded")+" · "+({
+    prepare:"Lizenz abrufen",install:"Voraussetzungen prüfen",decline:"Entwurf verwerfen",
+    start:"Server starten",stop:"Server stoppen",delete:"Server löschen"
+  })[body.action]);
   try{
     const list=worlds();
     const pending=pendingWorld();
@@ -290,9 +309,10 @@ app.post("/api/"+key,async req=>{
       const gslt=game?vault.read("steam-token",pending.owner):null;
       if(game&&!gslt)throw Error("Steam-Token für App 730 zuerst speichern.");
       for(const t of terms)db.prepare("INSERT INTO consents VALUES(?,?,?,?)").run("admin",t.url,t.revision,new Date().toISOString());
-      const w=await createWorld(body.port,s=>{step=s;},game,pending.owner);
+      const w=await createWorld(body.port,reportStep,game,pending.owner);
       db.exec("BEGIN");
       try{set(key,[...list,w]);set(key+"Draft",null);db.exec("COMMIT");}catch(e){db.exec("ROLLBACK");throw e;}
+      reportStep((game?"Counter-Strike 2":"Enshrouded")+" · Server starten");
       await worldControl(w,"start",gslt);
     }else{
       const w=list.find(i=>i.owner===body.id);
@@ -302,7 +322,7 @@ app.post("/api/"+key,async req=>{
       if(body.action==="delete"){set(key,list.filter(i=>i!==w));if(game)vault.forget(w.owner);}
     }
     return {ok:true};
-  }finally{step="";}
+  }finally{step=lastStep="";started=changed=0;transfer=undefined;}
 });
 }
 const ompList=()=>get<Omp[]>("openmp")??[];
