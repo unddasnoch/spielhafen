@@ -55,6 +55,8 @@ function App(){
   }
   const d=s?.draft,i=s?.servers.find(v=>v.owner===selected)??s?.servers[0];
   const pack=d?.release.pack;
+  const archiveInput=useRef<HTMLInputElement>(null);
+  const importButton=<button className="quiet" disabled={busy||!!d} onClick={()=>archiveInput.current?.click()}>ZIP / .mrpack importieren</button>;
   const startPack:StartPack=(source,project,file,update)=>run(async()=>{
     const result=await api("pack",{source,project,file,update});
     if(result.missing){
@@ -97,6 +99,16 @@ function App(){
   }
   const message=<>{error&&<p role="alert">{error}</p>}{(busy||s?.step)&&<><p>{s?.step||"Bitte warten …"}</p><progress/></>}</>;
   return <main>
+    <input ref={archiveInput} className="archiveInput" type="file" accept=".zip,.mrpack" onChange={e=>{
+      const file=e.target.files?.[0];e.target.value="";
+      if(file)run(async()=>{
+        if(file.size>134217728)throw Error("Archiv zu groß. Maximal 128 MiB hochladen.");
+        await api("import",file);
+        const draft=(await load()).draft!;
+        edit(draft.heap);rename(draft.name);choose(draft.release.version);list([]);mark([]);
+        dialog.current?.showModal();
+      });
+    }}/>
     <dialog ref={uploadDialog}>
       <h2>Manueller Download</h2>
       {missing&&<><p>CurseForge gibt dieses Archiv nicht automatisch frei. Lade die Originaldatei beim Anbieter herunter und wähle sie hier aus.</p>
@@ -127,8 +139,8 @@ function App(){
         <button disabled={busy}>{auth.setup?"Zugang erstellen":"Anmelden"}</button>
       </form>}{message}
     </section>:page==="Schlüssel & Tokens"?<Secrets/>:<>
-      {page==="Modpacks"?<><Packs loader={loader} change={change} locked={busy||!!d} start={startPack}/>
-        {d&&<button onClick={()=>action("prepare")}>Installation fortsetzen</button>}{message}</>:<>
+      {page==="Modpacks"?<>{importButton}<p>Lokales Serverpack oder Modrinth-Datei bis 128 MiB. Startskripte, Welt und Zugangsdaten vor dem Upload aus dem Archiv entfernen.</p>{message}<Packs loader={loader} change={change} locked={busy||!!d} start={startPack}/>
+        {d&&<button onClick={()=>action("prepare")}>Installation fortsetzen</button>}</>:<>
       {page==="Start"&&<><div className="harbor"><Landscape id="home"/><div><small>SPIELHAFEN / ÜBERSICHT</small>
         <h1>Deine Spielwelten</h1>
         <p>{s?.servers.length??0} Server · {s?.servers.filter(v=>v.status.startsWith("Online")).length??0} online</p>
@@ -138,6 +150,7 @@ function App(){
       <div className="row"><h2>{page==="Meine Server"?page:"Minecraft · Java Edition"}</h2><fieldset disabled={busy||!!s?.step||!s}>
         <button className="quiet" onClick={()=>contact.current?.showModal()}>PaperMC-Kontakt</button>
         {!d&&<button onClick={()=>{change("");go("Modpacks");}}>Modpack wählen</button>}
+        {!d&&importButton}
         {(d||page==="Meine Server")&&<button onClick={()=>action("prepare")}>{d?"Installation fortsetzen":"+ Server anlegen"}</button>}
       </fieldset></div>
       {message}
@@ -160,7 +173,7 @@ function App(){
           <h2>{d.accepted?"Server einrichten":"Minecraft-EULA"}</h2>
           {pack&&<><strong>{pack.title} · {pack.version}</strong>
             <p>{pack.count} Dateien · {pack.ram?`RAM-Empfehlung: ${pack.ram} MiB`:"Keine RAM-Empfehlung im Manifest"} · Speicherprüfung: {(pack.space/1073741824).toFixed(1)} GiB</p>
-            {pack.skipped.length>0&&<details><summary>Client-Dateien und optionale Mods übersprungen ({pack.skipped.length})</summary>{pack.skipped.map(f=><p key={f}>{f}</p>)}</details>}
+            {pack.skipped.length>0&&<details><summary>Übersprungene Dateien ({pack.skipped.length})</summary>{pack.skipped.map(f=><p key={f}>{f}</p>)}</details>}
             {d.update&&<p>Vor dem Update wird eine vollständige Sicherung erstellt. Eigene Einstellungen haben bei Konflikten Vorrang. Der Server bleibt gestoppt.</p>}
             <p>Mods führen Code im Spielcontainer aus. Installiere nur vertrauenswürdige Packs.</p>
             {pack.missing.map(m=><label key={m.path}>Manueller Download: <a href={m.manual} target="_blank" rel="noreferrer">{m.path} ↗</a>

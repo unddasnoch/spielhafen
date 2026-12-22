@@ -16,12 +16,14 @@ import {cloneBackup,dropBackup,generateDefaults,rollback,snapshot,type Backup} f
 import {consoleOutput,sendConsole} from "../../../packages/docker/paper.ts";
 import {Vault,keyPath,kinds} from "../../../packages/secrets/vault.ts";
 import {choice,packVersions,plan,ManualArchive} from "../../../packages/sources/packs.ts";
+import {localPlan} from "../../../packages/sources/local-pack.ts";
 import {applyPack,mods,packContainer,packSpace} from "../../../packages/docker/paper.ts";
 
 const template = parseTemplate(readFileSync("templates/paper.yaml","utf8"));
 const data = process.env.PANEL_DATA || "data";
 mkdirSync(data,{recursive:true,mode:0o700});
 const db = new DatabaseSync(`${data}/panel.db`);
+db.exec("CREATE TABLE IF NOT EXISTS local_import(id INTEGER PRIMARY KEY,bytes BLOB NOT NULL)");
 const vault=new Vault(db,keyPath(data));
 db.exec(`CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS consents(user TEXT, url TEXT, revision TEXT, at TEXT)`);
@@ -172,6 +174,20 @@ app.post("/api/pack",async req=>{
   }finally{step="";}
 });
 app.addContentTypeParser("application/octet-stream",{parseAs:"buffer",bodyLimit:134217728},(_,body,done)=>done(null,body));
+app.post("/api/import",{bodyLimit:134217728},async req=>{
+  if(step||draft())throw Error("Offene Installation zuerst abschließen oder abbrechen.");
+  if(!Buffer.isBuffer(req.body))throw Error("ZIP oder .mrpack wählen.");
+  step="Archiv und Versionen prüfen";
+  try{
+    const {release,pack}=await localPlan(req.body);
+    await packSpace(pack.space);
+    const d:Draft={release,scope:token(),accepted:false,revision:await revision(),name:pack.title.slice(0,48),
+      heap:Math.max(template.heapMiB!.min,Math.min(template.heapMiB!.max,pack.ram??4096))};
+    db.prepare("INSERT OR REPLACE INTO local_import VALUES(1,?)").run(req.body);
+    set("draft",d);
+    return {ok:true};
+  }finally{step="";}
+});
 app.post("/api/upload",{bodyLimit:134217728},async req=>{
   const {hash}=z.object({hash:z.hash("sha1")}).parse(req.query);
   if(step||hash!==archiveRequest&&!draft()?.release.pack?.missing.some(m=>m.hash===hash)||!Buffer.isBuffer(req.body))throw Error("Keine passende Dateianforderung.");
@@ -437,7 +453,7 @@ app.post("/api/action",async req=>{
       }
       return {ok:true};
     }
-    if(action==="decline"){uploads.clear();archiveRequest="";const d=draft();if(d?.scope)vault.forget(d.scope);set("draft",null);return {ok:true};}
+    if(action==="decline"){db.exec("DELETE FROM local_import");uploads.clear();archiveRequest="";const d=draft();if(d?.scope)vault.forget(d.scope);set("draft",null);return {ok:true};}
     if(action==="prepare"){
       const prev=draft();
       const current=prev?.release.kind??kind??"paper";
@@ -471,7 +487,8 @@ app.post("/api/action",async req=>{
     for(const r of vault.requirements(template,d.scope))if(!vault.read(r.kind,r.scope))throw Error("Benötigter Schlüssel fehlt.");
     if(d.heap+1024>await capacity())throw Error("Docker hat zu wenig RAM. Heap verkleinern oder Docker mehr Speicher geben.");
     const pack=d.release.pack;
-    const prepared=pack?await plan(choice.parse(pack),cfKey(),s=>{step=s;},uploads).catch(e=>{
+    const prepared=pack?.source==="Import"?await localPlan(Buffer.from(db.prepare("SELECT bytes FROM local_import WHERE id=1").get()!.bytes as Uint8Array)):
+      pack?await plan(choice.parse(pack),cfKey(),s=>{step=s;},uploads).catch(e=>{
       if(e instanceof ManualArchive){archiveRequest=e.details.hash;return e;}
       throw e;
     }):undefined;
@@ -512,6 +529,7 @@ app.post("/api/action",async req=>{
     }
     vault.bind(template,d.scope,created.owner);
     set("servers",[...servers(),created]);
+    db.exec("DELETE FROM local_import");
     set("draft",null);
     step="Server starten";
     await start(created);

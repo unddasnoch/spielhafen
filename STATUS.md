@@ -1,4 +1,6 @@
-# Modrinth – Nachprüfung, 22.12.2026
+# A – Lokale Importe, 22.12.2026
+
+**Import:** .mrpack oder vollständiges Server-ZIP, 128 MiB Upload / 512 MiB entpackt. Versionen aus Manifest, variables.txt oder Loader-Dateinamen; keine Startskripte ausführen. Reine CurseForge-Verweise reichen nicht. Pure Vanilla Server per Datei hochgeladen, Entwurf fortgesetzt, 7 Mods, Done und Ping 1.21.1. Test-ZIP mit variables.txt: Config erkannt, start.sh ausgelassen. 47 Tests und Typprüfung bestanden. Als Nächstes Anbieterprüfung, open.mp, Antragsentwurf.
 
 **Aktuell:** VanillaPlus 1.2-26.3: 18 Mods, Fabric 0.20.1, Java 25, Done (3.801s) im vollständigen Log und Ping 26.3. 279 REI-Rezeptfehler bleiben im Pack. Modrinth-Updates prüfen Datum, Serverfähigkeit, Loader und Minecraft-Version; passende aktuelle Minecraft-Version zuerst. API-Test Server Optimization 2.0 → 2.1: NeoForge für Fabric abgelehnt, Entwurf fortgesetzt, Backup, 11 Mods, max-players=17 und Ping 1.21.11 bestätigt. 46 Tests, Typ- und Vorlagenprüfung bestanden. Testressourcen entfernt. CurseForge-Antrag zurückgestellt, vor Etappe 6 Freigabe abwarten.
 

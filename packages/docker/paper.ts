@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { download,sha, type Release } from "../sources/paper.ts";
 import {artifact} from "../sources/minecraft.ts";
-import {clientJar,downloadItem,verify,type plan} from "../sources/packs.ts";
+import {clientJar,downloadItem,verify,type Pack,type Item} from "../sources/packs.ts";
 import {mergeConfig} from "../config/merge.ts";
 import {mkdir,statfs,readFile,chmod} from "node:fs/promises";
 import {dirname} from "node:path";
@@ -215,7 +215,7 @@ function helper(i:Instance,write=false){
   return ["run","--rm","-i","--network","none","--cap-drop","ALL","--security-opt","no-new-privileges",
     "--user","1000:1000","-v",`panel-${i.owner}:/game${write?"":":ro"}`,"node:24-alpine","node","-e"];
 }
-type Plan=Awaited<ReturnType<typeof plan>>;
+type Plan={pack:Pack;files:Item[]};
 export async function packSpace(bytes:number){
   const info=await statfs(tmpdir());
   const free=Number(await docker("run","--rm","--network","none","node:24-alpine","node","-e",

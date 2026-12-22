@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {safePath,serverEntry,verify,downloadItem,ManualArchive,plan,clientJar} from "../packages/sources/packs.ts";
 import {crc32} from "node:zlib";
+import {inspectArchive} from "../packages/sources/local-pack.ts";
 import {mergePackText} from "../packages/docker/paper.ts";
 import {modrinthVersions} from "../packages/sources/packs.ts";
 
@@ -61,6 +62,14 @@ test("JAR: Client-Markierung aus Fabric- und Quilt-Metadaten lesen",async()=>{
   assert.ok(await clientJar(zip("fabric.mod.json",'{"environment":"client"}')));
   assert.ok(await clientJar(zip("quilt.mod.json",'{"minecraft":{"environment":"client"}}')));
   assert.ok(!await clientJar(zip("fabric.mod.json",'{"environment":"*"}')));
+});
+test("Import: echtes Manifestformat, unvollständige Archive und unsichere Pfade",async()=>{
+  const index={formatVersion:1,game:"minecraft",name:"Test",versionId:"v1",dependencies:{minecraft:"1.21.1","fabric-loader":"0.16.5"},
+    files:[{path:"mods/mod.jar",fileSize:9,hashes:{sha512:"a".repeat(128)},downloads:["https://cdn.modrinth.com/data/file.jar"]}]};
+  const info=await inspectArchive(zip("Projekt/modrinth.index.json",JSON.stringify(index)));
+  assert.equal(info.pin,"0.16.5");assert.equal(info.pack.count,1);
+  await assert.rejects(inspectArchive(zip("mods/../file.jar","x")));
+  await assert.rejects(inspectArchive(zip("mods/x.jar","x")),/Versionen fehlen/);
 });
 
 test("CurseForge: gesperrte ZIP und JAR mit Anbieterlink, Schlüssel nur an API",async t=>{

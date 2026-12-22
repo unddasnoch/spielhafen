@@ -6,8 +6,8 @@ import {resolveRelease} from "./minecraft.ts";
 
 export const choice=z.object({source:z.enum(["Modrinth","CurseForge"]),project:z.string().regex(/^[a-zA-Z0-9]+$/),file:z.string().regex(/^[a-zA-Z0-9]+$/)});
 export type Choice=z.infer<typeof choice>;
-type Item={path:string;size:number;hash:string;url?:string;manual?:string;bytes?:Buffer};
-export type Pack=Choice&{title:string;version:string;ram?:number;skipped:string[];missing:{path:string;manual:string;hash:string}[];count:number;space:number;digest:string};
+export type Item={path:string;size:number;hash:string;url?:string;manual?:string;bytes?:Buffer};
+export type Pack=(Choice|{source:"Import";project:string;file:string})&{title:string;version:string;ram?:number;skipped:string[];missing:{path:string;manual:string;hash:string}[];count:number;space:number;digest:string};
 const mr="https://api.modrinth.com/v2",cf="https://api.curseforge.com/v1";
 const hash=(b:Buffer,alg="sha512")=>createHash(alg).update(b).digest("hex");
 const invalid=():never=>{throw Error("Pack-Datei ungültig oder nicht unterstützt. Andere Version wählen.");};

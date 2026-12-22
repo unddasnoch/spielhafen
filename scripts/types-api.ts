@@ -45,7 +45,16 @@ try{
     try{
       if(packTest){
         assert.equal(kind,"fabric");
-        await api("pack",first);
+        if(process.env.TEST_IMPORT==="1"){
+          assert.ok(!updateTest&&!vanillaPlus);
+          const v=await (await fetch("https://api.modrinth.com/v2/version/"+first.file)).json() as any;
+          const f=v.files[0];
+          const bytes=await downloadItem({url:f.url,size:f.size,path:"pack",hash:f.hashes.sha512});
+          const res=await fetch(origin+"/api/import",{method:"POST",headers:{origin,cookie,"Content-Type":"application/octet-stream"},body:new Uint8Array(bytes)});
+          assert.ok(res.ok,await res.text());
+          await action("save");await action("prepare");
+          assert.equal((await api("status")).draft.release.pack.source,"Import");
+        }else await api("pack",first);
       }else await action("prepare",{kind});
       const {draft}=await api("status");
       assert.equal(draft.release.kind,kind);

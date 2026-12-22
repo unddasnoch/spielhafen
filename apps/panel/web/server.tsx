@@ -134,7 +134,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
     }}>{t}</button>)}</nav>
     {tab==="Mods"&&<>
       {!stopped&&<p>Zum Ändern der Mods oder Aktualisieren des Packs zuerst den Server stoppen.</p>}
-      {pack&&<Versions source={pack.source} project={pack.project} current={pack.file} start={startPack} update={i.owner} locked={busy||!stopped}/>}
+      {pack&&pack.source!=="Import"&&<Versions source={pack.source} project={pack.project} current={pack.file} start={startPack} update={i.owner} locked={busy||!stopped}/>}
       <label>Server-Mod hinzufügen · nur vertrauenswürdige JARs bis 128 MiB
         <input type="file" accept=".jar" disabled={!stopped||busy} onChange={e=>{
           const file=e.target.files?.[0];e.target.value="";
