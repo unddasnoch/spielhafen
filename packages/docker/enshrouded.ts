@@ -13,7 +13,7 @@ const csLabel="local.gameserverpanel.cs2";
 const exec=promisify(execFile);
 export type World={owner:string;container:string;port:number;game?:"cs2"};
 async function docker(...args:string[]){
-  const {stdout}=await exec("docker",args,{timeout:3600000,maxBuffer:16777216,windowsHide:true});
+  const {stdout}=await exec("docker",args,{timeout:args[0]==="wait"?0:3600000,maxBuffer:16777216,windowsHide:true});
   return stdout.trim();
 }
 export async function agreements(game?:"cs2"){
@@ -55,11 +55,19 @@ export async function createWorld(port:number,progress:(s:string)=>void,game?:"c
       if(!cpu.includes("sse4_2")||!cpu.includes("popcnt"))throw Error("CS2 benötigt SSE4.2 und POPCNT.");
     }
     progress(`${t.name} über SteamCMD herunterladen und prüfen`);
+    const setup=await docker("create","--name",volume+"-setup","--label",`${tag}=${owner}`,...guard,...mount,image,"install");
     try{
-      await docker("run","--rm","--name",volume+"-setup",...guard,...mount,image,"install");
-    }catch{
-      throw Error(`SteamCMD konnte ${t.name} nicht installieren. Steam-Verbindung und Speicherplatz prüfen.`);
-    }
+      await docker("start",setup);
+      const code=await docker("wait",setup);
+      if(code!=="0"){
+        const logs=await docker("logs","--tail","40",setup).catch(()=>"");
+        const reason=/disk full|not enough disk|no space left/i.test(logs)?"Speicherplatz fehlt":
+          /no subscription|no license/i.test(logs)?"Steam verweigert den Zugriff":
+          /timed out|no connection/i.test(logs)?"Verbindung zu Steam unterbrochen":
+          code==="41"?"Startskript fehlt":code==="42"?"Serverdatei fehlt":code==="43"?"Steam-Bibliothek fehlt":"Installation fehlgeschlagen";
+        throw Error(`SteamCMD · ${t.name}: ${reason} (Exit ${code}).`);
+      }
+    }finally{await docker("rm","-f",setup);}
     const logs=game?["--log-driver","none","--tmpfs","/run/spielhafen:rw,noexec,nosuid,nodev,size=1m,uid=1000,gid=1000,mode=0700","--ulimit","core=0"]:
       ["--log-opt","max-size=5m","--log-opt","max-file=2"];
     const container=await docker("create","--init","--label",`${tag}=${owner}`,"--name",volume,...guard,...mount,

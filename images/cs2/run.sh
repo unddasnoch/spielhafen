@@ -3,9 +3,10 @@ set -eu
 case "$1" in
 install)
   /home/game/steam/steamcmd.sh +force_install_dir /data +login anonymous +app_update 730 validate +quit
-  test -x game/cs2.sh
-  test -s game/bin/linuxsteamrt64/cs2
-  cp /home/game/steam/linux64/steamclient.so /data/steamclient.so
+  test -s game/cs2.sh || exit 41
+  chmod +x game/cs2.sh
+  test -s game/bin/linuxsteamrt64/cs2 || exit 42
+  cp /home/game/steam/linux64/steamclient.so /data/steamclient.so || exit 43
   ;;
 start)
   umask 077

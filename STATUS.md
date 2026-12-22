@@ -1,5 +1,7 @@
 # CS2 und Spielekatalog, 22.12.2026
 
+Live-Test: Panel-Timeout nach einer Stunde, SteamCMD lief weiter und endete mit Exit 0. Installer wartet jetzt per docker wait ohne Stundenlimit (kein erneuter vollständiger Download). Isolierter LAN-Start mit temporärer Testkonfiguration: SPIELHAFEN_CONFIG_OK, 64 player server started, Host activate: Loading (de_dust2). Testvolume gelöscht. Steam-Anmeldung und Spielerbeitritt weiterhin offen.
+
 Etappe 8: CS2 über SteamCMD, App 730. Nutzer bestätigte Steam-Vertrag für Test. 100 GiB Zielvolume, verschlüsselter GSLT pro Server. Browser und API: fehlender und fehlerhafter Token blockiert, Entwurf verworfen. Testwert über stdin im tmpfs angekommen, weder in Docker-Logs noch Metadaten, nach Neustart entfernt. 49 Tests, Typprüfung und Vorlagen bestanden. Echter Steam-Login und Spielbeitritt offen.
 
 Browserprüfung: acht Spielkarten, nur Battlefield 3 direkt im Katalog. [FiveM](https://docs.fivem.net/docs/server-manual/setting-up-a-server-vanilla/) und [BF3/VU](https://docs.veniceunleashed.net/hosting/setup-linux/) benötigen eigene Schlüssel. Satisfactory, Terraria und CS2 noch offen. CurseForge-Antrag teilweise ausgefüllt, nicht eingereicht.
