@@ -4,7 +4,7 @@ import type {Server} from "./server.tsx";
 import {BackupsTab,FilesTab,LogsTab} from "./server-tools.tsx";
 
 type Item={owner:string;kind:"minecraft"|"fivem"|"openmp"|"enshrouded"|"cs2";game:string;name:string;port:number;
-  protocol:"TCP"|"UDP";exposure?:"local"|"network";addresses?:string[];state:"running"|"stopped"|"unknown";players:{online:number;max:number}|null;details?:string[]};
+  protocol:"TCP"|"UDP";exposure?:"local"|"network";addresses?:string[];state:"running"|"stopped"|"unknown";players:{online:number;max:number}|null;details?:string[];maxClients?:number};
 type Inventory={list:Item[]};
 type Props={locked:boolean;error:string;run:(fn:()=>Promise<void>)=>Promise<void>;minecraft:Server[];
   minecraftDetails:(server:Server)=>ReactNode;navigate:(page:string)=>void};
@@ -78,8 +78,9 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
 function ServerSettings({item,locked,error,run,refresh,stop,navigate,onBack}:{item:Item;locked:boolean;error:string;run:(fn:()=>Promise<void>)=>Promise<void>;
   refresh:()=>Promise<void>;stop:()=>Promise<void>;navigate:(page:string)=>void;onBack:()=>void}){
   const [port,setPort]=useState(item.port),[checked,setChecked]=useState(false),[checkedPort,setCheckedPort]=useState<number>(),[protocols,setProtocols]=useState<string[]>([]);
+  const [name,setName]=useState(item.name),[maxClients,setMaxClients]=useState(item.maxClients??8);
   const [tab,setTab]=useState<"Übersicht"|"Einstellungen"|"Konfiguration"|"Dateien"|"Terminal"|"Backups">("Übersicht");
-  useEffect(()=>{setPort(item.port);setChecked(false);setCheckedPort(undefined);},[item.port,item.owner]);
+  useEffect(()=>{setPort(item.port);setChecked(false);setCheckedPort(undefined);setName(item.name);setMaxClients(item.maxClients??8);},[item.port,item.owner,item.name,item.maxClients]);
   const isRunning=item.state==="running",unknown=item.state==="unknown";
   const addresses=(item.addresses??[]).length?item.addresses!.map(address=>`${address}:${item.port}`).join(", "):"LAN-IP nicht gefunden";
   async function checkPort(){
@@ -96,6 +97,9 @@ function ServerSettings({item,locked,error,run,refresh,stop,navigate,onBack}:{it
       await api("my-servers",{action:"port",kind:item.kind,owner:item.owner,port});
       await refresh();onBack();
     });
+  }
+  async function saveFivem(){
+    await run(async()=>{await api("fivem",{action:"settings",id:item.owner,name:name.trim(),maxClients});await refresh();});
   }
   const gamePage=item.kind==="openmp"?"open.mp":item.kind==="fivem"?"GTA V":item.kind==="cs2"?"Counter-Strike 2":"Enshrouded";
   return <><small>{item.game} · SERVERDETAILS</small><h1>{item.name}</h1>{error&&<p role="alert">{error}</p>}
@@ -121,7 +125,15 @@ function ServerSettings({item,locked,error,run,refresh,stop,navigate,onBack}:{it
       {checked&&checkedPort===port&&<p role="status">Port {port} ist für {protocols.join(" und ")} frei. Vor dem Übernehmen erfolgt die Prüfung erneut.</p>}
     </section>}
     {tab==="Konfiguration"&&<section><h2>Konfiguration</h2>
-      {item.kind==="fivem"&&<p>Der Cfx-Schlüssel bleibt verschlüsselt im Tresor und wird nie im Editor angezeigt. Ein sicherer Editor für die nicht geheimen FXServer-Einstellungen ist noch nicht verfügbar.</p>}
+      {item.kind==="fivem"&&<>
+        <p>Servername und maximale Spielerzahl werden beim nächsten Start in die geschützte FXServer-Konfiguration geschrieben. Der Cfx-Schlüssel bleibt verschlüsselt im Tresor und wird nie angezeigt.</p>
+        <fieldset className="settings" disabled={locked||unknown||isRunning}>
+          <label>Servername<input value={name} maxLength={48} onChange={event=>setName(event.target.value)}/></label>
+          <label>Maximale Spieler<input type="number" min={1} max={48} value={maxClients} onChange={event=>setMaxClients(Number(event.target.value))}/></label>
+          <button disabled={!name.trim()||maxClients<1||maxClients>48||(name.trim()===item.name&&maxClients===(item.maxClients??8))} onClick={()=>void saveFivem()}>Einstellungen speichern</button>
+        </fieldset>
+        {isRunning&&<p role="status">FiveM zuerst stoppen, um Einstellungen zu ändern.</p>}
+      </>}
       {item.kind==="openmp"&&<p>Gamemode und vertrauenswürdige AMX-Datei kannst du in der bestehenden open.mp-Verwaltung ändern.</p>}
       {(item.kind==="enshrouded"||item.kind==="cs2")&&<p>Die aktuelle Spielintegration bietet noch keinen Konfigurationseditor. Status und Serveraktionen bleiben verfügbar.</p>}
       {item.kind!=="fivem"&&<button className="quiet" onClick={()=>navigate(gamePage)}>Vorhandene Spielverwaltung öffnen →</button>}

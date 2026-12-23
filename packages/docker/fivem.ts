@@ -16,7 +16,7 @@ const releases={
   enhanced:{build:"182",artifact:"https://cfx-downloads.akamaized.net/prod/01a241fc-f60a-7d1e-bf9c-09b478267a2c/cfx-server_linux_x64.tar.xz"}
 } as const;
 export type Edition=keyof typeof releases;
-export type FiveM={owner:string;container:string;name:string;port:number;edition:Edition;build:string;exposure?:Exposure};
+export type FiveM={owner:string;container:string;name:string;port:number;edition:Edition;build:string;exposure?:Exposure;maxClients?:number};
 const image=(edition:Edition)=>`spielhafen-fivem:${edition}-${releases[edition].build}`;
 async function docker(...args:string[]){
   try{
@@ -116,7 +116,7 @@ function config(w:FiveM,key:string){
     "endpoint_add_tcp \"0.0.0.0:30120\"",
     "endpoint_add_udp \"0.0.0.0:30120\"",
     `sv_hostname ${cfgString(w.name)}`,
-    "sv_maxclients 8",
+    `sv_maxclients ${w.maxClients??8}`,
     "sv_scriptHookAllowed 0",
     "ensure mapmanager","ensure chat","ensure spawnmanager","ensure basic-gamemode",
     `sv_licenseKey ${cfgString(key)}`,

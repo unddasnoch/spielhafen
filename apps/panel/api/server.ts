@@ -298,6 +298,7 @@ app.post("/api/fivem",async req=>{
     z.strictObject({action:z.literal("decline")}),
     z.strictObject({action:z.literal("install"),owner:z.uuid(),revision:z.hash("sha256")}),
     z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
+    z.strictObject({action:z.literal("settings"),id:z.uuid(),name:serverName,maxClients:z.int().min(1).max(48)}),
     z.strictObject({action:z.literal("delete"),id:z.uuid(),confirm:z.string()})
   ]).parse(req.body);
   if(step)throw Error("Ein Vorgang läuft bereits.");
@@ -344,6 +345,11 @@ app.post("/api/fivem",async req=>{
   }
   const server=existing.find(w=>w.owner===body.id);
   if(!server)throw Error("FiveM-Server nicht gefunden.");
+  if(body.action==="settings"){
+    if((await fivemInspect(server)).running)throw Error("FiveM zuerst stoppen, bevor Einstellungen geändert werden.");
+    set("fivem",existing.map(w=>w.owner===server.owner?{...w,name:body.name,maxClients:body.maxClients}:w));
+    return {ok:true};
+  }
   reportStep(`FiveM · ${body.action==="delete"?"Server löschen":body.action==="start"?"Server starten":"Server stoppen"}`);
   try{
     if(body.action==="delete"){
