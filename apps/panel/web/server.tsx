@@ -6,6 +6,7 @@ import type {Conflict,Choice} from "../../../packages/config/merge.ts";
 import {Backups} from "./backups.tsx";
 import {GameConsole} from "./console.tsx";
 import {Versions,type StartPack} from "./catalog.tsx";
+import {NetworkAddress,NetworkChoice,type Exposure} from "./network.tsx";
 
 export type Server=Instance&{status:string};
 type Files={fields:typeof fields;hash:string;values:Record<string,string>;ops:string[];whitelist:string[];bans:string[]};
@@ -24,7 +25,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
   const [source,write]=useState<string|null>(null);
   const [inputs,select]=useState<Record<string,string>>({});
   const [versions,list]=useState<string[]>([]);
-  const [form,set]=useState({name:i.name,heap:i.heap,port:i.port,version:i.release.version});
+  const [form,set]=useState({name:i.name,heap:i.heap,port:i.port,version:i.release.version,exposure:(i.exposure??"local") as Exposure});
   const [changes,change]=useState<Record<string,string>>({});
   const [confirm,confirmName]=useState("");
   const [request,pending]=useState<{start:boolean;revision:string}>();
@@ -70,7 +71,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
     upgrade(false);
     let active=true;
     config(undefined);change({});notify("");write(null);
-    set({name:i.name,heap:i.heap,port:i.port,version:i.release.version});
+    set({name:i.name,heap:i.heap,port:i.port,version:i.release.version,exposure:i.exposure??"local"});
     read().then(f=>{if(active)config(f);}).catch(()=>{if(active)notify("Dateien konnten nicht gelesen werden. Server einmal vollständig starten.");});
     if(tab==="Einstellungen"&&contact&&paper)api("versions").then(list).catch(()=>list([]));
     return ()=>{active=false;};
@@ -119,7 +120,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
   }
   return <section className="server">
     <small>{typeName} {i.release.version}{i.release.build?` · BUILD ${i.release.build}`:""}{i.release.loader?` · LOADER ${i.release.loader} · MODS`:paper||kind==="purpur"?" · PLUGINS":""}</small>
-    <h2>{i.name}</h2><p><span>{i.status}</span> · <code>127.0.0.1:{i.port}</code></p>
+    <h2>{i.name}</h2><p><span>{i.status}</span></p>
     <fieldset disabled={busy}>
       {stopped?<button disabled={!!i.worldVersion&&i.worldVersion.localeCompare(i.release.version,"en",{numeric:true})>0} onClick={()=>action("start")}>Starten</button>:<>
         <button className="danger" onClick={()=>action("stop")}>Stoppen</button>
@@ -152,7 +153,8 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
     {tab==="Übersicht"&&<>
       <div className="metrics">{[["CPU",live?.cpu],["Arbeitsspeicher",live?.memory],["Spieler",live?.ping?.online!=null?`${live.ping.online} / ${live.ping.max}`:null]].map(([k,v])=>
         <div key={k}><small>{k}</small><strong>{v??"–"}</strong></div>)}</div>
-      <p>Java {i.release.java} · {i.heap} MiB Heap</p>
+      <p>Java {i.release.java} · {i.heap} MiB Heap · {i.exposure==="network"?"Netzwerkzugriff":"Nur lokal"}</p>
+      <NetworkAddress value={i.exposure??"local"} port={i.port} protocol="TCP"/>
       <details><summary>Serverlog · letzte 100 Zeilen</summary><pre>{live?.log||"Noch keine Einträge"}</pre></details>
       <button className="danger" disabled={busy||!stopped} onClick={()=>{confirmName("");removal.current?.showModal();}}>Server löschen</button>
       {!stopped&&<p>Zum Löschen zuerst stoppen.</p>}
@@ -167,6 +169,8 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
           <label>Minecraft-Version<select disabled={!paper} value={form.version} onChange={e=>set({...form,version:e.target.value})}>
             {[...new Set([i.release.version,...versions.filter(v=>v.localeCompare(i.release.version,"en",{numeric:true})>0)])].map(v=><option key={v}>{v}</option>)}</select></label>
         </div>
+        <NetworkChoice value={form.exposure} onChange={exposure=>set({...form,exposure})} disabled={!stopped||busy||!data}/>
+        {form.exposure==="network"&&<p>Für andere Geräte Host-IP und Spielport verwenden. Windows-Firewall freigeben; keine Router-Portweiterleitung einrichten.</p>}
         {!paper&&<p>Für einen Versions- oder Serverartwechsel bitte einen neuen Server anlegen. Diese Instanz bleibt erhalten.</p>}
         {paper&&!contact&&<p>Für die Versionsauswahl zuerst den PaperMC-Kontakt hinterlegen.</p>}
         {paper&&form.version===i.release.version&&contact&&<label className="option">Auf neuesten stabilen Build dieser Version aktualisieren<input type="checkbox" role="switch" checked={updateBuild} onChange={e=>upgrade(e.target.checked)}/></label>}

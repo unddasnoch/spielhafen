@@ -2,17 +2,17 @@ import {execFile} from "node:child_process";
 import {promisify} from "node:util";
 import {readFileSync} from "node:fs";
 import {randomUUID} from "node:crypto";
-import {createSocket} from "node:dgram";
 import {parseTemplate} from "../templates/index.ts";
 import {sha} from "../sources/paper.ts";
 import {followSteam,type Transfer} from "./progress.ts";
+import {portFree,portMapping,type Exposure} from "./network.ts";
 
 const profile=parseTemplate(readFileSync("templates/enshrouded.yaml","utf8"));
 const cs2=parseTemplate(readFileSync("templates/cs2.yaml","utf8"));
 const label="local.gameserverpanel.enshrouded";
 const csLabel="local.gameserverpanel.cs2";
 const exec=promisify(execFile);
-export type World={owner:string;container:string;port:number;game?:"cs2"};
+export type World={owner:string;container:string;port:number;game?:"cs2";exposure?:Exposure};
 async function docker(...args:string[]){
   const {stdout}=await exec("docker",args,{timeout:args[0]==="wait"?0:3600000,maxBuffer:16777216,windowsHide:true});
   return stdout.trim();
@@ -33,17 +33,21 @@ export function checkSpace(bytes:number,game?:"cs2"){
   if(!Number.isFinite(min)||!Number.isFinite(bytes)||bytes<min*1048576)throw Error(`${t.name} benötigt mindestens ${min/1024} GiB freien Speicher im Docker-Volume.`);
 }
 const guard=["--cap-drop","ALL","--security-opt","no-new-privileges","--pids-limit","1024","--memory","8g"];
-export async function createWorld(port:number,progress:(s:string,t?:Transfer)=>void,game?:"cs2",owner:string=randomUUID()){
+async function createWorldContainer(w:World,name=`${w.game??"ens"}-${w.owner}`){
+  const t=w.game?cs2:profile,image=`spielhafen-${t.id}:1`,tag=w.game?csLabel:label;
+  const logs=w.game?["--log-driver","none","--tmpfs","/run/spielhafen:rw,noexec,nosuid,nodev,size=1m,uid=1000,gid=1000,mode=0700","--ulimit","core=0"]:
+    ["--log-opt","max-size=5m","--log-opt","max-file=2"];
+  return docker("create","--init","--label",`${tag}=${w.owner}`,"--name",name,...guard,"-v",`${w.game??"ens"}-${w.owner}:/data`,
+    ...logs,"-p",portMapping(w.port,t.ports[0].container,"udp",w.exposure),image,"start");
+}
+export async function createWorld(port:number,progress:(s:string,t?:Transfer)=>void,game?:"cs2",owner:string=randomUUID(),exposure?:Exposure){
   const t=game?cs2:profile,image=`spielhafen-${t.id}:1`,tag=game?csLabel:label;
   const volume=`${game??"ens"}-${owner}`;
   const existing=await docker("volume","ls","--filter",`name=^${volume}$`,"-q");
   if(existing)throw Error("Zielvolume existiert bereits. Bitte vorherige Installation prüfen.");
   const [arch,ram]=(await docker("info","--format","{{.Architecture}} {{.MemTotal}}")).split(" ");
   if(arch!=="x86_64"||Number(ram)<8589934592)throw Error(`${t.name} benötigt hier x86-64 und mindestens 8 GiB Docker-RAM.`);
-  const socket=createSocket("udp4");
-  try{
-    await new Promise<void>((ok,fail)=>{socket.once("error",()=>fail(Error("UDP-Port belegt.")));socket.bind(port,"127.0.0.1",ok);});
-  }finally{socket.close();}
+  if(!await portFree(port,"udp"))throw Error("UDP-Port auf einer Netzwerkschnittstelle belegt.");
   progress(`${t.name} · Docker-Laufzeit und SteamCMD vorbereiten`);
   await docker("build","-q","-t",image,"images/"+t.id);
   await docker("volume","create","--label",`${tag}=${owner}`,volume);
@@ -72,13 +76,31 @@ export async function createWorld(port:number,progress:(s:string,t?:Transfer)=>v
       }
     }finally{await docker("rm","-f",setup);}
     progress(`${t.name} · Servercontainer einrichten`);
-    const logs=game?["--log-driver","none","--tmpfs","/run/spielhafen:rw,noexec,nosuid,nodev,size=1m,uid=1000,gid=1000,mode=0700","--ulimit","core=0"]:
-      ["--log-opt","max-size=5m","--log-opt","max-file=2"];
-    const container=await docker("create","--init","--label",`${tag}=${owner}`,"--name",volume,...guard,...mount,
-      ...logs,"-p",`127.0.0.1:${port}:${t.ports[0].container}/udp`,image,"start");
-    return {owner,container,port,game};
+    const created={owner,container:"",port,game,exposure};
+    const container=await createWorldContainer(created,volume);
+    return {...created,container};
   }catch(e){
     await docker("volume","rm",volume).catch(()=>{});
+    throw e;
+  }
+}
+export async function changeWorldExposure(w:World,exposure:Exposure){
+  const state=await worldStatus(w);
+  if(state!=="exited"&&state!=="created")throw Error("Server zuerst stoppen.");
+  if((w.exposure??"local")===exposure)return w;
+  if(!await portFree(w.port,"udp"))throw Error("UDP-Port wird inzwischen verwendet.");
+  const next={...w,exposure};
+  const volume=`${w.game??"ens"}-${w.owner}`;
+  const stage=await createWorldContainer(next,volume+"-network");
+  let oldRenamed=false;
+  try{
+    await docker("rename",w.container,volume+"-old");oldRenamed=true;
+    await docker("rename",stage,volume);
+    await docker("rm",w.container);
+    return {...next,container:stage};
+  }catch(e){
+    await docker("rm",stage).catch(()=>{});
+    if(oldRenamed)await docker("rename",w.container,volume).catch(()=>{});
     throw e;
   }
 }

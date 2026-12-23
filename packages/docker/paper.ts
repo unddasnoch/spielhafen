@@ -14,6 +14,7 @@ import {dirname} from "node:path";
 import { properties } from "../config/properties.ts";
 import { paperArgs } from "../templates/paper.ts";
 import type { Template } from "../templates/index.ts";
+import {portMapping,type Exposure} from "./network.ts";
 
 const exec = promisify(execFile);
 async function docker(...args: string[]) {
@@ -64,7 +65,7 @@ export function statusPing(port:number): Promise<{version:string;online:number;m
 }
 
 const label = "local.gameserverpanel.owner";
-export type Instance = { owner: string; container: string; release: Release; heap: number;port:number;name:string;console?:boolean;backup?:string;worldVersion?:string };
+export type Instance = { owner: string; container: string; release: Release; heap: number;port:number;name:string;exposure?:Exposure;console?:boolean;backup?:string;worldVersion?:string };
 export async function inspect(i: Instance) {
   const result = JSON.parse(await docker("inspect","--type","container","--format","{{json .}}",i.container));
   if (result.Id !== i.container || result.Config.Labels[label] !== i.owner ||
@@ -101,13 +102,13 @@ async function create(t:Template,i:Instance,defaults=false){
   const volume=`panel-${i.owner}`;
   return docker("create","--name",`${volume}-${randomUUID().slice(0,8)}`,"--label",`${label}=${i.owner}`,
     "--user","1000:1000","--cap-drop","ALL","--security-opt","no-new-privileges",
-    "--memory",`${i.heap+1024}m`,"--cpus","2",...(defaults?[]:["-p",`127.0.0.1:${i.port}:25565/tcp`]),
+    "--memory",`${i.heap+1024}m`,"--cpus","2",...(defaults?[]:["-p",portMapping(i.port,25565,"tcp",i.exposure)]),
     "-v",`${volume}:/game`,"-w","/game","-e","HOME=/game","--entrypoint","/bin/sh",image,
     "-ec",'rm -f /tmp/panel-input; mkfifo -m 600 /tmp/panel-input; exec "$@" <>/tmp/panel-input',
     "minecraft",...minecraftArgs(t,i),...(defaults&&!fullInit(i.release)?["--initSettings"]:[]));
 }
 const fullInit=(r:Release)=>r.kind==="neoforge"||r.java===8;
-export async function install(t: Template,r: Release,heap: number, step: (s:string)=>void,port=25565,name="Paper",defaults=false,archive?:(raw:string)=>void): Promise<Instance> {
+export async function install(t: Template,r: Release,heap: number, step: (s:string)=>void,port=25565,name="Paper",defaults=false,archive?:(raw:string)=>void,exposure?:Exposure): Promise<Instance> {
   paperArgs(t,heap);
   if (heap+1024 > await capacity()) throw Error("Docker hat zu wenig RAM. Heap verkleinern oder Docker mehr Speicher geben.");
   const owner = randomUUID();
@@ -126,7 +127,7 @@ export async function install(t: Template,r: Release,heap: number, step: (s:stri
     await docker("volume","create","--label",`${label}=${owner}`,volume);
     created = true;
     step("Server einrichten");
-    container = await create(t,{owner,container,release:r,heap,port,name},defaults);
+    container = await create(t,{owner,container,release:r,heap,port,name,exposure},defaults);
     if (!/^[a-f0-9]{64}$/.test(container)) throw Error("Docker lieferte keine Container-ID");
     for (const file of [source,"eula.txt"]) await docker("cp",join(dir,file),`${container}:/game/${file}`);
     await docker("run","--rm","--network","none","-v",`${volume}:/game`,
@@ -196,7 +197,7 @@ export async function portFor(all:Instance[],requested?:number){
     const free=await new Promise<boolean>(resolve=>{
       const server=createServer();
       server.once("error",()=>resolve(false));
-      server.listen(port,"127.0.0.1",()=>server.close(()=>resolve(true)));
+      server.listen(port,"0.0.0.0",()=>server.close(()=>resolve(true)));
     });
     if(free)return port;
   }
@@ -463,7 +464,7 @@ export async function reconfigure(t:Template,i:Instance,next:Instance,changes:Re
     await docker("pull",`eclipse-temurin:${next.release.java}-jre`);
   }
   const bytes=upgrade?await download(next.release):null;
-  const rebuild=upgrade||i.port!==next.port||i.heap!==next.heap||!i.console;
+  const rebuild=upgrade||i.port!==next.port||i.heap!==next.heap||i.exposure!==next.exposure||!i.console;
   if(rebuild)next.container=await create(t,next);
   try{
     if(text!==before.raw)await replace(i,"server.properties",Buffer.from(text));

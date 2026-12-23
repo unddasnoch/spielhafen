@@ -1,10 +1,11 @@
 import Fastify from "fastify";
 import type {Transfer} from "../../../packages/docker/progress.ts";
-import {agreements,createWorld,worldControl,worldDisplay,type World} from "../../../packages/docker/enshrouded.ts";
+import {agreements,changeWorldExposure,createWorld,worldControl,worldDisplay,type World} from "../../../packages/docker/enshrouded.ts";
 import cookie from "@fastify/cookie";
 import { DatabaseSync } from "node:sqlite";
 import { argon2Sync, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
+import {networkInterfaces} from "node:os";
 import { z } from "zod";
 import { parseTemplate } from "../../../packages/templates/index.ts";
 import { paperArgs } from "../../../packages/templates/paper.ts";
@@ -20,7 +21,8 @@ import {Vault,keyPath,kinds} from "../../../packages/secrets/vault.ts";
 import {choice,packVersions,plan,ManualArchive} from "../../../packages/sources/packs.ts";
 import {localPlan} from "../../../packages/sources/local-pack.ts";
 import {applyPack,mods,packContainer,packSpace} from "../../../packages/docker/paper.ts";
-import {installOmp,ompControl,ompPing,ompRunning,ompTerms,ompRevision,ompVersion,configureOmp,type Omp} from "../../../packages/docker/openmp.ts";
+import {changeOmpExposure,installOmp,ompControl,ompPing,ompRunning,ompTerms,ompRevision,ompVersion,configureOmp,type Omp} from "../../../packages/docker/openmp.ts";
+import {exposureSchema,privateIp,type Exposure} from "../../../packages/docker/network.ts";
 
 const template = parseTemplate(readFileSync("templates/paper.yaml","utf8"));
 const data = process.env.PANEL_DATA || "data";
@@ -98,7 +100,7 @@ app.post("/api/logout",async(_,reply)=>{
   return {ok:true};
 });
 
-type Draft={release:Release;revision:string;heap:number;accepted:boolean;name:string;scope:string;update?:string};
+type Draft={release:Release;revision:string;heap:number;accepted:boolean;name:string;scope:string;exposure?:Exposure;update?:string};
 const draft=()=>get<Draft>("draft");
 const legacy=get<Instance>("instance");
 if(!get("servers"))set("servers",legacy?[{...legacy,port:25565,name:"Paper"}]:[]);
@@ -168,7 +170,7 @@ app.post("/api/pack",async req=>{
       throw Error("Andere Version mit gleichem Loader wählen. Minecraft-Downgrades sind gesperrt.");
     await packSpace(pack.space);
     archiveRequest="";
-    const d:Draft={release,update,scope:token(),accepted:false,revision:await revision(),name:i?.name??pack.title.slice(0,48),
+    const d:Draft={release,update,scope:token(),accepted:false,revision:await revision(),name:i?.name??pack.title.slice(0,48),exposure:i?.exposure??"local",
       heap:i?.heap??Math.max(template.heapMiB!.min,Math.min(template.heapMiB!.max,pack.ram??4096))};
     set("draft",d);
     return {ok:true};
@@ -185,7 +187,7 @@ app.post("/api/import",{bodyLimit:134217728},async req=>{
   try{
     const {release,pack}=await localPlan(req.body);
     await packSpace(pack.space);
-    const d:Draft={release,scope:token(),accepted:false,revision:await revision(),name:pack.title.slice(0,48),
+    const d:Draft={release,scope:token(),accepted:false,revision:await revision(),name:pack.title.slice(0,48),exposure:"local",
       heap:Math.max(template.heapMiB!.min,Math.min(template.heapMiB!.max,pack.ram??4096))};
     db.prepare("INSERT OR REPLACE INTO local_import VALUES(1,?)").run(req.body);
     set("draft",d);
@@ -266,7 +268,12 @@ app.get("/api/activity",async()=>{
   return {step,elapsed:now-started,unchanged:now-changed,transfer};
 });
 const nullActivity={step:"",elapsed:0,unchanged:0};
-type SteamDraft={port:number;owner:string};
+function lanAddresses(){
+  return Object.values(networkInterfaces()).flatMap(list=>(list??[])
+    .filter(i=>i.family==="IPv4"&&!i.internal&&privateIp(i.address)).map(i=>i.address));
+}
+app.get("/api/network",async()=>({addresses:lanAddresses(),warning:"Docker bindet an alle IPv4-Schnittstellen. Host-Firewall prüfen: je nach Netzwerk kann der Port auch außerhalb des LAN erreichbar sein. Keine Router-Portweiterleitung einrichten."}));
+type SteamDraft={port:number;owner:string;exposure?:Exposure};
 function csEntries(){
   const d=get<SteamDraft>("cs2Draft");
   return [...(get<World[]>("cs2")??[]),...(d?[d]:[])].map(w=>({...vault.status("steam-token",w.owner),
@@ -277,20 +284,21 @@ const game=key==="cs2"?key:undefined;
 const worlds=()=>get<World[]>(key)??[];
 const pendingWorld=()=>get<SteamDraft>(key+"Draft");
 app.get("/api/"+key,async()=>({
-  pending:pendingWorld(),tokens:game?csEntries():[],list:await Promise.all(worlds().map(async w=>({owner:w.owner,port:w.port,state:await worldDisplay(w).catch(()=>"unknown")})))
+  pending:pendingWorld(),tokens:game?csEntries():[],list:await Promise.all(worlds().map(async w=>({owner:w.owner,port:w.port,exposure:w.exposure??"local",state:await worldDisplay(w).catch(()=>"unknown")})))
 }));
 app.post("/api/"+key,async req=>{
   if(step)throw Error("Ein Vorgang läuft bereits.");
   const body=z.discriminatedUnion("action",[
-    z.strictObject({action:z.literal("prepare"),port:z.int().min(1024).max(65535)}),
+    z.strictObject({action:z.literal("prepare"),port:z.int().min(1024).max(65535),exposure:exposureSchema}),
     z.strictObject({action:z.literal("decline")}),
-    z.strictObject({action:z.literal("install"),port:z.int(),owner:z.uuid(),revisions:z.array(z.hash("sha256")).length(game?1:2)}),
+    z.strictObject({action:z.literal("install"),port:z.int(),owner:z.uuid(),exposure:exposureSchema,revisions:z.array(z.hash("sha256")).length(game?1:2)}),
     z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
+    z.strictObject({action:z.literal("exposure"),id:z.uuid(),exposure:exposureSchema}),
     z.strictObject({action:z.literal("delete"),id:z.uuid(),confirm:z.string()})
   ]).parse(req.body);
   started=Date.now();
   reportStep((game?"Counter-Strike 2":"Enshrouded")+" · "+({
-    prepare:"Lizenz abrufen",install:"Voraussetzungen prüfen",decline:"Entwurf verwerfen",
+    prepare:"Lizenz abrufen",install:"Voraussetzungen prüfen",decline:"Entwurf verwerfen",exposure:"Netzwerkzugriff umstellen",
     start:"Server starten",stop:"Server stoppen",delete:"Server löschen"
   })[body.action]);
   try{
@@ -303,21 +311,28 @@ app.post("/api/"+key,async req=>{
     if(body.action==="prepare"||body.action==="install"){
       if(list.some(w=>w.port===body.port))throw Error("UDP-Port bereits vergeben.");
       const terms=await agreements(game);
-      if(body.action==="prepare"){set(key+"Draft",{port:body.port,owner:pending?.owner??randomUUID()});return {terms};}
+      if(body.action==="prepare"){set(key+"Draft",{port:body.port,owner:pending?.owner??randomUUID(),exposure:body.exposure});return {terms};}
       if(pending?.port!==body.port||pending.owner!==body.owner||terms.some((t,n)=>t.revision!==body.revisions[n]))
         throw Error("Entwurf oder Lizenz geändert. Bitte neu prüfen.");
+      if((pending.exposure??"local")!==(body.exposure??"local"))throw Error("Netzwerkeinstellung geändert. Bitte Lizenzdialog neu öffnen.");
       const gslt=game?vault.read("steam-token",pending.owner):null;
       if(game&&!gslt)throw Error("Steam-Token für App 730 zuerst speichern.");
       for(const t of terms)db.prepare("INSERT INTO consents VALUES(?,?,?,?)").run("admin",t.url,t.revision,new Date().toISOString());
-      const w=await createWorld(body.port,reportStep,game,pending.owner);
+      const w=await createWorld(body.port,reportStep,game,pending.owner,pending.exposure);
       db.exec("BEGIN");
       try{set(key,[...list,w]);set(key+"Draft",null);db.exec("COMMIT");}catch(e){db.exec("ROLLBACK");throw e;}
       reportStep((game?"Counter-Strike 2":"Enshrouded")+" · Server starten");
       await worldControl(w,"start",gslt);
+      set(key,worlds().map(v=>v.owner===w.owner?w:v));
     }else{
       const w=list.find(i=>i.owner===body.id);
       if(!w)throw Error("Server fehlt.");
       if(body.action==="delete"&&body.confirm!==String(w.port))throw Error("Port stimmt nicht überein.");
+      if(body.action==="exposure"){
+        const next=await changeWorldExposure(w,body.exposure);
+        set(key,list.map(v=>v.owner===w.owner?next:v));
+        return {ok:true};
+      }
       await worldControl(w,body.action,game&&body.action==="start"?vault.read("steam-token",w.owner):null);
       if(body.action==="delete"){set(key,list.filter(i=>i!==w));if(game)vault.forget(w.owner);}
     }
@@ -343,8 +358,9 @@ app.post("/api/openmp",{bodyLimit:16777216},async req=>{
     const upload=Buffer.isBuffer(req.body);
     const body=upload?{action:"upload" as const,id:z.object({id:z.uuid()}).parse(req.query).id}:
       z.discriminatedUnion("action",[
-        z.strictObject({action:z.literal("install"),revision:z.hash("sha256"),name:serverName,port:z.int().min(1024).max(65535)}),
+        z.strictObject({action:z.literal("install"),revision:z.hash("sha256"),name:serverName,port:z.int().min(1024).max(65535),exposure:exposureSchema}),
         z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
+        z.strictObject({action:z.literal("exposure"),id:z.uuid(),exposure:exposureSchema}),
         z.strictObject({action:z.literal("delete"),id:z.uuid(),confirm:serverName}),
         z.strictObject({action:z.literal("mode"),id:z.uuid(),mode:z.enum(["gungame","derby","simpletdm"])})
       ]).parse(req.body);
@@ -353,14 +369,17 @@ app.post("/api/openmp",{bodyLimit:16777216},async req=>{
       if(list.some(i=>i.port===body.port))throw Error("UDP-Port bereits vergeben.");
       db.prepare("INSERT INTO consents VALUES(?,?,?,?)").run("admin",ompTerms,body.revision,new Date().toISOString());
       step="Open.mp und Linux-Laufzeit installieren";
-      const created=await installOmp(body.name,body.port);
+      const created=await installOmp(body.name,body.port,body.exposure);
       set("openmp",[...list,created]);
       await ompControl(created,"start");
       return {id:created.owner};
     }
     const i=list.find(v=>v.owner===body.id);
     if(!i)throw Error("Open.mp-Server fehlt.");
-    if(body.action==="upload"||body.action==="mode"){
+    if(body.action==="exposure"){
+      const next=await changeOmpExposure(i,body.exposure);
+      set("openmp",list.map(v=>v.owner===i.owner?next:v));
+    }else if(body.action==="upload"||body.action==="mode"){
       const next=body.action==="upload"?await configureOmp(i,"custom",req.body as Buffer):await configureOmp(i,body.mode);
       set("openmp",list.map(v=>v===i?next:v));
     }else{
@@ -485,7 +504,7 @@ app.post("/api/:id/manage",async req=>{
     z.strictObject({action:z.literal("delete"),confirm:serverName}),
     z.strictObject({action:z.literal("player"),command:z.string(),player:z.string().default("")}),
     z.strictObject({action:z.literal("edit"),name:serverName,port:z.int().min(1024).max(65535),heap:z.int(),
-      version,hash:z.hash("sha256"),changes:z.record(z.string(),z.string()),start:z.boolean(),consent:z.string().optional(),
+      version,hash:z.hash("sha256"),changes:z.record(z.string(),z.string()),start:z.boolean(),exposure:exposureSchema,consent:z.string().optional(),
       updateBuild:z.boolean().optional(),ticket:z.string().optional(),choices:z.record(z.string(),z.enum(["mine","new"])).optional()})
   ]).parse(req.body);
   if(step)throw Error("Ein Vorgang läuft bereits.");
@@ -529,7 +548,7 @@ app.post("/api/:id/manage",async req=>{
       merge={text:result.text,backup:await backup(i,"upgrade")};
       step="Geprüftes Upgrade anwenden";
     }else step="Einstellungen speichern";
-    const updated=await reconfigure(template,i,{...i,name:body.name,heap:body.heap,port:body.port,release,
+    const updated=await reconfigure(template,i,{...i,name:body.name,heap:body.heap,port:body.port,exposure:body.exposure,release,
       backup:merge?.backup.name??i.backup},body.changes,body.hash,merge);
     store(updated);
     if(i.container!==updated.container)await retire(i);
@@ -550,10 +569,10 @@ app.post("/api/:id/manage",async req=>{
   }finally{step="";}
 });
 app.post("/api/action",async req=>{
-  const {action,heap,revision:seen,id,name,version:requested,kind}=z.strictObject({
+  const {action,heap,revision:seen,id,name,version:requested,kind,exposure}=z.strictObject({
     action:z.enum(["prepare","save","decline","accept","install","start","restart","stop"]),
     id:z.uuid().optional(),name:serverName.optional(),version:version.optional(),kind:kindSchema.optional(),
-    heap:z.int().optional(),revision:z.string().optional()
+    heap:z.int().optional(),revision:z.string().optional(),exposure:exposureSchema.optional()
   }).parse(req.body);
   if(step) throw Error("Ein Vorgang läuft bereits. Bitte warten.");
   step="Voraussetzungen prüfen";
@@ -584,7 +603,7 @@ app.post("/api/action",async req=>{
       const profile=profiles.find(p=>p.id===current)!;
       step=`${profile.label}: kompatible Versionen ermitteln`;
       const [release,rev]=await Promise.all([prev?.release ?? resolveRelease(current),revision()]);
-      set("draft",{update:prev?.update,scope:prev?.scope??token(),release,revision:rev,heap:prev?.heap??(profile.content==="mods"?3072:template.heapMiB!.default),name:prev?.name??`${profile.label} ${servers().length+1}`,
+      set("draft",{update:prev?.update,scope:prev?.scope??token(),release,revision:rev,heap:prev?.heap??(profile.content==="mods"?3072:template.heapMiB!.default),name:prev?.name??`${profile.label} ${servers().length+1}`,exposure:prev?.exposure??"local",
         accepted:prev?.revision===rev && prev.accepted});
       return {ok:true};
     }
@@ -592,6 +611,7 @@ app.post("/api/action",async req=>{
     if(!d) throw Error("Bitte Installation erneut öffnen.");
     if(d.release.pack&&requested&&requested!==d.release.version)throw Error("Minecraft-Version wird vom Pack festgelegt.");
     if(name)d.name=name;
+    if(exposure)d.exposure=exposure;
     if(requested&&requested!==d.release.version)d.release=await resolveRelease(d.release.kind??"paper",requested);
     set("draft",d);
     if(heap!==undefined){paperArgs(template,heap);d.heap=heap;set("draft",d);}
@@ -629,7 +649,7 @@ app.post("/api/action",async req=>{
         await backup(i,"upgrade");
         const runtime=await install(template,d.release,d.heap,s=>{step=s;},i.port,d.name,false);
         try{
-          const next=await packContainer(template,{...i,heap:d.heap},d.release);
+          const next=await packContainer(template,{...i,heap:d.heap,exposure:d.exposure},d.release);
           try{await applyPack(i,prepared,uploads,s=>{step=s;},runtime);}
           catch(e){await retire(next);throw e;}
           next.release.pack=prepared.pack;
@@ -643,7 +663,7 @@ app.post("/api/action",async req=>{
     const created=await install(template,d.release,d.heap,s=>{step=s;},port,d.name,false,raw=>{
       const key=standardKey(d.release);
       if(!get(key))set(key,{raw,hash:sha(raw)});
-    });
+    },d.exposure);
     if(prepared){
       try{await applyPack(created,prepared,uploads,s=>{step=s;});}
       catch(e){await retire(created,true);throw e;}

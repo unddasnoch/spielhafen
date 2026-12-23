@@ -6,6 +6,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {copyFile,mkdtemp,writeFile,rm,readFile} from "node:fs/promises";
 import {parseTemplate} from "../templates/index.ts";
+import {portFree,portMapping,type Exposure} from "./network.ts";
 import {sha} from "../sources/paper.ts";
 
 const exec=promisify(execFile);
@@ -36,7 +37,7 @@ export async function buildOmp(){
     await docker("build","--label",`spielhafen.source=${checksum}`,"-t",image,dir);
   }finally{await rm(dir,{recursive:true,force:true});}
 }
-export type Omp={owner:string;container:string;name:string;port:number;mode:string};
+export type Omp={owner:string;container:string;name:string;port:number;mode:string;exposure?:Exposure};
 export function checkAmx(data:Buffer){
   const bad=()=>{throw Error("Keine gültige kompilierte Pawn-AMX-Datei (maximal 16 MiB).");};
   if(data.length<56||data.length>16777216||data.readUInt16LE(4)!==0xf1e0||data.readUInt16LE(10)!==8)bad();
@@ -77,20 +78,43 @@ export async function configureOmp(i:Omp,mode:string,bytes?:Buffer){
     return {...i,mode:name};
   }finally{await rm(dir,{recursive:true,force:true});}
 }
-export async function installOmp(name:string,port:number){
+async function createContainer(i:Omp,name=`omp-${i.owner}`){
+  return docker("create","--name",name,"--label",`${label}=${i.owner}`,"--user","1000:1000","--cap-drop","ALL",
+    "--security-opt","no-new-privileges","--pids-limit","256","--memory","768m","--cpus","2","--log-opt","max-size=5m","--log-opt","max-file=2",
+    "-v",`omp-${i.owner}:/srv/Server`,"-p",portMapping(i.port,7777,"udp",i.exposure),image);
+}
+export async function installOmp(name:string,port:number,exposure?:Exposure){
   if(await docker("info","--format","{{.Architecture}}")!=="x86_64")throw Error("Open.mp benötigt Docker auf x86-64.");
+  if(!await portFree(port,"udp"))throw Error("UDP-Port auf einer Netzwerkschnittstelle belegt.");
   if(await docker("image","inspect","--format",'{{index .Config.Labels "spielhafen.source"}}',image).catch(()=>"")!==checksum)await buildOmp();
   const owner=randomUUID(),volume=`omp-${owner}`;
   let container="";
   await docker("volume","create","--label",`${label}=${owner}`,volume);
   try{
-    container=await docker("create","--name",volume,"--label",`${label}=${owner}`,"--user","1000:1000","--cap-drop","ALL",
-      "--security-opt","no-new-privileges","--pids-limit","256","--memory","768m","--cpus","2","--log-opt","max-size=5m","--log-opt","max-file=2",
-      "-v",`${volume}:/srv/Server`,"-p",`127.0.0.1:${port}:7777/udp`,image);
-    return await configureOmp({owner,container,name,port,mode:"gungame"},"gungame");
+    const initial={owner,container:"",name,port,mode:"gungame",exposure};
+    container=await createContainer(initial,volume);
+    return await configureOmp({...initial,container},"gungame");
   }catch(e){
     if(container)await docker("rm",container).catch(()=>{});
     await docker("volume","rm",volume).catch(()=>{});throw e;
+  }
+}
+export async function changeOmpExposure(i:Omp,exposure:Exposure){
+  if(await ompRunning(i))throw Error("Server zuerst stoppen.");
+  if((i.exposure??"local")===exposure)return i;
+  if(!await portFree(i.port,"udp"))throw Error("UDP-Port wird inzwischen verwendet.");
+  const next={...i,exposure,container:""};
+  const replacement=await createContainer(next,`omp-${i.owner}-network`);
+  let oldRenamed=false;
+  try{
+    await docker("rename",i.container,`omp-${i.owner}-old`);oldRenamed=true;
+    await docker("rename",replacement,`omp-${i.owner}`);
+    await docker("rm",i.container);
+    return {...next,container:replacement};
+  }catch(e){
+    await docker("rm",replacement).catch(()=>{});
+    if(oldRenamed)await docker("rename",i.container,`omp-${i.owner}`).catch(()=>{});
+    throw e;
   }
 }
 export function ompPing(port:number){

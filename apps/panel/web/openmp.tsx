@@ -1,9 +1,10 @@
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
 import type {Omp} from "../../../packages/docker/openmp.ts";
+import {NetworkAddress,NetworkChoice,type Exposure} from "./network.tsx";
 type Status={list:(Omp&{running:boolean|null;players:number|null})[];version:string;terms:string};
 export function OpenMP({busy,step,run}:{busy:boolean;step?:string;run:(fn:()=>Promise<void>)=>Promise<void>}){
-  const [status,set]=useState<Status>(),[name,rename]=useState("Mein open.mp-Server"),[port,edit]=useState(7777);
+  const [status,set]=useState<Status>(),[name,rename]=useState("Mein open.mp-Server"),[port,edit]=useState(7777),[exposure,setExposure]=useState<Exposure>("local");
   const [license,show]=useState<{terms:string;revision:string}>();
   const [error,warn]=useState("");
   const popup=useRef<HTMLDialogElement>(null);
@@ -17,13 +18,14 @@ export function OpenMP({busy,step,run}:{busy:boolean;step?:string;run:(fn:()=>Pr
   }
   return <>
     <small>GTA SAN ANDREAS · MULTIPLAYER</small><h1>open.mp</h1>
-    <p>Server {status?.version} · 32 Plätze · UDP auf 127.0.0.1 · keine öffentliche Ankündigung</p>
+    <p>Server {status?.version} · 32 Plätze · UDP · keine öffentliche Ankündigung</p>
     {error&&<p role="alert">{error}</p>}
     <section>
       <h2>Server anlegen</h2>
       <div className="row">
         <label>Servername<input value={name} maxLength={48} onChange={e=>rename(e.target.value)}/></label>
         <label>UDP-Port<input type="number" min={1024} max={65535} value={port} onChange={e=>edit(+e.target.value)}/></label>
+        <NetworkChoice value={exposure} onChange={setExposure}/>
         <button disabled={busy||!!step||!name.trim()||port<1024||port>65535} onClick={()=>run(async()=>{
           show(await api("openmp/license"));popup.current?.showModal();
         })}>Mit GunGame einrichten →</button>
@@ -34,11 +36,15 @@ export function OpenMP({busy,step,run}:{busy:boolean;step?:string;run:(fn:()=>Pr
       <p>Für {name} wird der offizielle open.mp-Server im Linux-Container installiert. Der erste Aufbau kann einige Minuten dauern.</p>
       <a href={license?.terms} target="_blank" rel="noreferrer">Vollständige Lizenz lesen ↗</a>
       <fieldset><button onClick={()=>popup.current?.close()}>Ablehnen</button>
-      <button disabled={!license} onClick={()=>{popup.current?.close();send({action:"install",name,port,revision:license?.revision});}}>Annehmen und starten</button></fieldset>
+      {exposure==="network"&&<p>Der UDP-Port wird im lokalen Netzwerk erreichbar. Firewall prüfen, keine Router-Portweiterleitung einrichten.</p>}
+      <button disabled={!license} onClick={()=>{popup.current?.close();send({action:"install",name,port,exposure,revision:license?.revision});}}>Annehmen und starten</button></fieldset>
     </dialog>
     {status?.list.map(i=><section className="omp" key={i.owner}>
       <small>{i.running===null?"Docker nicht erreichbar":!i.running?"Gestoppt":i.players===null?"Warte auf UDP-Antwort":`Online · ${i.players} Spieler`}</small>
-      <h2>{i.name}</h2><p>127.0.0.1:{i.port} · Aktiv: {i.mode}</p>
+      <h2>{i.name}</h2><p>{i.exposure==="network"?"Netzwerkzugriff":"Nur lokal"} · Aktiv: {i.mode}</p>
+      <NetworkAddress value={i.exposure??"local"} port={i.port} protocol="UDP"/>
+      <NetworkChoice value={i.exposure??"local"} disabled={busy||!!step||i.running!==false}
+        onChange={next=>{if(window.confirm("Der Server muss für diese Änderung gestoppt sein. Das Weltvolume bleibt erhalten. Fortfahren?"))send({action:"exposure",id:i.owner,exposure:next});}}/>
       <fieldset disabled={busy||!!step||i.running===null}>
         <button className={i.running?"danger":""} onClick={()=>send({action:i.running?"stop":"start",id:i.owner})}>{i.running?"Stoppen":"Starten"}</button>
         <button className="danger" disabled={i.running!==false} onClick={()=>{

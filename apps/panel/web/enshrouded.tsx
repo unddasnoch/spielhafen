@@ -1,17 +1,19 @@
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
 import {SecretField,type Entry} from "./secrets.tsx";
+import {NetworkAddress,NetworkChoice,type Exposure} from "./network.tsx";
 type Term={label:string;url:string;revision:string};
-type State={pending:{port:number;owner:string}|null;tokens:Entry[];list:{owner:string;port:number;state:string}[]};
+type State={pending:{port:number;owner:string;exposure?:Exposure}|null;tokens:Entry[];list:{owner:string;port:number;state:string;exposure?:Exposure}[]};
 const running=(state:string)=>state==="running"||state==="ready";
 export function SteamGame({title,locked,run}:{title:string;locked:boolean;run:(fn:()=>Promise<void>)=>Promise<void>}){
   const cs=title==="Counter-Strike 2",path=cs?"cs2":"enshrouded",initialPort=cs?27015:15637;
   const [status,set]=useState<State>(),[port,edit]=useState(initialPort),[terms,show]=useState<Term[]>([]);
+  const [exposure,setExposure]=useState<Exposure>("local");
   const entry=status?.tokens.find(e=>e.scope===status.pending?.owner);
   const dialog=useRef<HTMLDialogElement>(null);
   const refresh=async()=>set(await api(path));
   useEffect(()=>{
-    run(async()=>{const initial:State=await api(path);set(initial);edit(initial.pending?.port??initialPort);});
+    run(async()=>{const initial:State=await api(path);set(initial);edit(initial.pending?.port??initialPort);setExposure(initial.pending?.exposure??"local");});
     const timer=setInterval(()=>refresh().catch(()=>set(undefined)),6000);
     return ()=>clearInterval(timer);
   },[]);
@@ -25,11 +27,12 @@ export function SteamGame({title,locked,run}:{title:string;locked:boolean;run:(f
   }
   return <><small>{cs?"LINUX · STEAMCMD · DUST II":"EXPERIMENTELL · WINDOWS ÜBER WINE"}</small><h1>{title}</h1>
     <section><h2>Server einrichten</h2>
-      <p>{cs?100:30} GiB freier Docker-Speicher und 8 GiB Docker-RAM erforderlich. Der UDP-Port wird lokal gebunden. Der Server kann sich bei Steam anmelden und in der Serverliste erscheinen.</p>
+      <p>{cs?100:30} GiB freier Docker-Speicher und 8 GiB Docker-RAM erforderlich. Standardmäßig nur lokal erreichbar. Der Server kann sich bei Steam anmelden und in der Serverliste erscheinen.</p>
       {cs&&<p>Für jeden Server einen eigenen Steam-Token für App 730 erstellen. Bei Docker Desktop auch den freien Platz auf dem Windows-Laufwerk prüfen.</p>}
       <fieldset disabled={locked||!status}>
         <label>UDP-Port<input type="number" min={1024} max={65535} value={port} onChange={e=>edit(+e.target.value)}/></label>
-        <button onClick={()=>send({action:"prepare",port})}>{status?.pending?"Installation fortsetzen":"Lizenzen prüfen"}</button>
+        <NetworkChoice value={exposure} onChange={setExposure}/>
+        <button onClick={()=>send({action:"prepare",port,exposure})}>{status?.pending?"Installation fortsetzen":"Lizenzen prüfen"}</button>
         {status?.pending&&<button className="quiet" onClick={()=>send({action:"decline"})}>Entwurf verwerfen</button>}
       </fieldset>
     </section>
@@ -39,12 +42,15 @@ export function SteamGame({title,locked,run}:{title:string;locked:boolean;run:(f
       {terms.map(t=><p key={t.url}><a href={t.url} target="_blank" rel="noreferrer">{t.label} ↗</a></p>)}
       <fieldset disabled={locked}>
         <button onClick={()=>{dialog.current?.close();send({action:"decline"});}}>Ablehnen</button>
-        <button disabled={!status?.pending||(cs&&(!entry||entry.status==="fehlt"))} onClick={()=>{dialog.current?.close();send({action:"install",port,owner:status?.pending?.owner,revisions:terms.map(t=>t.revision)});}}>{cs?"Annehmen":"Beide annehmen"}</button>
+        <button disabled={!status?.pending||(cs&&(!entry||entry.status==="fehlt"))} onClick={()=>{dialog.current?.close();send({action:"install",port,owner:status?.pending?.owner,exposure:status?.pending?.exposure??"local",revisions:terms.map(t=>t.revision)});}}>{cs?"Annehmen":"Beide annehmen"}</button>
       </fieldset>
     </dialog>
-    {status?.list.map(w=><section key={w.owner}><h2>{title} · 127.0.0.1:{w.port}</h2>
+    {status?.list.map(w=><section key={w.owner}><h2>{title} · {w.exposure==="network"?"LAN":"127.0.0.1"}:{w.port}</h2>
       <p>{w.state==="ready"?"Server meldet HostOnline":w.state==="running"?cs?"Container läuft · Steam-Anmeldung unbestätigt":"Container läuft · Keine aktuelle Startbestätigung":w.state==="unknown"?"Docker nicht erreichbar":"Gestoppt"}</p>
-      {cs&&<p>Im Spiel über die Konsole verbinden: <code>connect 127.0.0.1:{w.port}</code></p>}
+      <NetworkAddress value={w.exposure??"local"} port={w.port} protocol="UDP"/>
+      <NetworkChoice value={w.exposure??"local"} disabled={locked||running(w.state)||w.state==="unknown"}
+        onChange={next=>{if(window.confirm("Der Server muss gestoppt sein. Das Volume bleibt erhalten; der Container wird mit neuer Portbindung ersetzt. Fortfahren?"))send({action:"exposure",id:w.owner,exposure:next});}}/>
+      {cs&&<p>Im Spiel über die Konsole verbinden: <code>connect {w.exposure==="network"?"&lt;Host-IP&gt;":"127.0.0.1"}:{w.port}</code></p>}
       {!cs&&running(w.state)&&<p>Die Welt wird alle fünf Minuten gespeichert. Vor dem Stoppen den nächsten Speicherstand abwarten.</p>}
       <fieldset disabled={locked||w.state==="unknown"}>
         <button onClick={()=>send({action:running(w.state)?"stop":"start",id:w.owner})}>{running(w.state)?"Stoppen":"Starten"}</button>

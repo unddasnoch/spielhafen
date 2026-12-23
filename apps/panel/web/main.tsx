@@ -8,10 +8,11 @@ import type {Pack} from "../../../packages/sources/packs.ts";
 import {OpenMP} from "./openmp.tsx";
 import {SteamGame} from "./enshrouded.tsx";
 import {ActivityBar} from "./activity.tsx";
+import {NetworkChoice,type Exposure} from "./network.tsx";
 
 type Release={version:string;build:number;java:number;kind?:string;loader?:string;pack?:Pack};
 type Profile={id:string;label:string;content:"none"|"mods"|"plugins"};
-type Status={profiles:Profile[];servers:Server[];contact:string;draft:null|{update?:string;secrets:Entry[];name:string;release:Release;revision:string;heap:number;accepted:boolean};
+type Status={profiles:Profile[];servers:Server[];contact:string;draft:null|{update?:string;secrets:Entry[];name:string;release:Release;revision:string;heap:number;accepted:boolean;exposure?:Exposure};
   instance:null|{release:Release;heap:number};step:string;status:string;termsUrl:string;
   heap:{label:string;min:number;max:number}};
 export async function api(path:string,body?:object){
@@ -41,6 +42,7 @@ function App(){
   const [busy,wait]=useState(false);
   const [error,warn]=useState("");
   const [ram,edit]=useState(2048);
+  const [exposure,setExposure]=useState<Exposure>("local");
   const [name,rename]=useState("");
   const [selected,select]=useState("");
   const [version,choose]=useState("");
@@ -76,7 +78,7 @@ function App(){
       uploadDialog.current?.showModal();return;
     }
     const draft=(await load()).draft!;
-    edit(draft.heap);rename(draft.name);choose(draft.release.version);list([]);mark([]);
+    edit(draft.heap);rename(draft.name);choose(draft.release.version);setExposure(draft.exposure??"local");list([]);mark([]);
     dialog.current?.showModal();
   });
   const invalid=!Number.isInteger(ram)||ram<(s?.heap.min??0)||ram>(s?.heap.max??0);
@@ -88,7 +90,8 @@ function App(){
       try{
         const result=await api("action",{action,kind,revision:d?.revision,id:i?.owner,
           name:d&&name.trim()?name:undefined,version:d&&version&&action!=="decline"?version:undefined,
-          heap:["save","install","accept"].includes(action)?ram:undefined});
+          heap:["save","install","accept"].includes(action)?ram:undefined,
+          exposure:d&&["save","install"].includes(action)?exposure:undefined});
         if(result.missing){
           need({...result.missing,resume:()=>dialog.current?.focus()});
           uploadDialog.current?.showModal();return;
@@ -102,6 +105,7 @@ function App(){
           edit(fresh.draft.heap);
           rename(fresh.draft.name);
           choose(fresh.draft.release.version);
+          setExposure(fresh.draft.exposure??"local");
           list([]);
           if(!fresh.draft.release.pack)api("versions?kind="+(fresh.draft.release.kind??"paper")).then(list).catch(()=>list([]));
           dialog.current?.showModal();
@@ -118,7 +122,7 @@ function App(){
         if(file.size>134217728)throw Error("Archiv zu groß. Maximal 128 MiB hochladen.");
         await api("import",file);
         const draft=(await load()).draft!;
-        edit(draft.heap);rename(draft.name);choose(draft.release.version);list([]);mark([]);
+         edit(draft.heap);rename(draft.name);choose(draft.release.version);setExposure(draft.exposure??"local");list([]);mark([]);
         dialog.current?.showModal();
       });
     }}/>
@@ -219,6 +223,8 @@ function App(){
                 {[...new Set([d.release.version,...versions])].map(v=><option key={v}>{v}</option>)}</select></label>
               <label>{s.heap.label}<input type="number" value={ram||""} min={s.heap.min} max={s.heap.max}
               onChange={e=>edit(Number(e.target.value))}/></label>
+              <NetworkChoice value={exposure} onChange={setExposure}/>
+              {exposure==="network"&&<p>Der Spielport ist aus dem lokalen Netzwerk erreichbar. Host-Firewall prüfen; keine Router-Portweiterleitung einrichten.</p>}
               <p>{invalid?`Bitte ${s.heap.min} bis ${s.heap.max} ganze MiB eingeben.`:"Docker benötigt zusätzlich 1024 MiB für die Laufzeit."}</p>
               <button disabled={busy||invalid||!name.trim()||pack?.missing.some(m=>!uploaded.includes(m.hash))||d.secrets.some(e=>e.status==="fehlt")} onClick={()=>action("install")}>{d.update?"Sichern und aktualisieren":"Installieren und starten"}</button></>}
           <button className="quiet" disabled={busy} onClick={()=>invalid?dialog.current?.close():action("save")}>Später fortsetzen</button>
