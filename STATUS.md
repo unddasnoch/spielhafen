@@ -1,11 +1,11 @@
-# Serverübersicht und Serverwerkzeuge, 23.12.2026
+# Arbeitsstand und FiveM-Live-Prüfung, 23.12.2026
 
-„Meine Server“ fasst Minecraft, FiveM, open.mp, Enshrouded und CS2 in jeweils einer Karte zusammen. Das Zahnrad öffnet eine Detailansicht. Minecraft nutzt weiter die vorhandene Verwaltung mit Einstellungen, Spieler, Konsole und geplanten/manuellen Backups. Nicht-Minecraft zeigt Übersicht, Einstellungen, Konfiguration, Dateien, Terminal und Backups.
+Etappe 9 (FiveM), die Serverübersicht „Meine Server“ mit Dateibrowser, Logs, Backups und Portänderung sowie der stoppbare Installationsablauf sind jetzt in `main` committet (`f53ef70`, `80aeff3`). Der laufende Panel-Prozess muss für den neuen Stand neu gestartet werden.
 
-Die zuvor leere Detailseite wurde im Browser reproduziert und behoben: Eine laufende ältere API-Antwort hatte kein `details`-Feld; die React-Ansicht rief darauf `.map()` auf. Die Anzeige normalisiert nun alte/unvollständige Serverantworten. Zahnradseite und Tabs wurden danach live mit FiveM geprüft.
+FiveM (Legacy, Build 38435): Der vorhandene Server ist gestoppt. Die Docker-Logs des letzten Laufs zeigen „Server license key authentication succeeded“ und gestartete Ressourcen. Die Konfiguration fordert keine im fixierten `cfx-server-data` fehlenden Ressourcen (`sessionmanager`, `hardcap`, `rconlog`) mehr an; `onesync` wird nicht mehr gesetzt. Die Meldung zur Serverliste bleibt bei lokaler Bindung erwartbar.
 
-Für alle Servertypen gibt es jetzt echte Werkzeuge: Dateibrowser ist absichtlich schreibgeschützt, nur bei gestopptem Server, mit relativen Pfadprüfungen, Symlink-/versteckte-Dateien-Filter und begrenzter Textvorschau; verdächtige Zugangsdaten-Dateien werden nicht ausgegeben. Terminal zeigt echte, laufend aktualisierte Docker-Logs, begrenzt und um erkennbare Geheimniszeilen bereinigt; es gibt keine freie Shell. Backups erstellen bei gestopptem Server vollständige Docker-Volume-Kopien, prüfen freien Platz und vergleichen Quelle/Ziel; maximal 10 pro Server, einzeln löschbar. Sie verbleiben auf demselben Rechner. Restore und Export sind noch nicht implementiert. Der aktive FiveM-Server wurde nicht gestoppt, verändert oder gesichert; deshalb wurden Dateilesen/Backup-Erstellung nicht live ausgeführt. Live geprüft: Backup-Liste HTTP 200; Dateizugriff auf laufendem Server wird erwartungsgemäß abgelehnt; FiveM-Logs HTTP 200, Status weiter „läuft“.
+Am gestoppten FiveM-Server live über die Werkzeugfunktionen geprüft: Dateibrowser (Wurzel gelistet, `README.md` gelesen) und Backup (erstellt, Quelle/Ziel verglichen, wieder gelöscht). Der Server wurde dabei weder gestartet noch verändert. Offen bleibt der echte Beitritt mit dem FiveM-Client.
 
-Portänderung für FiveM/open.mp/Enshrouded/CS2 verlangt gestoppten Container, Portprüfung und erneute Prüfung vor Übernahme; das Datenvolume bleibt erhalten. Sichere Konfigurationseditoren außerhalb der vorhandenen Minecraft-/open.mp-Verwaltung bleiben offen.
+Weiter offen: Backup-Wiederherstellung und Export, sichere Konfigurationseditoren für FiveM/Enshrouded/CS2, Etappe 10 (Panel-Image, Compose, Installationsscript, README, Test auf leerem Linux-Host) und Etappe 11 (CS:GO Legacy, Battlefield 3/VU, BF4-Recherche).
 
-Bestanden: `npm run check`, `npm run templates`, `npm test` (60), Webbundle-Build und `git diff --check`. Keine Docker-Backup- oder Dateischreiboperation am Live-Server ausgeführt.
+Bestanden: `npm run check`, `npm run templates`, `npm test` (60), Webbundle-Build und `git diff --check`.
