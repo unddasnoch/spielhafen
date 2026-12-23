@@ -52,7 +52,8 @@ let attempts:number[] = [];
 const app = Fastify({bodyLimit:16384});
 await app.register(cookie);
 const port = Number(process.env.PANEL_PORT || 3000);
-const host = `127.0.0.1:${port}`;
+const listenHost = process.env.PANEL_HOST || "127.0.0.1";
+const host = process.env.PANEL_PUBLIC_HOST || `127.0.0.1:${port}`;
 const origin = `http://${host}`;
 const publicPaths = ["/","/app.js","/app.css","/api/auth","/api/login"];
 function authenticated(session?:string) {
@@ -969,6 +970,6 @@ app.post("/api/action",async req=>{
     return {ok:true};
   } finally {step="";installAborting=false;}
 });
-await app.listen({host:"127.0.0.1",port});
+await app.listen({host:listenHost,port});
 void runDue();
 console.log(origin);
