@@ -3,6 +3,7 @@ import {createHash} from "node:crypto";
 import {parse} from "yaml";
 import {z} from "zod";
 import {latest,releases,sha,download,type Release} from "./paper.ts";
+import {timeoutSignal} from "../docker/cancellation.ts";
 
 export const kindSchema=z.enum(["paper","purpur","vanilla","fabric","quilt","forge","neoforge"]);
 export type Kind=z.infer<typeof kindSchema>;
@@ -15,7 +16,7 @@ const newest=(a:string,b:string)=>b.localeCompare(a,"en",{numeric:true});
 const simple=z.string().regex(numeric);
 const noVersion=()=>{throw Error("Keine passende stabile Version verfügbar. Andere Minecraft-Version wählen.");};
 async function get(url:string){
-  const res=await fetch(url,{signal:AbortSignal.timeout(60000),redirect:"error",headers:{"User-Agent":"Spielhafen/0.5"}});
+  const res=await fetch(url,{signal:timeoutSignal(60000),redirect:"error",headers:{"User-Agent":"Spielhafen/0.5"}});
   if(!res.ok)throw Error(`Download von ${new URL(url).hostname} fehlgeschlagen (HTTP ${res.status}). Später erneut versuchen.`);
   return res;
 }

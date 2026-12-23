@@ -4,8 +4,8 @@ import {api} from "./main.tsx";
 const games=[
   ["vanilla","Minecraft","Java Edition · Serverarten, Modpacks und Import","Minecraft"],
   ["openmp","open.mp","GTA San Andreas · Multiplayer und Gamemodes","open.mp"],
-  ["gtav","GTA V","FiveM · Voraussetzungen für eigene Server","GTA V"],
-  ["bf3","Battlefield 3","Experimentell · Venice Unleashed","Battlefield 3"],
+  ["gtav","GTA V","FiveM · noch unfertig, echter Clienttest offen","GTA V"],
+  ["bf3","Battlefield 3","Unfertig · Host-Ordnerintegration noch in Prüfung","Battlefield 3"],
   ["satisfactory","Satisfactory","Fabrikbau und Automatisierung"],
   ["terraria","Terraria","Erkundung und Abenteuer"],
   ["enshrouded","Enshrouded","Experimentell · SteamCMD und Wine","Enshrouded"],
@@ -16,22 +16,25 @@ export function Games({go,busy}:{go:(page:string)=>void;busy:boolean}){
     {games.map(([id,title,description,target])=><article key={id}>
       <div className={"cover brand "+id}><img src={"/brands/"+id} alt=""/></div>
       <h3>{title}</h3><p>{description}</p>
-      <footer>{target?<button disabled={busy} onClick={()=>go(target)}>{target==="Battlefield 3"||target==="GTA V"?"Voraussetzungen":"Öffnen"} →</button>:<small>Noch nicht verfügbar</small>}</footer>
+       <footer>{target?<button disabled={busy} onClick={()=>go(target)}>{target==="GTA V"?"FiveM installieren · unfertig":target==="Battlefield 3"?"Unfertig · ansehen":"Öffnen"} →</button>:<small>Noch nicht verfügbar</small>}</footer>
     </article>)}
   </div></>;
 }
 export function Hosting({page}:{page:string}){
   if(page==="GTA V")return <><h1>GTA V · FiveM</h1>
     <section><small>Vorschau · Installation im Panel noch nicht verfügbar</small>
-      <h2>Eigener Server mit FXServer</h2>
-      <p>FiveM bietet Server für GTA V Legacy und Enhanced an. Wähle die zu deinen Spielern passende Ausgabe. Für Linux stellt Cfx.re eigene Serverdateien bereit.</p>
-      <p>Du brauchst ein Cfx.re-Konto und einen Registrierungsschlüssel. Prüfe vor dem Download die Plattformlizenz.</p>
+      <h2>FXServer für Legacy oder Enhanced</h2>
+      <p>FiveM führt getrennte Serverartefakte für GTA V Legacy und Enhanced. Die Ausgabe muss zur Version deiner Mitspieler passen. Linux ist laut Cfx ein Courtesy-Port; die offizielle Anleitung weist auf mögliche Kompatibilitätsprobleme hin.</p>
+      <p>Der Cfx-Registrierungsschlüssel wird im Portal für einen Server angelegt und beim Start als <code>sv_licenseKey</code> verwendet. Eine separate offizielle API-Prüfung ist nicht dokumentiert; die Anmeldung kann erst beim FXServer-Start bewertet werden.</p>
+      <p>Das Panel soll ausschließlich die offiziellen FXServer-Artefakte beziehen. GTA-Spielinstallation und GTA-Dateien werden nicht auf den Server geladen.</p>
       <div className="row"><a href="https://docs.fivem.net/docs/server-manual/setting-up-a-server-vanilla/#linux" target="_blank" rel="noreferrer">Linux-Anleitung ↗</a>
-        <a href="https://portal.cfx.re/" target="_blank" rel="noreferrer">Cfx.re-Portal ↗</a>
-        <a href="https://fivem.net/terms" target="_blank" rel="noreferrer">Plattformlizenz ↗</a></div>
+        <a href="https://docs.fivem.net/docs/server-download/" target="_blank" rel="noreferrer">Serverartefakte ↗</a>
+        <a href="https://portal.cfx.re/servers/registration-keys" target="_blank" rel="noreferrer">Registrierungsschlüssel ↗</a>
+        <a href="https://docs.fivem.net/docs/developers/legacy-vs-enhanced/" target="_blank" rel="noreferrer">Legacy / Enhanced ↗</a>
+        <a href="https://fivem.net/terms/" target="_blank" rel="noreferrer">Plattformlizenz ↗</a></div>
     </section></>;
   return <><h1>Battlefield 3</h1><section><small>Experimentell · Installation im Panel noch nicht verfügbar</small>
-    <h2>Venice Unleashed</h2><p>Du brauchst die vollständigen BF3-Spieldateien, ein verknüpftes VU-Konto und pro Server eine eigene Schlüsseldatei. Unter Linux läuft der Server mit Wine.</p>
+    <h2>Venice Unleashed</h2><p>Geplant ist ausschließlich ein vom Nutzer ausgewählter Host-Ordner mit den BF3-Dateien: schreibgeschützt und von BF3-Servern gemeinsam nutzbar. Kein Browser-Upload, keine frei eingegebenen Pfade. Machbarkeit und Lizenzbedingungen sind noch nicht abschließend geprüft.</p>
     <a href="https://docs.veniceunleashed.net/hosting/prereq/" target="_blank" rel="noreferrer">VU-Voraussetzungen ↗</a></section></>;
 }
 

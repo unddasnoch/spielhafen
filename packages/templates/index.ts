@@ -28,7 +28,7 @@ const prompt = { id, label: text, purpose: text, url: z.url({ protocol: /^https$
 const requirement = z.discriminatedUnion("type", [
   z.strictObject({ ...prompt, type: z.literal("eula"), revision: z.literal("content-sha256") }),
   z.strictObject({ ...prompt, type: z.literal("secret"),
-    validator: z.enum(["curseforge-api-key", "steam-token", "server-key", "game-key"]) }),
+    validator: z.enum(["curseforge-api-key", "steam-token", "cfx-registration-key", "server-key", "game-key"]) }),
   z.strictObject({ ...prompt, type: z.literal("upload"), required: z.boolean(),
     validator: z.enum(["gamemode", "game-files", "key-file"]) }),
   z.strictObject({ ...prompt, type: z.literal("pack"), validator: z.literal("catalog") })
@@ -45,6 +45,7 @@ const template = z.strictObject({
       loader: z.literal("auto") }),
     z.strictObject({ kind: z.literal("openmp") }),
     z.strictObject({ kind: z.literal("venice-unleashed") }),
+    z.strictObject({ kind: z.literal("fivem"), edition: z.enum(["legacy", "enhanced"]) }),
     z.strictObject({ kind: z.literal("steamcmd"), appId: z.int().positive().max(4294967295),
       branch: id.optional() })
   ]),
@@ -54,7 +55,7 @@ const template = z.strictObject({
   heapMiB: heap.optional(),
   start: z.union([z.tuple([z.literal("java"), z.literal("-Xmx{heapMiB}M"),
     z.literal("-jar"), z.literal("server.jar"), z.literal("--nogui")]),
-    z.enum(["modpack", "openmp", "enshrouded", "cs2", "csgo-legacy", "venice-unleashed"])]),
+     z.enum(["modpack", "openmp", "enshrouded", "cs2", "csgo-legacy", "venice-unleashed", "fivem"])]),
   ports: z.array(z.strictObject({ id, container: z.int().min(1).max(65535),
     protocol: z.enum(["tcp", "udp"]) })).min(1),
   protected: z.array(path).min(1),
@@ -83,6 +84,10 @@ const template = z.strictObject({
   } else if (t.heapMiB || t.runtime === "java-auto") fail("Kein Java-Profil");
   if (kind === "openmp" && (t.start !== kind || t.runtime !== "linux" ||
     !req.some(r => r.type === "upload" && r.validator === "gamemode"))) fail("open.mp-Profil unvollständig");
+  if (kind === "fivem" && (t.start !== kind || t.runtime !== "linux" || !t.experimental ||
+    !secret("cfx-registration-key") || t.ports.length !== 2 ||
+    !t.ports.some(p => p.container === 30120 && p.protocol === "tcp") ||
+    !t.ports.some(p => p.container === 30120 && p.protocol === "udp"))) fail("FiveM benötigt Linux-Courtesy-Profil, Cfx-Key und TCP/UDP 30120");
   if (kind === "steamcmd") {
     if (t.start === "cs2") {
       if (!t.diskMiB || !secret("steam-token") || t.runtime !== "linux") fail("CS2: Speicherprüfung, Linux und Token erforderlich");

@@ -1,6 +1,6 @@
 import Fastify from "fastify";
 import type {Transfer} from "../../../packages/docker/progress.ts";
-import {agreements,changeWorldExposure,createWorld,worldControl,worldDisplay,type World} from "../../../packages/docker/enshrouded.ts";
+import {agreements,changeWorldExposure,changeWorldPort,createWorld,discardWorld,worldControl,worldDisplay,worldStatus,type World} from "../../../packages/docker/enshrouded.ts";
 import cookie from "@fastify/cookie";
 import { DatabaseSync } from "node:sqlite";
 import { argon2Sync, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
@@ -11,7 +11,7 @@ import { parseTemplate } from "../../../packages/templates/index.ts";
 import { paperArgs } from "../../../packages/templates/paper.ts";
 import {revision, sha, termsUrl, type Release } from "../../../packages/sources/paper.ts";
 import {kindSchema,profiles,resolveRelease,versionList} from "../../../packages/sources/minecraft.ts";
-import { capacity,command,compare,control,files,inspect,install,portFor,reconfigure,retire,state,telemetry,playerList,restoreComments,type Instance } from "../../../packages/docker/paper.ts";
+import { capacity,command,compare,control,discardInstance,files,inspect,install,portFor,reconfigure,retire,state,statusPing,telemetry,playerList,restoreComments,type Instance } from "../../../packages/docker/paper.ts";
 import {fields} from "../../../packages/config/properties.ts";
 import {properties} from "../../../packages/config/properties.ts";
 import {mergeConfig} from "../../../packages/config/merge.ts";
@@ -21,8 +21,11 @@ import {Vault,keyPath,kinds} from "../../../packages/secrets/vault.ts";
 import {choice,packVersions,plan,ManualArchive} from "../../../packages/sources/packs.ts";
 import {localPlan} from "../../../packages/sources/local-pack.ts";
 import {applyPack,mods,packContainer,packSpace} from "../../../packages/docker/paper.ts";
-import {changeOmpExposure,installOmp,ompControl,ompPing,ompRunning,ompTerms,ompRevision,ompVersion,configureOmp,type Omp} from "../../../packages/docker/openmp.ts";
-import {exposureSchema,privateIp,type Exposure} from "../../../packages/docker/network.ts";
+import {changeOmpExposure,changeOmpPort,discardOmp,installOmp,ompControl,ompPing,ompRunning,ompTerms,ompRevision,ompVersion,configureOmp,type Omp} from "../../../packages/docker/openmp.ts";
+import {exposureSchema,portFree,privateIp,type Exposure} from "../../../packages/docker/network.ts";
+import {cancellableInstall,cancelInstall,installCancelable,installCancelling,InstallCancelled} from "../../../packages/docker/cancellation.ts";
+import {changeFivemPort,fivemAgreements,fivemControl,fivemInspect,fivemPreflight,fivemState,installFivem,type Edition,type FiveM} from "../../../packages/docker/fivem.ts";
+import {createManagedBackup,deleteManagedBackup,managedFile,managedFiles,managedLogs,type ManagedBackup,type ManagedKind,type ManagedServer} from "../../../packages/docker/management.ts";
 
 const template = parseTemplate(readFileSync("templates/paper.yaml","utf8"));
 const data = process.env.PANEL_DATA || "data";
@@ -65,11 +68,12 @@ app.addHook("onRequest",async(req,reply)=>{
     return reply.code(401).send({error:"Bitte erneut anmelden."});
 });
 app.setErrorHandler((e:Error,req,reply)=>{
-  const message = e instanceof z.ZodError ? "Eingaben oder Anbieterantwort ungültig. Bitte überprüfen." :
+  const message = e instanceof InstallCancelled ? e.message :
+    e instanceof z.ZodError ? "Eingaben oder Anbieterantwort ungültig. Bitte überprüfen." :
     e.message.startsWith("Command failed") ? "Docker-Befehl fehlgeschlagen. Docker Desktop, Port 25565 und freien Speicher prüfen." :
     e.message.includes("fetch") || e.name==="TimeoutError" ? "Anbieter nicht erreichbar. Internetverbindung prüfen." :
     /^[A-ZÄÖÜ]/.test(e.message) && e.message.length<180 ? e.message : "Vorgang fehlgeschlagen. Einstellungen und Verbindung prüfen.";
-  reply.code(400).send({error:message});
+  reply.code(e instanceof InstallCancelled?409:400).send({error:message});
 });
 app.get("/",async(_,reply)=>reply.type("text/html").send(`<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Spielhafen</title><link rel="stylesheet" href="/app.css"><div id="root"></div><script src="/app.js"></script></html>`));
 for(const ext of ["js","css"]) app.get(`/app.${ext}`,async(_,reply)=>
@@ -107,8 +111,14 @@ if(!get("servers"))set("servers",legacy?[{...legacy,port:25565,name:"Paper"}]:[]
 const servers=()=>get<Instance[]>("servers")!;
 function entries(){
   const d=draft();
+  const fd=get<{owner:string;name:string}> ("fivemDraft");
+  const fivemEntries=[...(get<FiveM[]>("fivem")??[]),...(fd?[fd]:[])].map(w=>({...vault.status("cfx-registration-key",w.owner),
+    server:`FiveM · ${w.name}${w===fd?" (Installation)":""}`,title:"Cfx-Registrierungsschlüssel",
+    description:"Im Cfx Portal für diesen Server erzeugt.",purpose:"Wird beim FXServer-Start als sv_licenseKey verwendet; keine separate Portalprüfung verfügbar.",
+    url:"https://portal.cfx.re/servers/registration-keys"}));
   return [vault.status("curseforge-api-key","global"),
     ...csEntries(),
+    ...fivemEntries,
     ...(d?vault.requirements(template,d.scope).filter(r=>r.scope!=="global").map(r=>({...r,server:d.name+" (Installation)"})):[])];
 }
 app.get("/api/secrets",async()=>entries());
@@ -165,7 +175,7 @@ app.post("/api/pack",async req=>{
       const versions=await availableVersions(selection.source,selection.project,update);
       if(!versions.some((v:{file:string})=>v.file===selection.file))throw Error("Keine neuere kompatible Modrinth-Version.");
     }
-    const {release,pack}=await plan(selection,cfKey(),s=>{step=s;},uploads);
+    const {release,pack}=await cancellableInstall(()=>plan(selection,cfKey(),s=>{step=s;},uploads));
     if(i&&(i.release.kind!==release.kind||compare(release.version,i.release.version)<0||i.release.pack?.file===selection.file))
       throw Error("Andere Version mit gleichem Loader wählen. Minecraft-Downgrades sind gesperrt.");
     await packSpace(pack.space);
@@ -177,7 +187,7 @@ app.post("/api/pack",async req=>{
   }catch(e){
     if(e instanceof ManualArchive){archiveRequest=e.details.hash;return {missing:e.details};}
     throw e;
-  }finally{step="";}
+  }finally{step="";installAborting=false;}
 });
 app.addContentTypeParser("application/octet-stream",{parseAs:"buffer",bodyLimit:134217728},(_,body,done)=>done(null,body));
 app.post("/api/import",{bodyLimit:134217728},async req=>{
@@ -255,6 +265,7 @@ app.post("/api/contact",async req=>{
 });
 let step="";
 let started=0,changed=0,lastStep="",transfer:Transfer|undefined;
+let installAborting=false;
 function reportStep(title:string,next?:Transfer){
   const now=Date.now();
   if(!started)started=now;
@@ -265,14 +276,216 @@ app.get("/api/activity",async()=>{
   if(!step){started=changed=0;lastStep="";transfer=undefined;return nullActivity;}
   if(step!==lastStep)reportStep(step);
   const now=Date.now();
-  return {step,elapsed:now-started,unchanged:now-changed,transfer};
+  return {step,elapsed:now-started,unchanged:now-changed,transfer,cancelable:installCancelable(),cancelling:installAborting||installCancelling()};
 });
-const nullActivity={step:"",elapsed:0,unchanged:0};
+const nullActivity={step:"",elapsed:0,unchanged:0,cancelable:false,cancelling:false};
+app.post("/api/install/cancel",async()=>{
+  if(!installCancelable())throw Error("Gerade kann keine Installation abgebrochen werden.");
+  installAborting=true;
+  cancelInstall();
+  return {ok:true};
+});
+type FiveMDraft={owner:string;name:string;port:number;edition:Edition;exposure:Exposure};
+const fiveMList=()=>get<FiveM[]>("fivem")??[];
+app.get("/api/fivem",async()=>{
+  const pending=get<FiveMDraft>("fivemDraft");
+  return {pending,entry:pending?vault.status("cfx-registration-key",pending.owner):null,
+    list:await Promise.all(fiveMList().map(async w=>({...w,...await fivemState(w).catch(()=>({state:"unknown",running:false,ready:false,authenticated:false,configReady:false}))})))};
+});
+app.post("/api/fivem",async req=>{
+  const body=z.discriminatedUnion("action",[
+    z.strictObject({action:z.literal("prepare"),name:serverName,port:z.int().min(1024).max(65535),edition:z.enum(["legacy","enhanced"]),exposure:exposureSchema}),
+    z.strictObject({action:z.literal("decline")}),
+    z.strictObject({action:z.literal("install"),owner:z.uuid(),revision:z.hash("sha256")}),
+    z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
+    z.strictObject({action:z.literal("delete"),id:z.uuid(),confirm:z.string()})
+  ]).parse(req.body);
+  if(step)throw Error("Ein Vorgang läuft bereits.");
+  const existing=fiveMList();
+  if(body.action==="prepare"){
+    reportStep("FiveM · Lizenz und Schlüssel vorbereiten");
+    try{
+      if(existing.some(w=>w.port===body.port))throw Error("Port bereits durch einen FiveM-Server belegt.");
+      const preflight=await cancellableInstall(()=>fivemPreflight(body.port,body.edition));
+      const terms=await cancellableInstall(()=>fivemAgreements());
+      const previous=get<FiveMDraft>("fivemDraft");
+      const pending={...body,owner:previous?.owner??randomUUID()};
+      set("fivemDraft",pending);
+      return {pending,entry:vault.status("cfx-registration-key",pending.owner),terms,preflight};
+    }finally{step="";installAborting=false;}
+  }
+  if(body.action==="decline"){
+    const pending=get<FiveMDraft>("fivemDraft");
+    if(pending)vault.forget(pending.owner);
+    set("fivemDraft",null);return {ok:true};
+  }
+  if(body.action==="install"){
+    const pending=get<FiveMDraft>("fivemDraft");
+    if(!pending||pending.owner!==body.owner)throw Error("FiveM-Entwurf fehlt oder wurde geändert.");
+    if(existing.some(w=>w.port===pending.port))throw Error("Port inzwischen belegt.");
+    const terms=await cancellableInstall(()=>fivemAgreements());
+    if(terms.revision!==body.revision)throw Error("Cfx-Lizenztext hat sich geändert. Bitte erneut lesen.");
+    const key=vault.read("cfx-registration-key",pending.owner);
+    if(!key)throw Error("Cfx-Registrierungsschlüssel zuerst im Dialog speichern.");
+    await cancellableInstall(()=>fivemPreflight(pending.port,pending.edition));
+    db.prepare("INSERT INTO consents VALUES(?,?,?,?)").run("admin",terms.url,terms.revision,new Date().toISOString());
+    reportStep("FiveM · Voraussetzungen prüfen");
+    let created:FiveM|undefined;
+    try{
+      await cancellableInstall(async()=>{
+        created=await installFivem(pending.name,pending.port,pending.edition,key,pending.exposure,reportStep);
+        set("fivem",[...fiveMList(),created]);set("fivemDraft",null);
+      });
+      return {ok:true};
+    }catch(error){
+      if(created){set("fivem",fiveMList().filter(w=>w.owner!==created!.owner));set("fivemDraft",pending);await fivemControl(created,"delete").catch(()=>{});}
+      throw error;
+    }finally{step="";installAborting=false;transfer=undefined;}
+  }
+  const server=existing.find(w=>w.owner===body.id);
+  if(!server)throw Error("FiveM-Server nicht gefunden.");
+  reportStep(`FiveM · ${body.action==="delete"?"Server löschen":body.action==="start"?"Server starten":"Server stoppen"}`);
+  try{
+    if(body.action==="delete"){
+      if(body.confirm!==String(server.port))throw Error("Port stimmt nicht überein.");
+      await fivemControl(server,"delete");set("fivem",existing.filter(w=>w.owner!==server.owner));vault.forget(server.owner);
+    }else await fivemControl(server,body.action,body.action==="start"?vault.read("cfx-registration-key",server.owner):null);
+    return {ok:true};
+  }finally{step="";}
+});
 function lanAddresses(){
   return Object.values(networkInterfaces()).flatMap(list=>(list??[])
     .filter(i=>i.family==="IPv4"&&!i.internal&&privateIp(i.address)).map(i=>i.address));
 }
 app.get("/api/network",async()=>({addresses:lanAddresses(),warning:"Docker bindet an alle IPv4-Schnittstellen. Host-Firewall prüfen: je nach Netzwerk kann der Port auch außerhalb des LAN erreichbar sein. Keine Router-Portweiterleitung einrichten."}));
+app.get("/api/my-servers",async()=>{
+  const addresses=(exposure?:Exposure)=>exposure==="network"?lanAddresses():["127.0.0.1"];
+  const [minecraft,fivem,openmp,enshrouded,cs2]=await Promise.all([
+    Promise.all(servers().map(async w=>{
+      const running=await inspect(w).catch(()=>null);
+      const players=running?await statusPing(w.port).then(p=>({online:p.online,max:p.max})).catch(()=>null):null;
+      return {owner:w.owner,kind:"minecraft",game:"Minecraft",name:w.name,port:w.port,protocol:"TCP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
+        state:running===null?"unknown":running?"running":"stopped",players,details:[`${w.release.kind??"Paper"} ${w.release.version}`,`Java ${w.release.java}`,`${w.heap} MiB RAM` ]};
+    })),
+    Promise.all(fiveMList().map(async w=>{
+      const current=await fivemState(w).catch(()=>({state:"unknown",running:false,ready:false,authenticated:false,configReady:false,players:null}));
+      return {owner:w.owner,kind:"fivem",game:"FiveM",name:w.name,port:w.port,protocol:"UDP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
+        state:current.state==="unknown"?"unknown":current.running?"running":"stopped",players:current.players,
+        details:[`${w.edition.toUpperCase()} · FXServer Build ${w.build}`,current.ready?"FXServer bereit":"FXServer nicht bereit",current.authenticated?"Cfx-Schlüssel authentifiziert":"Cfx-Anmeldung nicht bestätigt"]};
+    })),
+    Promise.all((get<Omp[]>("openmp")??[]).map(async w=>{
+      const running=await ompRunning(w).catch(()=>null);
+      const count=running?await ompPing(w.port).catch(()=>null):null;
+      return {owner:w.owner,kind:"openmp",game:"open.mp",name:w.name,port:w.port,protocol:"UDP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
+        state:running===null?"unknown":running?"running":"stopped",players:count===null?null:{online:count,max:32},details:[`Gamemode: ${w.mode}`,`open.mp ${ompVersion}`]};
+    })),
+    ...(["enshrouded","cs2"] as const).map(async kind=>Promise.all((get<World[]>(kind)??[]).map(async w=>{
+      const current=await worldDisplay(w).catch(()=>"unknown");
+      const running=current==="running"||current==="ready";
+      const state=current==="unknown"?"unknown":running?"running":"stopped";
+      const game=kind==="cs2"?"Counter-Strike 2":"Enshrouded";
+      return {owner:w.owner,kind,game,name:`${game} · ${w.port}`,port:w.port,protocol:"UDP",addresses:addresses(w.exposure),exposure:w.exposure??"local",state,players:null,details:[`Dockerstatus: ${current}`]};
+    })))
+  ]);
+  return {list:[...minecraft,...fivem,...openmp,...enshrouded,...cs2]};
+});
+function managedServer(kind:ManagedKind,owner:string):ManagedServer{
+  if(kind==="minecraft"){
+    const server=servers().find(w=>w.owner===owner);if(server)return {kind,server};
+  }else if(kind==="fivem"){
+    const server=fiveMList().find(w=>w.owner===owner);if(server)return {kind,server};
+  }else if(kind==="openmp"){
+    const server=ompList().find(w=>w.owner===owner);if(server)return {kind,server};
+  }else{
+    const server=(get<World[]>(kind)??[]).find(w=>w.owner===owner);if(server)return {kind,server};
+  }
+  throw Error("Server nicht gefunden. Bitte die Serverübersicht neu laden.");
+}
+const managedParams=(req:{params:unknown})=>z.strictObject({kind:z.enum(["minecraft","fivem","openmp","enshrouded","cs2"]),owner:z.uuid()}).parse(req.params);
+app.get("/api/my-servers/:kind/:owner/files",async req=>{
+  const {kind,owner}=managedParams(req),query=z.object({path:z.string().optional()}).parse(req.query);
+  if(step)throw Error("Ein anderer Vorgang läuft. Bitte kurz warten.");
+  step="Serverdateien lesen";
+  try{return await managedFiles(managedServer(kind as ManagedKind,owner),query.path??"");}
+  finally{step="";}
+});
+app.get("/api/my-servers/:kind/:owner/file",async req=>{
+  const {kind,owner}=managedParams(req),query=z.strictObject({path:z.string().min(1).max(240)}).parse(req.query);
+  if(step)throw Error("Ein anderer Vorgang läuft. Bitte kurz warten.");
+  step="Serverdatei lesen";
+  try{return await managedFile(managedServer(kind as ManagedKind,owner),query.path);}
+  finally{step="";}
+});
+app.get("/api/my-servers/:kind/:owner/logs",async req=>{
+  const {kind,owner}=managedParams(req);
+  return managedLogs(managedServer(kind as ManagedKind,owner));
+});
+app.get("/api/my-servers/:kind/:owner/backups",async req=>{
+  const {kind,owner}=managedParams(req);
+  const backups=get<ManagedBackup[]>(`managed-backups:${kind}:${owner}`)??[];
+  return {backups:backups.map(({id,at})=>({id,at}))};
+});
+app.post("/api/my-servers/:kind/:owner/backups",async req=>{
+  const {kind,owner}=managedParams(req),body=z.discriminatedUnion("action",[
+    z.strictObject({action:z.literal("create")}),z.strictObject({action:z.literal("delete"),id:z.uuid()})
+  ]).parse(req.body);
+  if(step)throw Error("Ein Vorgang läuft bereits. Bitte warten.");
+  step=body.action==="create"?"Server-Backup erstellen":"Server-Backup löschen";
+  try{
+    const target=managedServer(kind as ManagedKind,owner),key=`managed-backups:${kind}:${owner}`,backups=get<ManagedBackup[]>(key)??[];
+    if(body.action==="create"){
+      if(backups.length>=10)throw Error("Maximal 10 Sicherungen pro Server. Bitte zuerst eine alte Sicherung löschen.");
+      const backup=await createManagedBackup(target);
+      try{set(key,[backup,...backups]);}catch(error){await deleteManagedBackup(target,backup).catch(()=>{});throw error;}
+    }else{
+      const backup=backups.find(item=>item.id===body.id);
+      if(!backup)throw Error("Backup nicht gefunden. Bitte Liste neu laden.");
+      await deleteManagedBackup(target,backup);set(key,backups.filter(item=>item.id!==body.id));
+    }
+    return {ok:true,backups:(get<ManagedBackup[]>(key)??[]).map(({id,at})=>({id,at}))};
+  }finally{step="";}
+});
+app.post("/api/my-servers",async req=>{
+  const body=z.strictObject({action:z.enum(["port-check","port"]),kind:z.enum(["fivem","openmp","enshrouded","cs2"]),owner:z.uuid(),port:z.int().min(1024).max(65535)}).parse(req.body);
+  if(step)throw Error("Ein Vorgang läuft bereits. Bitte warten.");
+  step=body.action==="port-check"?"Neuen Spielport prüfen":"Spielport ändern";
+  try{
+    const allPorts=[
+      ...servers().map(w=>({owner:w.owner,port:w.port})),
+      ...fiveMList().map(w=>({owner:w.owner,port:w.port})),
+      ...(get<Omp[]>("openmp")??[]).map(w=>({owner:w.owner,port:w.port})),
+      ...(get<World[]>("enshrouded")??[]).map(w=>({owner:w.owner,port:w.port})),
+      ...(get<World[]>("cs2")??[]).map(w=>({owner:w.owner,port:w.port}))
+    ];
+    const target=body.kind==="fivem"?fiveMList().find(w=>w.owner===body.owner):
+      body.kind==="openmp"?(get<Omp[]>("openmp")??[]).find(w=>w.owner===body.owner):
+      (get<World[]>(body.kind)??[]).find(w=>w.owner===body.owner);
+    if(!target)throw Error("Server nicht gefunden.");
+    const protocols=body.kind==="fivem"?["tcp","udp"] as const:["udp"] as const;
+    if(target.port===body.port)return {ok:true,unchanged:true,port:body.port,protocols};
+    if(body.kind==="fivem"){
+      const state=await fivemInspect(target as FiveM);
+      if(state.running)throw Error("Server zuerst stoppen und warten, bis der Container gestoppt ist.");
+    }else if(body.kind==="openmp"){
+      if(await ompRunning(target as Omp))throw Error("Server zuerst stoppen und warten, bis der Container gestoppt ist.");
+    }else if(!["exited","created"].includes(await worldStatus(target as World)))
+      throw Error("Server zuerst stoppen und warten, bis der Container gestoppt ist.");
+    if(allPorts.some(x=>x.owner!==body.owner&&x.port===body.port))throw Error(`Port ${body.port} ist bereits einem anderen Server zugeordnet.`);
+    for(const protocol of protocols)if(!await portFree(body.port,protocol))throw Error(`Port ${body.port}/${protocol.toUpperCase()} ist bereits belegt.`);
+    if(body.action==="port-check")return {ok:true,port:body.port,protocols};
+    if(body.kind==="fivem"){
+      const updated=await changeFivemPort(target as FiveM,body.port);
+      set("fivem",fiveMList().map(w=>w.owner===updated.owner?updated:w));
+    }else if(body.kind==="openmp"){
+      const updated=await changeOmpPort(target as Omp,body.port);
+      set("openmp",(get<Omp[]>("openmp")??[]).map(w=>w.owner===updated.owner?updated:w));
+    }else{
+      const updated=await changeWorldPort(target as World,body.port);
+      set(body.kind,(get<World[]>(body.kind)??[]).map(w=>w.owner===updated.owner?updated:w));
+    }
+    return {ok:true,port:body.port};
+  }finally{step="";}
+});
 type SteamDraft={port:number;owner:string;exposure?:Exposure};
 function csEntries(){
   const d=get<SteamDraft>("cs2Draft");
@@ -310,7 +523,7 @@ app.post("/api/"+key,async req=>{
     }
     if(body.action==="prepare"||body.action==="install"){
       if(list.some(w=>w.port===body.port))throw Error("UDP-Port bereits vergeben.");
-      const terms=await agreements(game);
+      const terms=await cancellableInstall(()=>agreements(game));
       if(body.action==="prepare"){set(key+"Draft",{port:body.port,owner:pending?.owner??randomUUID(),exposure:body.exposure});return {terms};}
       if(pending?.port!==body.port||pending.owner!==body.owner||terms.some((t,n)=>t.revision!==body.revisions[n]))
         throw Error("Entwurf oder Lizenz geändert. Bitte neu prüfen.");
@@ -318,12 +531,23 @@ app.post("/api/"+key,async req=>{
       const gslt=game?vault.read("steam-token",pending.owner):null;
       if(game&&!gslt)throw Error("Steam-Token für App 730 zuerst speichern.");
       for(const t of terms)db.prepare("INSERT INTO consents VALUES(?,?,?,?)").run("admin",t.url,t.revision,new Date().toISOString());
-      const w=await createWorld(body.port,reportStep,game,pending.owner,pending.exposure);
-      db.exec("BEGIN");
-      try{set(key,[...list,w]);set(key+"Draft",null);db.exec("COMMIT");}catch(e){db.exec("ROLLBACK");throw e;}
-      reportStep((game?"Counter-Strike 2":"Enshrouded")+" · Server starten");
-      await worldControl(w,"start",gslt);
-      set(key,worlds().map(v=>v.owner===w.owner?w:v));
+      let created:World|undefined;
+      try{
+        await cancellableInstall(async()=>{
+          created=await createWorld(body.port,reportStep,game,pending.owner,pending.exposure);
+          db.exec("BEGIN");
+          try{set(key,[...list,created]);set(key+"Draft",null);db.exec("COMMIT");}catch(e){db.exec("ROLLBACK");throw e;}
+          reportStep((game?"Counter-Strike 2":"Enshrouded")+" · Server starten");
+          await worldControl(created,"start",gslt);
+          set(key,worlds().map(v=>v.owner===created!.owner?created!:v));
+        });
+      }catch(error){
+        if(error instanceof InstallCancelled&&created){
+          set(key,worlds().filter(v=>v.owner!==created!.owner));set(key+"Draft",pending);
+          await discardWorld(created);
+        }
+        throw error;
+      }
     }else{
       const w=list.find(i=>i.owner===body.id);
       if(!w)throw Error("Server fehlt.");
@@ -337,7 +561,7 @@ app.post("/api/"+key,async req=>{
       if(body.action==="delete"){set(key,list.filter(i=>i!==w));if(game)vault.forget(w.owner);}
     }
     return {ok:true};
-  }finally{step=lastStep="";started=changed=0;transfer=undefined;}
+  }finally{step=lastStep="";started=changed=0;transfer=undefined;installAborting=false;}
 });
 }
 const ompList=()=>get<Omp[]>("openmp")??[];
@@ -349,7 +573,12 @@ app.get("/api/openmp",async()=>{
   }));
   return {list,version:ompVersion,terms:ompTerms};
 });
-app.get("/api/openmp/license",async()=>({revision:await ompRevision(),terms:ompTerms}));
+app.get("/api/openmp/license",async()=>{
+  if(step)throw Error("Ein Vorgang läuft bereits.");
+  step="Open.mp-Lizenz prüfen";
+  try{return {revision:await cancellableInstall(()=>ompRevision()),terms:ompTerms};}
+  finally{step="";installAborting=false;}
+});
 app.post("/api/openmp",{bodyLimit:16777216},async req=>{
   if(step)throw Error("Ein Vorgang läuft bereits.");
   step="Open.mp prüfen";
@@ -365,13 +594,25 @@ app.post("/api/openmp",{bodyLimit:16777216},async req=>{
         z.strictObject({action:z.literal("mode"),id:z.uuid(),mode:z.enum(["gungame","derby","simpletdm"])})
       ]).parse(req.body);
     if(body.action==="install"){
-      if(body.revision!==await ompRevision())throw Error("Lizenz geändert. Bitte neu prüfen.");
+      if(body.revision!==await cancellableInstall(()=>ompRevision()))throw Error("Lizenz geändert. Bitte neu prüfen.");
       if(list.some(i=>i.port===body.port))throw Error("UDP-Port bereits vergeben.");
       db.prepare("INSERT INTO consents VALUES(?,?,?,?)").run("admin",ompTerms,body.revision,new Date().toISOString());
       step="Open.mp und Linux-Laufzeit installieren";
-      const created=await installOmp(body.name,body.port,body.exposure);
-      set("openmp",[...list,created]);
-      await ompControl(created,"start");
+      let created:Omp|undefined;
+      try{
+        await cancellableInstall(async()=>{
+          created=await installOmp(body.name,body.port,body.exposure);
+          set("openmp",[...list,created]);
+          await ompControl(created,"start");
+        });
+      }catch(error){
+        if(error instanceof InstallCancelled&&created){
+          set("openmp",ompList().filter(v=>v.owner!==created!.owner));
+          await discardOmp(created);
+        }
+        throw error;
+      }
+      if(!created)throw Error("open.mp-Installation lieferte keinen Server.");
       return {id:created.owner};
     }
     const i=list.find(v=>v.owner===body.id);
@@ -388,7 +629,7 @@ app.post("/api/openmp",{bodyLimit:16777216},async req=>{
       if(body.action==="delete")set("openmp",list.filter(v=>v!==i));
     }
     return {ok:true};
-  }finally{step="";}
+  }finally{step="";installAborting=false;}
 });
 app.get("/api/:id/console",async req=>consoleOutput(selected(req)));
 app.post("/api/:id/console",async req=>{
@@ -602,7 +843,7 @@ app.post("/api/action",async req=>{
       if(prev&&kind&&kind!==(prev.release.kind??"paper"))throw Error("Bitte zuerst die offene Installation abschließen oder abbrechen.");
       const profile=profiles.find(p=>p.id===current)!;
       step=`${profile.label}: kompatible Versionen ermitteln`;
-      const [release,rev]=await Promise.all([prev?.release ?? resolveRelease(current),revision()]);
+      const [release,rev]=await cancellableInstall(()=>Promise.all([prev?.release ?? resolveRelease(current),revision()]));
       set("draft",{update:prev?.update,scope:prev?.scope??token(),release,revision:rev,heap:prev?.heap??(profile.content==="mods"?3072:template.heapMiB!.default),name:prev?.name??`${profile.label} ${servers().length+1}`,exposure:prev?.exposure??"local",
         accepted:prev?.revision===rev && prev.accepted});
       return {ok:true};
@@ -631,7 +872,7 @@ app.post("/api/action",async req=>{
     if(d.heap+1024>await capacity())throw Error("Docker hat zu wenig RAM. Heap verkleinern oder Docker mehr Speicher geben.");
     const pack=d.release.pack;
     const prepared=pack?.source==="Import"?await localPlan(Buffer.from(db.prepare("SELECT bytes FROM local_import WHERE id=1").get()!.bytes as Uint8Array)):
-      pack?await plan(choice.parse(pack),cfKey(),s=>{step=s;},uploads).catch(e=>{
+      pack?await cancellableInstall(()=>plan(choice.parse(pack),cfKey(),s=>{step=s;},uploads)).catch(e=>{
       if(e instanceof ManualArchive){archiveRequest=e.details.hash;return e;}
       throw e;
     }):undefined;
@@ -660,24 +901,35 @@ app.post("/api/action",async req=>{
       }
     }
     const port=await portFor(servers());
-    const created=await install(template,d.release,d.heap,s=>{step=s;},port,d.name,false,raw=>{
-      const key=standardKey(d.release);
-      if(!get(key))set(key,{raw,hash:sha(raw)});
-    },d.exposure);
-    if(prepared){
-      try{await applyPack(created,prepared,uploads,s=>{step=s;});}
-      catch(e){await retire(created,true);throw e;}
-      created.release.pack=prepared.pack;
-      uploads.clear();
+    let created:Instance|undefined;
+    try{
+      await cancellableInstall(async()=>{
+        created=await install(template,d.release,d.heap,s=>{step=s;},port,d.name,false,raw=>{
+          const key=standardKey(d.release);
+          if(!get(key))set(key,{raw,hash:sha(raw)});
+        },d.exposure);
+        if(prepared){
+          await applyPack(created,prepared,uploads,s=>{step=s;});
+          created.release.pack=prepared.pack;
+        }
+        set("servers",[...servers(),created]);
+        step="Server starten";
+        await start(created);
+      });
+    }catch(error){
+      if(created){
+        set("servers",servers().filter(v=>v.owner!==created!.owner));
+        await discardInstance(created);
+      }
+      throw error;
     }
+    if(!created)throw Error("Minecraft-Installation lieferte keinen Server.");
     vault.bind(template,d.scope,created.owner);
-    set("servers",[...servers(),created]);
     db.exec("DELETE FROM local_import");
     set("draft",null);
-    step="Server starten";
-    await start(created);
+    uploads.clear();
     return {ok:true};
-  } finally {step="";}
+  } finally {step="";installAborting=false;}
 });
 await app.listen({host:"127.0.0.1",port});
 void runDue();

@@ -12,8 +12,8 @@ export function steamProgress(line:string):Transfer|undefined{
   return {phase,percent,done,total};
 }
 
-export function followSteam(container:string,report:(t:Transfer)=>void){
-  const logs=spawn("docker",["logs","--follow",container],{stdio:["ignore","pipe","pipe"],windowsHide:true});
+export function followSteam(container:string,report:(t:Transfer)=>void,signal?:AbortSignal){
+  const logs=spawn("docker",["logs","--follow",container],{stdio:["ignore","pipe","pipe"],windowsHide:true,signal});
   // Only numeric progress and known phase names may leave the installer.
   let active=true;
   logs.on("error",()=>{active=false;});
@@ -26,5 +26,5 @@ export function followSteam(container:string,report:(t:Transfer)=>void){
     });
     return reader;
   });
-  return ()=>{active=false;for(const reader of readers)reader.close();logs.kill();};
+  return ()=>{active=false;for(const reader of readers)reader.close();if(logs.exitCode===null)logs.kill();};
 }

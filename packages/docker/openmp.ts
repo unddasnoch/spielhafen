@@ -8,6 +8,7 @@ import {copyFile,mkdtemp,writeFile,rm,readFile} from "node:fs/promises";
 import {parseTemplate} from "../templates/index.ts";
 import {portFree,portMapping,type Exposure} from "./network.ts";
 import {sha} from "../sources/paper.ts";
+import {installSignal,registerInstallCleanup,timeoutSignal,withoutInstallCancellation} from "./cancellation.ts";
 
 const exec=promisify(execFile);
 export const ompVersion="1.6.7.3218";
@@ -17,19 +18,39 @@ const label="local.gameserverpanel.openmp";
 const template=parseTemplate(await readFile("templates/openmp.yaml","utf8"));
 export const ompTerms=template.requirements[0].url;
 export async function ompRevision(){
-  const res=await fetch(ompTerms,{redirect:"error",signal:AbortSignal.timeout(15000)});
+  const res=await fetch(ompTerms,{redirect:"error",signal:timeoutSignal(15000)});
   const text=await res.text();
   if(!res.ok||!text.startsWith("Mozilla Public License Version 2.0")||text.length<10000)throw Error("Lizenz nicht erreichbar.");
   return sha(text);
 }
 async function docker(...args:string[]){
-  const {stdout}=await exec("docker",args,{timeout:480000,maxBuffer:8388608,windowsHide:true});
+  const {stdout}=await exec("docker",args,{timeout:480000,maxBuffer:8388608,windowsHide:true,signal:installSignal()});
   return stdout.trim();
+}
+async function dockerCleanup(...args:string[]){return withoutInstallCancellation(()=>docker(...args));}
+function missingResource(error:unknown){
+  const e=error as {message?:string;stderr?:string};
+  return /no such (?:container|volume|object)(?::|\b)/i.test(`${e.message??""}\n${e.stderr??""}`);
+}
+async function removeContainer(name:string){try{await dockerCleanup("rm","-f",name);}catch(e){if(!missingResource(e))throw e;}}
+async function removeOwnedContainer(name:string,owner:string){
+  let actual:string;
+  try{actual=await dockerCleanup("inspect","--type","container","--format",`{{index .Config.Labels "${label}"}}`,name);}
+  catch(e){if(missingResource(e))return;throw e;}
+  if(actual!==owner)throw Error("Temporärer Container gehört nicht zu diesem Installationsauftrag; er bleibt erhalten.");
+  await removeContainer(name);
+}
+async function removeVolume(name:string,owner:string){
+  let actual:string;
+  try{actual=await dockerCleanup("volume","inspect","--format",`{{index .Labels "${label}"}}`,name);}
+  catch(e){if(missingResource(e))return;throw e;}
+  if(actual!==owner)throw Error("Installationsvolume gehört nicht zu diesem Auftrag; es bleibt erhalten.");
+  try{await dockerCleanup("volume","rm",name);}catch(e){if(!missingResource(e))throw e;}
 }
 export async function buildOmp(){
   const dir=await mkdtemp(join(tmpdir(),"omp-"));
   try{
-    const r=await fetch(`https://github.com/openmultiplayer/open.mp/releases/download/v${ompVersion}/open.mp-linux-x86.tar.gz`,{signal:AbortSignal.timeout(120000)});
+    const r=await fetch(`https://github.com/openmultiplayer/open.mp/releases/download/v${ompVersion}/open.mp-linux-x86.tar.gz`,{signal:timeoutSignal(120000)});
     const data=Buffer.from(await r.arrayBuffer());
     if(!r.ok||sha(data)!==checksum)throw Error("Open.mp-Download nicht verifizierbar.");
     await writeFile(join(dir,"openmp.tar.gz"),data);
@@ -89,14 +110,18 @@ export async function installOmp(name:string,port:number,exposure?:Exposure){
   if(await docker("image","inspect","--format",'{{index .Config.Labels "spielhafen.source"}}',image).catch(()=>"")!==checksum)await buildOmp();
   const owner=randomUUID(),volume=`omp-${owner}`;
   let container="";
-  await docker("volume","create","--label",`${label}=${owner}`,volume);
+  const releaseCleanup=registerInstallCleanup(async()=>{await removeOwnedContainer(volume,owner);await removeVolume(volume,owner);});
   try{
+    await docker("volume","create","--label",`${label}=${owner}`,volume);
     const initial={owner,container:"",name,port,mode:"gungame",exposure};
     container=await createContainer(initial,volume);
-    return await configureOmp({...initial,container},"gungame");
+    const configured=await configureOmp({...initial,container},"gungame");
+    releaseCleanup();
+    return configured;
   }catch(e){
-    if(container)await docker("rm",container).catch(()=>{});
-    await docker("volume","rm",volume).catch(()=>{});throw e;
+    if(container)await removeOwnedContainer(container,owner).catch(()=>{});
+    await removeOwnedContainer(volume,owner).catch(()=>{});
+    await removeVolume(volume,owner).catch(()=>{});throw e;
   }
 }
 export async function changeOmpExposure(i:Omp,exposure:Exposure){
@@ -116,6 +141,25 @@ export async function changeOmpExposure(i:Omp,exposure:Exposure){
     if(oldRenamed)await docker("rename",i.container,`omp-${i.owner}`).catch(()=>{});
     throw e;
   }
+}
+export async function changeOmpPort(i:Omp,port:number){
+  if(await ompRunning(i))throw Error("open.mp zuerst stoppen, bevor der Port geändert wird.");
+  if(port===i.port)return i;
+  if(!await portFree(port,"udp"))throw Error(`open.mp-UDP-Port ${port} ist belegt.`);
+  const next={...i,port},replacement=await createContainer(next,`omp-${i.owner}-port-${randomUUID().slice(0,8)}`);
+  try{await docker("rm",i.container);}
+  catch(error){await docker("rm","-f",replacement).catch(()=>{});throw error;}
+  return {...next,container:replacement};
+}
+export async function discardOmp(i:Omp){
+  await withoutInstallCancellation(async()=>{
+    await ompRunning(i);
+    const volume=`omp-${i.owner}`;
+    if(await docker("volume","inspect","--format",`{{index .Labels "${label}"}}`,volume)!==i.owner)
+      throw Error("Volume-Zuordnung ungültig; Installationsdaten bleiben erhalten.");
+    await dockerCleanup("rm","-f",i.container);
+    await dockerCleanup("volume","rm",volume);
+  });
 }
 export function ompPing(port:number){
   return new Promise<number>((resolve,reject)=>{

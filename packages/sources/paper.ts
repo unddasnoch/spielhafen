@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { selectPaper } from "../templates/paper.ts";
+import {timeoutSignal} from "../docker/cancellation.ts";
 
 export const sha = (data: string | Buffer) => createHash("sha256").update(data).digest("hex");
 export const termsUrl = "https://www.minecraft.net/en-us/eula";
 export async function revision() {
-  const res = await fetch(termsUrl, { signal: AbortSignal.timeout(15000), redirect: "error" });
+  const res = await fetch(termsUrl, { signal: timeoutSignal(15000), redirect: "error" });
   const html = await res.text();
   const article = /<div class="MC_Link_Style_RichText">\s*(<h1>[\s\S]*?)<\/div>/.exec(html)?.[1];
   if (!res.ok || !article?.includes("EULA") || article.length < 12000)
@@ -21,7 +22,7 @@ function headers() {
 }
 async function fill(path: string) {
   const res = await fetch(`https://fill.papermc.io/v3/projects/paper${path}`,
-    { headers: headers(), signal: AbortSignal.timeout(20000), redirect: "error" });
+    { headers: headers(), signal: timeoutSignal(20000), redirect: "error" });
   if (!res.ok) throw Error(`PaperMC meldet HTTP ${res.status}. Bitte später erneut versuchen.`);
   return res.json();
 }
@@ -49,7 +50,7 @@ export type Release = Awaited<ReturnType<typeof latest>>&{
   digest?:{algorithm:"sha1"|"sha256"|"md5";value:string}
 };
 export async function download(r: Release) {
-  const res = await fetch(r.url, { headers: headers(), redirect: "error", signal: AbortSignal.timeout(180000) });
+  const res = await fetch(r.url, { headers: headers(), redirect: "error", signal: timeoutSignal(180000) });
   if (!res.ok) throw Error("Paper-Download fehlgeschlagen. Bitte erneut versuchen.");
   const bytes = Buffer.from(await res.arrayBuffer());
   if (bytes.length !== r.size || sha(bytes) !== r.checksums.sha256)

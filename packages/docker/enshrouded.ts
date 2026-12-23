@@ -6,6 +6,7 @@ import {parseTemplate} from "../templates/index.ts";
 import {sha} from "../sources/paper.ts";
 import {followSteam,type Transfer} from "./progress.ts";
 import {portFree,portMapping,type Exposure} from "./network.ts";
+import {installSignal,nextInstallContainerName,registerInstallCleanup,timeoutSignal,withoutInstallCancellation} from "./cancellation.ts";
 
 const profile=parseTemplate(readFileSync("templates/enshrouded.yaml","utf8"));
 const cs2=parseTemplate(readFileSync("templates/cs2.yaml","utf8"));
@@ -14,12 +15,36 @@ const csLabel="local.gameserverpanel.cs2";
 const exec=promisify(execFile);
 export type World={owner:string;container:string;port:number;game?:"cs2";exposure?:Exposure};
 async function docker(...args:string[]){
-  const {stdout}=await exec("docker",args,{timeout:args[0]==="wait"?0:3600000,maxBuffer:16777216,windowsHide:true});
+  if(args[0]==="run"){
+    const name=nextInstallContainerName();
+    if(name){args.splice(1,0,"--name",name);registerInstallCleanup(()=>removeContainer(name));}
+  }
+  const {stdout}=await exec("docker",args,{timeout:args[0]==="wait"?0:3600000,maxBuffer:16777216,windowsHide:true,signal:installSignal()});
   return stdout.trim();
+}
+async function dockerCleanup(...args:string[]){return withoutInstallCancellation(()=>docker(...args));}
+function missingResource(error:unknown){
+  const e=error as {message?:string;stderr?:string};
+  return /no such (?:container|volume|object)(?::|\b)/i.test(`${e.message??""}\n${e.stderr??""}`);
+}
+async function removeContainer(name:string){try{await dockerCleanup("rm","-f",name);}catch(e){if(!missingResource(e))throw e;}}
+async function removeOwnedContainer(name:string,owner:string,tag:string){
+  let actual:string;
+  try{actual=await dockerCleanup("inspect","--type","container","--format",`{{index .Config.Labels "${tag}"}}`,name);}
+  catch(e){if(missingResource(e))return;throw e;}
+  if(actual!==owner)throw Error("Temporärer Container gehört nicht zu diesem Installationsauftrag; er bleibt erhalten.");
+  await removeContainer(name);
+}
+async function removeVolume(name:string,owner:string,tag:string){
+  let actual:string;
+  try{actual=await dockerCleanup("volume","inspect","--format",`{{index .Labels "${tag}"}}`,name);}
+  catch(e){if(missingResource(e))return;throw e;}
+  if(actual!==owner)throw Error("Installationsvolume gehört nicht zu diesem Auftrag; es bleibt erhalten.");
+  try{await dockerCleanup("volume","rm",name);}catch(e){if(!missingResource(e))throw e;}
 }
 export async function agreements(game?:"cs2"){
   return Promise.all((game?cs2:profile).requirements.filter(r=>r.type==="eula").map(async({id,url,label})=>{
-    const r=await fetch(url,{signal:AbortSignal.timeout(20000),redirect:"error"});
+    const r=await fetch(url,{signal:timeoutSignal(20000),redirect:"error"});
     const field=id==="steam"?"ssa_body":"eula_content";
     const content=(await r.text()).split(`id="${field}"`)[1]?.split("</div>")[0];
     const text=content?.replace(/<[^>]*>/g," ").replace(/\s+/g," ");
@@ -48,11 +73,16 @@ export async function createWorld(port:number,progress:(s:string,t?:Transfer)=>v
   const [arch,ram]=(await docker("info","--format","{{.Architecture}} {{.MemTotal}}")).split(" ");
   if(arch!=="x86_64"||Number(ram)<8589934592)throw Error(`${t.name} benötigt hier x86-64 und mindestens 8 GiB Docker-RAM.`);
   if(!await portFree(port,"udp"))throw Error("UDP-Port auf einer Netzwerkschnittstelle belegt.");
+  const releaseCleanup=registerInstallCleanup(async()=>{
+    await removeOwnedContainer(volume+"-setup",owner,tag);
+    await removeOwnedContainer(volume,owner,tag);
+    await removeVolume(volume,owner,tag);
+  });
   progress(`${t.name} · Docker-Laufzeit und SteamCMD vorbereiten`);
   await docker("build","-q","-t",image,"images/"+t.id);
-  await docker("volume","create","--label",`${tag}=${owner}`,volume);
   const mount=["-v",`${volume}:/data`];
   try{
+    await docker("volume","create","--label",`${tag}=${owner}`,volume);
     progress(`${t.name} · Freien Speicher und Prozessor prüfen`);
     const free=await docker("run","--rm","--network","none",...guard,...mount,"--entrypoint","df",image,"-B1","--output=avail","/data");
     checkSpace(Number(free.split("\n").at(-1)),game);
@@ -64,7 +94,7 @@ export async function createWorld(port:number,progress:(s:string,t?:Transfer)=>v
     const setup=await docker("create","--name",volume+"-setup","--label",`${tag}=${owner}`,...guard,...mount,image,"install");
     try{
       await docker("start",setup);
-      const stop=followSteam(setup,x=>progress(`${t.name} · ${x.phase}`,x));
+      const stop=followSteam(setup,x=>progress(`${t.name} · ${x.phase}`,x),installSignal());
       const code=await docker("wait",setup).finally(stop);
       if(code!=="0"){
         const logs=await docker("logs","--tail","40",setup).catch(()=>"");
@@ -74,15 +104,28 @@ export async function createWorld(port:number,progress:(s:string,t?:Transfer)=>v
           code==="41"?"Startskript fehlt":code==="42"?"Serverdatei fehlt":code==="43"?"Steam-Bibliothek fehlt":"Installation fehlgeschlagen";
         throw Error(`SteamCMD · ${t.name}: ${reason} (Exit ${code}).`);
       }
-    }finally{await docker("rm","-f",setup);}
+    }finally{await dockerCleanup("rm","-f",setup);}
     progress(`${t.name} · Servercontainer einrichten`);
     const created={owner,container:"",port,game,exposure};
     const container=await createWorldContainer(created,volume);
+    releaseCleanup();
     return {...created,container};
   }catch(e){
-    await docker("volume","rm",volume).catch(()=>{});
+    await removeOwnedContainer(volume,owner,tag).catch(()=>{});
+    await removeOwnedContainer(volume+"-setup",owner,tag).catch(()=>{});
+    await removeVolume(volume,owner,tag).catch(()=>{});
     throw e;
   }
+}
+export async function discardWorld(w:World){
+  await withoutInstallCancellation(async()=>{
+    const volume=`${w.game??"ens"}-${w.owner}`;
+    await worldStatus(w);
+    if(await docker("volume","inspect","--format",`{{index .Labels "${w.game?csLabel:label}"}}`,volume)!==w.owner)
+      throw Error("Volume-Zuordnung ungültig; Installationsdaten bleiben erhalten.");
+    await dockerCleanup("rm","-f",w.container);
+    await dockerCleanup("volume","rm",volume);
+  });
 }
 export async function changeWorldExposure(w:World,exposure:Exposure){
   const state=await worldStatus(w);
@@ -103,6 +146,17 @@ export async function changeWorldExposure(w:World,exposure:Exposure){
     if(oldRenamed)await docker("rename",w.container,volume).catch(()=>{});
     throw e;
   }
+}
+export async function changeWorldPort(w:World,port:number){
+  const state=await worldStatus(w);
+  if(state!=="exited"&&state!=="created")throw Error("Server zuerst vollständig stoppen, bevor der Port geändert wird.");
+  if(port===w.port)return w;
+  if(!await portFree(port,"udp"))throw Error(`UDP-Port ${port} ist belegt.`);
+  const next={...w,port};
+  const replacement=await createWorldContainer(next,`${w.game??"ens"}-${w.owner}-port-${randomUUID().slice(0,8)}`);
+  try{await docker("rm",w.container);}
+  catch(error){await docker("rm","-f",replacement).catch(()=>{});throw error;}
+  return {...next,container:replacement};
 }
 export async function worldStatus(w:World){
   const [c]=JSON.parse(await docker("inspect","--type","container",w.container));
@@ -125,11 +179,11 @@ export async function worldControl(w:World,action:"start"|"stop"|"delete",token?
     await docker("start",w.container);
     if(w.game)try{
       await new Promise<void>((ok,fail)=>{
-        const p=execFile("docker",["exec","-i",w.container,"/home/game/run.sh","token"],{timeout:15000},e=>e?fail(e):ok());
+        const p=execFile("docker",["exec","-i",w.container,"/home/game/run.sh","token"],{timeout:15000,signal:installSignal()},e=>e?fail(e):ok());
         p.stdin!.on("error",fail).end(token+"\n");
       });
     }catch{
-      await docker("stop",w.container).catch(()=>{});
+      await dockerCleanup("stop",w.container).catch(()=>{});
       throw Error("Steam-Token konnte nicht übergeben werden.");
     }
   }

@@ -53,6 +53,15 @@ test("Tresor: Speicherung, Prüfung, Ersetzen und Serverbindung",async t=>{
   assert.equal(v.read("steam-token","one"),value);
   assert.equal(v.read("steam-token","two"),null);
   assert.equal(v.read("steam-token","draft"),null);
+  const fivem=parseTemplate(readFileSync("templates/paper.yaml","utf8"));
+  fivem.requirements.push({type:"secret",validator:"cfx-registration-key",id:"cfx",label:"Cfx-Schlüssel",purpose:"FXServer-Start",url:"https://portal.cfx.re/servers/registration-keys"});
+  v.save("cfx-registration-key","draft",sample);
+  assert.equal(v.status("cfx-registration-key","draft").status,"gespeichert");
+  await assert.rejects(v.verify("cfx-registration-key","draft"),/Serveranmeldung möglich/);
+  assert.equal(v.status("cfx-registration-key","draft").status,"gespeichert");
+  v.bind(fivem,"draft","fivem-one");
+  assert.equal(v.read("cfx-registration-key","fivem-one"),sample);
+  assert.equal(v.read("cfx-registration-key","draft"),null);
   db.exec("UPDATE secrets SET scope='two'");
   assert.throws(()=>v.read("steam-token","two"));
 });

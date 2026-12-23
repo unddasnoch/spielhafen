@@ -15,11 +15,36 @@ import { properties } from "../config/properties.ts";
 import { paperArgs } from "../templates/paper.ts";
 import type { Template } from "../templates/index.ts";
 import {portMapping,type Exposure} from "./network.ts";
+import {installSignal,nextInstallContainerName,registerInstallCleanup,withoutInstallCancellation} from "./cancellation.ts";
 
 const exec = promisify(execFile);
 async function docker(...args: string[]) {
-  const { stdout } = await exec("docker", args, { timeout: 300000, windowsHide: true,maxBuffer:8388608 });
+  if(args[0]==="run"){
+    const name=nextInstallContainerName();
+    if(name){args.splice(1,0,"--name",name);registerInstallCleanup(()=>removeContainer(name));}
+  }
+  const { stdout } = await exec("docker", args, { timeout: 300000, windowsHide: true,maxBuffer:8388608,signal:installSignal() });
   return stdout.trim();
+}
+async function dockerCleanup(...args:string[]){return withoutInstallCancellation(()=>docker(...args));}
+function missingResource(error:unknown){
+  const e=error as {message?:string;stderr?:string};
+  return /no such (?:container|volume|object)(?::|\b)/i.test(`${e.message??""}\n${e.stderr??""}`);
+}
+async function removeContainer(name:string){try{await dockerCleanup("rm","-f",name);}catch(e){if(!missingResource(e))throw e;}}
+async function removeOwnedContainer(name:string,owner:string){
+  let actual:string;
+  try{actual=await dockerCleanup("inspect","--type","container","--format",`{{index .Config.Labels "${label}"}}`,name);}
+  catch(e){if(missingResource(e))return;throw e;}
+  if(actual!==owner)throw Error("Temporärer Container gehört nicht zu diesem Installationsauftrag; er bleibt erhalten.");
+  await removeContainer(name);
+}
+async function removeVolume(name:string,owner:string){
+  let actual:string;
+  try{actual=await dockerCleanup("volume","inspect","--format",`{{index .Labels "${label}"}}`,name);}
+  catch(e){if(missingResource(e))return;throw e;}
+  if(actual!==owner)throw Error("Installationsvolume gehört nicht zu diesem Auftrag; es bleibt erhalten.");
+  try{await dockerCleanup("volume","rm",name);}catch(e){if(!missingResource(e))throw e;}
 }
 export async function capacity() {
   try {
@@ -97,10 +122,10 @@ export function minecraftArgs(t:Template,i:Instance){
   const path=r.kind==="forge"?`net/minecraftforge/forge/${r.version}-${r.loader}`:`net/neoforged/neoforge/${r.loader}`;
   return [...args.slice(0,2),`@libraries/${path}/unix_args.txt`,"nogui"];
 }
-async function create(t:Template,i:Instance,defaults=false){
+async function create(t:Template,i:Instance,defaults=false,name=`panel-${i.owner}-${randomUUID().slice(0,8)}`){
   const image=`eclipse-temurin:${i.release.java}-jre`;
   const volume=`panel-${i.owner}`;
-  return docker("create","--name",`${volume}-${randomUUID().slice(0,8)}`,"--label",`${label}=${i.owner}`,
+  return docker("create","--name",name,"--label",`${label}=${i.owner}`,
     "--user","1000:1000","--cap-drop","ALL","--security-opt","no-new-privileges",
     "--memory",`${i.heap+1024}m`,"--cpus","2",...(defaults?[]:["-p",portMapping(i.port,25565,"tcp",i.exposure)]),
     "-v",`${volume}:/game`,"-w","/game","-e","HOME=/game","--entrypoint","/bin/sh",image,
@@ -116,7 +141,7 @@ export async function install(t: Template,r: Release,heap: number, step: (s:stri
   const image = `eclipse-temurin:${r.java}-jre`;
   const dir = await mkdtemp(join(tmpdir(),"panel-"));
   let container = "";
-  let created = false;
+  const releaseCleanup=registerInstallCleanup(async()=>{await removeOwnedContainer(volume,owner);await removeVolume(volume,owner);});
   try {
     step("Serverdatei herunterladen und prüfen");
     const source=sourceFile(r);
@@ -125,9 +150,8 @@ export async function install(t: Template,r: Release,heap: number, step: (s:stri
     step("Java-Laufzeit vorbereiten");
     await docker("pull",image);
     await docker("volume","create","--label",`${label}=${owner}`,volume);
-    created = true;
     step("Server einrichten");
-    container = await create(t,{owner,container,release:r,heap,port,name,exposure},defaults);
+    container = await create(t,{owner,container,release:r,heap,port,name,exposure},defaults,volume);
     if (!/^[a-f0-9]{64}$/.test(container)) throw Error("Docker lieferte keine Container-ID");
     for (const file of [source,"eula.txt"]) await docker("cp",join(dir,file),`${container}:/game/${file}`);
     await docker("run","--rm","--network","none","-v",`${volume}:/game`,
@@ -150,16 +174,18 @@ export async function install(t: Template,r: Release,heap: number, step: (s:stri
     const instance={owner,container,release:r,heap,port,name,console:true};
     if(archive){
       step("Standarddateien ohne öffentliche Ports erzeugen");
-      const init=await create(t,instance,true);
+      const init=await create(t,instance,true,`${volume}-defaults`);
       try{
         const raw=await initialize({...instance,container:init});
         archive(raw);
-      }finally{await docker("rm","-f",init);}
+      }finally{await dockerCleanup("rm","-f",init).catch(()=>{});await dockerCleanup("rm","-f",`${volume}-defaults`);}
     }
+    releaseCleanup();
     return instance;
   } catch (e) {
-    if (/^[a-f0-9]{64}$/.test(container)) await docker("rm",container).catch(()=>{});
-    if (created) await docker("volume","rm",volume).catch(()=>{});
+    if (/^[a-f0-9]{64}$/.test(container)) await dockerCleanup("rm","-f",container).catch(()=>{});
+    await removeOwnedContainer(volume,owner).catch(()=>{});
+    await removeVolume(volume,owner).catch(()=>{});
     throw e;
   } finally { await rm(dir,{recursive:true,force:true}); }
 }
@@ -186,8 +212,8 @@ export async function generateDefaults(t:Template,r:Release){
   try{
     return await initialize(tmp);
   }finally{
-    await docker("rm","-f",tmp.container);
-    await docker("volume","rm",`panel-${tmp.owner}`);
+    await dockerCleanup("rm","-f",tmp.container);
+    await dockerCleanup("volume","rm",`panel-${tmp.owner}`);
   }
 }
 
@@ -205,7 +231,7 @@ export async function portFor(all:Instance[],requested?:number){
 }
 function input(args:string[],data:string|Buffer){
   return new Promise<void>((resolve,reject)=>{
-    const p=spawn("docker",args,{stdio:["pipe","ignore","ignore"],timeout:120000,windowsHide:true});
+    const p=spawn("docker",args,{stdio:["pipe","ignore","ignore"],timeout:120000,windowsHide:true,signal:installSignal()});
     p.on("error",reject);
     p.stdin.on("error",reject);
     p.on("close",code=>code===0?resolve():reject(Error("Docker konnte den Vorgang nicht ausführen. Speicher und Serverstatus prüfen.")));
@@ -485,6 +511,16 @@ export async function retire(i:Instance,erase=false){
   if(v.Labels[label]!==i.owner)throw Error("Volume-Zuordnung ungültig.");
   await docker("rm",i.container);
   if(erase)await docker("volume","rm",volume);
+}
+export async function discardInstance(i:Instance){
+  await withoutInstallCancellation(async()=>{
+    await inspect(i);
+    const volume=`panel-${i.owner}`;
+    const [v]=JSON.parse(await docker("volume","inspect",volume));
+    if(v.Labels[label]!==i.owner)throw Error("Volume-Zuordnung ungültig; Installationsdaten bleiben erhalten.");
+    await dockerCleanup("rm","-f",i.container);
+    await dockerCleanup("volume","rm",volume);
+  });
 }
 async function tail(i:Instance){
   return (await docker("logs","--tail","100",i.container)).slice(-24000)

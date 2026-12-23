@@ -15,4 +15,5 @@
 - Rollback wechselt nur JAR und server.properties. Eine ältere Version darf keine neuere Welt starten. Vollständige Sicherungen werden als eigene Instanz geklont.
 - 5a und 5b getrennt abnehmen: erst Serverarten und Laufzeiten, dann kompatible Modpacks. Ein Wechsel der Art erzeugt eine eigene Instanz.
 - Schlüssel & Tokens: AES-256-GCM mit separater 32-Byte-Datei unter `~/.spielhafen` oder `PANEL_KEY_FILE`. Anbieter und Server-ID werden authentifiziert. Nur Status und Maske an den Browser senden.
+- Installationsleitfaden führt von Voraussetzungen und Zusatzschlüsseln über Lizenz/Installation bis zum Clientbeitritt. Aktiver Job ist stoppbar; Entwurf und verschlüsselte Zugangsdaten bleiben für Fortsetzen, während „Abbrechen“ den Entwurf separat verwirft. Bereits vorhandene Spielwelten werden nicht durch Abbruch gelöscht.
 - ZFS ist nach Etappe 9 optional vorgesehen. Aktuelle Docker-Volume-Sicherungen bleiben der Standard.

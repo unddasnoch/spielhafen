@@ -9,6 +9,9 @@ import {OpenMP} from "./openmp.tsx";
 import {SteamGame} from "./enshrouded.tsx";
 import {ActivityBar} from "./activity.tsx";
 import {NetworkChoice,type Exposure} from "./network.tsx";
+import {SetupGuide} from "./setup-guide.tsx";
+import {FiveMPanel} from "./fivem.tsx";
+import {MyServers} from "./my-servers.tsx";
 
 type Release={version:string;build:number;java:number;kind?:string;loader?:string;pack?:Pack};
 type Profile={id:string;label:string;content:"none"|"mods"|"plugins"};
@@ -30,8 +33,8 @@ export async function api(path:string,body?:object){
 }
 function App(){
   const [page,go]=useState("Start");
-  const hosting=page==="Battlefield 3"||page==="GTA V";
-  const inCatalog=hosting||["Katalog","Minecraft","Modpacks","open.mp","Enshrouded","Counter-Strike 2"].includes(page);
+  const hosting=page==="Battlefield 3";
+  const inCatalog=hosting||["Katalog","Minecraft","Modpacks","open.mp","GTA V","Enshrouded","Counter-Strike 2"].includes(page);
   const path=page==="Modpacks"?["Katalog","Minecraft","Modpacks"]:["Katalog",page];
   const [loader,change]=useState("");
   const [uploaded,mark]=useState<string[]>([]);
@@ -44,7 +47,6 @@ function App(){
   const [ram,edit]=useState(2048);
   const [exposure,setExposure]=useState<Exposure>("local");
   const [name,rename]=useState("");
-  const [selected,select]=useState("");
   const [version,choose]=useState("");
   const [versions,list]=useState<string[]>([]);
   const contact=useRef<HTMLDialogElement>(null);
@@ -67,8 +69,14 @@ function App(){
     try {await fn();}catch(e){warn(e instanceof Error?e.message:"Bitte erneut versuchen.");}
     finally{wait(false);}
   }
-  const d=s?.draft,i=s?.servers.find(v=>v.owner===selected)??s?.servers[0];
+  async function requestInstallCancel(){
+    const res=await fetch("/api/install/cancel",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+    const result=await res.json();
+    if(!res.ok)throw Error(result.error);
+  }
+  const d=s?.draft;
   const pack=d?.release.pack;
+  const secretsReady=!d?.secrets.some(e=>e.status==="fehlt");
   const archiveInput=useRef<HTMLInputElement>(null);
   const importButton=<button className="quiet" disabled={busy||!!d} onClick={()=>archiveInput.current?.click()}>ZIP / .mrpack importieren</button>;
   const startPack:StartPack=(source,project,file,update)=>run(async()=>{
@@ -88,7 +96,7 @@ function App(){
     if(action==="prepare"&&(kind??d?.release.kind??"paper")==="paper"&&!s?.contact){contact.current?.showModal();return;}
     run(async()=>{
       try{
-        const result=await api("action",{action,kind,revision:d?.revision,id:i?.owner,
+        const result=await api("action",{action,kind,revision:d?.revision,
           name:d&&name.trim()?name:undefined,version:d&&version&&action!=="decline"?version:undefined,
           heap:["save","install","accept"].includes(action)?ram:undefined,
           exposure:d&&["save","install"].includes(action)?exposure:undefined});
@@ -100,7 +108,7 @@ function App(){
       }finally{
         const fresh=await load();
         if(!fresh.draft)dialog.current?.close();
-        if(action==="install"&&!fresh.draft){select(d?.update??fresh.servers.at(-1)?.owner??"");go("Meine Server");}
+        if(action==="install"&&!fresh.draft)go("Meine Server");
         if(action==="prepare" && fresh.draft){
           edit(fresh.draft.heap);
           rename(fresh.draft.name);
@@ -115,7 +123,7 @@ function App(){
   }
   const message=error&&<p role="alert">{error}</p>;
   return <main>
-    <ActivityBar busy={busy} authenticated={!!auth?.authenticated}/>
+    <ActivityBar busy={busy} authenticated={!!auth?.authenticated} onCancel={requestInstallCancel}/>
     <input ref={archiveInput} className="archiveInput" type="file" accept=".zip,.mrpack" onChange={e=>{
       const file=e.target.files?.[0];e.target.value="";
       if(file)run(async()=>{
@@ -164,20 +172,23 @@ function App(){
       {page==="Start"&&<><div className="harbor"><Landscape id="home"/><div><small>SPIELHAFEN / ÜBERSICHT</small>
         <h1>Deine Spielwelten</h1>
         <p>{s?.servers.length??0} Minecraft-Server · {s?.servers.filter(v=>v.status.startsWith("Online")).length??0} online</p>
-        <button onClick={()=>go("Meine Server")}>Minecraft verwalten →</button></div></div>
-        <div className="shortcuts">{[["Katalog","Spiel auswählen und Server einrichten"],["Meine Server","Minecraft · Konsole, Spieler & Backups"]].map(([title,text])=>
+         <button onClick={()=>go("Meine Server")}>Serverübersicht →</button></div></div>
+         <div className="shortcuts">{[["Katalog","Spiel auswählen und Server einrichten"],["Meine Server","Alle Spiele · Status und Verwaltung"]].map(([title,text])=>
           <button key={title} onClick={()=>go(title)}>{title} ↗<em>{text}</em></button>)}</div></>}
       {page==="Katalog"&&<Games go={go} busy={busy}/>}
       {hosting&&<Hosting page={page}/>}
+      {page==="GTA V"&&<FiveMPanel locked={busy||!!s?.step} error={error} run={run} onNavigate={go}/>}
       {(page==="Enshrouded"||page==="Counter-Strike 2")&&<SteamGame key={page} title={page} locked={busy||!!s?.step} run={run}/>}
-      {(page==="Minecraft"||page==="Meine Server"||d)&&<div className="row"><h2>{page==="Meine Server"?page:page==="Minecraft"?"Minecraft · Java Edition":"Offene Minecraft-Installation"}</h2><fieldset disabled={busy||!!s?.step||!s}>
-        {page==="Meine Server"&&<><button className="quiet" onClick={()=>go("open.mp")}>open.mp verwalten →</button>
-          <button className="quiet" onClick={()=>go("Enshrouded")}>Enshrouded verwalten →</button>
-          <button className="quiet" onClick={()=>go("Counter-Strike 2")}>CS2 verwalten →</button></>}
+      {page==="Meine Server"&&s&&<><div className="row"><h2>Meine Server</h2><button disabled={busy||!!s.step} onClick={()=>go("Katalog")}>+ Server anlegen</button></div>
+        <MyServers locked={busy||!!s.step} error={error} run={run} minecraft={s.servers} navigate={go} minecraftDetails={server=><ServerPanel key={server.owner}
+          i={server} startPack={startPack} run={run} busy={busy||!!s.step}
+          action={action=>void run(async()=>{await api("action",{action,id:server.owner});await load();})}
+          reload={load} contact={s.contact} terms={s.termsUrl}/>} /></>}
+      {(page==="Minecraft"||d)&&<div className="row"><h2>{page==="Minecraft"?"Minecraft · Java Edition":"Offene Minecraft-Installation"}</h2><fieldset disabled={busy||!!s?.step||!s}>
         {page==="Minecraft"&&<><button className="quiet" onClick={()=>contact.current?.showModal()}>PaperMC-Kontakt</button>
         {!d&&<button onClick={()=>{change("");go("Modpacks");}}>Modpack wählen</button>}
         {!d&&importButton}</>}
-        {(d||page==="Meine Server")&&<button onClick={()=>action("prepare")}>{d?"Installation fortsetzen":"+ Server anlegen"}</button>}
+        {d&&<button onClick={()=>action("prepare")}>Installation fortsetzen</button>}
       </fieldset></div>}
       {message}
       {page==="Minecraft"&&s&&<Catalog profiles={s.profiles} locked={busy||!!d||!!s.step} install={id=>action("prepare",id)} packs={id=>{change(id);go("Modpacks");}}/>}
@@ -188,15 +199,17 @@ function App(){
         <label>E-Mail oder HTTPS-Kontaktseite<input required name="contact" defaultValue={s.contact} maxLength={200} pattern="https://.+|[^@ ]+@[^@ ]+\..+"/></label>
         <button disabled={busy}>Speichern</button> <button type="button" className="quiet" onClick={()=>contact.current?.close()}>Abbrechen</button>{message}
       </form></dialog>}
-      {page==="Meine Server"&&s&&!i&&<section><h2>Noch keine Server</h2><p>Wähle „Server anlegen“ und deine Serverart. Das Panel ermittelt Minecraft, Java und bei Bedarf den passenden Mod-Loader.</p></section>}
-      {page==="Meine Server"&&i&&s&&<div className="layout"><aside>{s.servers.map(v=><button key={v.owner} className={v===i?"active":"quiet"} onClick={()=>select(v.owner)}>
-        {v.name}<small>{profile(v.release.kind)?.label} · :{v.port} · {v.status.split(" ·")[0]}</small></button>)}</aside>
-        <ServerPanel key={i.owner+":"+i.release.pack?.file} i={i} startPack={startPack} run={run} busy={busy||!!s.step} action={action} reload={load} contact={s.contact} terms={s.termsUrl}/></div>}
       </>}
       <dialog ref={dialog} onCancel={e=>{e.preventDefault();if(!busy)invalid?dialog.current?.close():action("save");}}>
         {d&&s&&<>
           <small>SCHRITT {d.accepted?"2":"1"} VON 2</small>
           <h2>{d.accepted?"Server einrichten":"Minecraft-EULA"}</h2>
+          <SetupGuide steps={[
+            {title:"Version und Laufzeit",details:`${profile(d.release.kind)?.label} ${d.release.version}, Java ${d.release.java}; Speicher und Heap vor dem Download prüfen.`,state:"done"},
+            {title:"Lizenz und Zusatzanforderungen",details:d.secrets.length?"Lizenz lesen und benötigte API-Schlüssel im verschlüsselten Tresor speichern und prüfen.":"Minecraft-Lizenz lesen und ausdrücklich annehmen.",state:!d.accepted||!secretsReady?"current":"done"},
+            {title:"Serverdateien installieren und starten",details:"Der Download beginnt erst nach Lizenzzustimmung und erfüllten Schlüssel-/Dateianforderungen. Während des Vorgangs kannst du ihn stoppen.",state:d.accepted&&secretsReady&&busy?"current":"waiting"},
+            {title:"Verbinden und testen",details:"Nach erfolgreichem Start Adresse und TCP-Port in der Serverübersicht verwenden; der echte Clientbeitritt wird separat bestätigt.",state:"waiting"}
+          ]}/>
           {pack&&<><strong>{pack.title} · {pack.version}</strong>
             <p>{pack.count} Dateien · {pack.ram?`RAM-Empfehlung: ${pack.ram} MiB`:"Keine RAM-Empfehlung im Manifest"} · Speicherprüfung: {(pack.space/1073741824).toFixed(1)} GiB</p>
             {pack.skipped.length>0&&<details><summary>Übersprungene Dateien ({pack.skipped.length})</summary>{pack.skipped.map(f=><p key={f}>{f}</p>)}</details>}

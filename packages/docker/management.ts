@@ -1,0 +1,149 @@
+import {execFile} from "node:child_process";
+import {promisify} from "node:util";
+import {randomUUID} from "node:crypto";
+import {inspect,type Instance} from "./paper.ts";
+import {fivemInspect,type FiveM} from "./fivem.ts";
+import {ompRunning,type Omp} from "./openmp.ts";
+import {worldStatus,type World} from "./enshrouded.ts";
+
+const exec=promisify(execFile);
+const labels={minecraft:"local.gameserverpanel.owner",fivem:"local.gameserverpanel.fivem",
+  openmp:"local.gameserverpanel.openmp",enshrouded:"local.gameserverpanel.enshrouded",cs2:"local.gameserverpanel.cs2"} as const;
+export type ManagedKind=keyof typeof labels;
+export type ManagedServer=
+  |{kind:"minecraft";server:Instance}
+  |{kind:"fivem";server:FiveM}
+  |{kind:"openmp";server:Omp}
+  |{kind:"enshrouded";server:World}
+  |{kind:"cs2";server:World};
+export type ManagedBackup={id:string;at:number;volume:string};
+
+function storage(target:ManagedServer){
+  const owner=target.server.owner;
+  switch(target.kind){
+    case "minecraft":return {owner,volume:`panel-${owner}`,root:"/game",label:labels.minecraft};
+    case "fivem":return {owner,volume:`fivem-${owner}`,root:"/data",label:labels.fivem};
+    case "openmp":return {owner,volume:`omp-${owner}`,root:"/srv/Server",label:labels.openmp};
+    case "enshrouded":return {owner,volume:`ens-${owner}`,root:"/data",label:labels.enshrouded};
+    case "cs2":return {owner,volume:`cs2-${owner}`,root:"/data",label:labels.cs2};
+  }
+}
+async function docker(...args:string[]){
+  const {stdout}=await exec("docker",args,{timeout:1800000,maxBuffer:2097152,windowsHide:true});
+  return stdout.trim();
+}
+async function stopped(target:ManagedServer){
+  switch(target.kind){
+    case "minecraft":return !await inspect(target.server);
+    case "fivem":return !(await fivemInspect(target.server)).running;
+    case "openmp":return !await ompRunning(target.server);
+    case "enshrouded":case "cs2":return ["exited","created"].includes(await worldStatus(target.server));
+  }
+}
+async function verifyVolume(target:ManagedServer){
+  const s=storage(target);
+  const actual=await docker("volume","inspect","--format",`{{index .Labels "${s.label}"}}`,s.volume);
+  if(actual!==s.owner)throw Error("Datenvolume ist dem Server nicht eindeutig zugeordnet. Vorgang zum Schutz der Daten abgebrochen.");
+  return s;
+}
+export function safeRelativePath(value:string){
+  if(typeof value!=="string"||value.length>240||value.includes("\\")||value.includes("\0")||value.startsWith("/"))
+    throw Error("Ungültiger Dateipfad.");
+  if(!value)return "";
+  const parts=value.split("/");
+  if(parts.length>12||parts.some(part=>!part||part==="."||part===".."||part.startsWith(".")))throw Error("Ungültiger Dateipfad.");
+  return parts.join("/");
+}
+const script=`
+const fs=require('node:fs'),path=require('node:path');
+const root='/data';
+function safeName(name){return !name.startsWith('.')&&!/(?:^|[._-])(secret|token|password|license|credential|key)(?:[._-]|$)/i.test(name)&&name!=='server.cfg'}
+function locate(rel){
+  if(rel){for(const part of rel.split('/'))if(!safeName(part))throw Error('Der Pfad ist geschützt.');}
+  let current=root;
+  for(const part of rel?rel.split('/'):[]){
+    current=path.join(current,part);
+    const stat=fs.lstatSync(current);
+    if(stat.isSymbolicLink())throw Error('Symlinks werden im Dateibrowser nicht geöffnet.');
+  }
+  const actual=fs.realpathSync(current);
+  if(actual!==root&&!actual.startsWith(root+'/'))throw Error('Dateipfad verlässt das Servervolume.');
+  return current;
+}
+if(process.argv[1]==='list'){
+  const dir=locate(process.argv[2]||'');
+  if(!fs.statSync(dir).isDirectory())throw Error('Kein Ordner.');
+  const items=fs.readdirSync(dir,{withFileTypes:true}).slice(0,200).flatMap(entry=>{
+    if(!safeName(entry.name)||entry.isSymbolicLink())return [];
+    const full=path.join(dir,entry.name),stat=fs.lstatSync(full);
+    if(stat.isSymbolicLink()||(!stat.isDirectory()&&!stat.isFile()))return [];
+    return [{name:entry.name,path:(process.argv[2]?process.argv[2]+'/':'')+entry.name,type:stat.isDirectory()?'directory':'file',size:stat.isFile()?stat.size:0}];
+  });
+  console.log(JSON.stringify(items));
+}else if(process.argv[1]==='read'){
+  const rel=process.argv[2]||'',file=locate(rel);
+  if(!/\\.(json|cfg|ini|txt|properties|ya?ml|log|conf|toml|xml|md)$/i.test(file))throw Error('Dateityp wird im Browser nicht als Text geöffnet.');
+  const fd=fs.openSync(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
+  const stat=fs.fstatSync(fd);
+  if(!stat.isFile()||stat.nlink!==1||stat.size>262144)throw Error('Datei ist keine reguläre Textdatei bis 256 KiB.');
+  const text=new TextDecoder('utf-8',{fatal:true}).decode(fs.readFileSync(fd));
+  if(/(?:password|token|secret|license[_ -]?key|sv_licensekey|rcon[_ -]?password)\\s*['\"]?\\s*[:=]\\s*['\"]?[^'\"\\s,}]{4,}/i.test(text))throw Error('Datei enthält wahrscheinlich Zugangsdaten und wird nicht angezeigt.');
+  console.log(JSON.stringify({path:rel,text,size:stat.size}));
+}else throw Error('Unbekannte Dateiansicht.');
+`;
+async function helper(target:ManagedServer,args:string[],readOnly=true){
+  const s=await verifyVolume(target);
+  const access=readOnly?":ro":"";
+  return docker("run","--rm","--network","none","--read-only","--cap-drop","ALL","--security-opt","no-new-privileges",
+    "--pids-limit","64","--memory","256m","--cpus","1","--user","1000:1000",
+    "-v",`${s.volume}:/data${access}`,"node:24-alpine","node","-e",script,...args);
+}
+export async function managedFiles(target:ManagedServer,path=""){
+  const relative=safeRelativePath(path);
+  if(!await stopped(target))throw Error("Server zuerst stoppen, damit Dateien konsistent angezeigt werden.");
+  const result=await helper(target,["list",relative]);
+  return {path:relative,entries:JSON.parse(result) as {name:string;path:string;type:"directory"|"file";size:number}[]};
+}
+export async function managedFile(target:ManagedServer,path:string){
+  const relative=safeRelativePath(path);
+  if(!relative)throw Error("Bitte zuerst eine Textdatei auswählen.");
+  if(!await stopped(target))throw Error("Server zuerst stoppen, damit Dateien konsistent angezeigt werden.");
+  return JSON.parse(await helper(target,["read",relative])) as {path:string;text:string;size:number};
+}
+export async function managedLogs(target:ManagedServer){
+  switch(target.kind){
+    case "minecraft":await inspect(target.server);break;
+    case "fivem":await fivemInspect(target.server);break;
+    case "openmp":await ompRunning(target.server);break;
+    case "enshrouded":case "cs2":await worldStatus(target.server);break;
+  }
+  const output=await docker("logs","--tail","200",target.server.container);
+  const log=output.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g,"").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g,"").slice(-24000).split(/\r?\n/).map(line=>
+    /password|secret|token|license.?key|rcon.?password|steam.?token/i.test(line)?"[vertrauliche Logzeile ausgeblendet]":line).join("\n");
+  return {running:!(await stopped(target)),log};
+}
+async function copyVolume(source:string,destination:string){
+  await docker("run","--rm","--network","none","--read-only","--security-opt","no-new-privileges","--pids-limit","128","--memory","512m","--cpus","2",
+    "-v",`${source}:/source:ro`,"-v",`${destination}:/destination`,"node:24-alpine","sh","-ec",
+    "need=$(du -sk /source | cut -f1); free=$(df -Pk /destination | awk 'NR==2{print $4}'); [ \"$free\" -gt \"$need\" ] || { echo 'not enough free space'; exit 41; }; cp -a /source/. /destination/ && diff -qr /source /destination");
+}
+export async function createManagedBackup(target:ManagedServer):Promise<ManagedBackup>{
+  if(!await stopped(target))throw Error("Server zuerst stoppen, damit das Backup konsistent ist.");
+  const s=await verifyVolume(target),id=randomUUID(),at=Date.now(),volume=`spielhafen-backup-${target.kind}-${s.owner}-${id}`;
+  await docker("volume","create","--label",`${s.label}=${s.owner}`,volume);
+  try{await copyVolume(s.volume,volume);}
+  catch(error){
+    const actual=await docker("volume","inspect","--format",`{{index .Labels "${s.label}"}}`,volume).catch(()=>"");
+    if(actual===s.owner)await docker("volume","rm",volume).catch(()=>{});
+    throw Error(`Backup konnte nicht vollständig kopiert und geprüft werden. ${error instanceof Error?error.message:"Docker-Fehler"}`);
+  }
+  return {id,at,volume};
+}
+export async function deleteManagedBackup(target:ManagedServer,backup:ManagedBackup){
+  const s=storage(target);
+  if(!/^[0-9a-f-]{36}$/.test(backup.id)||backup.volume!==`spielhafen-backup-${target.kind}-${s.owner}-${backup.id}`)
+    throw Error("Backup-Zuordnung ungültig; Volume bleibt erhalten.");
+  const actual=await docker("volume","inspect","--format",`{{index .Labels "${s.label}"}}`,backup.volume);
+  if(actual!==s.owner)throw Error("Backup gehört nicht zu diesem Server; Volume bleibt erhalten.");
+  await docker("volume","rm",backup.volume);
+}

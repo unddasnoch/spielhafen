@@ -2,7 +2,7 @@ import {useEffect,useState} from "react";
 import {createPortal} from "react-dom";
 import type {Transfer} from "../../../packages/docker/progress.ts";
 
-type Activity={step:string;elapsed:number;unchanged:number;transfer?:Transfer};
+type Activity={step:string;elapsed:number;unchanged:number;transfer?:Transfer;cancelable?:boolean;cancelling?:boolean};
 const clock=(ms:number)=>{
   const s=Math.floor(ms/1000);
   return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(n=>String(n).padStart(2,"0")).join(":");
@@ -12,11 +12,12 @@ function details(t:Transfer){
   const unit=t.total>=1024**3?3:t.total>=1024**2?2:t.total>=1024?1:0;
   return `${num(t.done/1024**unit)} von ${num(t.total/1024**unit)} ${["B","KiB","MiB","GiB"][unit]}`;
 }
-export function ActivityBar({busy,authenticated}:{busy:boolean;authenticated:boolean}){
+export function ActivityBar({busy,authenticated,onCancel}:{busy:boolean;authenticated:boolean;onCancel:()=>Promise<void>}){
   const [activity,set]=useState<Activity>(),[offline,disconnect]=useState(false);
   const [modal,target]=useState<Element|null>(null);
   const [local,track]=useState(0);
   const [task,describe]=useState("");
+  const [canceling,requestCancel]=useState(false),[cancelError,showCancelError]=useState("");
   useEffect(()=>{
     const tasks=new Map<symbol,string>();
     function update(event:Event){
@@ -52,6 +53,10 @@ export function ActivityBar({busy,authenticated}:{busy:boolean;authenticated:boo
     void read();
     return ()=>{active=false;clearTimeout(timer);};
   },[authenticated,busy]);
+  useEffect(()=>{
+    if(!activity?.step){requestCancel(false);showCancelError("");}
+    else if(activity.cancelling)requestCancel(true);
+  },[activity]);
   const visible=!!activity?.step||local>0;
   useEffect(()=>{
     if(!visible)return;
@@ -72,6 +77,12 @@ export function ActivityBar({busy,authenticated}:{busy:boolean;authenticated:boo
     <progress aria-label={title} max={100} value={percentage}/>
     <div><span>{t?details(t):percentage===undefined?"In Arbeit …":"Dateien werden verarbeitet"}</span>
       <time>Laufzeit {clock(Math.max(local,activity?.elapsed??0))}</time></div>
+    {activity?.cancelling&&<p>Abbruch läuft · Temporäre Daten werden aufgeräumt; der Entwurf bleibt zur Fortsetzung erhalten.</p>}
+    {activity?.cancelable&&<button className="danger" disabled={canceling} onClick={()=>{
+      requestCancel(true);showCancelError("");
+      void onCancel().catch(e=>{requestCancel(false);showCancelError(e instanceof Error?e.message:"Abbruch konnte nicht angefordert werden.");});
+    }}>{canceling?"Abbruch läuft …":"Installation stoppen"}</button>}
+    {cancelError&&<p role="alert">{cancelError}</p>}
     {offline?<p>Verbindung unterbrochen · Letzter bekannter Stand. Verbinde erneut …</p>:
       idle>=60000&&<p>Seit {clock(idle)} keine neue Fortschrittsmeldung. Der Vorgang ist weiterhin aktiv.</p>}
   </div>;

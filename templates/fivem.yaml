@@ -1,0 +1,25 @@
+schema: 2
+id: fivem
+name: FiveM FXServer
+experimental: true
+source: {kind: fivem, edition: legacy}
+runtime: linux
+start: fivem
+ports:
+  - {id: game-tcp, container: 30120, protocol: tcp}
+  - {id: game-udp, container: 30120, protocol: udp}
+requirements:
+  - type: eula
+    id: creator-platform
+    label: Cfx Creator Platform License Agreement
+    purpose: FiveM-Serverartefakte und Betrieb
+    url: https://runtime.fivem.net/platform-license-agreement-12-sept-2023.pdf
+    revision: content-sha256
+  - type: secret
+    id: cfx-registration
+    validator: cfx-registration-key
+    label: Cfx-Registrierungsschlüssel
+    purpose: FXServer-Authentifizierung beim Start über sv_licenseKey
+    url: https://portal.cfx.re/servers/registration-keys
+protected: [server.cfg, server-data, txData]
+configs: []

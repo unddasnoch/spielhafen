@@ -6,11 +6,12 @@ import type {DatabaseSync} from "node:sqlite";
 import type {Template} from "../templates/index.ts";
 import {z} from "zod";
 
-export const kinds=z.enum(["curseforge-api-key","steam-token","server-key","game-key"]);
+export const kinds=z.enum(["curseforge-api-key","steam-token","cfx-registration-key","server-key","game-key"]);
 type Kind=z.infer<typeof kinds>;
 export const catalog={
   "curseforge-api-key":{title:"CurseForge-API-Key",description:"Zugang zur Drittanbieter-API für Minecraft.",purpose:"„Prüfen“ testet die Modpack-Suche mit dem gespeicherten Key.",url:"https://support.curseforge.com/en/support/solutions/articles/9000208346-about-the-curseforge-api-and-how-to-apply-for-a-key"},
   "steam-token":{title:"Steam-Server-Token (GSLT)",description:"Verknüpft einen Spielserver mit deinem Steam-Konto.",purpose:"Anmeldung eines CS2-Servers in Etappe 8. Pro Server ein Token.",url:"https://steamcommunity.com/dev/managegameservers"},
+  "cfx-registration-key":{title:"Cfx-Registrierungsschlüssel",description:"Cfx-Schlüssel für einen FXServer.",purpose:"Wird beim FXServer-Start als sv_licenseKey verwendet. Das Panel kann ihn nicht separat beim Anbieter prüfen.",url:"https://portal.cfx.re/servers/registration-keys"},
   "server-key":{title:"Serverschlüssel",description:"Individueller Schlüssel des Anbieters.",purpose:"Aktivierung dieses Spielservers.",url:""},
   "game-key":{title:"Spielschlüssel",description:"Lizenz des jeweiligen Spiels.",purpose:"Lizenznachweis für diesen Server.",url:""}
 };

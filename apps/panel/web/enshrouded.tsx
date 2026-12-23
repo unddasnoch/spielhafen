@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
 import {SecretField,type Entry} from "./secrets.tsx";
 import {NetworkAddress,NetworkChoice,type Exposure} from "./network.tsx";
+import {SetupGuide} from "./setup-guide.tsx";
 type Term={label:string;url:string;revision:string};
 type State={pending:{port:number;owner:string;exposure?:Exposure}|null;tokens:Entry[];list:{owner:string;port:number;state:string;exposure?:Exposure}[]};
 const running=(state:string)=>state==="running"||state==="ready";
@@ -9,6 +10,7 @@ export function SteamGame({title,locked,run}:{title:string;locked:boolean;run:(f
   const cs=title==="Counter-Strike 2",path=cs?"cs2":"enshrouded",initialPort=cs?27015:15637;
   const [status,set]=useState<State>(),[port,edit]=useState(initialPort),[terms,show]=useState<Term[]>([]);
   const [exposure,setExposure]=useState<Exposure>("local");
+  const [installing,setInstalling]=useState(false);
   const entry=status?.tokens.find(e=>e.scope===status.pending?.owner);
   const dialog=useRef<HTMLDialogElement>(null);
   const refresh=async()=>set(await api(path));
@@ -18,14 +20,22 @@ export function SteamGame({title,locked,run}:{title:string;locked:boolean;run:(f
     return ()=>clearInterval(timer);
   },[]);
   function send(body:object){
+    const isInstall=(body as {action?:string}).action==="install";
+    if(isInstall)setInstalling(true);
     run(async()=>{
       try{
         const result=await api(path,body);
         if(result.terms){await refresh();show(result.terms);dialog.current?.showModal();}
-      }finally{await refresh();}
+      }finally{try{await refresh();}finally{if(isInstall)setInstalling(false);}}
     });
   }
   return <><small>{cs?"LINUX · STEAMCMD · DUST II":"EXPERIMENTELL · WINDOWS ÜBER WINE"}</small><h1>{title}</h1>
+    <SetupGuide steps={[
+      {title:"Voraussetzungen und Verbindung",details:`Freien Speicher, Docker-RAM und UDP-Port ${initialPort} prüfen. Netzwerkzugriff bleibt standardmäßig lokal.`,state:status?.pending||status?.list.length?"done":"current"},
+      {title:cs?"Steam-Token und Verträge":"Verträge bestätigen",details:cs?"GSLT für App 730 im eigenen Steam-Konto erstellen, im verschlüsselten Tresor speichern und Steam-Nutzungsvertrag lesen.":"Keen-Games-Lizenz und Steam-Nutzungsvertrag vor dem Download lesen.",state:status?.list.length||installing?"done":status?.pending?"current":"waiting"},
+      {title:"Server installieren und starten",details:"Erst nach den Voraussetzungen und der ausdrücklichen Zustimmung startet SteamCMD. Während des Vorgangs kannst du die Installation stoppen.",state:installing?"current":status?.list.length?"done":"waiting"},
+      {title:"Verbinden und testen",details:"Nach dem Start die angezeigte Adresse im Spiel verwenden. Ein echter Beitritt ist noch nicht durch den Status allein bestätigt.",state:status?.list.length?"current":"waiting"}
+    ]}/>
     <section><h2>Server einrichten</h2>
       <p>{cs?100:30} GiB freier Docker-Speicher und 8 GiB Docker-RAM erforderlich. Standardmäßig nur lokal erreichbar. Der Server kann sich bei Steam anmelden und in der Serverliste erscheinen.</p>
       {cs&&<p>Für jeden Server einen eigenen Steam-Token für App 730 erstellen. Bei Docker Desktop auch den freien Platz auf dem Windows-Laufwerk prüfen.</p>}

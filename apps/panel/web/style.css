@@ -32,6 +32,18 @@ progress{accent-color:#70edcd;width:100%}
 .activity>div+progress+div{font-size:14px;color:#c7dce6}
 .activity progress{display:block;height:12px;margin:9px 0}
 .activity p{font-size:14px;color:#ffdb91;margin:10px 0 0}
+.activity button{pointer-events:auto;margin-top:10px}
+.setup-guide{margin:18px 0;padding:20px;border-color:#375563}
+.setup-guide h2{font-size:23px;margin:0 0 16px}
+.setup-guide ol{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.setup-guide li{display:grid;grid-template-columns:34px 1fr auto;align-items:start;gap:12px;padding:12px;border:1px solid #304451;border-radius:12px}
+.setup-guide li p{margin:4px 0 0;font-size:14px}
+.setup-guide li>small{letter-spacing:0;white-space:nowrap}
+.setup-number{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#253945;color:#dbe8f2}
+.setup-done .setup-number{background:#1e584e;color:#70edcd}
+.setup-current{border-color:#70edcd!important;background:#19323a}
+.setup-current .setup-number{background:#70edcd;color:#09221e}
+.setup-waiting{opacity:.75}
 dialog>.activity{position:sticky;bottom:0;left:auto;transform:none;width:100%;margin-top:16px}
 main:has(>.activity){padding-bottom:220px}
 main{width:min(1180px,94%);padding-bottom:80px}
@@ -104,6 +116,20 @@ h3{margin:30px 0 12px}
 .cards article,.shortcuts button,.harbor{background:#142330;border:1px solid #314854;border-radius:18px;overflow:hidden}
 .cards article{display:flex;flex-direction:column;padding:0 20px 22px;transition:transform .2s,border-color .2s}
 .cards article:hover{transform:translateY(-3px);border-color:#5ac8b1}
+.server-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px -8px 0 0}
+.server-card-head small{line-height:1.4}
+.cards .server-gear{flex:0 0 42px;width:42px;height:42px;padding:0;border-radius:50%;font-size:21px;line-height:1}
+.cards .server-gear:hover{background:#234340;color:#83fcdc}
+.server-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 20px}
+.server-tabs button{padding:9px 14px}
+.server-tabs button.current{background:#234340;color:#83fcdc;border-color:#496e68}
+.file-toolbar{align-items:center;gap:12px;flex-wrap:wrap}
+.file-toolbar>div{display:flex;gap:8px;flex-wrap:wrap}
+.file-list{list-style:none;padding:0;margin:0;max-height:440px;overflow:auto}
+.file-list li{border-bottom:1px solid #304451;padding:5px 0}
+.file-list button{text-align:left;width:100%;border:0}
+.file-preview,.terminal-output{max-height:56vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#081118;border:1px solid #304451;border-radius:12px;padding:16px;color:#c9e1e8;font:13px/1.5 ui-monospace,Consolas,monospace}
+.terminal-output{min-height:240px;white-space:pre}
 .cards h3{font-size:24px;margin:18px 0 6px;overflow-wrap:anywhere}
 .cards p{margin:0 0 20px;font-size:15px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .cards footer,.cards a{margin-top:auto;display:flex;gap:10px;flex-wrap:wrap}

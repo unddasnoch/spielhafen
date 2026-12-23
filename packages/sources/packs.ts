@@ -3,6 +3,7 @@ import {createHash} from "node:crypto";
 import {buffer} from "node:stream/consumers";
 import {z} from "zod";
 import {resolveRelease} from "./minecraft.ts";
+import {timeoutSignal} from "../docker/cancellation.ts";
 
 export const choice=z.object({source:z.enum(["Modrinth","CurseForge"]),project:z.string().regex(/^[a-zA-Z0-9]+$/),file:z.string().regex(/^[a-zA-Z0-9]+$/)});
 export type Choice=z.infer<typeof choice>;
@@ -38,7 +39,7 @@ export function safePath(path:string){
 async function request(url:string,key?:string){
   const headers:Record<string,string>={"User-Agent":"Spielhafen/0.5"};
   if(key&&url.startsWith(cf+"/"))headers["x-api-key"]=key;
-  const r=await fetch(url,{headers,redirect:"error",signal:AbortSignal.timeout(90000)});
+  const r=await fetch(url,{headers,redirect:"error",signal:timeoutSignal(90000)});
   if(!r.ok)throw Error(`Anbieter antwortet mit HTTP ${r.status}. Zugriff oder Version prüfen.`);
   return r;
 }
