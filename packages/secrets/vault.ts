@@ -11,11 +11,11 @@ type Kind=z.infer<typeof kinds>;
 export const catalog={
   "curseforge-api-key":{title:"CurseForge-API-Key",description:"Zugang zur Drittanbieter-API für Minecraft.",purpose:"„Prüfen“ testet die Modpack-Suche mit dem gespeicherten Key.",url:"https://support.curseforge.com/en/support/solutions/articles/9000208346-about-the-curseforge-api-and-how-to-apply-for-a-key"},
   "steam-token":{title:"Steam-Server-Token (GSLT)",description:"Verknüpft einen Spielserver mit deinem Steam-Konto.",purpose:"Anmeldung eines CS2-Servers in Etappe 8. Pro Server ein Token.",url:"https://steamcommunity.com/dev/managegameservers"},
-  "cfx-registration-key":{title:"Cfx-Registrierungsschlüssel",description:"Cfx-Schlüssel für einen FXServer.",purpose:"Wird beim FXServer-Start als sv_licenseKey verwendet. Das Panel kann ihn nicht separat beim Anbieter prüfen.",url:"https://portal.cfx.re/servers/registration-keys"},
+  "cfx-registration-key":{title:"Cfx-Registrierungsschlüssel",description:"Cfx-Schlüssel für FXServer.",purpose:"Wird beim FXServer-Start als sv_licenseKey verwendet und gilt panelweit für alle FiveM-Server. Das Panel kann ihn nicht separat beim Anbieter prüfen.",url:"https://portal.cfx.re/servers/registration-keys"},
   "server-key":{title:"Serverschlüssel",description:"Individueller Schlüssel des Anbieters.",purpose:"Aktivierung dieses Spielservers.",url:""},
   "game-key":{title:"Spielschlüssel",description:"Lizenz des jeweiligen Spiels.",purpose:"Lizenznachweis für diesen Server.",url:""}
 };
-export const scopeFor=(kind:Kind,owner:string)=>kind==="curseforge-api-key"?"global":owner;
+export const scopeFor=(kind:Kind,owner:string)=>kind==="curseforge-api-key"||kind==="cfx-registration-key"?"global":owner;
 export function keyPath(data:string){
   return process.env.PANEL_KEY_FILE||join(homedir(),".spielhafen",createHash("sha256").update(resolve(data)).digest("hex")+".key");
 }
@@ -37,7 +37,8 @@ export class Vault{
   save(kind:Kind,scope:string,value:string){
     if(!/^[\x21-\x7e]{8,4096}$/.test(value)||kind==="steam-token"&&!/^[a-f0-9]{32}$/i.test(value))
       throw Error("Ungültiges Format. Schlüssel ohne Leerzeichen prüfen.");
-    if(!scope||scopeFor(kind,scope)!==scope||kind!=="curseforge-api-key"&&scope==="global")throw Error("Ungültige Zuordnung.");
+    const panelwide=kind==="curseforge-api-key"||kind==="cfx-registration-key";
+    if(!scope||scopeFor(kind,scope)!==scope||!panelwide&&scope==="global")throw Error("Ungültige Zuordnung.");
     const iv=randomBytes(12);
     const c=createCipheriv("aes-256-gcm",this.#key,iv);
     c.setAAD(Buffer.from(JSON.stringify([kind,scope])));

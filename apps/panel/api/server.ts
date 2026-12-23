@@ -111,14 +111,9 @@ if(!get("servers"))set("servers",legacy?[{...legacy,port:25565,name:"Paper"}]:[]
 const servers=()=>get<Instance[]>("servers")!;
 function entries(){
   const d=draft();
-  const fd=get<{owner:string;name:string}> ("fivemDraft");
-  const fivemEntries=[...(get<FiveM[]>("fivem")??[]),...(fd?[fd]:[])].map(w=>({...vault.status("cfx-registration-key",w.owner),
-    server:`FiveM · ${w.name}${w===fd?" (Installation)":""}`,title:"Cfx-Registrierungsschlüssel",
-    description:"Im Cfx Portal für diesen Server erzeugt.",purpose:"Wird beim FXServer-Start als sv_licenseKey verwendet; keine separate Portalprüfung verfügbar.",
-    url:"https://portal.cfx.re/servers/registration-keys"}));
   return [vault.status("curseforge-api-key","global"),
+    vault.status("cfx-registration-key","global"),
     ...csEntries(),
-    ...fivemEntries,
     ...(d?vault.requirements(template,d.scope).filter(r=>r.scope!=="global").map(r=>({...r,server:d.name+" (Installation)"})):[])];
 }
 app.get("/api/secrets",async()=>entries());
@@ -289,7 +284,7 @@ type FiveMDraft={owner:string;name:string;port:number;edition:Edition;exposure:E
 const fiveMList=()=>get<FiveM[]>("fivem")??[];
 app.get("/api/fivem",async()=>{
   const pending=get<FiveMDraft>("fivemDraft");
-  return {pending,entry:pending?vault.status("cfx-registration-key",pending.owner):null,
+  return {pending,entry:vault.status("cfx-registration-key","global"),
     list:await Promise.all(fiveMList().map(async w=>({...w,...await fivemState(w).catch(()=>({state:"unknown",running:false,ready:false,authenticated:false,configReady:false}))})))};
 });
 app.post("/api/fivem",async req=>{
@@ -312,7 +307,7 @@ app.post("/api/fivem",async req=>{
       const previous=get<FiveMDraft>("fivemDraft");
       const pending={...body,owner:previous?.owner??randomUUID()};
       set("fivemDraft",pending);
-      return {pending,entry:vault.status("cfx-registration-key",pending.owner),terms,preflight};
+      return {pending,entry:vault.status("cfx-registration-key","global"),terms,preflight};
     }finally{step="";installAborting=false;}
   }
   if(body.action==="decline"){
@@ -326,8 +321,8 @@ app.post("/api/fivem",async req=>{
     if(existing.some(w=>w.port===pending.port))throw Error("Port inzwischen belegt.");
     const terms=await cancellableInstall(()=>fivemAgreements());
     if(terms.revision!==body.revision)throw Error("Cfx-Lizenztext hat sich geändert. Bitte erneut lesen.");
-    const key=vault.read("cfx-registration-key",pending.owner);
-    if(!key)throw Error("Cfx-Registrierungsschlüssel zuerst im Dialog speichern.");
+    const key=vault.read("cfx-registration-key","global");
+    if(!key)throw Error("Cfx-Registrierungsschlüssel zuerst unter „Schlüssel & Tokens“ oder im Dialog speichern.");
     await cancellableInstall(()=>fivemPreflight(pending.port,pending.edition));
     db.prepare("INSERT INTO consents VALUES(?,?,?,?)").run("admin",terms.url,terms.revision,new Date().toISOString());
     reportStep("FiveM · Voraussetzungen prüfen");
@@ -355,7 +350,7 @@ app.post("/api/fivem",async req=>{
     if(body.action==="delete"){
       if(body.confirm!==String(server.port))throw Error("Port stimmt nicht überein.");
       await fivemControl(server,"delete");set("fivem",existing.filter(w=>w.owner!==server.owner));vault.forget(server.owner);
-    }else await fivemControl(server,body.action,body.action==="start"?vault.read("cfx-registration-key",server.owner):null);
+    }else await fivemControl(server,body.action,body.action==="start"?vault.read("cfx-registration-key","global"):null);
     return {ok:true};
   }finally{step="";}
 });

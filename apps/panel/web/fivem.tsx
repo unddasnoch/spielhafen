@@ -73,7 +73,7 @@ export function FiveMPanel({locked,error,run,onNavigate=()=>{}}:{locked:boolean;
       <p><strong>Cfx-Registrierungsschlüssel</strong> (kein API-Key):</p>
       <ol><li>Im <a href="https://portal.cfx.re/servers/registration-keys" target="_blank" rel="noreferrer">Cfx Portal</a> anmelden.</li>
         <li>Unter „Servers“ mit „+“ einen Server registrieren.</li><li>Name, Tagline, Beschreibung und Sprache ausfüllen und Schlüssel erzeugen.</li>
-        <li>Den Schlüssel hier einfügen und speichern. Das Panel kann ihn nicht separat beim Anbieter testen; geprüft wird die Anmeldung beim FXServer-Start.</li></ol>
+        <li>Den Schlüssel hier einfügen und speichern. Er gilt panelweit für FiveM-Server und bleibt beim Löschen eines Servers erhalten. Das Panel kann ihn nicht separat beim Anbieter testen; geprüft wird die Anmeldung beim FXServer-Start.</li></ol>
       {status?.entry&&<SecretField key={status.entry.scope} entry={status.entry} refresh={async()=>{await Promise.all([refresh(),api("secrets")]);}}/>}
       <p>Vor dem Download bitte die Plattformlizenz lesen. Erst „Lizenz annehmen und installieren“ startet Downloads und Docker-Einrichtung.</p>
       {terms&&<p><a href={terms.url} target="_blank" rel="noreferrer">Cfx Creator Platform License Agreement (PDF) vollständig lesen ↗</a></p>}

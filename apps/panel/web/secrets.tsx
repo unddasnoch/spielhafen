@@ -38,7 +38,7 @@ export function Secrets(){
   const load=()=>api("secrets").then(show).catch(()=>warn("Schlüssel konnten nicht geladen werden."));
   useEffect(()=>{void load();},[]);
   return <section><h1>Schlüssel &amp; Tokens</h1>
-    <p>Gespeicherte Werte sind verschlüsselt und lassen sich nur ersetzen oder löschen. Steam-Tokens gelten jeweils für einen Server.</p>
+    <p>Gespeicherte Werte sind verschlüsselt und lassen sich nur ersetzen oder löschen. Steam-Tokens gelten jeweils für einen Server; CurseForge-Key und Cfx-Registrierungsschlüssel gelten panelweit und bleiben beim Löschen eines Servers erhalten.</p>
     {error&&<p role="alert">{error}</p>}
     {entries.map(e=><SecretField key={e.kind+e.scope} entry={e} refresh={load}/>)}
   </section>;
