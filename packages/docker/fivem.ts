@@ -118,8 +118,7 @@ function config(w:FiveM,key:string){
     `sv_hostname ${cfgString(w.name)}`,
     "sv_maxclients 8",
     "sv_scriptHookAllowed 0",
-    "set onesync on",
-    "ensure mapmanager","ensure chat","ensure spawnmanager","ensure sessionmanager","ensure basic-gamemode","ensure hardcap","ensure rconlog",
+    "ensure mapmanager","ensure chat","ensure spawnmanager","ensure basic-gamemode",
     `sv_licenseKey ${cfgString(key)}`,
     ""
   ].join("\n");
