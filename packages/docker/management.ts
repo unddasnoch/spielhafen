@@ -1,4 +1,4 @@
-import {execFile} from "node:child_process";
+import {execFile,spawn} from "node:child_process";
 import {promisify} from "node:util";
 import {randomUUID} from "node:crypto";
 import {inspect,type Instance} from "./paper.ts";
@@ -139,11 +139,42 @@ export async function createManagedBackup(target:ManagedServer):Promise<ManagedB
   }
   return {id,at,volume};
 }
-export async function deleteManagedBackup(target:ManagedServer,backup:ManagedBackup){
+export function validManagedBackup(kind:ManagedKind,owner:string,backup:ManagedBackup){
+  return /^[0-9a-f-]{36}$/.test(backup.id)&&backup.volume===`spielhafen-backup-${kind}-${owner}-${backup.id}`;
+}
+async function checkedBackup(target:ManagedServer,backup:ManagedBackup){
   const s=storage(target);
-  if(!/^[0-9a-f-]{36}$/.test(backup.id)||backup.volume!==`spielhafen-backup-${target.kind}-${s.owner}-${backup.id}`)
+  if(!validManagedBackup(target.kind,s.owner,backup))
     throw Error("Backup-Zuordnung ungültig; Volume bleibt erhalten.");
   const actual=await docker("volume","inspect","--format",`{{index .Labels "${s.label}"}}`,backup.volume);
   if(actual!==s.owner)throw Error("Backup gehört nicht zu diesem Server; Volume bleibt erhalten.");
+  return s;
+}
+export async function deleteManagedBackup(target:ManagedServer,backup:ManagedBackup){
+  const s=await checkedBackup(target,backup);
   await docker("volume","rm",backup.volume);
+}
+async function replaceVolume(source:string,destination:string){
+  await docker("run","--rm","--network","none","--read-only","--security-opt","no-new-privileges","--pids-limit","128","--memory","512m","--cpus","2",
+    "-v",`${source}:/source:ro`,"-v",`${destination}:/destination`,"node:24-alpine","sh","-ec",
+    "need=$(du -sk /source | cut -f1); used=$(du -sk /destination | cut -f1); free=$(df -Pk /destination | awk 'NR==2{print $4}'); [ $((free+used)) -gt \"$need\" ] || { echo 'not enough free space'; exit 41; }; rm -rf /destination/* /destination/.[!.]* /destination/..?*; cp -a /source/. /destination/ && diff -qr /source /destination");
+}
+export async function restoreManagedBackup(target:ManagedServer,backup:ManagedBackup){
+  if(!await stopped(target))throw Error("Server zuerst stoppen, damit das Backup wiederhergestellt werden kann.");
+  const s=await checkedBackup(target,backup);
+  const safety=await createManagedBackup(target);
+  try{
+    await replaceVolume(backup.volume,s.volume);
+  }catch(error){
+    try{await replaceVolume(safety.volume,s.volume);}
+    catch{throw Error("Wiederherstellung fehlgeschlagen; auch der vorherige Stand konnte nicht zurückgespielt werden. Die Sicherung bleibt erhalten.");}
+    await deleteManagedBackup(target,safety).catch(()=>{});
+    throw Error("Wiederherstellung fehlgeschlagen; der vorherige Stand wurde wiederhergestellt.");
+  }
+  await deleteManagedBackup(target,safety).catch(()=>{});
+}
+export async function exportManagedBackup(target:ManagedServer,backup:ManagedBackup){
+  await checkedBackup(target,backup);
+  return spawn("docker",["run","--rm","--network","none","--read-only","--security-opt","no-new-privileges","--pids-limit","64","--memory","256m","--cpus","1",
+    "-v",`${backup.volume}:/source:ro`,"node:24-alpine","tar","-czf","-","-C","/source","."],{windowsHide:true,stdio:["ignore","pipe","pipe"]});
 }

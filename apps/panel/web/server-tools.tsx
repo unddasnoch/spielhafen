@@ -85,8 +85,14 @@ export function BackupsTab({kind,owner,state,locked,run,stop}:Props&{run:(fn:()=
     if(!window.confirm(`Sicherung vom ${new Date(backup.at).toLocaleString("de-DE")} endgültig löschen?`))return;
     await run(async()=>{await api(route(kind,owner,"backups"),{action:"delete",id:backup.id});await refresh();});
   }
+  async function restore(backup:Backup){
+    if(!window.confirm(`Sicherung vom ${new Date(backup.at).toLocaleString("de-DE")} wiederherstellen? Der aktuelle Serverstand wird dabei vorher gesichert und bei einem Fehler automatisch zurückgespielt. Der Server bleibt danach gestoppt.`))return;
+    let success=false;
+    await run(async()=>{await api(route(kind,owner,"backups"),{action:"restore",id:backup.id});await refresh();success=true;});
+    if(success)setNote("Sicherung wiederhergestellt und mit der Quelle verglichen. Server danach neu starten.");
+  }
   return <section><h2>Backups</h2>
-    <p>Erstellt eine vollständige Docker-Volume-Kopie und vergleicht sie nach dem Kopieren. Damit die Daten konsistent sind, muss der Server gestoppt sein. Sicherungen liegen auf demselben Rechner, nicht außerhalb des Hosts.</p>
+    <p>Erstellt eine vollständige Docker-Volume-Kopie und vergleicht sie nach dem Kopieren. Damit die Daten konsistent sind, muss der Server gestoppt sein. Sicherungen liegen auf demselben Rechner, nicht außerhalb des Hosts; für eine Kopie außerhalb des Rechners steht der Export als Archiv zum Herunterladen bereit.</p>
     {state==="running"&&<button className="danger" disabled={locked} onClick={()=>void stop()}>Server stoppen, um zu sichern</button>}
     {state==="unknown"&&<p role="status">Status unbekannt; neue Sicherungen sind gesperrt.</p>}
     <button disabled={locked||loading||state!=="stopped"} onClick={()=>void create()}>Jetzt vollständiges Backup erstellen</button>
@@ -95,8 +101,11 @@ export function BackupsTab({kind,owner,state,locked,run,stop}:Props&{run:(fn:()=
     {!loading&&!backups.length?<p>Noch keine Sicherungen für diesen Server.</p>:backups.map(backup=><div className="backup" key={backup.id}>
       <strong>{new Date(backup.at).toLocaleString("de-DE")}</strong>
       <p>Vollständige, lokal gespeicherte Volume-Kopie · Dateivergleich bestanden</p>
-      <button className="danger" disabled={locked} onClick={()=>void remove(backup)}>Sicherung löschen</button>
+      <div className="row">
+        <button disabled={locked||state!=="stopped"} onClick={()=>void restore(backup)}>Wiederherstellen</button>
+        <a href={`/api/${route(kind,owner,`backups/${backup.id}/export`)}`} download>Exportieren (.tar.gz)</a>
+        <button className="danger" disabled={locked} onClick={()=>void remove(backup)}>Sicherung löschen</button>
+      </div>
     </div>)}
-    <p>Wiederherstellen und Export auf einen anderen Datenträger sind noch nicht Teil dieser Backup-Funktion.</p>
   </section>;
 }

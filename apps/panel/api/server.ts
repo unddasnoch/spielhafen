@@ -25,7 +25,7 @@ import {changeOmpExposure,changeOmpPort,discardOmp,installOmp,ompControl,ompPing
 import {exposureSchema,portFree,privateIp,type Exposure} from "../../../packages/docker/network.ts";
 import {cancellableInstall,cancelInstall,installCancelable,installCancelling,InstallCancelled} from "../../../packages/docker/cancellation.ts";
 import {changeFivemPort,fivemAgreements,fivemControl,fivemInspect,fivemPreflight,fivemState,installFivem,type Edition,type FiveM} from "../../../packages/docker/fivem.ts";
-import {createManagedBackup,deleteManagedBackup,managedFile,managedFiles,managedLogs,type ManagedBackup,type ManagedKind,type ManagedServer} from "../../../packages/docker/management.ts";
+import {createManagedBackup,deleteManagedBackup,exportManagedBackup,managedFile,managedFiles,managedLogs,restoreManagedBackup,type ManagedBackup,type ManagedKind,type ManagedServer} from "../../../packages/docker/management.ts";
 
 const template = parseTemplate(readFileSync("templates/paper.yaml","utf8"));
 const data = process.env.PANEL_DATA || "data";
@@ -425,12 +425,26 @@ app.get("/api/my-servers/:kind/:owner/backups",async req=>{
   const backups=get<ManagedBackup[]>(`managed-backups:${kind}:${owner}`)??[];
   return {backups:backups.map(({id,at})=>({id,at}))};
 });
+app.get("/api/my-servers/:kind/:owner/backups/:id/export",async(req,reply)=>{
+  const {kind,owner}=managedParams(req),{id}=z.strictObject({id:z.uuid()}).parse(req.params);
+  const target=managedServer(kind as ManagedKind,owner);
+  const backup=(get<ManagedBackup[]>(`managed-backups:${kind}:${owner}`)??[]).find(item=>item.id===id);
+  if(!backup)throw Error("Backup nicht gefunden. Bitte Liste neu laden.");
+  const stream=await exportManagedBackup(target,backup);
+  stream.stderr?.on("data",()=>{});
+  stream.once("error",()=>{if(!reply.raw.headersSent)reply.code(400).send({error:"Export konnte nicht gestartet werden."});else reply.raw.destroy();});
+  reply.raw.on("close",()=>{if(stream.exitCode===null)stream.kill();});
+  return reply.header("Content-Type","application/gzip")
+    .header("Content-Disposition",`attachment; filename="spielhafen-${kind}-backup-${new Date(backup.at).toISOString().slice(0,10)}.tar.gz"`)
+    .send(stream.stdout);
+});
 app.post("/api/my-servers/:kind/:owner/backups",async req=>{
   const {kind,owner}=managedParams(req),body=z.discriminatedUnion("action",[
-    z.strictObject({action:z.literal("create")}),z.strictObject({action:z.literal("delete"),id:z.uuid()})
+    z.strictObject({action:z.literal("create")}),z.strictObject({action:z.literal("delete"),id:z.uuid()}),
+    z.strictObject({action:z.literal("restore"),id:z.uuid()})
   ]).parse(req.body);
   if(step)throw Error("Ein Vorgang läuft bereits. Bitte warten.");
-  step=body.action==="create"?"Server-Backup erstellen":"Server-Backup löschen";
+  step=body.action==="create"?"Server-Backup erstellen":body.action==="restore"?"Server-Backup wiederherstellen":"Server-Backup löschen";
   try{
     const target=managedServer(kind as ManagedKind,owner),key=`managed-backups:${kind}:${owner}`,backups=get<ManagedBackup[]>(key)??[];
     if(body.action==="create"){
@@ -440,7 +454,8 @@ app.post("/api/my-servers/:kind/:owner/backups",async req=>{
     }else{
       const backup=backups.find(item=>item.id===body.id);
       if(!backup)throw Error("Backup nicht gefunden. Bitte Liste neu laden.");
-      await deleteManagedBackup(target,backup);set(key,backups.filter(item=>item.id!==body.id));
+      if(body.action==="restore")await restoreManagedBackup(target,backup);
+      else{await deleteManagedBackup(target,backup);set(key,backups.filter(item=>item.id!==body.id));}
     }
     return {ok:true,backups:(get<ManagedBackup[]>(key)??[]).map(({id,at})=>({id,at}))};
   }finally{step="";}
