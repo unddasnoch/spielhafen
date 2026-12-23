@@ -2,6 +2,7 @@ import {useEffect,useState,type ReactNode} from "react";
 import {api} from "./main.tsx";
 import type {Server} from "./server.tsx";
 import {BackupsTab,FilesTab,LogsTab} from "./server-tools.tsx";
+import {AddressBox} from "./network.tsx";
 
 type Item={owner:string;kind:"minecraft"|"fivem"|"openmp"|"enshrouded"|"cs2";game:string;name:string;port:number;
   protocol:"TCP"|"UDP";exposure?:"local"|"network";addresses?:string[];state:"running"|"stopped"|"unknown";players:{online:number;max:number}|null;details?:string[];maxClients?:number};
@@ -63,7 +64,7 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
             <button className="quiet server-gear" aria-label={`${item.name} · Servereinstellungen`} title="Serverdetails und Einstellungen" onClick={()=>setDetailKey(`${item.kind}:${item.owner}`)}>⚙</button>
           </div>
           <h3>{item.name}</h3>
-          <p><strong>IP:</strong> {(item.addresses??[]).length?item.addresses!.map(address=>`${address}:${item.port}`).join(", "):"LAN-IP nicht gefunden"} · {item.protocol}</p>
+          <p><strong>IP:</strong> {(item.addresses??[]).length?item.addresses!.map(address=><AddressBox key={address} address={`${address}:${item.port}`}/>):"LAN-IP nicht gefunden"} · {item.protocol}</p>
           <p><strong>Spieler:</strong> {item.players?`${item.players.online} / ${item.players.max}`:"Nicht verfügbar"}</p>
           <footer>
             <button disabled={locked||unknown||running} onClick={()=>void control(item,"start")}>Starten</button>
@@ -82,7 +83,7 @@ function ServerSettings({item,locked,error,run,refresh,stop,navigate,onBack}:{it
   const [tab,setTab]=useState<"Übersicht"|"Einstellungen"|"Konfiguration"|"Dateien"|"Terminal"|"Backups">("Übersicht");
   useEffect(()=>{setPort(item.port);setChecked(false);setCheckedPort(undefined);setName(item.name);setMaxClients(item.maxClients??8);},[item.port,item.owner,item.name,item.maxClients]);
   const isRunning=item.state==="running",unknown=item.state==="unknown";
-  const addresses=(item.addresses??[]).length?item.addresses!.map(address=>`${address}:${item.port}`).join(", "):"LAN-IP nicht gefunden";
+  const addressList=(item.addresses??[]).map(address=>`${address}:${item.port}`);
   async function checkPort(){
     setChecked(false);
     await run(async()=>{
@@ -108,7 +109,7 @@ function ServerSettings({item,locked,error,run,refresh,stop,navigate,onBack}:{it
     </nav>
     {tab==="Übersicht"&&<section><h2>Übersicht</h2>
       <p>Status: {unknown?"unbekannt":isRunning?"läuft":"gestoppt"}</p>
-      <p>IP und Port: {addresses} · {item.protocol}</p>
+      <p>IP und Port: {addressList.length?addressList.map(address=><AddressBox key={address} address={address}/>):"LAN-IP nicht gefunden"} · {item.protocol}</p>
       <p>Netzwerkzugriff: {item.exposure==="network"?"LAN / Netzwerk":"nur dieser PC"}</p>
       <p>Spieler: {item.players?`${item.players.online} / ${item.players.max}`:"Nicht verfügbar"}</p>
       {(item.details??[]).map(value=><p key={value}>{value}</p>)}

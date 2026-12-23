@@ -1,6 +1,25 @@
 import {useEffect,useState} from "react";
 import {api} from "./main.tsx";
 export type Exposure="local"|"network";
+async function copyText(text:string){
+  try{await navigator.clipboard.writeText(text);return true;}
+  catch{
+    const area=document.createElement("textarea");
+    area.value=text;area.style.position="fixed";area.style.opacity="0";
+    document.body.appendChild(area);area.select();
+    const ok=document.execCommand("copy");area.remove();return ok;
+  }
+}
+export function AddressBox({address}:{address:string}){
+  const [copied,setCopied]=useState(false);
+  async function copy(){
+    if(await copyText(address)){setCopied(true);setTimeout(()=>setCopied(false),1500);}
+  }
+  return <span className="address-box">
+    <code>{address}</code>
+    <button type="button" className="quiet" onClick={()=>void copy()} aria-label={`${address} kopieren`}>{copied?"Kopiert":"Kopieren"}</button>
+  </span>;
+}
 type Props={value:Exposure;onChange:(value:Exposure)=>void;disabled?:boolean;label?:string};
 export function NetworkChoice({value,onChange,disabled,label="Spielzugriff"}:Props){
   const [info,set]=useState<{addresses:string[];warning:string}>();
@@ -12,7 +31,7 @@ export function NetworkChoice({value,onChange,disabled,label="Spielzugriff"}:Pro
     </select></label>
     {value==="network"&&<div className="network-warning" role="status">
       <b>An allen IPv4-Netzwerkschnittstellen erreichbar</b>
-      {info?.addresses.length?<p>Hostadressen: {info.addresses.map(ip=><code key={ip}>{ip}</code>)} · den Spielport aus der Serverkarte verwenden.</p>:<p>Keine private IPv4-Adresse gefunden. Host-IP später mit ipconfig bzw. ip addr ermitteln.</p>}
+      {info?.addresses.length?<p>Hostadressen: {info.addresses.map(ip=><AddressBox key={ip} address={ip}/>)} · den Spielport aus der Serverkarte verwenden.</p>:<p>Keine private IPv4-Adresse gefunden. Host-IP später mit ipconfig bzw. ip addr ermitteln.</p>}
       <p>{info?.warning??"Firewall prüfen. Keine Router-Portweiterleitung einrichten."}</p>
     </div>}
   </>;
@@ -21,6 +40,6 @@ export function NetworkAddress({value,port,protocol}:{value:Exposure;port:number
   const [addresses,set]=useState<string[]>([]);
   useEffect(()=>{if(value==="network")api("network").then(info=>set(info.addresses)).catch(()=>set([]));},[value]);
   const hosts=value==="network"?(addresses.length?addresses:["<Host-IP>"]):["127.0.0.1"];
-  return <p>Verbinden ({protocol}): {hosts.map(ip=><code key={ip}>{ip}:{port}</code>)}
+  return <p>Verbinden ({protocol}): {hosts.map(ip=><AddressBox key={ip} address={`${ip}:${port}`}/>)}
     {value==="network"&&<small> Alle IPv4-Schnittstellen gebunden; Firewall prüfen.</small>}</p>;
 }
