@@ -12,16 +12,17 @@ const field = {
 const option = z.discriminatedUnion("type", [
   z.strictObject({ ...field, type: z.literal("boolean") }),
   z.strictObject({ ...field, type: z.literal("integer"), min: z.int(), max: z.int() }),
-  z.strictObject({ ...field, type: z.literal("choice"), values: z.array(text).min(2).refine(unique) })
+  z.strictObject({ ...field, type: z.literal("choice"), values: z.array(text).min(2).refine(unique) }),
+  z.strictObject({ ...field, type: z.literal("text"), maxLength: z.int().min(1).max(256) })
 ]).refine(o => o.type !== "integer" || o.min <= o.max, "Ungültiger Zahlenbereich");
 
 const config = z.strictObject({
   path,
-  format: z.enum(["properties", "ini", "json", "yaml", "unknown"]),
+  format: z.enum(["properties", "ini", "json", "yaml", "source", "unknown"]),
   options: z.array(option).default([])
 }).refine(c => unique(c.options.map(o => JSON.stringify(o.key))) &&
   c.options.every(o => c.format !== "unknown" &&
-    (c.format !== "properties" || o.key.length === 1) &&
+    (c.format !== "properties" && c.format !== "source" || o.key.length === 1) &&
     (c.format !== "ini" || o.key.length <= 2)), "Ungültige oder doppelte Optionsschlüssel");
 
 const prompt = { id, label: text, purpose: text, url: z.url({ protocol: /^https$/ }) };

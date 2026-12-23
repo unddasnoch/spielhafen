@@ -25,7 +25,7 @@ import {changeOmpExposure,changeOmpPort,discardOmp,installOmp,ompControl,ompPing
 import {exposureSchema,portFree,privateIp,type Exposure} from "../../../packages/docker/network.ts";
 import {cancellableInstall,cancelInstall,installCancelable,installCancelling,InstallCancelled} from "../../../packages/docker/cancellation.ts";
 import {changeFivemPort,fivemAgreements,fivemControl,fivemInspect,fivemPreflight,fivemState,installFivem,type Edition,type FiveM} from "../../../packages/docker/fivem.ts";
-import {createManagedBackup,deleteManagedBackup,exportManagedBackup,managedFile,managedFiles,managedLogs,restoreManagedBackup,type ManagedBackup,type ManagedKind,type ManagedServer} from "../../../packages/docker/management.ts";
+import {createManagedBackup,deleteManagedBackup,exportManagedBackup,managedConfigSpecs,managedFile,managedFiles,managedLogs,readManagedConfig,restoreManagedBackup,writeManagedConfig,type ManagedBackup,type ManagedKind,type ManagedServer} from "../../../packages/docker/management.ts";
 
 const template = parseTemplate(readFileSync("templates/paper.yaml","utf8"));
 const data = process.env.PANEL_DATA || "data";
@@ -459,6 +459,28 @@ app.post("/api/my-servers/:kind/:owner/backups",async req=>{
       else{await deleteManagedBackup(target,backup);set(key,backups.filter(item=>item.id!==body.id));}
     }
     return {ok:true,backups:(get<ManagedBackup[]>(key)??[]).map(({id,at})=>({id,at}))};
+  }finally{step="";}
+});
+app.get("/api/my-servers/:kind/:owner/config",async req=>{
+  const {kind,owner}=managedParams(req);
+  if(step)throw Error("Ein anderer Vorgang läuft. Bitte kurz warten.");
+  step="Serverkonfiguration lesen";
+  try{
+    const target=managedServer(kind as ManagedKind,owner),configs=[];
+    for(const spec of managedConfigSpecs(kind as ManagedKind))configs.push(await readManagedConfig(target,spec.path));
+    return {configs};
+  }finally{step="";}
+});
+app.post("/api/my-servers/:kind/:owner/config",async req=>{
+  const {kind,owner}=managedParams(req);
+  const body=z.strictObject({path:z.string().min(1).max(256),hash:z.string().max(64),
+    changes:z.record(z.string().max(256),z.string().max(256)).refine(value=>Object.keys(value).length<=32&&Object.keys(value).length>0)}).parse(req.body);
+  if(step)throw Error("Ein Vorgang läuft bereits. Bitte warten.");
+  step="Serverkonfiguration speichern";
+  try{
+    const target=managedServer(kind as ManagedKind,owner);
+    await writeManagedConfig(target,body.path,body.changes,body.hash);
+    return {ok:true,config:await readManagedConfig(target,body.path)};
   }finally{step="";}
 });
 app.post("/api/my-servers",async req=>{

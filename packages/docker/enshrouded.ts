@@ -105,6 +105,12 @@ export async function createWorld(port:number,progress:(s:string,t?:Transfer)=>v
         throw Error(`SteamCMD · ${t.name}: ${reason} (Exit ${code}).`);
       }
     }finally{await dockerCleanup("rm","-f",setup);}
+    if(game==="cs2"){
+      const defaults=["// Vom Panel verwaltete CS2-Einstellungen","hostname \"Counter-Strike 2 Server\"","sv_lan 0","mp_autoteambalance 1","mp_limitteams 2","mp_maxrounds 24","mp_timelimit 0",""].join("\n");
+      await docker("run","--rm","--network","none","--read-only","--cap-drop","ALL","--security-opt","no-new-privileges","--user","1000:1000",
+        ...mount,"node:24-alpine","node","-e",
+        "const fs=require('node:fs');fs.mkdirSync('/data/panel',{recursive:true});fs.writeFileSync('/data/panel/server.cfg',process.argv[1],{flag:'wx'});",defaults);
+    }
     progress(`${t.name} · Servercontainer einrichten`);
     const created={owner,container:"",port,game,exposure};
     const container=await createWorldContainer(created,volume);

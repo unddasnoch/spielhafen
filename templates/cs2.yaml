@@ -20,4 +20,13 @@ requirements:
     purpose: Serveranmeldung für App 730
     url: https://steamcommunity.com/dev/managegameservers
 protected: [game, steamapps, steamclient.so]
-configs: []
+configs:
+  - path: panel/server.cfg
+    format: source
+    options:
+      - {key: [hostname], type: text, maxLength: 64, label: {de: Servername}}
+      - {key: [sv_lan], type: boolean, label: {de: Nur LAN}}
+      - {key: [mp_autoteambalance], type: boolean, label: {de: Teams automatisch ausgleichen}}
+      - {key: [mp_limitteams], type: integer, min: 0, max: 30, label: {de: Maximaler Teamunterschied}}
+      - {key: [mp_maxrounds], type: integer, min: 1, max: 60, label: {de: Maximale Runden}}
+      - {key: [mp_timelimit], type: integer, min: 0, max: 120, label: {de: Zeitlimit in Minuten (0 = aus)}}

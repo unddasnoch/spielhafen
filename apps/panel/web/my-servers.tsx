@@ -1,7 +1,7 @@
 import {useEffect,useState,type ReactNode} from "react";
 import {api} from "./main.tsx";
 import type {Server} from "./server.tsx";
-import {BackupsTab,FilesTab,LogsTab} from "./server-tools.tsx";
+import {BackupsTab,ConfigEditor,FilesTab,LogsTab} from "./server-tools.tsx";
 import {AddressBox} from "./network.tsx";
 
 type Item={owner:string;kind:"minecraft"|"fivem"|"openmp"|"enshrouded"|"cs2";game:string;name:string;port:number;
@@ -125,20 +125,21 @@ function ServerSettings({item,locked,error,run,refresh,stop,navigate,onBack}:{it
       {isRunning&&<p role="status">Server zuerst stoppen. Nutze die Schaltfläche in „Übersicht“ und warte, bis der Status „gestoppt“ lautet.</p>}
       {checked&&checkedPort===port&&<p role="status">Port {port} ist für {protocols.join(" und ")} frei. Vor dem Übernehmen erfolgt die Prüfung erneut.</p>}
     </section>}
-    {tab==="Konfiguration"&&<section><h2>Konfiguration</h2>
-      {item.kind==="fivem"&&<>
-        <p>Servername und maximale Spielerzahl werden beim nächsten Start in die geschützte FXServer-Konfiguration geschrieben. Der Cfx-Schlüssel bleibt verschlüsselt im Tresor und wird nie angezeigt.</p>
-        <fieldset className="settings" disabled={locked||unknown||isRunning}>
-          <label>Servername<input value={name} maxLength={48} onChange={event=>setName(event.target.value)}/></label>
-          <label>Maximale Spieler<input type="number" min={1} max={48} value={maxClients} onChange={event=>setMaxClients(Number(event.target.value))}/></label>
-          <button disabled={!name.trim()||maxClients<1||maxClients>48||(name.trim()===item.name&&maxClients===(item.maxClients??8))} onClick={()=>void saveFivem()}>Einstellungen speichern</button>
-        </fieldset>
-        {isRunning&&<p role="status">FiveM zuerst stoppen, um Einstellungen zu ändern.</p>}
-      </>}
-      {item.kind==="openmp"&&<p>Gamemode und vertrauenswürdige AMX-Datei kannst du in der bestehenden open.mp-Verwaltung ändern.</p>}
-      {(item.kind==="enshrouded"||item.kind==="cs2")&&<p>Die aktuelle Spielintegration bietet noch keinen Konfigurationseditor. Status und Serveraktionen bleiben verfügbar.</p>}
-      {item.kind!=="fivem"&&<button className="quiet" onClick={()=>navigate(gamePage)}>Vorhandene Spielverwaltung öffnen →</button>}
-    </section>}
+    {tab==="Konfiguration"&&((item.kind==="enshrouded"||item.kind==="cs2")?
+      <ConfigEditor kind={item.kind} owner={item.owner} state={item.state} locked={locked} run={run}/>:
+      <section><h2>Konfiguration</h2>
+        {item.kind==="fivem"&&<>
+          <p>Servername und maximale Spielerzahl werden beim nächsten Start in die geschützte FXServer-Konfiguration geschrieben. Der Cfx-Schlüssel bleibt verschlüsselt im Tresor und wird nie angezeigt.</p>
+          <fieldset className="settings" disabled={locked||unknown||isRunning}>
+            <label>Servername<input value={name} maxLength={48} onChange={event=>setName(event.target.value)}/></label>
+            <label>Maximale Spieler<input type="number" min={1} max={48} value={maxClients} onChange={event=>setMaxClients(Number(event.target.value))}/></label>
+            <button disabled={!name.trim()||maxClients<1||maxClients>48||(name.trim()===item.name&&maxClients===(item.maxClients??8))} onClick={()=>void saveFivem()}>Einstellungen speichern</button>
+          </fieldset>
+          {isRunning&&<p role="status">FiveM zuerst stoppen, um Einstellungen zu ändern.</p>}
+        </>}
+        {item.kind==="openmp"&&<p>Gamemode und vertrauenswürdige AMX-Datei kannst du in der bestehenden open.mp-Verwaltung ändern.</p>}
+        {item.kind==="openmp"&&<button className="quiet" onClick={()=>navigate(gamePage)}>Vorhandene Spielverwaltung öffnen →</button>}
+      </section>)}
     {tab==="Dateien"&&<FilesTab kind={item.kind} owner={item.owner} state={item.state} locked={locked} stop={stop}/>}
     {tab==="Terminal"&&<LogsTab kind={item.kind} owner={item.owner}/>}
     {tab==="Backups"&&<BackupsTab kind={item.kind} owner={item.owner} state={item.state} locked={locked} run={run} stop={stop}/>}

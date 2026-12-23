@@ -109,3 +109,62 @@ export function BackupsTab({kind,owner,state,locked,run,stop}:Props&{run:(fn:()=
     </div>)}
   </section>;
 }
+
+type ConfigOption={key:string[];label:{de:string;[language:string]:string};type:"boolean"|"integer"|"choice"|"text";min?:number;max?:number;values?:string[];maxLength?:number};
+type ConfigFile={path:string;format:string;options:ConfigOption[];values:Record<string,string>;hash:string;exists:boolean};
+const optionId=(o:ConfigOption)=>o.key.join(".");
+const fallbackValue=(o:ConfigOption)=>o.type==="boolean"?"false":o.type==="integer"?String(o.min??0):o.type==="choice"?o.values?.[0]??"":"";
+export function ConfigEditor({kind,owner,state,locked,run}:{kind:Kind;owner:string;state:"running"|"stopped"|"unknown";locked:boolean;run:(fn:()=>Promise<void>)=>Promise<void>}){
+  const [configs,setConfigs]=useState<ConfigFile[]>([]),[drafts,setDrafts]=useState<Record<string,Record<string,string>>>({});
+  const [loading,setLoading]=useState(false),[error,setError]=useState(""),[note,setNote]=useState("");
+  const routePath=`my-servers/${kind}/${owner}/config`;
+  async function refresh(){
+    setLoading(true);setError("");
+    try{const result=await api(routePath);setConfigs(result.configs);setDrafts({});}
+    catch(e){setError(e instanceof Error?e.message:"Konfiguration konnte nicht geladen werden.");}
+    finally{setLoading(false);}
+  }
+  useEffect(()=>{if(state==="stopped")void refresh();},[kind,owner,state]);
+  function value(file:ConfigFile,o:ConfigOption){return drafts[file.path]?.[optionId(o)]??file.values[optionId(o)]??fallbackValue(o);}
+  function change(file:ConfigFile,o:ConfigOption,next:string){
+    const current=file.values[optionId(o)];
+    setDrafts(prev=>{
+      const fileDraft={...(prev[file.path]??{})};
+      if(current===next)delete fileDraft[optionId(o)];else fileDraft[optionId(o)]=next;
+      return {...prev,[file.path]:fileDraft};
+    });
+  }
+  async function save(file:ConfigFile){
+    const changes=drafts[file.path]??{};
+    if(!Object.keys(changes).length)return;
+    let success=false;
+    await run(async()=>{
+      await api(routePath,{path:file.path,hash:file.hash,changes});
+      const result=await api(routePath);setConfigs(result.configs);setDrafts({});success=true;
+    });
+    if(success)setNote(`${file.path} gespeichert. Wirksam nach dem nächsten Serverstart.`);
+  }
+  return <section><h2>Konfiguration</h2>
+    <p>Nur freigegebene Einstellungen werden bearbeitet; andere Felder, Kommentare und Passwörter bleiben unverändert. Der Server muss gestoppt sein.</p>
+    {state!=="stopped"?<p>Bitte den Server zuerst stoppen, um die Konfiguration zu bearbeiten.</p>:
+      loading&&!configs.length?<p role="status">Konfiguration wird geladen …</p>:
+      <>{error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
+        {configs.map(file=><div key={file.path}>
+          <h3>{file.path}</h3>
+          {!file.exists?<p>Die Datei entsteht beim ersten Serverstart. Bitte den Server einmal starten und wieder stoppen.</p>:
+            <fieldset className="settings" disabled={locked||loading}>
+              {file.options.map(o=>{
+                const v=value(file,o);
+                return <label className="option" key={optionId(o)}><div>{o.label.de}<p>{optionId(o)}</p></div>
+                  {o.type==="boolean"?<input type="checkbox" role="switch" checked={v==="true"} onChange={e=>change(file,o,String(e.target.checked))}/>:
+                    o.type==="choice"?<select value={v} onChange={e=>change(file,o,e.target.value)}>{(o.values??[]).map(x=><option key={x} value={x}>{x}</option>)}</select>:
+                    o.type==="integer"?<input type="number" min={o.min} max={o.max} value={v} onChange={e=>change(file,o,e.target.value)}/>:
+                    <input type="text" maxLength={o.maxLength} value={v} onChange={e=>change(file,o,e.target.value)}/>}
+                </label>;
+              })}
+              <div className="save"><button disabled={locked||loading||!Object.keys(drafts[file.path]??{}).length} onClick={()=>void save(file)}>Speichern</button></div>
+            </fieldset>}
+        </div>)}
+      </>}
+  </section>;
+}

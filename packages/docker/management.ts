@@ -1,10 +1,13 @@
 import {execFile,spawn} from "node:child_process";
 import {promisify} from "node:util";
-import {randomUUID} from "node:crypto";
+import {randomUUID,createHash} from "node:crypto";
+import {readFileSync} from "node:fs";
 import {inspect,type Instance} from "./paper.ts";
 import {fivemInspect,type FiveM} from "./fivem.ts";
 import {ompRunning,type Omp} from "./openmp.ts";
 import {worldStatus,type World} from "./enshrouded.ts";
+import {parseTemplate,type Template} from "../templates/index.ts";
+import {applyConfigChanges,configValues,type ConfigSpec} from "../config/managed.ts";
 
 const exec=promisify(execFile);
 const labels={minecraft:"local.gameserverpanel.owner",fivem:"local.gameserverpanel.fivem",
@@ -70,6 +73,27 @@ function locate(rel){
   if(actual!==root&&!actual.startsWith(root+'/'))throw Error('Dateipfad verlässt das Servervolume.');
   return current;
 }
+function configFile(rel,allowMissing){
+  if(!rel||rel.startsWith('/')||rel.includes('\\\\')||rel.includes('\\0'))throw Error('Ungültiger Dateipfad.');
+  const parts=rel.split('/');
+  if(parts.some(p=>!p||p==='.'||p==='..'||p.startsWith('.')))throw Error('Ungültiger Dateipfad.');
+  let current=root;
+  for(let i=0;i<parts.length;i++){
+    current=path.join(current,parts[i]);
+    if(allowMissing&&i===parts.length-1&&!fs.existsSync(current))return current;
+    const stat=fs.lstatSync(current);
+    if(stat.isSymbolicLink())throw Error('Symlinks werden nicht geöffnet.');
+  }
+  const actual=fs.realpathSync(current);
+  if(actual!==root&&!actual.startsWith(root+'/'))throw Error('Dateipfad verlässt das Servervolume.');
+  return current;
+}
+function regularText(file){
+  const stat=fs.lstatSync(file);
+  if(stat.isSymbolicLink()||!stat.isFile()||stat.nlink!==1||stat.size>262144)throw Error('Datei ist keine reguläre Textdatei bis 256 KiB.');
+  const fd=fs.openSync(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
+  return new TextDecoder('utf-8',{fatal:true}).decode(fs.readFileSync(fd));
+}
 if(process.argv[1]==='list'){
   const dir=locate(process.argv[2]||'');
   if(!fs.statSync(dir).isDirectory())throw Error('Kein Ordner.');
@@ -83,12 +107,22 @@ if(process.argv[1]==='list'){
 }else if(process.argv[1]==='read'){
   const rel=process.argv[2]||'',file=locate(rel);
   if(!/\\.(json|cfg|ini|txt|properties|ya?ml|log|conf|toml|xml|md)$/i.test(file))throw Error('Dateityp wird im Browser nicht als Text geöffnet.');
-  const fd=fs.openSync(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
-  const stat=fs.fstatSync(fd);
-  if(!stat.isFile()||stat.nlink!==1||stat.size>262144)throw Error('Datei ist keine reguläre Textdatei bis 256 KiB.');
-  const text=new TextDecoder('utf-8',{fatal:true}).decode(fs.readFileSync(fd));
+  const text=regularText(file);
   if(/(?:password|token|secret|license[_ -]?key|sv_licensekey|rcon[_ -]?password)\\s*['\"]?\\s*[:=]\\s*['\"]?[^'\"\\s,}]{4,}/i.test(text))throw Error('Datei enthält wahrscheinlich Zugangsdaten und wird nicht angezeigt.');
-  console.log(JSON.stringify({path:rel,text,size:stat.size}));
+  console.log(JSON.stringify({path:rel,text,size:Buffer.byteLength(text)}));
+}else if(process.argv[1]==='config-read'){
+  const file=configFile(process.argv[2],true);
+  if(!fs.existsSync(file))console.log(JSON.stringify({exists:false}));
+  else console.log(JSON.stringify({exists:true,text:regularText(file)}));
+}else if(process.argv[1]==='config-write'){
+  const file=configFile(process.argv[2],true),dir=path.dirname(file);
+  const text=new TextDecoder('utf-8',{fatal:true}).decode(fs.readFileSync(0));
+  if(fs.existsSync(file))regularText(file);
+  fs.mkdirSync(dir,{recursive:true});
+  const tmp=path.join(dir,'.panel-'+require('node:crypto').randomUUID());
+  fs.writeFileSync(tmp,text,{flag:'wx',mode:0o600});
+  try{fs.renameSync(tmp,file);}catch(e){fs.rmSync(tmp,{force:true});throw e;}
+  console.log(JSON.stringify({ok:true}));
 }else throw Error('Unbekannte Dateiansicht.');
 `;
 async function helper(target:ManagedServer,args:string[],readOnly=true){
@@ -97,6 +131,20 @@ async function helper(target:ManagedServer,args:string[],readOnly=true){
   return docker("run","--rm","--network","none","--read-only","--cap-drop","ALL","--security-opt","no-new-privileges",
     "--pids-limit","64","--memory","256m","--cpus","1","--user","1000:1000",
     "-v",`${s.volume}:/data${access}`,"node:24-alpine","node","-e",script,...args);
+}
+async function helperInput(target:ManagedServer,args:string[],input:string){
+  const s=await verifyVolume(target);
+  await new Promise<void>((resolve,reject)=>{
+    const child=spawn("docker",["run","-i","--rm","--network","none","--read-only","--cap-drop","ALL","--security-opt","no-new-privileges",
+      "--pids-limit","64","--memory","256m","--cpus","1","--user","1000:1000",
+      "-v",`${s.volume}:/data`,"node:24-alpine","node","-e",script,...args],{windowsHide:true,stdio:["pipe","ignore","pipe"]});
+    let stderr="";
+    child.stderr?.on("data",chunk=>{if(stderr.length<2048)stderr+=chunk.toString();});
+    child.once("error",reject);
+    child.once("close",code=>code===0?resolve():reject(Error(`Konfiguration konnte nicht gespeichert werden${stderr.trim()?`: ${stderr.trim().slice(0,300)}`:"."}`)));
+    child.stdin?.on("error",()=>{});
+    child.stdin?.end(input);
+  });
 }
 export async function managedFiles(target:ManagedServer,path=""){
   const relative=safeRelativePath(path);
@@ -177,4 +225,39 @@ export async function exportManagedBackup(target:ManagedServer,backup:ManagedBac
   await checkedBackup(target,backup);
   return spawn("docker",["run","--rm","--network","none","--read-only","--security-opt","no-new-privileges","--pids-limit","64","--memory","256m","--cpus","1",
     "-v",`${backup.volume}:/source:ro`,"node:24-alpine","tar","-czf","-","-C","/source","."],{windowsHide:true,stdio:["ignore","pipe","pipe"]});
+}
+const configTemplates:Partial<Record<ManagedKind,Template>>={
+  enshrouded:parseTemplate(readFileSync("templates/enshrouded.yaml","utf8")),
+  cs2:parseTemplate(readFileSync("templates/cs2.yaml","utf8"))
+};
+const sha256=(text:string)=>createHash("sha256").update(text).digest("hex");
+function configSpec(kind:ManagedKind,path:string){
+  const spec=configTemplates[kind]?.configs.find(c=>c.path===path);
+  if(!spec)throw Error("Diese Konfigurationsdatei ist für diesen Server nicht freigegeben.");
+  return spec;
+}
+export function managedConfigSpecs(kind:ManagedKind){
+  return (configTemplates[kind]?.configs??[]).map(c=>({path:c.path,format:c.format}));
+}
+export async function readManagedConfig(target:ManagedServer,path:string){
+  const spec:ConfigSpec=configSpec(target.kind,path);
+  if(!await stopped(target))throw Error("Server zuerst stoppen, damit die Konfiguration gelesen werden kann.");
+  const result=JSON.parse(await helper(target,["config-read",spec.path])) as {exists:boolean;text?:string};
+  if(!result.exists)return {path:spec.path,format:spec.format,options:spec.options,values:{},hash:"",exists:false};
+  const raw=result.text!;
+  return {path:spec.path,format:spec.format,options:spec.options,values:configValues(spec.format,raw,spec.options),hash:sha256(raw),exists:true};
+}
+export async function writeManagedConfig(target:ManagedServer,path:string,changes:Record<string,string>,hash:string){
+  const spec=configSpec(target.kind,path);
+  if(!await stopped(target))throw Error("Server zuerst stoppen, damit die Konfiguration geändert werden kann.");
+  if(!changes||typeof changes!=="object"||Array.isArray(changes))throw Error("Ungültige Änderungen.");
+  const result=JSON.parse(await helper(target,["config-read",spec.path])) as {exists:boolean;text?:string};
+  const raw=result.exists?result.text!:"";
+  if(result.exists&&sha256(raw)!==hash)throw Error("Datei wurde inzwischen geändert. Bitte neu laden.");
+  if(!result.exists&&hash)throw Error("Datei wurde inzwischen geändert. Bitte neu laden.");
+  if(!result.exists&&spec.format==="json")throw Error("Konfigurationsdatei fehlt noch. Server einmal starten, damit das Spiel sie anlegt.");
+  const text=applyConfigChanges(spec.format,raw,spec.options,changes);
+  if(Buffer.byteLength(text)>262144)throw Error("Konfigurationsdatei wäre zu groß.");
+  await helperInput(target,["config-write",spec.path],text);
+  return {ok:true,hash:sha256(text)};
 }

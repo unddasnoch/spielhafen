@@ -21,4 +21,13 @@ requirements:
     url: https://store.steampowered.com/subscriber_agreement/?l=german
     revision: content-sha256
 protected: [savegame, enshrouded_server.exe, steamapps]
-configs: [{path: enshrouded_server.json, format: json}]
+configs:
+  - path: enshrouded_server.json
+    format: json
+    options:
+      - {key: [name], type: text, maxLength: 64, label: {de: Servername}}
+      - {key: [slotCount], type: integer, min: 1, max: 16, label: {de: Spielerplätze}}
+      - {key: [enableVoiceChat], type: boolean, label: {de: Sprachchat}}
+      - {key: [enableTextChat], type: boolean, label: {de: Textchat}}
+      - {key: [voiceChatMode], type: choice, values: [Proximity, Global], label: {de: Sprachchat-Modus}}
+      - {key: [gameSettingsPreset], type: choice, values: [Default, Relaxed, Hard, Survival, Custom], label: {de: Schwierigkeitsvorlage}}

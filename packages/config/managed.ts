@@ -1,0 +1,157 @@
+import type {Template} from "../templates/index.ts";
+
+export type ConfigSpec = Template["configs"][number];
+export type ConfigOption = ConfigSpec["options"][number];
+export const optionId = (o: ConfigOption) => o.key.join(".");
+
+export function validateOptionValue(o: ConfigOption, value: string) {
+  if (typeof value !== "string") throw Error("Ungültiger Wert.");
+  if (o.type === "boolean") {
+    if (value !== "true" && value !== "false") throw Error(`Ungültiger Wahrheitswert für ${o.label.de}.`);
+    return;
+  }
+  if (o.type === "integer") {
+    if (!/^-?\d+$/.test(value) || Number(value) < o.min || Number(value) > o.max)
+      throw Error(`${o.label.de}: Zahl zwischen ${o.min} und ${o.max} erforderlich.`);
+    return;
+  }
+  if (o.type === "choice") {
+    if (!o.values.includes(value)) throw Error(`${o.label.de}: Ungültige Auswahl.`);
+    return;
+  }
+  if (value.length < 1 || value.length > o.maxLength || /[\x00-\x1f\x7f]/.test(value))
+    throw Error(`${o.label.de}: 1 bis ${o.maxLength} Zeichen ohne Steuerzeichen erforderlich.`);
+}
+
+function getPath(obj: unknown, key: string[]): unknown {
+  let cur: unknown = obj;
+  for (const part of key) {
+    if (cur === null || typeof cur !== "object" || Array.isArray(cur) || !Object.hasOwn(cur, part)) return undefined;
+    cur = (cur as Record<string, unknown>)[part];
+  }
+  return cur;
+}
+function setPath(obj: Record<string, unknown>, key: string[], value: unknown) {
+  let cur = obj;
+  for (const part of key.slice(0, -1)) {
+    if (!Object.hasOwn(cur, part) || cur[part] === null || typeof cur[part] !== "object" || Array.isArray(cur[part]))
+      cur[part] = {};
+    cur = cur[part] as Record<string, unknown>;
+  }
+  cur[key.at(-1)!] = value;
+}
+function displayValue(value: unknown) {
+  if (typeof value === "boolean") return value ? "true" : "false";
+  if (typeof value === "number") return String(value);
+  if (typeof value === "string") return value;
+  return undefined;
+}
+function jsonValue(o: ConfigOption, value: string): unknown {
+  if (o.type === "boolean") return value === "true";
+  if (o.type === "integer") return Number(value);
+  return value;
+}
+
+function parseSourceLine(line: string): { key: string; value: string } | undefined {
+  const trimmed = line.trim();
+  if (!trimmed || trimmed.startsWith("//")) return undefined;
+  const m = /^([A-Za-z0-9_]+)\s+(.*)$/.exec(trimmed);
+  if (!m) return undefined;
+  const key = m[1];
+  let rest = m[2].trim();
+  if (rest.startsWith('"')) {
+    let out = "", closed = false;
+    for (let i = 1; i < rest.length; i++) {
+      const c = rest[i];
+      if (c === "\\" && i + 1 < rest.length) { out += rest[++i]; continue; }
+      if (c === '"') { closed = true; break; }
+      out += c;
+    }
+    if (!closed) return undefined;
+    return { key, value: out };
+  }
+  const comment = rest.indexOf("//");
+  if (comment >= 0) rest = rest.slice(0, comment).trim();
+  return { key, value: rest };
+}
+function readSource(raw: string, options: ConfigOption[]) {
+  const byKey = new Map(options.map(o => [o.key[0], o]));
+  const values: Record<string, string> = {};
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("//")) continue;
+    const m = /^([A-Za-z0-9_]+)\s+/.exec(trimmed);
+    if (!m || !byKey.has(m[1])) continue;
+    const parsed = parseSourceLine(line);
+    if (!parsed) throw Error(`Einstellung ${m[1]} ist nicht eindeutig lesbar.`);
+    const id = optionId(byKey.get(m[1])!);
+    if (Object.hasOwn(values, id)) throw Error(`Mehrdeutige Einstellung: ${m[1]}`);
+    values[id] = parsed.value;
+  }
+  return values;
+}
+function formatSourceValue(o: ConfigOption, value: string) {
+  if (o.type === "boolean") return value === "true" ? "1" : "0";
+  if (o.type === "integer") return String(Number(value));
+  if (o.type === "text") return '"' + value.replaceAll("\\", "\\\\").replaceAll('"', '\\"') + '"';
+  return value;
+}
+function applySource(raw: string, options: ConfigOption[], changes: Record<string, string>) {
+  const byKey = new Map(options.map(o => [o.key[0], o]));
+  const seen = new Set<string>();
+  const lines = raw ? raw.split(/\r?\n/) : [];
+  if (lines.length && lines.at(-1) === "") lines.pop();
+  const out = lines.map(line => {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("//")) return line;
+    const m = /^([A-Za-z0-9_]+)\s+/.exec(trimmed);
+    if (!m || !byKey.has(m[1])) return line;
+    const o = byKey.get(m[1])!, id = optionId(o);
+    if (seen.has(id)) throw Error(`Mehrdeutige Einstellung: ${m[1]}`);
+    seen.add(id);
+    if (!Object.hasOwn(changes, id)) return line;
+    return `${o.key[0]} ${formatSourceValue(o, changes[id])}`;
+  });
+  for (const [id, value] of Object.entries(changes)) {
+    const o = options.find(x => optionId(x) === id)!;
+    if (!seen.has(id)) out.push(`${o.key[0]} ${formatSourceValue(o, value)}`);
+  }
+  return out.join("\n") + "\n";
+}
+
+export function configValues(format: ConfigSpec["format"], raw: string, options: ConfigOption[]) {
+  if (format === "json") {
+    let doc: unknown;
+    try { doc = JSON.parse(raw); } catch { throw Error("Konfigurationsdatei ist kein gültiges JSON."); }
+    if (!doc || typeof doc !== "object" || Array.isArray(doc)) throw Error("Konfigurationsdatei ist kein JSON-Objekt.");
+    const values: Record<string, string> = {};
+    for (const o of options) {
+      const value = displayValue(getPath(doc, o.key));
+      if (value !== undefined) values[optionId(o)] = value;
+    }
+    return values;
+  }
+  if (format === "source") return readSource(raw, options);
+  throw Error("Dieses Konfigurationsformat wird nicht bearbeitet.");
+}
+
+export function applyConfigChanges(format: ConfigSpec["format"], raw: string, options: ConfigOption[], changes: Record<string, string>) {
+  const byId = new Map(options.map(o => [optionId(o), o]));
+  for (const [id, value] of Object.entries(changes)) {
+    const o = byId.get(id);
+    if (!o) throw Error("Nicht freigegebene Einstellung: " + id);
+    validateOptionValue(o, value);
+  }
+  if (format === "json") {
+    let doc: unknown;
+    try { doc = JSON.parse(raw); } catch { throw Error("Konfigurationsdatei ist kein gültiges JSON."); }
+    if (!doc || typeof doc !== "object" || Array.isArray(doc)) throw Error("Konfigurationsdatei ist kein JSON-Objekt.");
+    for (const [id, value] of Object.entries(changes)) {
+      const o = byId.get(id)!;
+      setPath(doc as Record<string, unknown>, o.key, jsonValue(o, value));
+    }
+    return JSON.stringify(doc, null, 2) + "\n";
+  }
+  if (format === "source") return applySource(raw, options, changes);
+  throw Error("Dieses Konfigurationsformat wird nicht bearbeitet.");
+}
