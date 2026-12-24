@@ -9,7 +9,7 @@ import {portFree, portMapping, type Exposure} from "./network.ts";
 import {installSignal, nextInstallContainerName, registerInstallCleanup, timeoutSignal, withoutInstallCancellation} from "./cancellation.ts";
 
 export const GAME_IDS = ["palworld","valheim","satisfactory","project-zomboid","seven-days-to-die",
-  "unturned","core-keeper","soulmask","rust","ark-se","conan-exiles","arma-reforger"] as const;
+  "unturned","core-keeper","soulmask","rust","ark-se","conan-exiles","arma-reforger","csgo-legacy"] as const;
 export type GameId = typeof GAME_IDS[number];
 const profiles = Object.fromEntries(GAME_IDS.map(id =>
   [id, parseTemplate(readFileSync(`templates/${id}.yaml`, "utf8"))])) as Record<GameId, Template>;
@@ -72,6 +72,7 @@ async function createContainer(w: GameWorld, name = volumeOf(w)) {
   const t = gameTemplate(w.game);
   const args = ["create", "--init", "--label", `${gameLabel(w.game)}=${w.owner}`, "--name", name, ...guard,
     "-v", `${volumeOf(w)}:/data`, "--log-opt", "max-size=5m", "--log-opt", "max-file=2"];
+  if (w.game === "csgo-legacy") args.push("--tmpfs", "/run/spielhafen:rw,noexec,nosuid,nodev,size=1m,uid=1000,gid=1000,mode=0700", "--ulimit", "core=0");
   for (const p of t.ports) args.push("-p", portMapping(w.port + p.hostOffset, p.container, p.protocol, w.exposure));
   args.push(`spielhafen-${w.game}:1`, "start");
   return docker(...args);
@@ -175,9 +176,22 @@ export async function gameStatus(w: GameWorld) {
 export async function gameDisplay(w: GameWorld) {
   return gameStatus(w);
 }
-export async function gameControl(w: GameWorld, action: "start" | "stop" | "delete") {
+export async function gameControl(w: GameWorld, action: "start" | "stop" | "delete", token?: string | null) {
   const state = await gameStatus(w);
-  if (action === "start" && state !== "running") await docker("start", w.container);
+  if (action === "start" && state !== "running") {
+    if (w.game === "csgo-legacy" && !/^[a-f0-9]{32}$/i.test(token ?? ""))
+      throw Error("Steam-Token für den CS:GO-Legacy-Server fehlt oder ist ungültig.");
+    await docker("start", w.container);
+    if (w.game === "csgo-legacy") try {
+      await new Promise<void>((ok, fail) => {
+        const p = execFile("docker", ["exec", "-i", w.container, "/home/game/run.sh", "token"], {timeout: 15000, signal: installSignal()}, e => e ? fail(e) : ok());
+        p.stdin!.on("error", fail).end(token + "\n");
+      });
+    } catch {
+      await cleanup("stop", w.container).catch(() => {});
+      throw Error("Steam-Token konnte nicht an den CS:GO-Server übergeben werden.");
+    }
+  }
   if (action === "stop" && state === "running") await docker("stop", "--time", "90", w.container);
   if (action === "delete") {
     if (!["created", "exited"].includes(state)) throw Error("Server zuerst stoppen.");

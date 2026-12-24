@@ -631,10 +631,11 @@ app.post("/api/"+key,async req=>{
 app.get("/api/game/:id",async req=>{
   const id=z.strictObject({id:z.string()}).parse(req.params).id;
   if(!isGameId(id))throw Error("Dieses Spiel ist noch nicht integriert.");
-  const t=templateForGame(id);
-  return {pending:get<{port:number;owner:string;exposure?:Exposure}>(id+"Draft")??null,
+  const t=templateForGame(id),pending=get<{port:number;owner:string;exposure?:Exposure}>(id+"Draft")??null;
+  return {pending,
+    token:id==="csgo-legacy"&&pending?vault.status("steam-token",pending.owner):null,
     list:await Promise.all((get<GameWorld[]>(id)??[]).map(async w=>({owner:w.owner,port:w.port,exposure:w.exposure??"local",state:await gameDisplay(w).catch(()=>"unknown")}))),
-    template:{id,name:t.name,diskMiB:t.diskMiB,ports:t.ports}};
+    template:{id,name:t.name,diskMiB:t.diskMiB,ports:t.ports,requiresToken:t.requirements.some(r=>r.type==="secret"&&r.validator==="steam-token")}};
 });
 app.post("/api/game/:id",async req=>{
   if(step)throw Error("Ein Vorgang läuft bereits.");
@@ -653,7 +654,10 @@ app.post("/api/game/:id",async req=>{
   reportStep(name+" · "+({prepare:"Lizenz abrufen",install:"Voraussetzungen prüfen",decline:"Entwurf verwerfen",exposure:"Netzwerkzugriff umstellen",start:"Server starten",stop:"Server stoppen",delete:"Server löschen"})[body.action]);
   try{
     const list=()=>get<GameWorld[]>(id)??[], pending=get<{port:number;owner:string;exposure?:Exposure}>(id+"Draft");
-    if(body.action==="decline"){set(id+"Draft",null);return {ok:true};}
+    if(body.action==="decline"){
+      if(id==="csgo-legacy"&&pending)vault.forget(pending.owner);
+      set(id+"Draft",null);return {ok:true};
+    }
     if(body.action==="prepare"||body.action==="install"){
       if(body.action==="prepare"){
         if(list().some(w=>w.port===body.port))throw Error("UDP-Port bereits vergeben.");
@@ -666,6 +670,8 @@ app.post("/api/game/:id",async req=>{
       if(list().some(w=>w.port===pending.port))throw Error("UDP-Port bereits vergeben.");
       const terms=await cancellableInstall(()=>gameAgreements(id));
       if(terms.some((v,n)=>v.revision!==body.revisions[n]))throw Error("Lizenztext hat sich geändert. Bitte erneut lesen.");
+      const gslt=id==="csgo-legacy"?vault.read("steam-token",pending.owner):null;
+      if(id==="csgo-legacy"&&!gslt)throw Error("Steam-Token für CS:GO Legacy zuerst im Dialog oder im Tresor speichern.");
       for(const term of terms)db.prepare("INSERT INTO consents VALUES(?,?,?,?)").run("admin",term.url,term.revision,new Date().toISOString());
       let created:GameWorld|undefined;
       try{
@@ -673,7 +679,7 @@ app.post("/api/game/:id",async req=>{
           created=await createGame(id,pending.port,reportStep,pending.owner,pending.exposure);
           set(id,[...list(),created]);set(id+"Draft",null);
           reportStep(name+" · Server starten");
-          await gameControl(created,"start");
+          await gameControl(created,"start",gslt);
         });
       }catch(error){
         if(error instanceof InstallCancelled&&created){
@@ -691,8 +697,12 @@ app.post("/api/game/:id",async req=>{
       const next=await changeGameExposure(w,body.exposure);
       set(id,list().map(v=>v.owner===w.owner?next:v));return {ok:true};
     }
-    await gameControl(w,body.action);
-    if(body.action==="delete")set(id,list().filter(v=>v.owner!==w.owner));
+    const gslt=id==="csgo-legacy"&&body.action==="start"?vault.read("steam-token",w.owner):null;
+    await gameControl(w,body.action,gslt);
+    if(body.action==="delete"){
+      set(id,list().filter(v=>v.owner!==w.owner));
+      if(id==="csgo-legacy")vault.forget(w.owner);
+    }
     return {ok:true};
   }finally{step=lastStep="";started=changed=0;transfer=undefined;installAborting=false;}
 });

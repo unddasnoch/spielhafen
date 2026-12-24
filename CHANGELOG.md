@@ -2,6 +2,14 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.2.0] – 2026-12-24
+
+### Added
+- Experimentelle CS:GO-Legacy-Integration (SteamCMD App 740, Linux, UDP 27015) mit geschütztem Steam-GSLT im Tresor und eigenem Serverkonfigurationseditor.
+
+### Known issues
+- CS:GO Legacy ist ein eingefrorener Legacy-Dienst. Öffentliche Nutzung benötigt einen passenden Steam-GSLT; Spieler müssen die kompatible Legacy-Clientvariante verwenden. Docker-Download und Clientbeitritt sind noch nicht live getestet.
+
 ## [0.1.0] – 2026-12-24
 
 ### Added

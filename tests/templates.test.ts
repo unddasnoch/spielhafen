@@ -94,7 +94,7 @@ test("CS2: Speicherprüfung und Token verpflichtend, kein Klartextwert im Schema
 });
 
 test("Legacy und VU nur experimentell; VU mit Dateien und Key", () => {
-  const legacy = { ...base, source: steam, start: "csgo-legacy", requirements: [license] };
+  const legacy = { ...base, source: steam, start: "csgo-legacy", diskMiB: "auto", requirements: [license, token] };
   const files = { ...prompt, type: "upload", id: "files", validator: "game-files", required: true };
   const vu = { ...base, source: { kind: "venice-unleashed" }, start: "venice-unleashed",
     requirements: [license, files, { ...token, validator: "server-key" }] };
@@ -102,5 +102,15 @@ test("Legacy und VU nur experimentell; VU mit Dateien und Key", () => {
     assert.throws(() => parse(game));
     parse({ ...game, experimental: true });
   }
+  assert.throws(() => parse({ ...legacy, experimental: true, requirements: [license] }));
   assert.throws(() => parse({ ...vu, experimental: true, requirements: [license, files] }));
+});
+
+test("CS:GO Legacy: App 740, experimentell, GSLT und UDP 27015", () => {
+  const legacy = parseTemplate(readFileSync("templates/csgo-legacy.yaml", "utf8"));
+  assert.equal(legacy.source.kind === "steamcmd" && legacy.source.appId, 740);
+  assert.equal(legacy.experimental, true);
+  assert.deepEqual(legacy.ports.map(p => `${p.container}/${p.protocol}`), ["27015/udp"]);
+  assert.equal(legacy.requirements.some(r => r.type === "secret" && r.validator === "steam-token"), true);
+  assert.equal(legacy.configs[0].path, "panel/server.cfg");
 });

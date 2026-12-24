@@ -59,7 +59,7 @@ const template = z.strictObject({
     z.literal("-jar"), z.literal("server.jar"), z.literal("--nogui")]),
      z.enum(["modpack", "openmp", "enshrouded", "cs2", "csgo-legacy", "venice-unleashed", "fivem",
        "palworld", "valheim", "satisfactory", "project-zomboid", "seven-days-to-die",
-       "unturned", "core-keeper", "soulmask", "rust", "ark-se", "conan-exiles", "arma-reforger"])]),
+       "unturned", "core-keeper", "soulmask", "rust", "ark-se", "conan-exiles", "arma-reforger", "csgo-legacy"])]),
   ports: z.array(z.strictObject({ id, container: z.int().min(1).max(65535),
     protocol: z.enum(["tcp", "udp"]), hostOffset: z.int().min(0).max(65535).default(0) })).min(1),
   protected: z.array(path).min(1),
@@ -96,12 +96,14 @@ const template = z.strictObject({
   if (kind === "steamcmd") {
     if (t.start === "cs2") {
       if (!t.diskMiB || !secret("steam-token") || t.runtime !== "linux") fail("CS2: Speicherprüfung, Linux und Token erforderlich");
+    } else if (t.start === "csgo-legacy") {
+      if (!t.diskMiB || !secret("steam-token") || !t.experimental || t.runtime !== "linux")
+        fail("CS:GO Legacy benötigt Linux, Speicherprüfung, Steam-Token und experimentellen Status");
     } else if (typeof t.start === "string" && ["palworld", "valheim", "satisfactory", "project-zomboid", "seven-days-to-die",
       "unturned", "core-keeper", "soulmask", "rust", "ark-se", "conan-exiles", "arma-reforger"].includes(t.start)) {
       if (!t.diskMiB || t.runtime !== "linux" || t.configs.some(c => c.format === "palworld" && t.start !== "palworld"))
         fail("Steam-Linux-Profil benötigt Linux, Speicherprüfung und passendes Konfigurationsformat");
-    } else if (t.start === "enshrouded" ? !windows :
-      t.start !== "csgo-legacy" || !t.experimental || t.runtime !== "linux") fail("Steam-Profil ungültig");
+    } else if (t.start !== "enshrouded" || !windows) fail("Steam-Profil ungültig");
   }
   if (kind === "venice-unleashed" && (t.start !== kind || !t.experimental ||
     !req.some(r => r.type === "upload" && r.required && r.validator === "game-files") ||

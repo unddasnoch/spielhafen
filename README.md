@@ -11,6 +11,7 @@ Selbstgehostetes, deutschsprachiges Ein-Klick-Panel für eigene Spielserver. Ein
 - open.mp (GTA San Andreas Multiplayer)
 - Enshrouded (Wine, experimentell)
 - Counter-Strike 2 (SteamCMD, Steam-GSLT erforderlich)
+- Counter-Strike: Global Offensive (Legacy) (SteamCMD App 740, Steam-GSLT erforderlich, experimentell; eingefrorener Legacy-Client)
 - FiveM / GTA V Legacy & Enhanced (Cfx-Registrierungsschlüssel erforderlich, experimentell)
 
 **Keyless über SteamCMD/Linux ohne persönlichen API-Key oder Token:**
@@ -28,7 +29,7 @@ Selbstgehostetes, deutschsprachiges Ein-Klick-Panel für eigene Spielserver. Ein
 - Arma Reforger
 
 **Geplant / noch nicht installierbar:**
-- Minecraft Bedrock, Factorio, Terraria, Hytale, V Rising, Sons of the Forest, ARK: Survival Ascended, Windrose, Space Engineers, DayZ, Arma 3, Garry’s Mod, Don’t Starve Together, CS:GO Legacy und Battlefield 3 (Venice Unleashed)
+- Minecraft Bedrock, Factorio, Terraria, Hytale, V Rising, Sons of the Forest, ARK: Survival Ascended, Windrose, Space Engineers, DayZ, Arma 3, Garry’s Mod, Don’t Starve Together und Battlefield 3 (Venice Unleashed)
 
 ## Funktionen
 

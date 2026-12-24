@@ -9,7 +9,7 @@ const games:GameCard[]=[
   {id:"bf3",title:"Battlefield 3 · Venice Unleashed",description:"Vorgemerkt · Host-Ordnerintegration, Machbarkeit und Lizenzweg noch in Prüfung",target:"Battlefield 3",planned:true},
   {id:"satisfactory",title:"Satisfactory",description:"SteamCMD · Linux · ohne externen API-Key",target:"Satisfactory"},
   {id:"terraria",title:"Terraria",description:"Erkundung und Abenteuer"},
-  {id:"csgo",title:"Counter-Strike: Global Offensive (Legacy)",description:"Zusätzlicher Wunsch · Machbarkeit, Serverdateien und Lizenzweg noch zu prüfen",planned:true},
+  {id:"csgo",title:"Counter-Strike: Global Offensive (Legacy)",description:"Experimentell · SteamCMD · Steam-GSLT erforderlich",target:"Counter-Strike: Global Offensive (Legacy)",image:"csgo"},
   {id:"enshrouded",title:"Enshrouded",description:"Experimentell · SteamCMD und Wine",target:"Enshrouded"},
   {id:"cs2",title:"Counter-Strike 2",description:"SteamCMD · Eigener Server mit Steam-Token",target:"Counter-Strike 2"},
   {id:"palworld",title:"Palworld",description:"SteamCMD · Linux · ohne externen API-Key",target:"Palworld"},
