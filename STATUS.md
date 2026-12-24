@@ -1,6 +1,6 @@
-# Arbeitsstand, Version 0.12.0, 24.12.2026
+# Arbeitsstand, Version 0.13.0, 24.12.2026
 
-Forge/NeoForge-Overlay umgesetzt: Standard-Forge-/NeoForge-Server wird vom Panel installiert; im Einrichtungsdialog kann optional ein Modpack-ZIP bis 512 MiB hochgeladen werden. Nur `mods/`, `config/`, `defaultconfigs/`, `kubejs/`, `scripts/`, `serverconfig/`, `global_packs/`, `openloader/` und `datapacks/` werden übernommen und mit dem Basisserver fusioniert. Overlay kann entfernt oder ersetzt werden; Version/Fallback werden gegen den gewählten Loader geprüft. Tests decken Filterung und Versionsablehnung ab; Docker-Live-Test steht aus.
+Minecraft-Einrichtung ist eine vollwertige Seite (kein Dialog): Setup-Guide, Meta-Chips, EULA-Schritt, Konfigurationskarte und optionaler Modpack-Overlay-Bereich; nach Installation automatische Navigation zu „Meine Server“. Forge/NeoForge-Overlay heißt jetzt klar „Optional: Modpack-Auswahl“ und ist auch nachträglich im Mods-Tab bestehender Server verfügbar (Upload bis 512 MiB, automatisches Backup, Ersetzen/Entfernen). Overlay-Apply auf Erstinstallation setzt bei fehlendem Pack-Baseline auch vorhandene Configs korrekt. Live-Docker-Test steht aus.
 
 Serversteuerung für alle neuen Steam-Titel korrigiert: Start/Stopp/Löschen laufen über `/api/game/:id`. Fehlerberichte enthalten nun Detail, Anfragepfad und HTTP-Status. Adress-Kopieren zeigt einen Haken und bestätigt per Toast unten rechts; Clipboard-Fallback für nicht sichere Kontexte ergänzt. Typprüfung, 69 Tests, Bundle-Build und Browser-Ladeprüfung bestanden; Panel neu gestartet.
 

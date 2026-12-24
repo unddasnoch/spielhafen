@@ -20,7 +20,7 @@ import {consoleOutput,sendConsole} from "../../../packages/docker/paper.ts";
 import {Vault,keyPath,kinds} from "../../../packages/secrets/vault.ts";
 import {choice,packVersions,plan,ManualArchive} from "../../../packages/sources/packs.ts";
 import {localPlan} from "../../../packages/sources/local-pack.ts";
-import {applyPack,mods,packContainer,packSpace} from "../../../packages/docker/paper.ts";
+import {applyOverlayZip,applyPack,mods,packContainer,packSpace,removeOverlay} from "../../../packages/docker/paper.ts";
 import {changeOmpExposure,changeOmpPort,configureOmp,configureOmpPackage,discardOmp,installOmp,ompControl,ompPing,ompRunning,ompVersion,type Omp,type OmpStart} from "../../../packages/docker/openmp.ts";
 import {exposureSchema,portFree,privateIp,type Exposure} from "../../../packages/docker/network.ts";
 import {cancellableInstall,cancelInstall,installCancelable,installCancelling,InstallCancelled} from "../../../packages/docker/cancellation.ts";
@@ -255,6 +255,36 @@ app.post("/api/:id/mods",{bodyLimit:134217728},async req=>{
   try{
     if(action==="add"&&!Buffer.isBuffer(req.body))throw Error("JAR-Datei auswählen.");
     await mods(i,name,action==="add"?req.body as Buffer:undefined);
+    return {ok:true};
+  }finally{step="";}
+});
+app.post("/api/:id/overlay",{bodyLimit:536870912},async req=>{
+  const i=selected(req);
+  if(!Buffer.isBuffer(req.body))throw Error("Modpack-ZIP wählen.");
+  if(step)throw Error("Vorgang läuft bereits. Bitte warten.");
+  step="Modpack-Overlay prüfen";
+  try{
+    if(i.release.kind!=="forge"&&i.release.kind!=="neoforge")throw Error("Modpack-Overlay ist nur für Forge- und NeoForge-Server verfügbar.");
+    if(await inspect(i))throw Error("Server zuerst stoppen, bevor ein Modpack-Overlay angewendet wird.");
+    step="Sicherung vor Modpack-Overlay erstellen";
+    const b=await snapshot(i,"manual");set("copies:"+i.owner,[b,...copies(i)]);await prune(i,policy(i).keep);
+    step="Modpack-Overlay prüfen und anwenden";
+    const pack=await applyOverlayZip(i,req.body as Buffer,s=>{step=s;});
+    store({...i,release:{...i.release,pack}});
+    return {ok:true,pack:{title:pack.title,count:pack.count,skipped:pack.skipped.slice(0,40),skippedCount:pack.skipped.length}};
+  }finally{step="";}
+});
+app.post("/api/:id/overlay/remove",async req=>{
+  const i=selected(req);
+  if(step)throw Error("Vorgang läuft bereits. Bitte warten.");
+  step="Modpack-Overlay entfernen";
+  try{
+    if(i.release.kind!=="forge"&&i.release.kind!=="neoforge")throw Error("Modpack-Overlay ist nur für Forge- und NeoForge-Server verfügbar.");
+    if(await inspect(i))throw Error("Server zuerst stoppen, bevor das Modpack-Overlay entfernt wird.");
+    step="Sicherung vor Entfernen des Modpack-Overlays erstellen";
+    const b=await snapshot(i,"manual");set("copies:"+i.owner,[b,...copies(i)]);await prune(i,policy(i).keep);
+    await removeOverlay(i);
+    const release={...i.release};delete release.pack;store({...i,release});
     return {ok:true};
   }finally{step="";}
 });

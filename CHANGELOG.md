@@ -2,6 +2,16 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.13.0] – 2026-12-24
+
+### Changed
+- Minecraft-Einrichtung ist jetzt eine vollwertige, scrollbare Seite statt eines kleinen Dialogs – mit eigenem Seitenkopf, Meta-Chips, Setup-Guide, EULA-Schritt und Konfigurationskarte.
+- Nach erfolgreicher Minecraft-Installation wird wie bei allen anderen Spielen automatisch zu „Meine Server“ navigiert.
+
+### Added
+- Forge-/NeoForge-Modpack-Auswahl ist im Setup klar als „Optional: Modpack-Auswahl“ gekennzeichnet.
+- Nachträglicher Overlay-Upload im Mods-Tab bestehender Forge-/NeoForge-Server mit automatischem Backup, Ersetzen und Entfernen.
+
 ## [0.12.0] – 2026-12-24
 
 ### Added

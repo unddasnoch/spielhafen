@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { download,sha, type Release } from "../sources/paper.ts";
 import {artifact} from "../sources/minecraft.ts";
 import {clientJar,downloadItem,verify,type Pack,type Item} from "../sources/packs.ts";
+import {inspectArchive} from "../sources/local-pack.ts";
 import {mergeConfig} from "../config/merge.ts";
 import {mkdir,statfs,readFile,chmod} from "node:fs/promises";
 import {dirname} from "node:path";
@@ -342,6 +343,7 @@ export async function applyPack(i:Instance,p:Plan,uploads:Map<string,Buffer>,pro
         if(!fs.existsSync(dir))fs.mkdirSync(dir);
         if(!fs.lstatSync(dir).isDirectory())throw Error();
       }
+      const firstPack=!fs.existsSync(base);
       ensure(base);
       function put(file,bytes){
         const tmp=root+".tmp-"+crypto.randomUUID();
@@ -369,7 +371,7 @@ export async function applyPack(i:Instance,p:Plan,uploads:Map<string,Buffer>,pro
         const bytes=fs.readFileSync("/incoming/"+path);
         if(/^(config|defaultconfigs)\\//.test(path)&&bytes.length<=262144&&!bytes.includes(0))
           put(base+"/"+crypto.createHash("sha256").update(path).digest("hex"),JSON.stringify([path,bytes.toString()]));
-        if(fs.existsSync(dest)&&!path.startsWith("mods/")&&!Object.hasOwn(merged,path))continue;
+        if(fs.existsSync(dest)&&!path.startsWith("mods/")&&!Object.hasOwn(merged,path)&&!firstPack)continue;
         put(dest,merged[path]??bytes);
       }
       put(base+"/mods.json",JSON.stringify(managed.filter(x=>x.startsWith("mods/"))));
@@ -382,6 +384,40 @@ export async function applyPack(i:Instance,p:Plan,uploads:Map<string,Buffer>,pro
       }
       for(const {old} of journal)if(old)fs.rmSync(old,{recursive:true,force:true});`],JSON.stringify({managed,merged}));
   }finally{await rm(dir,{recursive:true,force:true});}
+}
+export async function applyOverlayZip(i:Instance,bytes:Buffer,progress:(s:string)=>void){
+  if(i.release.kind!=="forge"&&i.release.kind!=="neoforge"||!i.release.loader)throw Error("Modpack-Overlay ist nur für Forge- und NeoForge-Server verfügbar.");
+  if(await inspect(i))throw Error("Server zuerst stoppen, bevor ein Modpack-Overlay angewendet wird.");
+  const {pack,files}=await inspectArchive(bytes,{kind:i.release.kind,mc:i.release.version,pin:i.release.loader});
+  await applyPack(i,{pack,files},new Map(),progress);
+  return pack;
+}
+export async function removeOverlay(i:Instance){
+  if(i.release.kind!=="forge"&&i.release.kind!=="neoforge")throw Error("Dieser Server ist kein Forge-/NeoForge-Server.");
+  if(await inspect(i))throw Error("Server zuerst stoppen, bevor das Modpack-Overlay entfernt wird.");
+  await docker(...helper(i,true),`
+    const fs=require("fs"),root="/game/",base=root+".panel-pack";
+    if(!fs.existsSync(base))process.exit(0);
+    const modsFile=base+"/mods.json";
+    if(fs.existsSync(modsFile)&&fs.lstatSync(modsFile).isFile()){
+      for(const path of JSON.parse(fs.readFileSync(modsFile,"utf8"))){
+        if(!/^mods\\/[^/]+\\.jar$/i.test(path)||path.includes(".."))continue;
+        const file=root+path;
+        if(fs.existsSync(file)&&fs.lstatSync(file).isFile())fs.rmSync(file);
+      }
+    }
+    for(const entry of fs.readdirSync(base)){
+      if(!/^[a-f0-9]{64}$/.test(entry))continue;
+      const file=base+"/"+entry;
+      if(!fs.lstatSync(file).isFile())continue;
+      try{
+        const [path,old]=JSON.parse(fs.readFileSync(file,"utf8"));
+        if(!/^(config|defaultconfigs)\\//.test(path)||path.includes(".."))continue;
+        const dest=root+path;
+        if(fs.existsSync(dest)&&fs.lstatSync(dest).isFile()&&fs.lstatSync(dest).size<=262144&&fs.readFileSync(dest,"utf8")===old)fs.rmSync(dest);
+      }catch{}
+    }
+    fs.rmSync(base,{recursive:true,force:true});`);
 }
 export async function packContainer(t:Template,i:Instance,r:Release){
   const next={...i,release:r};

@@ -19,7 +19,7 @@ const requestLabel=(path:string)=>`/api/${path.split("?")[0]}`;
 
 type Release={version:string;build:number;java:number;kind?:string;loader?:string;pack?:Pack};
 type Profile={id:string;label:string;content:"none"|"mods"|"plugins"};
-type Status={profiles:Profile[];servers:Server[];contact:string;draft:null|{update?:string;secrets:Entry[];name:string;release:Release;revision:string;heap:number;accepted:boolean;exposure?:Exposure};
+type Status={profiles:Profile[];servers:Server[];contact:string;draft:null|{update?:string;scope?:string;secrets:Entry[];name:string;release:Release;revision:string;heap:number;accepted:boolean;exposure?:Exposure};
   instance:null|{release:Release;heap:number};step:string;status:string;termsUrl:string;
   heap:{label:string;min:number;max:number}};
 export async function api(path:string,body?:object){
@@ -63,7 +63,7 @@ function App(){
   const [version,choose]=useState("");
   const [versions,list]=useState<string[]>([]);
   const contact=useRef<HTMLDialogElement>(null);
-  const dialog=useRef<HTMLDialogElement>(null);
+  const syncedDraft=useRef("");
   async function load(){
     const data:Status=await api("status");
     set(data);
@@ -90,6 +90,14 @@ function App(){
   const d=s?.draft;
   const pack=d?.release.pack;
   const secretsReady=!d?.secrets.some(e=>e.status==="fehlt");
+  useEffect(()=>{
+    if(!d){syncedDraft.current="";return;}
+    const key=d.scope??d.revision;
+    if(syncedDraft.current===key)return;
+    syncedDraft.current=key;
+    edit(d.heap);rename(d.name);choose(d.release.version);setExposure(d.exposure??"local");mark([]);
+    if(!d.release.pack)api("versions?kind="+(d.release.kind??"paper")).then(list).catch(()=>list([]));
+  },[d?.scope]);
   const archiveInput=useRef<HTMLInputElement>(null);
   const importButton=<button className="quiet" disabled={busy||!!d} onClick={()=>archiveInput.current?.click()}>ZIP / .mrpack importieren</button>;
   const startPack:StartPack=(source,project,file,update)=>run(async()=>{
@@ -98,9 +106,8 @@ function App(){
       need({...result.missing,resume:()=>startPack(source,project,file,update)});
       uploadDialog.current?.showModal();return;
     }
-    const draft=(await load()).draft!;
-    edit(draft.heap);rename(draft.name);choose(draft.release.version);setExposure(draft.exposure??"local");list([]);mark([]);
-    dialog.current?.showModal();
+    await load();
+    go("Minecraft");
   });
   const invalid=!Number.isInteger(ram)||ram<(s?.heap.min??0)||ram>(s?.heap.max??0);
   const profile=(id?:string)=>s?.profiles.find(p=>p.id===(id??"paper"));
@@ -114,23 +121,13 @@ function App(){
           heap:["save","install","accept"].includes(action)?ram:undefined,
           exposure:d&&["save","install"].includes(action)?exposure:undefined});
         if(result.missing){
-          need({...result.missing,resume:()=>dialog.current?.focus()});
+          need({...result.missing,resume:()=>go("Minecraft")});
           uploadDialog.current?.showModal();return;
         }
-        if(["decline","save","install"].includes(action))dialog.current?.close();
       }finally{
         const fresh=await load();
-        if(!fresh.draft)dialog.current?.close();
         if(action==="install"&&!fresh.draft)go("Meine Server");
-        if(action==="prepare" && fresh.draft){
-          edit(fresh.draft.heap);
-          rename(fresh.draft.name);
-          choose(fresh.draft.release.version);
-          setExposure(fresh.draft.exposure??"local");
-          list([]);
-          if(!fresh.draft.release.pack)api("versions?kind="+(fresh.draft.release.kind??"paper")).then(list).catch(()=>list([]));
-          dialog.current?.showModal();
-        }
+        if(action==="prepare"&&fresh.draft)go("Minecraft");
       }
     });
   }
@@ -143,9 +140,8 @@ function App(){
       if(file)run(async()=>{
         if(file.size>134217728)throw Error("Archiv zu groß. Maximal 128 MiB hochladen.");
         await api("import",file);
-        const draft=(await load()).draft!;
-         edit(draft.heap);rename(draft.name);choose(draft.release.version);setExposure(draft.exposure??"local");list([]);mark([]);
-        dialog.current?.showModal();
+        await load();
+        go("Minecraft");
       });
     }}/>
     <dialog ref={uploadDialog}>
@@ -182,7 +178,7 @@ function App(){
       </form>}{message}
     </section>:page==="Tresor"?<Secrets/>:page==="open.mp"?<>{message}<OpenMP busy={busy} step={s?.step} run={run} onNavigate={go}/></>:<>
       {page==="Modpacks"?<>{importButton}<p>Lokales Serverpack oder Modrinth-Datei bis 128 MiB. Startskripte, Welt und Zugangsdaten vor dem Upload aus dem Archiv entfernen.</p>{message}<Packs loader={loader} change={change} locked={busy||!!d} start={startPack}/>
-        {d&&<button onClick={()=>action("prepare")}>Installation fortsetzen</button>}</>:<>
+        {d&&<button onClick={()=>go("Minecraft")}>Installation fortsetzen</button>}</>:<>
       {page==="Start"&&<><div className="harbor"><Landscape id="home"/><div><small>SPIELHAFEN / ÜBERSICHT</small>
         <h1>Deine Spielwelten</h1>
         <p>{s?.servers.length??0} Minecraft-Server · {s?.servers.filter(v=>v.status.startsWith("Online")).length??0} online</p>
@@ -201,14 +197,88 @@ function App(){
           i={server} startPack={startPack} run={run} busy={busy||!!s.step}
           action={action=>void run(async()=>{await api("action",{action,id:server.owner});await load();})}
           reload={load} contact={s.contact} terms={s.termsUrl}/>} /></>}
-      {(page==="Minecraft"||d)&&<div className="row"><h2>{page==="Minecraft"?"Minecraft · Java Edition":"Offene Minecraft-Installation"}</h2><fieldset disabled={busy||!!s?.step||!s}>
-        {page==="Minecraft"&&<><button className="quiet" onClick={()=>contact.current?.showModal()}>PaperMC-Kontakt</button>
-        {!d&&<button onClick={()=>{change("");go("Modpacks");}}>Modpack wählen</button>}
-        {!d&&importButton}</>}
-        {d&&<button onClick={()=>action("prepare")}>Installation fortsetzen</button>}
-      </fieldset></div>}
-      {message}
-      {page==="Minecraft"&&s&&<Catalog profiles={s.profiles} locked={busy||!!d||!!s.step} install={id=>action("prepare",id)} packs={id=>{change(id);go("Modpacks");}}/>}
+      {page==="Minecraft"&&<>
+        {!d&&<>
+          <div className="row"><h2>Minecraft · Java Edition</h2><fieldset disabled={busy||!!s?.step||!s}>
+            <button className="quiet" onClick={()=>contact.current?.showModal()}>PaperMC-Kontakt</button>
+            <button onClick={()=>{change("");go("Modpacks");}}>Modpack wählen</button>
+            {importButton}
+          </fieldset></div>
+          {message}
+          {s&&<Catalog profiles={s.profiles} locked={busy||!!s.step} install={id=>action("prepare",id)} packs={id=>{change(id);go("Modpacks");}}/>}
+        </>}
+        {d&&s&&<div className="minecraft-setup-page">
+          <div className="server-detail-heading"><div><small>MINECRAFT · EINRICHTUNG</small><h1>{profile(d.release.kind)?.label}</h1></div></div>
+          <div className="setup-page-meta">
+            <span className="meta-chip">Minecraft {d.release.version}</span>
+            {d.release.loader&&<span className="meta-chip">Loader {d.release.loader}</span>}
+            <span className="meta-chip">Java {d.release.java}</span>
+            {d.update&&<span className="meta-chip">Aktualisierung</span>}
+          </div>
+          <SetupGuide steps={[
+            {title:"Version und Laufzeit",details:`${profile(d.release.kind)?.label} ${d.release.version}, Java ${d.release.java}; Speicher und Heap vor dem Download prüfen.`,state:"done"},
+            {title:"Lizenz und Zusatzanforderungen",details:d.secrets.length?"Lizenz lesen und benötigte API-Schlüssel im verschlüsselten Tresor speichern und prüfen.":"Minecraft-Lizenz lesen und ausdrücklich annehmen.",state:!d.accepted||!secretsReady?"current":"done"},
+            {title:"Serverdateien installieren und starten",details:"Der Download beginnt erst nach Lizenzzustimmung und erfüllten Schlüssel-/Dateianforderungen. Während des Vorgangs kannst du ihn stoppen.",state:d.accepted&&secretsReady&&busy?"current":"waiting"},
+            {title:"Verbinden und testen",details:"Nach erfolgreichem Start wirst du zu „Meine Server“ weitergeleitet. Ein echter Clientbeitritt wird separat bestätigt.",state:"waiting"}
+          ]}/>
+          {pack&&<section className="setup-summary-card">
+            <h3>{pack.title} · {pack.version}</h3>
+            <p>{pack.count} Dateien · {pack.ram?`RAM-Empfehlung: ${pack.ram} MiB`:"Keine RAM-Empfehlung im Manifest"} · Speicherprüfung: {(pack.space/1073741824).toFixed(1)} GiB</p>
+            {pack.skipped.length>0&&<details><summary>Übersprungene Dateien ({pack.skipped.length})</summary>{pack.skipped.map(f=><p key={f}>{f}</p>)}</details>}
+            {d.update&&<p>Vor dem Update wird eine vollständige Sicherung erstellt. Eigene Einstellungen haben bei Konflikten Vorrang. Der Server bleibt gestoppt.</p>}
+            <p>Mods führen Code im Spielcontainer aus. Installiere nur vertrauenswürdige Packs.</p>
+            {pack.missing.map(m=><label key={m.path}>Manueller Download: <a href={m.manual} target="_blank" rel="noreferrer">{m.path} ↗</a>
+              {uploaded.includes(m.hash)?" ✓ geprüft":<input type="file" accept=".jar" disabled={busy} onChange={e=>{
+                const file=e.target.files?.[0];if(file)run(async()=>{await api("upload?hash="+m.hash,file);mark(old=>[...old,m.hash]);});
+              }}/>}</label>)}
+          </section>}
+          {!d.accepted?<section className="minecraft-setup-card">
+            <small>SCHRITT 1 VON 2</small><h2>Minecraft-Lizenz</h2>
+            <p>Für den Betrieb des Servers ist deine Zustimmung zur Minecraft-Lizenz erforderlich. Bei Ablehnung wird die Installation abgebrochen.</p>
+            <p><a href={s.termsUrl} target="_blank" rel="noreferrer">Vollständige EULA lesen ↗</a></p>
+            <div className="form-actions"><button className="quiet" disabled={busy} onClick={()=>action("decline")}>Ablehnen</button><button disabled={busy} onClick={()=>action("accept")}>Annehmen</button></div>
+          </section>:<section className="minecraft-setup-card">
+            <small>SCHRITT 2 VON 2</small><h2>Server einrichten</h2>
+            {d.secrets.map(e=><SecretField key={e.kind+e.scope} entry={e} refresh={load}/>)}
+            <div className="setup-fields">
+              <label>Servername<input disabled={!!d.update} value={name} onChange={e=>rename(e.target.value)} maxLength={48}/></label>
+              <label>Minecraft-Version<select disabled={busy||!!pack} value={version} onChange={e=>{
+                const next=e.target.value;
+                run(async()=>{await api("action",{action:"save",version:next});await load();choose(next);});
+              }}>
+                {[...new Set([d.release.version,...versions])].map(v=><option key={v}>{v}</option>)}</select></label>
+              <label>{s.heap.label}<input type="number" value={ram||""} min={s.heap.min} max={s.heap.max} onChange={e=>edit(Number(e.target.value))}/></label>
+              <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
+            </div>
+            {exposure==="network"&&<p className="setting-note">Der Spielport ist aus dem lokalen Netzwerk erreichbar. Host-Firewall prüfen; keine Router-Portweiterleitung einrichten.</p>}
+            {(d.release.kind==="forge"||d.release.kind==="neoforge")&&!d.update&&(!pack||pack.source==="Import")&&<div className="overlay-box">
+              <div className="overlay-head"><div><h3>Optional: Modpack-Auswahl</h3>
+                <p>Das Panel installiert einen vollständigen Standard-{d.release.kind==="forge"?"Forge":"NeoForge"}-Server für Minecraft {d.release.version} und verschmilzt ihn mit deinem Modpack. Du musst keinen kompletten Server hochladen: Es werden nur <code>mods/</code>, <code>config/</code>, <code>defaultconfigs/</code>, <code>kubejs/</code>, <code>scripts/</code>, <code>serverconfig/</code>, <code>global_packs/</code>, <code>openloader/</code> und <code>datapacks/</code> übernommen. Alles andere wird verworfen. ZIP bis 512 MiB.</p></div>
+                {pack?.source==="Import"&&<button className="quiet" disabled={busy} onClick={()=>run(async()=>{await api("overlay/remove",{});await load();toast("Modpack-Overlay entfernt");})}>Overlay entfernen</button>}
+              </div>
+              <label>{pack?.source==="Import"?"Anderes Modpack-ZIP wählen":"Modpack-ZIP auswählen (.zip)"}
+                <input type="file" accept=".zip,application/zip" disabled={busy} onChange={e=>{
+                  const file=e.target.files?.[0];e.target.value="";
+                  if(file)run(async()=>{
+                    if(file.size>536870912)throw Error("Modpack-ZIP zu groß. Maximal 512 MiB hochladen. Tipp: Nur die Ordner mods, config, defaultconfigs, kubejs, scripts, serverconfig, global_packs, openloader und datapacks in das ZIP packen.");
+                    const result=await api("overlay",file);
+                    toast(`Modpack-ZIP geprüft: ${result.pack.count} Dateien werden übernommen, ${result.pack.skippedCount} übersprungen.`);
+                    await load();
+                  });
+                }}/>
+              </label>
+              {pack?.source==="Import"&&<p className="overlay-ready"><strong>{pack.title}</strong><span>{pack.count} relevante Dateien{pack.skipped.length?` · ${pack.skipped.length} übersprungen`:""}</span></p>}
+            </div>}
+            <p className="setting-note">{invalid?`Bitte ${s.heap.min} bis ${s.heap.max} ganze MiB eingeben.`:"Docker benötigt zusätzlich 1024 MiB für die Laufzeit."}</p>
+            <div className="form-actions">
+              <button className="quiet" disabled={busy||invalid} onClick={()=>action("save")}>Fortschritt speichern</button>
+              <button disabled={busy||invalid||!name.trim()||pack?.missing.some(m=>!uploaded.includes(m.hash))||d.secrets.some(e=>e.status==="fehlt")} onClick={()=>action("install")}>{d.update?"Sichern und aktualisieren":"Installieren und starten"}</button>
+              <button className="danger" disabled={busy} onClick={()=>action("decline")}>Installation abbrechen</button>
+            </div>
+          </section>}
+          {message}
+        </div>}
+      </>}
       {s&&<dialog ref={contact}><form onSubmit={e=>{e.preventDefault();const body=Object.fromEntries(new FormData(e.currentTarget));
         run(async()=>{await api("contact",body);await load();contact.current?.close();});}}>
         <h2>PaperMC-Kontakt</h2><p>PaperMC verlangt eine Kontaktadresse für API-Anfragen. Sie wird lokal gespeichert und im User-Agent an PaperMC gesendet.</p>
@@ -217,69 +287,6 @@ function App(){
         <button disabled={busy}>Speichern</button> <button type="button" className="quiet" onClick={()=>contact.current?.close()}>Abbrechen</button>{message}
       </form></dialog>}
       </>}
-      <dialog ref={dialog} onCancel={e=>{e.preventDefault();if(!busy)invalid?dialog.current?.close():action("save");}}>
-        {d&&s&&<>
-          <small>SCHRITT {d.accepted?"2":"1"} VON 2</small>
-          <h2>{d.accepted?"Server einrichten":"Minecraft-EULA"}</h2>
-          <SetupGuide steps={[
-            {title:"Version und Laufzeit",details:`${profile(d.release.kind)?.label} ${d.release.version}, Java ${d.release.java}; Speicher und Heap vor dem Download prüfen.`,state:"done"},
-            {title:"Lizenz und Zusatzanforderungen",details:d.secrets.length?"Lizenz lesen und benötigte API-Schlüssel im verschlüsselten Tresor speichern und prüfen.":"Minecraft-Lizenz lesen und ausdrücklich annehmen.",state:!d.accepted||!secretsReady?"current":"done"},
-            {title:"Serverdateien installieren und starten",details:"Der Download beginnt erst nach Lizenzzustimmung und erfüllten Schlüssel-/Dateianforderungen. Während des Vorgangs kannst du ihn stoppen.",state:d.accepted&&secretsReady&&busy?"current":"waiting"},
-            {title:"Verbinden und testen",details:"Nach erfolgreichem Start Adresse und TCP-Port in der Serverübersicht verwenden; der echte Clientbeitritt wird separat bestätigt.",state:"waiting"}
-          ]}/>
-          {pack&&<><strong>{pack.title} · {pack.version}</strong>
-            <p>{pack.count} Dateien · {pack.ram?`RAM-Empfehlung: ${pack.ram} MiB`:"Keine RAM-Empfehlung im Manifest"} · Speicherprüfung: {(pack.space/1073741824).toFixed(1)} GiB</p>
-            {pack.skipped.length>0&&<details><summary>Übersprungene Dateien ({pack.skipped.length})</summary>{pack.skipped.map(f=><p key={f}>{f}</p>)}</details>}
-            {d.update&&<p>Vor dem Update wird eine vollständige Sicherung erstellt. Eigene Einstellungen haben bei Konflikten Vorrang. Der Server bleibt gestoppt.</p>}
-            <p>Mods führen Code im Spielcontainer aus. Installiere nur vertrauenswürdige Packs.</p>
-            {pack.missing.map(m=><label key={m.path}>Manueller Download: <a href={m.manual} target="_blank" rel="noreferrer">{m.path} ↗</a>
-              {uploaded.includes(m.hash)?" ✓ geprüft":<input type="file" accept=".jar" disabled={busy} onChange={e=>{
-                const file=e.target.files?.[0];if(file)run(async()=>{await api("upload?hash="+m.hash,file);mark(old=>[...old,m.hash]);});
-              }}/>}</label>)}</>}
-          <p>{profile(d.release.kind)?.label} {d.release.version}{d.release.build?` · Build ${d.release.build}`:""}{d.release.loader?` · Loader ${d.release.loader}`:""} · Java {d.release.java}</p>
-          {!d.accepted?<><p>Für den Betrieb des Servers ist deine Zustimmung zur Minecraft-Lizenz erforderlich. Bei Ablehnung wird die Installation abgebrochen.</p>
-            <a href={s.termsUrl} target="_blank" rel="noreferrer">Vollständige EULA lesen ↗</a>
-            <fieldset disabled={busy}><button onClick={()=>action("decline")}>Ablehnen</button>
-              <button onClick={()=>action("accept")}>Annehmen</button></fieldset></>:
-            <>{d.secrets.map(e=><SecretField key={e.kind+e.scope} entry={e} refresh={load}/>)}
-              <label>Servername<input disabled={!!d.update} value={name} onChange={e=>rename(e.target.value)} maxLength={48}/></label>
-              {(d.release.kind==="forge"||d.release.kind==="neoforge")&&!d.update&&(!pack||pack.source==="Import")&&<div className="overlay-box">
-                <div className="overlay-head"><div><h3>Modpack-ZIP hinzufügen <span>optional</span></h3>
-                  <p>Das Panel installiert einen vollständigen Standard-{d.release.kind==="forge"?"Forge":"NeoForge"}-Server für Minecraft {d.release.version} und verschmilzt ihn mit deinem Modpack. Du musst keinen kompletten Server hochladen: Es werden nur <code>mods/</code>, <code>config/</code>, <code>defaultconfigs/</code>, <code>kubejs/</code>, <code>scripts/</code>, <code>serverconfig/</code>, <code>global_packs/</code>, <code>openloader/</code> und <code>datapacks/</code> übernommen. Alles andere wird verworfen. ZIP bis 512 MiB.</p></div>
-                  {pack?.source==="Import"&&<button className="quiet" disabled={busy} onClick={()=>run(async()=>{await api("overlay/remove",{});await load();toast("Modpack-Overlay entfernt");})}>Overlay entfernen</button>}
-                </div>
-                {(!pack||pack.source==="Import")&&<label>{pack?.source==="Import"?"Anderes Modpack-ZIP wählen":"Modpack-ZIP auswählen (.zip)"}
-                  <input type="file" accept=".zip,application/zip" disabled={busy} onChange={e=>{
-                    const file=e.target.files?.[0];e.target.value="";
-                    if(file)run(async()=>{
-                      if(file.size>536870912)throw Error("Modpack-ZIP zu groß. Maximal 512 MiB hochladen. Tipp: Nur die Ordner mods, config, defaultconfigs, kubejs, scripts, serverconfig, global_packs, openloader und datapacks in das ZIP packen.");
-                      const result=await api("overlay",file);
-                      toast(`Modpack-ZIP geprüft: ${result.pack.count} Dateien werden übernommen, ${result.pack.skippedCount} übersprungen.`);
-                      await load();
-                    });
-                  }}/>
-                </label>}
-                {pack?.source==="Import"&&<p className="overlay-ready"><strong>{pack.title}</strong><span>{pack.count} relevante Dateien{pack.skipped.length?` · ${pack.skipped.length} übersprungen`:""}</span></p>}
-              </div>}
-              <label>Minecraft-Version<select disabled={busy||!!pack} value={version} onChange={e=>{
-                const next=e.target.value;
-                run(async()=>{
-                  await api("action",{action:"save",version:next});
-                  await load();choose(next);
-                });
-              }}>
-                {[...new Set([d.release.version,...versions])].map(v=><option key={v}>{v}</option>)}</select></label>
-              <label>{s.heap.label}<input type="number" value={ram||""} min={s.heap.min} max={s.heap.max}
-              onChange={e=>edit(Number(e.target.value))}/></label>
-              <NetworkChoice value={exposure} onChange={setExposure}/>
-              {exposure==="network"&&<p>Der Spielport ist aus dem lokalen Netzwerk erreichbar. Host-Firewall prüfen; keine Router-Portweiterleitung einrichten.</p>}
-              <p>{invalid?`Bitte ${s.heap.min} bis ${s.heap.max} ganze MiB eingeben.`:"Docker benötigt zusätzlich 1024 MiB für die Laufzeit."}</p>
-              <button disabled={busy||invalid||!name.trim()||pack?.missing.some(m=>!uploaded.includes(m.hash))||d.secrets.some(e=>e.status==="fehlt")} onClick={()=>action("install")}>{d.update?"Sichern und aktualisieren":"Installieren und starten"}</button></>}
-          <button className="quiet" disabled={busy} onClick={()=>invalid?dialog.current?.close():action("save")}>Später fortsetzen</button>
-          {d.accepted&&<button className="danger" disabled={busy} onClick={()=>action("decline")}>Installation abbrechen</button>}
-          {message}
-        </>}
-      </dialog>
     </>}
   </main>;
 }

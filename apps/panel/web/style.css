@@ -326,6 +326,18 @@ dialog.review{width:min(720px,94%);overflow-wrap:anywhere}
 .review section{padding:16px;margin-top:12px}
 .review fieldset{margin-top:12px}
 .review button{max-width:100%;overflow-wrap:anywhere}
+.minecraft-setup-page{display:grid;gap:18px}
+.minecraft-setup-page>.setup-guide{margin:0}
+.setup-page-meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:-8px}
+.meta-chip{display:inline-flex;align-items:center;padding:5px 10px;border:1px solid #35515d;border-radius:999px;background:#14252f;color:#b9d0da;font-size:12px;font-weight:650;letter-spacing:0}
+.minecraft-setup-card{padding:clamp(22px,4vw,34px);border:1px solid #304451;border-radius:18px;background:#101b25;box-shadow:none}
+.minecraft-setup-card>small{color:#70edcd}
+.minecraft-setup-card>h2{margin:6px 0 16px}
+.minecraft-setup-card>.setup-fields{margin-top:18px}
+.minecraft-setup-card>.setting-note{margin-top:14px}
+.setup-summary-card{padding:20px 24px;border:1px solid #304451;border-radius:16px;background:#101b25;box-shadow:none}
+.setup-summary-card h3{margin:0 0 8px}
+.setup-summary-card p{font-size:14px}
 .server-detail-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .server-detail-heading h1{margin-bottom:0}
 .server-detail-controls{display:flex;align-items:center;gap:10px}

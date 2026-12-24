@@ -7,6 +7,7 @@ import {Backups} from "./backups.tsx";
 import {GameConsole} from "./console.tsx";
 import {Versions,type StartPack} from "./catalog.tsx";
 import {NetworkAddress,NetworkChoice,type Exposure} from "./network.tsx";
+import {toast} from "./toast.tsx";
 
 export type Server=Instance&{status:string};
 type Files={fields:typeof fields;hash:string;values:Record<string,string>;ops:string[];whitelist:string[];bans:string[]};
@@ -136,6 +137,25 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
     {tab==="Mods"&&<>
       {!stopped&&<p>Zum Ändern der Mods oder Aktualisieren des Packs zuerst den Server stoppen.</p>}
       {pack&&pack.source!=="Import"&&<Versions source={pack.source} project={pack.project} current={pack.file} start={startPack} update={i.owner} locked={busy||!stopped}/>}
+      {(i.release.kind==="forge"||i.release.kind==="neoforge")&&(!pack||pack.source==="Import")&&<div className="overlay-box">
+        <div className="overlay-head"><div><h3>Optional: Modpack-Auswahl</h3>
+          <p>Wende ein Modpack-ZIP bis 512 MiB nachträglich auf diesen {i.release.kind==="forge"?"Forge":"NeoForge"}-Server an. Übernommen werden nur <code>mods/</code>, <code>config/</code>, <code>defaultconfigs/</code>, <code>kubejs/</code>, <code>scripts/</code>, <code>serverconfig/</code>, <code>global_packs/</code>, <code>openloader/</code> und <code>datapacks/</code>. Vorher wird automatisch ein Backup erstellt; der Server muss gestoppt sein.</p></div>
+          {pack?.source==="Import"&&<button className="quiet" disabled={busy||!stopped} onClick={()=>run(async()=>{await api(`${i.owner}/overlay/remove`,{});await reload();toast("Modpack-Overlay entfernt");})}>Overlay entfernen</button>}
+        </div>
+        <label>{pack?.source==="Import"?"Anderes Modpack-ZIP anwenden":"Modpack-ZIP auswählen (.zip)"}
+          <input type="file" accept=".zip,application/zip" disabled={busy||!stopped} onChange={e=>{
+            const file=e.target.files?.[0];e.target.value="";
+            if(file)run(async()=>{
+              if(file.size>536870912)throw Error("Modpack-ZIP zu groß. Maximal 512 MiB hochladen.");
+              const result=await api(`${i.owner}/overlay`,file);
+              toast(`Modpack-Overlay angewendet: ${result.pack.count} Dateien übernommen, ${result.pack.skippedCount} übersprungen. Backup wurde erstellt.`);
+              await reload();
+            });
+          }}/>
+        </label>
+        {pack?.source==="Import"&&<p className="overlay-ready"><strong>{pack.title}</strong><span>{pack.count} relevante Dateien{pack.skipped.length?` · ${pack.skipped.length} übersprungen`:""}</span></p>}
+        {!stopped&&<p className="setting-note">Server läuft – zum Anwenden oder Entfernen zuerst oben über den Pause-Button stoppen.</p>}
+      </div>}
       <label>Server-Mod hinzufügen · nur vertrauenswürdige JARs bis 128 MiB
         <input type="file" accept=".jar" disabled={!stopped||busy} onChange={e=>{
           const file=e.target.files?.[0];e.target.value="";
