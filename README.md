@@ -159,6 +159,8 @@ npm test
 
 Weitere Projektdokumente:
 
+- [`CHANGELOG.md`](CHANGELOG.md) – Versionen und Änderungshistorie
+- [`AGENTS.md`](AGENTS.md) – verbindliche Arbeits-, Commit- und Übergaberegeln
 - [`PLAN.md`](PLAN.md) – Architektur, Etappen und geprüfte Quellen
 - [`DECISIONS.md`](DECISIONS.md) – getroffene Entscheidungen
 - [`STATUS.md`](STATUS.md) – aktueller Arbeits- und Teststand

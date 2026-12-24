@@ -1,0 +1,24 @@
+# Changelog
+
+Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
+
+## [0.1.0] – 2026-12-24
+
+### Added
+- Gemeinsamer SteamCMD-/Linux-Unterbau für keylose Server mit Vorlagen, Port-Offsets, Backups, Dateibrowser und Logs.
+- Neue Integrationsvorlagen und Startskripte für Palworld, Valheim, Satisfactory, Project Zomboid, 7 Days to Die, Unturned, Core Keeper, Soulmask, Rust, ARK: Survival Evolved, Conan Exiles und Arma Reforger.
+- Docker-Compose-Schnellstart, Installationsscript und ausführliche README.
+- Auffällige rote Fehlerboxen mit Warnsymbol im gesamten Panel.
+- GitHub-Veröffentlichung unter `unddasnoch/spielhafen`.
+
+### Changed
+- „Schlüssel & Tokens“ wurde durchgehend in **Tresor** umbenannt.
+- Mehrere Ports pro Spiel werden mit Offset gemeinsam geprüft und reserviert.
+- Übergabe- und Commit-Konventionen in `AGENTS.md` festgeschrieben.
+
+### Fixed
+- „Not Found“-Fehler bei neu hinzugefügten Spielen durch Neustart der API und vollständige Route-Registrierung behoben.
+
+### Known issues
+- Live-Installation und Clientbeitritt der zwölf neuen SteamCMD-Spiele stehen noch aus.
+- Weitere Spiele wie Minecraft Bedrock, Factorio, Terraria, Hytale, Garry’s Mod und Don’t Starve Together sind noch nicht integriert.
