@@ -24,3 +24,7 @@ configs:
       - {key: [Map], type: text, maxLength: 64, label: {de: Karte}}
       - {key: [MaxPlayers], type: integer, min: 1, max: 64, label: {de: Maximale Spielerzahl}}
       - {key: [Perspective], type: choice, values: [Both, FirstPerson, ThirdPerson], label: {de: Perspektive}}
+      - {key: [Password], type: password, maxLength: 64, label: {de: Serverpasswort}}
+      - {key: [Owner], type: text, maxLength: 32, label: {de: Steam-ID des Admins}}
+      - {key: [Welcome], type: text, maxLength: 128, label: {de: Willkommensnachricht}}
+      - {key: [ChatRateLimit], type: integer, min: 0, max: 60, label: {de: Chat-Ratelimit in Sekunden}}

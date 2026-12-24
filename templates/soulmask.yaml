@@ -23,5 +23,9 @@ configs:
       - {key: [name], type: text, maxLength: 64, label: {de: Servername}}
       - {key: [maxPlayers], type: integer, min: 1, max: 50, label: {de: Maximale Spielerzahl}}
       - {key: [pve], type: boolean, label: {de: PvE aktiv (aus = PvP)}}
+      - {key: [password], type: password, maxLength: 64, label: {de: Beitrittspasswort}}
+      - {key: [adminPassword], type: password, maxLength: 64, label: {de: Admin-Passwort}}
       - {key: [saving], type: integer, min: 60, max: 3600, label: {de: Speicherintervall in Sekunden}}
       - {key: [backup], type: integer, min: 60, max: 7200, label: {de: Backup-Intervall in Sekunden}}
+      - {key: [backupInterval], type: integer, min: 1, max: 1440, label: {de: Backup-Intervall in Minuten}}
+      - {key: [initbackup], type: boolean, label: {de: Backup beim Start erstellen}}

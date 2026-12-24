@@ -2,6 +2,14 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.6.0] – 2026-12-24
+
+### Changed
+- Konfigurationen werden bei laufendem Server schreibgeschützt und ausgegraut angezeigt; Bearbeitung bleibt nur bei gestopptem Server möglich.
+- Konfigurationsumfang aller SteamCMD-Titel deutlich erweitert (Valheim, Palworld, Project Zomboid, CS2, CS:GO Legacy, Soulmask, Rust, ARK, Conan, 7 Days to Die, Unturned, Core Keeper, Arma Reforger).
+- Boolean-Werte im Source-Editor werden korrekt als true/false gelesen und geschrieben.
+- Projektregel ergänzt: keine Minimalbeispiele, sondern alle sicher abbildbaren Konfigurationen eines Spiels aufnehmen.
+
 ## [0.5.0] – 2026-12-24
 
 ### Added

@@ -9,7 +9,8 @@ Verbindliche Gestaltungsregeln für Oberfläche und Formulare. Ziel: alle Seiten
 - **Alles auf einer Linie:** Überschriften, Karten, Formulare und Aktionszeilen starten links auf derselben Kante. In Desktop-Setupformularen steht der Button rechts neben den Eingabefeldern und schließt bündig mit deren Unterkante ab; auf schmalen Bildschirmen rutscht er mittig darunter. Buttons stehen niemals versetzt auf halber Höhe unterschiedlich hoher Eingabefelder.
 - **Ruhige Hierarchie:** Pro Abschnitt höchstens eine primäre Aktion. Sekundäre Aktionen sind `.quiet`, zerstörende Aktionen `.danger`.
 - **Setup bleibt Setup:** Auf Katalog-/Einrichtungsseiten erscheinen niemals Listen bereits installierter Server. Nach erfolgreicher Installation wird immer automatisch zu „Meine Server“ navigiert; sämtliche laufende Verwaltung findet dort statt.
-- **Keine leere Konfiguration:** Jede integrierte Spielvorlage deklariert mindestens eine Konfigurationsdatei mit sinnvollen, freigegebenen Optionen. Falls die Datei erst beim ersten Start entsteht, erklärt der Editor diesen Zustand klar.
+- **Keine leere Konfiguration:** Jede integrierte Spielvorlage deklariert mindestens eine Konfigurationsdatei. Alle offiziell dokumentierten und sicher abbildbaren Einstellungen werden aufgenommen, nicht nur ein Beispielsatz. Falls die Datei erst beim ersten Start entsteht, erklärt der Editor diesen Zustand klar.
+- **Laufender Server:** Vorhandene Konfigurationen bleiben sichtbar, werden aber ausgegraut und schreibgeschützt dargestellt. Der Speichern-Button ist deaktiviert und ein Statushinweis erklärt, dass zuerst gestoppt werden muss.
 - **Konsistente Zustände:** Fokus, Disabled, Running, Stopped und Fehler werden über unterschiedliche Farben, Formen bzw. Symbole klar getrennt.
 
 ## Farben

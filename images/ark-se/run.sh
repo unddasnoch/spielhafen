@@ -8,7 +8,7 @@ install)
   chmod +x /data/ShooterGame/Binaries/Linux/ShooterGameServer
   mkdir -p /data/ShooterGame/Saved/Config/LinuxServer
   if ! test -s /data/ShooterGame/Saved/Config/LinuxServer/GameUserSettings.ini; then
-    printf '[ServerSettings]\nServerName=ARK Server\nMaxPlayers=10\nDifficultyOffset=1.0\nTamingSpeedMultiplier=1.0\n' > /data/ShooterGame/Saved/Config/LinuxServer/GameUserSettings.ini
+    printf '[ServerSettings]\nServerName=ARK Server\nMaxPlayers=10\nServerPassword=\nServerAdminPassword=change-me-admin\nDifficultyOffset=1.0\nTamingSpeedMultiplier=1.0\nXPMultiplier=1.0\nHarvestAmountMultiplier=1.0\nServerPVE=False\nServerHardcore=False\nAllowThirdPersonPlayer=True\nDisableStructureDecayPvE=False\nAutoSavePeriodMinutes=15\n' > /data/ShooterGame/Saved/Config/LinuxServer/GameUserSettings.ini
   fi
   ;;
 start)

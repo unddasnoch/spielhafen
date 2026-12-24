@@ -114,6 +114,8 @@ button:disabled{cursor:not-allowed;filter:none}
 .console p{font-size:14px}
 .settings{display:block;min-width:0}
 .settings:disabled input,.settings:disabled select{opacity:.55;cursor:not-allowed}
+.config-editor.is-locked{opacity:.58;filter:grayscale(.35)}
+.config-editor.is-locked input,.config-editor.is-locked select{cursor:not-allowed}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
 select{display:block;background:#0e1922;border:1px solid #466171;color:white;padding:12px;font:inherit;border-radius:10px;margin-top:8px;width:100%}
 .option{border-top:1px solid #304451;padding:14px 0;margin:0}

@@ -124,7 +124,7 @@ export function ConfigEditor({kind,owner,state,locked,run}:{kind:Kind;owner:stri
     catch(e){setError(e instanceof Error?e.message:"Konfiguration konnte nicht geladen werden.");}
     finally{setLoading(false);}
   }
-  useEffect(()=>{if(state==="stopped")void refresh();},[kind,owner,state]);
+  useEffect(()=>{if(state!=="unknown")void refresh();},[kind,owner,state]);
   function value(file:ConfigFile,o:ConfigOption){return drafts[file.path]?.[optionId(o)]??file.values[optionId(o)]??fallbackValue(o);}
   function change(file:ConfigFile,o:ConfigOption,next:string){
     const current=file.values[optionId(o)];
@@ -145,14 +145,15 @@ export function ConfigEditor({kind,owner,state,locked,run}:{kind:Kind;owner:stri
     if(success)setNote(`${file.path} gespeichert. Wirksam nach dem nächsten Serverstart.`);
   }
   return <section><h2>Konfiguration</h2>
-    <p>Nur freigegebene Einstellungen werden bearbeitet; andere Felder, Kommentare und Passwörter bleiben unverändert. Der Server muss gestoppt sein.</p>
-    {state!=="stopped"?<p>Bitte den Server zuerst stoppen, um die Konfiguration zu bearbeiten.</p>:
-      loading&&!configs.length?<p role="status">Konfiguration wird geladen …</p>:
+    <p>Nur freigegebene Einstellungen werden bearbeitet; andere Felder, Kommentare und Passwörter bleiben unverändert. Änderungen sind nur bei gestopptem Server möglich.</p>
+    {state==="unknown"&&<p role="status">Serverstatus unbekannt. Konfiguration wird vorsorglich nicht geladen.</p>}
+    {state==="running"&&<p role="status"><strong>Server läuft:</strong> Die vorhandenen Einstellungen werden schreibgeschützt und ausgegraut angezeigt. Zum Bearbeiten zuerst stoppen.</p>}
+    {state!=="unknown"&&(loading&&!configs.length?<p role="status">Konfiguration wird geladen …</p>:
       <>{error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
         {configs.map(file=><div key={file.path}>
           <h3>{file.path}</h3>
           {!file.exists?<p>Die Datei entsteht beim ersten Serverstart. Bitte den Server einmal starten und wieder stoppen.</p>:
-            <fieldset className="settings" disabled={locked||loading}>
+            <fieldset className={`settings config-editor${state==="running"?" is-locked":""}`} disabled={locked||loading||state!=="stopped"}>
               {file.options.map(o=>{
                 const v=value(file,o);
                 return <label className="option" key={optionId(o)}><div>{o.label.de}<p>{optionId(o)}</p></div>
@@ -163,9 +164,9 @@ export function ConfigEditor({kind,owner,state,locked,run}:{kind:Kind;owner:stri
                     <input type="text" maxLength={o.maxLength} value={v} onChange={e=>change(file,o,e.target.value)}/>}
                 </label>;
               })}
-              <div className="save"><button disabled={locked||loading||!Object.keys(drafts[file.path]??{}).length} onClick={()=>void save(file)}>Speichern</button></div>
+              <div className="save"><button disabled={locked||loading||state!=="stopped"||!Object.keys(drafts[file.path]??{}).length} onClick={()=>void save(file)}>Speichern</button></div>
             </fieldset>}
         </div>)}
-      </>}
+      </>)}
   </section>;
 }

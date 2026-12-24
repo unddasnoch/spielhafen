@@ -26,7 +26,7 @@ test("CS2: Source-Cvar-Editor erhält Kommentare und unbekannte Zeilen",()=>{
   const spec=cs2.configs[0];
   const raw=['// Kopf','hostname "Mein Server"','sv_lan 0 // nur lokal','mp_maxrounds 24','bot_quota 0',''].join("\n");
   const values=configValues("source",raw,spec.options);
-  assert.equal(values.hostname,"Mein Server");assert.equal(values.sv_lan,"0");assert.equal(values.mp_maxrounds,"24");assert.equal(values.mp_autoteambalance,undefined);
+  assert.equal(values.hostname,"Mein Server");assert.equal(values.sv_lan,"false");assert.equal(values.mp_maxrounds,"24");assert.equal(values.mp_autoteambalance,undefined);
   const next=applyConfigChanges("source",raw,spec.options,{hostname:'Neu "Test"',sv_lan:"true",mp_autoteambalance:"true",mp_limitteams:"4"});
   assert.match(next,/^\/\/ Kopf$/m);
   assert.match(next,/^hostname "Neu \\"Test\\""$/m);
@@ -35,7 +35,7 @@ test("CS2: Source-Cvar-Editor erhält Kommentare und unbekannte Zeilen",()=>{
   assert.match(next,/^bot_quota 0$/m);
   assert.match(next,/^mp_autoteambalance 1$/m);
   assert.match(next,/^mp_limitteams 4$/m);
-  assert.deepEqual(configValues("source",next,spec.options),{hostname:'Neu "Test"',sv_lan:"1",mp_maxrounds:"24",mp_autoteambalance:"1",mp_limitteams:"4"});
+  assert.deepEqual(configValues("source",next,spec.options),{hostname:'Neu "Test"',sv_lan:"true",mp_maxrounds:"24",bot_quota:"0",mp_autoteambalance:"true",mp_limitteams:"4"});
   assert.throws(()=>applyConfigChanges("source",raw,spec.options,{mp_maxrounds:"61"}),/Zahl zwischen/);
   assert.throws(()=>applyConfigChanges("source","hostname \"A\"\nhostname \"B\"\n",spec.options,{}),/Mehrdeutige/);
   assert.throws(()=>applyConfigChanges("source",raw,spec.options,{rcon_password:"x"}),/Nicht freigegebene/);

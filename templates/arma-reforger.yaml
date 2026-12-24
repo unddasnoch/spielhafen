@@ -22,5 +22,9 @@ configs:
     options:
       - {key: [game, name], type: text, maxLength: 80, label: {de: Servername}}
       - {key: [game, maxPlayers], type: integer, min: 1, max: 128, label: {de: Maximale Spielerzahl}}
+      - {key: [game, password], type: password, maxLength: 64, label: {de: Beitrittspasswort}}
+      - {key: [game, passwordAdmin], type: password, maxLength: 64, label: {de: Admin-Passwort}}
       - {key: [game, visible], type: boolean, label: {de: Öffentlich sichtbar}}
       - {key: [game, crossPlatform], type: boolean, label: {de: Konsolen-Crossplay}}
+      - {key: [game, gameProperties, battlEye], type: boolean, label: {de: BattlEye aktivieren}}
+      - {key: [game, gameProperties, fastValidation], type: boolean, label: {de: Schnelle Validierung}}

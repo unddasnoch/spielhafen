@@ -84,9 +84,9 @@ function readSource(raw: string, options: ConfigOption[]) {
     if (!m || !byKey.has(m[1])) continue;
     const parsed = parseSourceLine(line);
     if (!parsed) throw Error(`Einstellung ${m[1]} ist nicht eindeutig lesbar.`);
-    const id = optionId(byKey.get(m[1])!);
+    const option = byKey.get(m[1])!, id = optionId(option);
     if (Object.hasOwn(values, id)) throw Error(`Mehrdeutige Einstellung: ${m[1]}`);
-    values[id] = parsed.value;
+    values[id] = option.type === "boolean" ? (parsed.value === "1" || parsed.value.toLowerCase() === "true" ? "true" : "false") : parsed.value;
   }
   return values;
 }

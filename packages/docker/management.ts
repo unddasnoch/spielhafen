@@ -264,7 +264,6 @@ export function managedConfigSpecs(kind:ManagedKind){
 }
 export async function readManagedConfig(target:ManagedServer,path:string){
   const spec:ConfigSpec=configSpec(target.kind,path);
-  if(!await stopped(target))throw Error("Server zuerst stoppen, damit die Konfiguration gelesen werden kann.");
   const result=JSON.parse(await helper(target,["config-read",spec.path])) as {exists:boolean;text?:string};
   if(!result.exists)return {path:spec.path,format:spec.format,options:spec.options,values:{},hash:"",exists:false};
   const raw=result.text!;

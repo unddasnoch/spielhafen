@@ -32,3 +32,10 @@ configs:
       - {key: [mp_limitteams], type: integer, min: 0, max: 30, label: {de: Maximaler Teamunterschied}}
       - {key: [mp_maxrounds], type: integer, min: 1, max: 60, label: {de: Maximale Runden}}
       - {key: [mp_timelimit], type: integer, min: 0, max: 120, label: {de: Zeitlimit in Minuten (0 = aus)}}
+      - {key: [mp_friendlyfire], type: boolean, label: {de: Friendly Fire}}
+      - {key: [mp_freezetime], type: integer, min: 0, max: 60, label: {de: Freeze-Zeit in Sekunden}}
+      - {key: [mp_roundtime], type: integer, min: 1, max: 60, label: {de: Rundenzeit in Minuten}}
+      - {key: [mp_startmoney], type: integer, min: 800, max: 16000, label: {de: Startgeld}}
+      - {key: [mp_maxmoney], type: integer, min: 800, max: 65535, label: {de: Maximales Geld}}
+      - {key: [mp_warmuptime], type: integer, min: 0, max: 600, label: {de: Aufwärmzeit in Sekunden}}
+      - {key: [bot_quota], type: integer, min: 0, max: 32, label: {de: Anzahl Bots}}

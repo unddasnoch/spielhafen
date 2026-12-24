@@ -12,7 +12,7 @@ install)
     printf 'name=Conan Exiles\nmaxPlayers=10\n' > /data/panel/conan.cfg
   fi
   if ! test -s /data/ConanSandbox/Saved/Config/LinuxServer/ServerSettings.ini; then
-    printf '[ServerSettings]\nPVPEnabled=False\nHarvestAmountMultiplier=1.0\nPlayerXPRateMultiplier=1.0\n' > /data/ConanSandbox/Saved/Config/LinuxServer/ServerSettings.ini
+    printf '[ServerSettings]\nPVPEnabled=False\nHarvestAmountMultiplier=1.0\nPlayerXPRateMultiplier=1.0\nNPCRespawnMultiplier=1.0\nResourceRespawnSpeedMultiplier=1.0\nThrallConversionMultiplier=1.0\nCraftingCostMultiplier=1.0\nFuelConsumptionMultiplier=1.0\nPlayerDamageMultiplier=1.0\nNPCHealthMultiplier=1.0\nStaminaRegenerationMultiplier=1.0\nDayCycleSpeedScale=1.0\nNightTimeSpeedScale=1.0\nPurgeEnabled=True\n' > /data/ConanSandbox/Saved/Config/LinuxServer/ServerSettings.ini
   fi
   ;;
 start)

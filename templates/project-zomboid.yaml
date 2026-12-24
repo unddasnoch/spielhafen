@@ -21,6 +21,21 @@ configs:
     format: properties
     options:
       - {key: [Public], type: boolean, label: {de: Öffentlich in der Serverliste}}
+      - {key: [Open], type: boolean, label: {de: Offener Beitritt ohne Einladung}}
+      - {key: [Password], type: password, maxLength: 64, label: {de: Serverpasswort}}
       - {key: [MaxPlayers], type: integer, min: 1, max: 32, label: {de: Maximale Spielerzahl}}
       - {key: [PVP], type: boolean, label: {de: PvP aktivieren}}
       - {key: [PauseEmpty], type: boolean, label: {de: "Welt pausieren, wenn niemand online ist"}}
+      - {key: [PingLimit], type: integer, min: 100, max: 2000, label: {de: Ping-Limit in Millisekunden}}
+      - {key: [ToggleSafety], type: boolean, label: {de: Sicherheitsmechanik umschaltbar}}
+      - {key: [SafetySystem], type: boolean, label: {de: Sicherheitssystem aktiv}}
+      - {key: [ShowSafety], type: boolean, label: {de: Sicherheitsstatus anzeigen}}
+      - {key: [ShowFirstAndLastName], type: boolean, label: {de: Vor- und Nachnamen anzeigen}}
+      - {key: [AnnounceDeath], type: boolean, label: {de: Tode öffentlich ankündigen}}
+      - {key: [AllowCoop], type: boolean, label: {de: Koop aktivieren}}
+      - {key: [AllowFire], type: boolean, label: {de: Feuer erlauben}}
+      - {key: [AntiCheatProtectionType1], type: boolean, label: {de: Anti-Cheat Schutztyp 1}}
+      - {key: [AntiCheatProtectionType2], type: boolean, label: {de: Anti-Cheat Schutztyp 2}}
+      - {key: [SaveWorldEveryMinutes], type: integer, min: 1, max: 240, label: {de: Speichern alle X Minuten}}
+      - {key: [BackupCount], type: integer, min: 1, max: 30, label: {de: Anzahl automatischer Backups}}
+      - {key: [BackupPeriod], type: integer, min: 1, max: 1440, label: {de: Backup-Intervall in Minuten}}

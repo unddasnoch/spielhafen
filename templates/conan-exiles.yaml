@@ -29,3 +29,14 @@ configs:
       - {key: [ServerSettings, PVPEnabled], type: boolean, label: {de: PvP aktivieren}}
       - {key: [ServerSettings, HarvestAmountMultiplier], type: text, maxLength: 8, label: {de: Erntemultiplikator}}
       - {key: [ServerSettings, PlayerXPRateMultiplier], type: text, maxLength: 8, label: {de: XP-Multiplikator}}
+      - {key: [ServerSettings, NPCRespawnMultiplier], type: text, maxLength: 8, label: {de: NPC-Respawn-Multiplikator}}
+      - {key: [ServerSettings, ResourceRespawnSpeedMultiplier], type: text, maxLength: 8, label: {de: Ressourcen-Respawn-Multiplikator}}
+      - {key: [ServerSettings, ThrallConversionMultiplier], type: text, maxLength: 8, label: {de: Thrall-Bekehrungsmultiplikator}}
+      - {key: [ServerSettings, CraftingCostMultiplier], type: text, maxLength: 8, label: {de: Handwerkskosten-Multiplikator}}
+      - {key: [ServerSettings, FuelConsumptionMultiplier], type: text, maxLength: 8, label: {de: Treibstoffverbrauch-Multiplikator}}
+      - {key: [ServerSettings, PlayerDamageMultiplier], type: text, maxLength: 8, label: {de: Spielerschaden-Multiplikator}}
+      - {key: [ServerSettings, NPCHealthMultiplier], type: text, maxLength: 8, label: {de: NPC-Lebensmultiplikator}}
+      - {key: [ServerSettings, StaminaRegenerationMultiplier], type: text, maxLength: 8, label: {de: Ausdauerregeneration-Multiplikator}}
+      - {key: [ServerSettings, DayCycleSpeedScale], type: text, maxLength: 8, label: {de: Tag-Nacht-Zyklus-Geschwindigkeit}}
+      - {key: [ServerSettings, NightTimeSpeedScale], type: text, maxLength: 8, label: {de: Nachtgeschwindigkeit}}
+      - {key: [ServerSettings, PurgeEnabled], type: boolean, label: {de: Purge-Ereignisse aktivieren}}

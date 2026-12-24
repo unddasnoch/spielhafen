@@ -24,7 +24,16 @@ configs:
     format: propertyxml
     options:
       - {key: [ServerName], type: text, maxLength: 64, label: {de: Servername}}
+      - {key: [ServerDescription], type: text, maxLength: 128, label: {de: Serverbeschreibung}}
+      - {key: [ServerWebsiteURL], type: text, maxLength: 128, label: {de: Website-URL}}
+      - {key: [ServerPassword], type: password, maxLength: 64, label: {de: Serverpasswort}}
       - {key: [ServerMaxPlayerCount], type: integer, min: 1, max: 64, label: {de: Maximale Spielerzahl}}
       - {key: [ServerVisibility], type: integer, min: 0, max: 2, label: {de: "Sichtbarkeit (0 privat, 1 Freunde, 2 öffentlich)"}}
+      - {key: [GameDifficulty], type: integer, min: 0, max: 6, label: {de: Schwierigkeitsstufe}}
       - {key: [GameWorld], type: choice, values: [Navezgane, RWG], label: {de: Spielwelt}}
+      - {key: [WorldGenSize], type: integer, min: 2048, max: 16384, label: {de: Kartengröße für RWG}}
+      - {key: [WorldGenSeed], type: text, maxLength: 64, label: {de: Weltseed}}
+      - {key: [DayNightLength], type: integer, min: 10, max: 120, label: {de: Tageslänge in Minuten}}
+      - {key: [DayLightLength], type: integer, min: 1, max: 23, label: {de: Tageslicht-Stunden}}
+      - {key: [BloodMoonEnemyCount], type: integer, min: 1, max: 64, label: {de: Gegner bei Blutmond}}
       - {key: [EACEnabled], type: boolean, label: {de: Easy Anti-Cheat aktiv}}

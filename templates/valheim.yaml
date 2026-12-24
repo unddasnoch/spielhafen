@@ -24,3 +24,7 @@ configs:
       - {key: [world], type: text, maxLength: 64, label: {de: Weltname}}
       - {key: [password], type: password, maxLength: 64, label: {de: Serverpasswort (mindestens 5 Zeichen)}}
       - {key: [public], type: boolean, label: {de: In der öffentlichen Serverliste anzeigen}}
+      - {key: [crossplay], type: boolean, label: {de: Crossplay über PlayFab}}
+      - {key: [preset], type: choice, values: [Normal, Casual, Easy, Hard, Hardcore, Immersive, Hammer], label: {de: Weltvorlage}}
+      - {key: [saveinterval], type: integer, min: 300, max: 86400, label: {de: Speicherintervall in Sekunden}}
+      - {key: [backups], type: integer, min: 1, max: 20, label: {de: Anzahl automatischer Backups}}
