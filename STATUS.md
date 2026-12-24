@@ -1,6 +1,6 @@
-# Arbeitsstand, Version 0.22.5, 24.12.2026
+# Arbeitsstand, Version 0.22.6, 24.12.2026
 
-Weihnachtsschneemann auf dreifache Größe (138 × 126 px) vergrößert und mit Hin-und-her-Laufanimation über den unteren Rand versehen; Blickrichtung und Schaufel wechseln beim Laufen, Schneehaufen wandert mit. Tests: 88 bestanden.
+Weihnachtsschneemann deutlich verlangsamt: Laufanimation 65 s (vorher 22 s), Schaufel/Schneehaufen 3,4 s (vorher 1,7 s). Tests: 88 bestanden.
 
 ## Bisher
 

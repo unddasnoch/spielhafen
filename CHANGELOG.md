@@ -2,6 +2,11 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.22.6] – 2026-12-24
+
+### Changed
+- Schneemann deutlich langsamer: Laufanimation von 22 auf 65 Sekunden verlängert, Schaufel- und Schneehaufenanimation von 1,7 auf 3,4 Sekunden verlangsamt.
+
 ## [0.22.5] – 2026-12-24
 
 ### Changed
