@@ -85,8 +85,9 @@ Neue Tabs oder Spiele binden diese Bausteine ein, statt eigenes Markup mit abwei
 
 ## Dateibrowser und Editor
 
-- Zweispaltiges Layout: links Dateiliste mit Pfad und Navigation, rechts Editor oder klarer Leerzustand.
-- Textdateien zeigen einen Änderungsstatus (`Gespeichert` / `Ungespeicherte Änderungen`), Verwerfen und Speichern in einer Aktionszeile.
+- Die Dateiliste nutzt die volle verfügbare Breite mit Pfad und Navigation.
+- Beim Öffnen einer Datei wird der Browser vollständig durch den Editor ersetzt. Kopfzeile: „Zurück zu den Dateien“ links, Dateiname mittig, Speichern rechts.
+- Textdateien zeigen einen Änderungsstatus (`Gespeichert` / `Ungespeicherte Änderungen`); Zurückgehen fragt bei ungespeicherten Änderungen nach.
 - Nicht bearbeitbare Dateien werden nur lesend angezeigt und klar gekennzeichnet.
 - Bei laufendem Server wird der Dateizugriff mit Hinweis auf den Pause-Button oben gesperrt.
 - Versteckte Dateien, Symlinks, Binärdateien und wahrscheinliche Zugangsdaten werden weder angezeigt noch bearbeitet.

@@ -45,50 +45,47 @@ export function FilesTab({kind,owner,state,locked}:Props){
   const parent=path.includes("/")?path.slice(0,path.lastIndexOf("/")):"";
   const dirty=!!selected&&draft!==selected.text;
   const ext=(name:string)=>name.includes(".")?name.split(".").pop()!.toUpperCase().slice(0,4):"TXT";
+  function backToFiles(){
+    if(dirty&&!window.confirm("Ungespeicherte Änderungen verwerfen und zu den Dateien zurückkehren?"))return;
+    setSelected(undefined);setDraft("");setNote("");setError("");
+  }
   return <section className="server-tab-panel">
     <TabHeader title="Dateien" description="Dateimanager und Texteditor für das Server-Volume. Bearbeiten ist nur bei gestopptem Server möglich; Symlinks, versteckte Dateien, Binärdateien und wahrscheinliche Zugangsdaten bleiben gesperrt."/>
     {state==="unknown"&&<p role="status">Serverstatus unbekannt; Dateizugriff bleibt gesperrt.</p>}
     {state==="running"&&<div className="inline-notice"><div><strong>Server läuft</strong><p>Dateien und Editor sind gesperrt. Zum Durchsuchen oder Bearbeiten den Server oben über den Pause-Button stoppen.</p></div></div>}
     {error&&<p role="alert">{error}</p>}
-    {state==="stopped"&&<div className="file-browser">
-      <aside className="file-browser-sidebar">
-        <div className="file-browser-toolbar">
-          <div className="file-path"><span>Aktueller Ordner</span><code>/{path}</code></div>
-          <div className="file-browser-buttons">
-            {path&&<button className="quiet" disabled={loading||saving} onClick={()=>void browse(parent)}>Nach oben</button>}
-            <button className="quiet" disabled={loading||saving} onClick={()=>void browse(path)}>Aktualisieren</button>
-          </div>
+    {state==="stopped"&&(selected?<div className="file-editor-panel file-editor-full">
+      <header className="file-editor-topbar">
+        <button type="button" className="quiet file-back-button" disabled={saving} onClick={backToFiles}><span aria-hidden="true">←</span> Zurück zu den Dateien</button>
+        <div className="file-editor-title"><span className="file-kind-badge">{ext(selected.path)}</span><div><strong title={selected.path}>{selected.path}</strong><small>{size(selected.size)}</small></div></div>
+        <div className="file-editor-top-actions">
+          <span className={`file-edit-state${dirty?" is-dirty":""}${!selected.editable?" is-readonly":""}`}>{!selected.editable?"Nur Lesen":dirty?"Ungespeichert":"Gespeichert"}</span>
+          {selected.editable&&<button type="button" disabled={!dirty||saving||locked||state!=="stopped"} onClick={()=>void save()}>{saving?"Speichert …":"Speichern"}</button>}
         </div>
-        {loading&&<p role="status">Dateien werden gelesen …</p>}
-        {!loading&&!entries.length?<EmptyState icon="📁" title="Ordner ist leer" text="In diesem Verzeichnis wurden keine sichtbaren Dateien oder Unterordner gefunden."/>:
-          <ul className="file-list">{[...entries].sort((a,b)=>Number(b.type==="directory")-Number(a.type==="directory")||a.name.localeCompare(b.name)).map(entry=><li key={entry.path}>
-            <button className={`file-entry${selected?.path===entry.path?" is-active":""}`} disabled={loading||saving} onClick={()=>entry.type==="directory"?void browse(entry.path):void open(entry.path)}>
-              <span className={`file-entry-icon ${entry.type==="directory"?"dir":"doc"}`} aria-hidden="true">{entry.type==="directory"?"📁":"📄"}</span>
-              <span className="file-entry-name">{entry.name}</span>
-              <span className="file-entry-meta">{entry.type==="directory"?"Ordner":`${ext(entry.name)} · ${size(entry.size)}`}</span>
-            </button>
-          </li>)}</ul>}
-      </aside>
-      <div className="file-editor-panel">
-        {selected?<>
-          <header className="file-editor-header">
-            <div className="file-editor-title"><span className="file-kind-badge">{ext(selected.path)}</span><div><strong>{selected.path}</strong><small>{size(selected.size)}</small></div></div>
-            <span className={`file-edit-state ${dirty?"is-dirty":""}`}>{dirty?"Ungespeicherte Änderungen":"Gespeichert"}</span>
-          </header>
-          {note&&<p className="inline-success" role="status">{note}</p>}
-          {selected.editable?
-            <textarea className="file-editor" aria-label={`${selected.path} bearbeiten`} spellCheck={false} value={draft} disabled={saving||locked||state!=="stopped"} onChange={event=>{setDraft(event.target.value);setNote("");}}/>:
-            <><p className="setting-note">Diese Datei wird aus Sicherheitsgründen nur zur Ansicht geöffnet.</p><pre className="file-preview">{selected.text}</pre></>}
-          <ActionBar align="between">
-            <span className="action-hint">{selected.editable?"Änderungen werden erst mit „Speichern“ in die Datei geschrieben.":"Nur-Lese-Ansicht für diesen Dateityp."}</span>
-            <div className="file-editor-actions">
-              {selected.editable&&<button className="quiet" disabled={!dirty||saving||locked} onClick={()=>{setDraft(selected.text);setNote("");}}>Verwerfen</button>}
-              {selected.editable&&<button disabled={!dirty||saving||locked||state!=="stopped"} onClick={()=>void save()}>{saving?"Speichert …":"Speichern"}</button>}
-            </div>
-          </ActionBar>
-        </>:<EmptyState icon="📄" title="Datei auswählen" text="Wähle links eine Text-, Konfigurations- oder Dokumentationsdatei aus. Unterstützte Formate wie MD, TXT, JSON, INI, YAML und XML können direkt bearbeitet und gespeichert werden."/>}
+      </header>
+      {note&&<p className="inline-success" role="status">{note}</p>}
+      {selected.editable?
+        <textarea className="file-editor" aria-label={`${selected.path} bearbeiten`} spellCheck={false} value={draft} disabled={saving||locked||state!=="stopped"} onChange={event=>{setDraft(event.target.value);setNote("");}}/>:
+        <pre className="file-preview">{selected.text}</pre>}
+      <p className="setting-note file-editor-hint">{selected.editable?"Änderungen werden erst mit „Speichern“ in die Datei geschrieben. Mit „Zurück zu den Dateien“ werden ungespeicherte Änderungen nach Rückfrage verworfen.":"Diese Datei wird aus Sicherheitsgründen nur zur Ansicht geöffnet."}</p>
+    </div>:<div className="file-browser">
+      <div className="file-browser-toolbar">
+        <div className="file-path"><span>Aktueller Ordner</span><code>/{path}</code></div>
+        <div className="file-browser-buttons">
+          {path&&<button className="quiet" disabled={loading} onClick={()=>void browse(parent)}>Nach oben</button>}
+          <button className="quiet" disabled={loading} onClick={()=>void browse(path)}>Aktualisieren</button>
+        </div>
       </div>
-    </div>}
+      {loading&&<p role="status">Dateien werden gelesen …</p>}
+      {!loading&&!entries.length?<EmptyState icon="📁" title="Ordner ist leer" text="In diesem Verzeichnis wurden keine sichtbaren Dateien oder Unterordner gefunden."/>:
+        <ul className="file-list">{[...entries].sort((a,b)=>Number(b.type==="directory")-Number(a.type==="directory")||a.name.localeCompare(b.name)).map(entry=><li key={entry.path}>
+          <button className="file-entry" disabled={loading} onClick={()=>entry.type==="directory"?void browse(entry.path):void open(entry.path)}>
+            <span className={`file-entry-icon ${entry.type==="directory"?"dir":"doc"}`} aria-hidden="true">{entry.type==="directory"?"📁":"📄"}</span>
+            <span className="file-entry-name">{entry.name}</span>
+            <span className="file-entry-meta">{entry.type==="directory"?"Ordner":`${ext(entry.name)} · ${size(entry.size)}`}</span>
+          </button>
+        </li>)}</ul>}
+    </div>)}
   </section>;
 }
 

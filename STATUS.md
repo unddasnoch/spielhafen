@@ -1,6 +1,6 @@
-# Arbeitsstand, Version 0.9.0, 24.12.2026
+# Arbeitsstand, Version 0.10.0, 24.12.2026
 
-Dateibrowser überarbeitet: zweigeteilter Dateimanager mit Liste links und Editor/Ansicht rechts. Text- und Konfigurationsdateien (MD, TXT, JSON, YAML, INI, CFG, CONF, Properties, XML, TOML, CSV) sind bei gestopptem Server editierbar, mit Hash-Konfliktprüfung und atomarem Speichern. Zugangsdaten, Binärdateien, versteckte Dateien und Symlinks bleiben gesperrt. Panel neu gestartet; Docker-Live-Test des Schreibpfads steht aus.
+Dateibrowser finalisiert: Dateiliste in voller Breite; beim Öffnen einer Datei wird sie durch den Vollbild-Editor ersetzt. Kopfzeile mit „Zurück zu den Dateien“ links, Dateiname mittig und Speichern rechts. Zurückgehen fragt bei ungespeicherten Änderungen nach. Text- und Konfigurationsdateien bleiben nur bei gestopptem Server editierbar; Hash-Prüfung, atomisches Speichern und Schutzregeln unverändert.
 
 Serversteuerung für alle neuen Steam-Titel korrigiert: Start/Stopp/Löschen laufen über `/api/game/:id`. Fehlerberichte enthalten nun Detail, Anfragepfad und HTTP-Status. Adress-Kopieren zeigt einen Haken und bestätigt per Toast unten rechts; Clipboard-Fallback für nicht sichere Kontexte ergänzt. Typprüfung, 69 Tests, Bundle-Build und Browser-Ladeprüfung bestanden; Panel neu gestartet.
 

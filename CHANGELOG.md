@@ -2,6 +2,13 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.10.0] – 2026-12-24
+
+### Changed
+- Dateiliste nutzt jetzt die volle verfügbare Breite.
+- Beim Öffnen einer Datei wird der Dateibrowser vollständig durch den Editor ersetzt.
+- Editor-Kopfzeile: „Zurück zu den Dateien“ links, Dateiname mittig, Speichern rechts; ungespeicherte Änderungen werden beim Zurückgehen abgefragt.
+
 ## [0.9.0] – 2026-12-24
 
 ### Added
