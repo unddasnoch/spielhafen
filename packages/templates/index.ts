@@ -13,12 +13,13 @@ const option = z.discriminatedUnion("type", [
   z.strictObject({ ...field, type: z.literal("boolean") }),
   z.strictObject({ ...field, type: z.literal("integer"), min: z.int(), max: z.int() }),
   z.strictObject({ ...field, type: z.literal("choice"), values: z.array(text).min(2).refine(unique) }),
-  z.strictObject({ ...field, type: z.literal("text"), maxLength: z.int().min(1).max(256) })
+  z.strictObject({ ...field, type: z.literal("text"), maxLength: z.int().min(1).max(256) }),
+  z.strictObject({ ...field, type: z.literal("password"), maxLength: z.int().min(1).max(256) })
 ]).refine(o => o.type !== "integer" || o.min <= o.max, "Ungültiger Zahlenbereich");
 
 const config = z.strictObject({
   path,
-  format: z.enum(["properties", "ini", "json", "yaml", "source", "unknown"]),
+  format: z.enum(["properties", "ini", "json", "yaml", "source", "palworld", "unknown"]),
   options: z.array(option).default([])
 }).refine(c => unique(c.options.map(o => JSON.stringify(o.key))) &&
   c.options.every(o => c.format !== "unknown" &&
@@ -56,14 +57,17 @@ const template = z.strictObject({
   heapMiB: heap.optional(),
   start: z.union([z.tuple([z.literal("java"), z.literal("-Xmx{heapMiB}M"),
     z.literal("-jar"), z.literal("server.jar"), z.literal("--nogui")]),
-     z.enum(["modpack", "openmp", "enshrouded", "cs2", "csgo-legacy", "venice-unleashed", "fivem"])]),
+     z.enum(["modpack", "openmp", "enshrouded", "cs2", "csgo-legacy", "venice-unleashed", "fivem",
+       "palworld", "valheim", "satisfactory", "project-zomboid", "seven-days-to-die",
+       "unturned", "core-keeper", "soulmask", "rust", "ark-se", "conan-exiles", "arma-reforger"])]),
   ports: z.array(z.strictObject({ id, container: z.int().min(1).max(65535),
-    protocol: z.enum(["tcp", "udp"]) })).min(1),
+    protocol: z.enum(["tcp", "udp"]), hostOffset: z.int().min(0).max(65535).default(0) })).min(1),
   protected: z.array(path).min(1),
   configs: z.array(config)
 }).superRefine((t, ctx) => {
   const fail = (message: string) => ctx.addIssue({ code: "custom", message });
-  if (!unique(t.ports.map(p => p.id)) || !unique(t.ports.map(p => `${p.container}/${p.protocol}`)))
+  if (!unique(t.ports.map(p => p.id)) || !unique(t.ports.map(p => `${p.container}/${p.protocol}`)) ||
+    !unique(t.ports.map(p => `${p.hostOffset}/${p.protocol}`)))
     fail("Doppelte Portbelegung");
   const files = t.configs.map(c => c.path.toLowerCase());
   const overlaps = (a: string, b: string) =>
@@ -92,6 +96,10 @@ const template = z.strictObject({
   if (kind === "steamcmd") {
     if (t.start === "cs2") {
       if (!t.diskMiB || !secret("steam-token") || t.runtime !== "linux") fail("CS2: Speicherprüfung, Linux und Token erforderlich");
+    } else if (typeof t.start === "string" && ["palworld", "valheim", "satisfactory", "project-zomboid", "seven-days-to-die",
+      "unturned", "core-keeper", "soulmask", "rust", "ark-se", "conan-exiles", "arma-reforger"].includes(t.start)) {
+      if (!t.diskMiB || t.runtime !== "linux" || t.configs.some(c => c.format === "palworld" && t.start !== "palworld"))
+        fail("Steam-Linux-Profil benötigt Linux, Speicherprüfung und passendes Konfigurationsformat");
     } else if (t.start === "enshrouded" ? !windows :
       t.start !== "csgo-legacy" || !t.experimental || t.runtime !== "linux") fail("Steam-Profil ungültig");
   }

@@ -25,7 +25,8 @@ import {changeOmpExposure,changeOmpPort,discardOmp,installOmp,ompControl,ompPing
 import {exposureSchema,portFree,privateIp,type Exposure} from "../../../packages/docker/network.ts";
 import {cancellableInstall,cancelInstall,installCancelable,installCancelling,InstallCancelled} from "../../../packages/docker/cancellation.ts";
 import {changeFivemPort,fivemAgreements,fivemControl,fivemInspect,fivemPreflight,fivemState,installFivem,type Edition,type FiveM} from "../../../packages/docker/fivem.ts";
-import {createManagedBackup,deleteManagedBackup,exportManagedBackup,managedConfigSpecs,managedFile,managedFiles,managedLogs,readManagedConfig,restoreManagedBackup,writeManagedConfig,type ManagedBackup,type ManagedKind,type ManagedServer} from "../../../packages/docker/management.ts";
+import {createManagedBackup,deleteManagedBackup,exportManagedBackup,MANAGED_KINDS,managedConfigSpecs,managedFile,managedFiles,managedLogs,managedResourceUsage,readManagedConfig,restoreManagedBackup,writeManagedConfig,type ManagedBackup,type ManagedKind,type ManagedServer} from "../../../packages/docker/management.ts";
+import {changeGameExposure,changeGamePort,createGame,discardGame,GAME_IDS,gameAgreements,gameControl,gameDisplay,gameStatus,isGameId,templateForGame,type GameId,type GameWorld} from "../../../packages/docker/steam-games.ts";
 
 const template = parseTemplate(readFileSync("templates/paper.yaml","utf8"));
 const data = process.env.PANEL_DATA || "data";
@@ -118,9 +119,10 @@ function entries(){
     ...(d?vault.requirements(template,d.scope).filter(r=>r.scope!=="global").map(r=>({...r,server:d.name+" (Installation)"})):[])];
 }
 app.get("/api/secrets",async()=>entries());
-const gameBanners=["satisfactory","terraria","enshrouded","cs2","gtav","bf3"];
-for(const name of [...profiles.map(p=>p.id),"modrinth","curseforge","openmp",...gameBanners]){
-  const ext=["forge","modrinth",...gameBanners].includes(name)?"jpeg":"png";
+const gameBanners=["satisfactory","terraria","enshrouded","cs2","gtav","bf3","csgo","hytale","openmp-game","palworld","valheim","project-zomboid","7-days-to-die","factorio","rust","ark-survival-evolved","garrys-mod","unturned","dont-starve-together","core-keeper","soulmask","v-rising","sons-of-the-forest","ark-survival-ascended","conan-exiles","windrose","space-engineers","dayz","arma-3","arma-reforger"];
+const jpegBrands=new Set(["forge","modrinth",...gameBanners]);
+for(const name of [...profiles.map(p=>p.id),"minecraft-java","minecraft-bedrock","modrinth","curseforge","openmp",...gameBanners]){
+  const ext=jpegBrands.has(name)?"jpeg":"png";
   const image=readFileSync(`apps/panel/web/brands/${name}.${ext}`);
   app.get(`/brands/${name}`,async(_,reply)=>reply.type(`image/${ext}`).send(image));
 }
@@ -323,7 +325,7 @@ app.post("/api/fivem",async req=>{
     const terms=await cancellableInstall(()=>fivemAgreements());
     if(terms.revision!==body.revision)throw Error("Cfx-Lizenztext hat sich geändert. Bitte erneut lesen.");
     const key=vault.read("cfx-registration-key","global");
-    if(!key)throw Error("Cfx-Registrierungsschlüssel zuerst unter „Schlüssel & Tokens“ oder im Dialog speichern.");
+    if(!key)throw Error("Cfx-Registrierungsschlüssel zuerst unter „Tresor“ oder im Dialog speichern.");
     await cancellableInstall(()=>fivemPreflight(pending.port,pending.edition));
     db.prepare("INSERT INTO consents VALUES(?,?,?,?)").run("admin",terms.url,terms.revision,new Date().toISOString());
     reportStep("FiveM · Voraussetzungen prüfen");
@@ -360,36 +362,48 @@ function lanAddresses(){
     .filter(i=>i.family==="IPv4"&&!i.internal&&privateIp(i.address)).map(i=>i.address));
 }
 app.get("/api/network",async()=>({addresses:lanAddresses(),warning:"Docker bindet an alle IPv4-Schnittstellen. Host-Firewall prüfen: je nach Netzwerk kann der Port auch außerhalb des LAN erreichbar sein. Keine Router-Portweiterleitung einrichten."}));
+const resourceUsage=(target:ManagedServer,running:boolean)=>running?managedResourceUsage(target).catch(()=>null):Promise.resolve(null);
 app.get("/api/my-servers",async()=>{
   const addresses=(exposure?:Exposure)=>exposure==="network"?lanAddresses():["127.0.0.1"];
-  const [minecraft,fivem,openmp,enshrouded,cs2]=await Promise.all([
+  const [minecraft,fivem,openmp,games,enshrouded,cs2]=await Promise.all([
     Promise.all(servers().map(async w=>{
       const running=await inspect(w).catch(()=>null);
       const players=running?await statusPing(w.port).then(p=>({online:p.online,max:p.max})).catch(()=>null):null;
       return {owner:w.owner,kind:"minecraft",game:"Minecraft",name:w.name,port:w.port,protocol:"TCP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
-        state:running===null?"unknown":running?"running":"stopped",players,details:[`${w.release.kind??"Paper"} ${w.release.version}`,`Java ${w.release.java}`,`${w.heap} MiB RAM` ]};
+        state:running===null?"unknown":running?"running":"stopped",players,resources:await resourceUsage({kind:"minecraft",server:w},running===true),
+        details:[`${w.release.kind??"Paper"} ${w.release.version}`,`Java ${w.release.java}`,`${w.heap} MiB RAM` ]};
     })),
     Promise.all(fiveMList().map(async w=>{
       const current=await fivemState(w).catch(()=>({state:"unknown",running:false,ready:false,authenticated:false,configReady:false,players:null}));
       return {owner:w.owner,kind:"fivem",game:"FiveM",name:w.name,port:w.port,protocol:"UDP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
-        state:current.state==="unknown"?"unknown":current.running?"running":"stopped",players:current.players,
+        state:current.state==="unknown"?"unknown":current.running?"running":"stopped",players:current.players,resources:await resourceUsage({kind:"fivem",server:w},current.running),
         details:[`${w.edition.toUpperCase()} · FXServer Build ${w.build}`,current.ready?"FXServer bereit":"FXServer nicht bereit",current.authenticated?"Cfx-Schlüssel authentifiziert":"Cfx-Anmeldung nicht bestätigt"]};
     })),
     Promise.all((get<Omp[]>("openmp")??[]).map(async w=>{
       const running=await ompRunning(w).catch(()=>null);
       const count=running?await ompPing(w.port).catch(()=>null):null;
       return {owner:w.owner,kind:"openmp",game:"open.mp",name:w.name,port:w.port,protocol:"UDP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
-        state:running===null?"unknown":running?"running":"stopped",players:count===null?null:{online:count,max:32},details:[`Gamemode: ${w.mode}`,`open.mp ${ompVersion}`]};
+        state:running===null?"unknown":running?"running":"stopped",players:count===null?null:{online:count,max:32},resources:await resourceUsage({kind:"openmp",server:w},running===true),
+        details:[`Gamemode: ${w.mode}`,`open.mp ${ompVersion}`]};
     })),
+    ...GAME_IDS.map(async kind=>Promise.all((get<GameWorld[]>(kind)??[]).map(async w=>{
+      const current=await gameDisplay(w).catch(()=>"unknown");
+      const running=current==="running", t=templateForGame(kind);
+      const protocols=[...new Set(t.ports.map(p=>p.protocol.toUpperCase()))].join("/");
+      return {owner:w.owner,kind,game:t.name,name:`${t.name} · ${w.port}`,port:w.port,protocol:protocols,addresses:addresses(w.exposure),exposure:w.exposure??"local",
+        state:current==="unknown"?"unknown":running?"running":"stopped",players:null,resources:await resourceUsage({kind,server:w},running),
+        details:[`Dockerstatus: ${current}`,`Ports: ${t.ports.map(p=>`${p.container}/${p.protocol.toUpperCase()}`).join(", ")}`]};
+    }))),
     ...(["enshrouded","cs2"] as const).map(async kind=>Promise.all((get<World[]>(kind)??[]).map(async w=>{
       const current=await worldDisplay(w).catch(()=>"unknown");
       const running=current==="running"||current==="ready";
       const state=current==="unknown"?"unknown":running?"running":"stopped";
       const game=kind==="cs2"?"Counter-Strike 2":"Enshrouded";
-      return {owner:w.owner,kind,game,name:`${game} · ${w.port}`,port:w.port,protocol:"UDP",addresses:addresses(w.exposure),exposure:w.exposure??"local",state,players:null,details:[`Dockerstatus: ${current}`]};
+      return {owner:w.owner,kind,game,name:`${game} · ${w.port}`,port:w.port,protocol:"UDP",addresses:addresses(w.exposure),exposure:w.exposure??"local",state,players:null,
+        resources:await resourceUsage({kind,server:w},running),details:[`Dockerstatus: ${current}`]};
     })))
   ]);
-  return {list:[...minecraft,...fivem,...openmp,...enshrouded,...cs2]};
+  return {list:[...minecraft,...fivem,...openmp,...games.flat(),...enshrouded,...cs2]};
 });
 function managedServer(kind:ManagedKind,owner:string):ManagedServer{
   if(kind==="minecraft"){
@@ -398,12 +412,14 @@ function managedServer(kind:ManagedKind,owner:string):ManagedServer{
     const server=fiveMList().find(w=>w.owner===owner);if(server)return {kind,server};
   }else if(kind==="openmp"){
     const server=ompList().find(w=>w.owner===owner);if(server)return {kind,server};
+  }else if(isGameId(kind)){
+    const server=(get<GameWorld[]>(kind)??[]).find(w=>w.owner===owner);if(server)return {kind,server};
   }else{
     const server=(get<World[]>(kind)??[]).find(w=>w.owner===owner);if(server)return {kind,server};
   }
   throw Error("Server nicht gefunden. Bitte die Serverübersicht neu laden.");
 }
-const managedParams=(req:{params:unknown})=>z.strictObject({kind:z.enum(["minecraft","fivem","openmp","enshrouded","cs2"]),owner:z.uuid()}).parse(req.params);
+const managedParams=(req:{params:unknown})=>z.strictObject({kind:z.enum(MANAGED_KINDS),owner:z.uuid()}).parse(req.params);
 app.get("/api/my-servers/:kind/:owner/files",async req=>{
   const {kind,owner}=managedParams(req),query=z.object({path:z.string().optional()}).parse(req.query);
   if(step)throw Error("Ein anderer Vorgang läuft. Bitte kurz warten.");
@@ -485,7 +501,7 @@ app.post("/api/my-servers/:kind/:owner/config",async req=>{
   }finally{step="";}
 });
 app.post("/api/my-servers",async req=>{
-  const body=z.strictObject({action:z.enum(["port-check","port"]),kind:z.enum(["fivem","openmp","enshrouded","cs2"]),owner:z.uuid(),port:z.int().min(1024).max(65535)}).parse(req.body);
+  const body=z.strictObject({action:z.enum(["port-check","port"]),kind:z.enum(MANAGED_KINDS),owner:z.uuid(),port:z.int().min(1024).max(65535)}).parse(req.body);
   if(step)throw Error("Ein Vorgang läuft bereits. Bitte warten.");
   step=body.action==="port-check"?"Neuen Spielport prüfen":"Spielport ändern";
   try{
@@ -494,13 +510,16 @@ app.post("/api/my-servers",async req=>{
       ...fiveMList().map(w=>({owner:w.owner,port:w.port})),
       ...(get<Omp[]>("openmp")??[]).map(w=>({owner:w.owner,port:w.port})),
       ...(get<World[]>("enshrouded")??[]).map(w=>({owner:w.owner,port:w.port})),
-      ...(get<World[]>("cs2")??[]).map(w=>({owner:w.owner,port:w.port}))
+      ...(get<World[]>("cs2")??[]).map(w=>({owner:w.owner,port:w.port})),
+      ...GAME_IDS.flatMap(id=>(get<GameWorld[]>(id)??[]).map(w=>({owner:w.owner,port:w.port})))
     ];
     const target=body.kind==="fivem"?fiveMList().find(w=>w.owner===body.owner):
       body.kind==="openmp"?(get<Omp[]>("openmp")??[]).find(w=>w.owner===body.owner):
+      isGameId(body.kind)?(get<GameWorld[]>(body.kind)??[]).find(w=>w.owner===body.owner):
       (get<World[]>(body.kind)??[]).find(w=>w.owner===body.owner);
     if(!target)throw Error("Server nicht gefunden.");
-    const protocols=body.kind==="fivem"?["tcp","udp"] as const:["udp"] as const;
+    const protocols=body.kind==="fivem"?["tcp","udp"] as const:
+      isGameId(body.kind)?[...new Set(templateForGame(body.kind).ports.map(p=>p.protocol))] as ("tcp"|"udp")[]:["udp"] as const;
     if(target.port===body.port)return {ok:true,unchanged:true,port:body.port,protocols};
     if(body.kind==="fivem"){
       const state=await fivemInspect(target as FiveM);
@@ -510,7 +529,10 @@ app.post("/api/my-servers",async req=>{
     }else if(!["exited","created"].includes(await worldStatus(target as World)))
       throw Error("Server zuerst stoppen und warten, bis der Container gestoppt ist.");
     if(allPorts.some(x=>x.owner!==body.owner&&x.port===body.port))throw Error(`Port ${body.port} ist bereits einem anderen Server zugeordnet.`);
-    for(const protocol of protocols)if(!await portFree(body.port,protocol))throw Error(`Port ${body.port}/${protocol.toUpperCase()} ist bereits belegt.`);
+    if(isGameId(body.kind)){
+      for(const p of templateForGame(body.kind).ports)
+        if(!await portFree(body.port+p.hostOffset,p.protocol))throw Error(`Port ${body.port+p.hostOffset}/${p.protocol.toUpperCase()} ist bereits belegt.`);
+    }else for(const protocol of protocols)if(!await portFree(body.port,protocol))throw Error(`Port ${body.port}/${protocol.toUpperCase()} ist bereits belegt.`);
     if(body.action==="port-check")return {ok:true,port:body.port,protocols};
     if(body.kind==="fivem"){
       const updated=await changeFivemPort(target as FiveM,body.port);
@@ -518,6 +540,9 @@ app.post("/api/my-servers",async req=>{
     }else if(body.kind==="openmp"){
       const updated=await changeOmpPort(target as Omp,body.port);
       set("openmp",(get<Omp[]>("openmp")??[]).map(w=>w.owner===updated.owner?updated:w));
+    }else if(isGameId(body.kind)){
+      const updated=await changeGamePort(target as GameWorld,body.port);
+      set(body.kind,(get<GameWorld[]>(body.kind)??[]).map(w=>w.owner===updated.owner?updated:w));
     }else{
       const updated=await changeWorldPort(target as World,body.port);
       set(body.kind,(get<World[]>(body.kind)??[]).map(w=>w.owner===updated.owner?updated:w));
@@ -603,6 +628,74 @@ app.post("/api/"+key,async req=>{
   }finally{step=lastStep="";started=changed=0;transfer=undefined;installAborting=false;}
 });
 }
+app.get("/api/game/:id",async req=>{
+  const id=z.strictObject({id:z.string()}).parse(req.params).id;
+  if(!isGameId(id))throw Error("Dieses Spiel ist noch nicht integriert.");
+  const t=templateForGame(id);
+  return {pending:get<{port:number;owner:string;exposure?:Exposure}>(id+"Draft")??null,
+    list:await Promise.all((get<GameWorld[]>(id)??[]).map(async w=>({owner:w.owner,port:w.port,exposure:w.exposure??"local",state:await gameDisplay(w).catch(()=>"unknown")}))),
+    template:{id,name:t.name,diskMiB:t.diskMiB,ports:t.ports}};
+});
+app.post("/api/game/:id",async req=>{
+  if(step)throw Error("Ein Vorgang läuft bereits.");
+  const id=z.strictObject({id:z.string()}).parse(req.params).id;
+  if(!isGameId(id))throw Error("Dieses Spiel ist noch nicht integriert.");
+  const t=templateForGame(id),name=t.name;
+  const body=z.discriminatedUnion("action",[
+    z.strictObject({action:z.literal("prepare"),port:z.int().min(1024).max(65535),exposure:exposureSchema}),
+    z.strictObject({action:z.literal("decline")}),
+    z.strictObject({action:z.literal("install"),owner:z.uuid(),revisions:z.array(z.hash("sha256")).length(t.requirements.filter(r=>r.type==="eula").length)}),
+    z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
+    z.strictObject({action:z.literal("exposure"),id:z.uuid(),exposure:exposureSchema}),
+    z.strictObject({action:z.literal("delete"),id:z.uuid(),confirm:z.string()})
+  ]).parse(req.body);
+  started=Date.now();
+  reportStep(name+" · "+({prepare:"Lizenz abrufen",install:"Voraussetzungen prüfen",decline:"Entwurf verwerfen",exposure:"Netzwerkzugriff umstellen",start:"Server starten",stop:"Server stoppen",delete:"Server löschen"})[body.action]);
+  try{
+    const list=()=>get<GameWorld[]>(id)??[], pending=get<{port:number;owner:string;exposure?:Exposure}>(id+"Draft");
+    if(body.action==="decline"){set(id+"Draft",null);return {ok:true};}
+    if(body.action==="prepare"||body.action==="install"){
+      if(body.action==="prepare"){
+        if(list().some(w=>w.port===body.port))throw Error("UDP-Port bereits vergeben.");
+        if(t.ports.some(p=>body.port+p.hostOffset>65535))throw Error("Der gewählte Grundport überschreitet mit den Folgenden Ports den gültigen Bereich.");
+        const terms=await cancellableInstall(()=>gameAgreements(id));
+        set(id+"Draft",{port:body.port,owner:pending?.owner??randomUUID(),exposure:body.exposure});
+        return {terms};
+      }
+      if(!pending||pending.owner!==body.owner)throw Error("Entwurf fehlt oder wurde geändert. Bitte Lizenzdialog neu öffnen.");
+      if(list().some(w=>w.port===pending.port))throw Error("UDP-Port bereits vergeben.");
+      const terms=await cancellableInstall(()=>gameAgreements(id));
+      if(terms.some((v,n)=>v.revision!==body.revisions[n]))throw Error("Lizenztext hat sich geändert. Bitte erneut lesen.");
+      for(const term of terms)db.prepare("INSERT INTO consents VALUES(?,?,?,?)").run("admin",term.url,term.revision,new Date().toISOString());
+      let created:GameWorld|undefined;
+      try{
+        await cancellableInstall(async()=>{
+          created=await createGame(id,pending.port,reportStep,pending.owner,pending.exposure);
+          set(id,[...list(),created]);set(id+"Draft",null);
+          reportStep(name+" · Server starten");
+          await gameControl(created,"start");
+        });
+      }catch(error){
+        if(error instanceof InstallCancelled&&created){
+          set(id,list().filter(v=>v.owner!==created!.owner));set(id+"Draft",pending);
+          await discardGame(created);
+        }
+        throw error;
+      }
+      return {ok:true};
+    }
+    const w=list().find(v=>v.owner===body.id);
+    if(!w)throw Error("Server fehlt.");
+    if(body.action==="delete"&&body.confirm!==String(w.port))throw Error("Port stimmt nicht überein.");
+    if(body.action==="exposure"){
+      const next=await changeGameExposure(w,body.exposure);
+      set(id,list().map(v=>v.owner===w.owner?next:v));return {ok:true};
+    }
+    await gameControl(w,body.action);
+    if(body.action==="delete")set(id,list().filter(v=>v.owner!==w.owner));
+    return {ok:true};
+  }finally{step=lastStep="";started=changed=0;transfer=undefined;installAborting=false;}
+});
 const ompList=()=>get<Omp[]>("openmp")??[];
 app.get("/api/openmp",async()=>{
   const list=await Promise.all(ompList().map(async i=>{

@@ -1,7 +1,7 @@
 import {useEffect,useState} from "react";
 import {api} from "./main.tsx";
 
-type Kind="minecraft"|"fivem"|"openmp"|"enshrouded"|"cs2";
+type Kind=string;
 type Props={kind:Kind;owner:string;state:"running"|"stopped"|"unknown";locked:boolean;stop:()=>Promise<void>};
 const size=(n:number)=>n<1024?`${n} B`:n<1048576?`${(n/1024).toFixed(1)} KiB`:`${(n/1048576).toFixed(1)} MiB`;
 const route=(kind:Kind,owner:string,suffix:string)=>`my-servers/${kind}/${owner}/${suffix}`;
@@ -110,7 +110,7 @@ export function BackupsTab({kind,owner,state,locked,run,stop}:Props&{run:(fn:()=
   </section>;
 }
 
-type ConfigOption={key:string[];label:{de:string;[language:string]:string};type:"boolean"|"integer"|"choice"|"text";min?:number;max?:number;values?:string[];maxLength?:number};
+type ConfigOption={key:string[];label:{de:string;[language:string]:string};type:"boolean"|"integer"|"choice"|"text"|"password";min?:number;max?:number;values?:string[];maxLength?:number};
 type ConfigFile={path:string;format:string;options:ConfigOption[];values:Record<string,string>;hash:string;exists:boolean};
 const optionId=(o:ConfigOption)=>o.key.join(".");
 const fallbackValue=(o:ConfigOption)=>o.type==="boolean"?"false":o.type==="integer"?String(o.min??0):o.type==="choice"?o.values?.[0]??"":"";
@@ -159,6 +159,7 @@ export function ConfigEditor({kind,owner,state,locked,run}:{kind:Kind;owner:stri
                   {o.type==="boolean"?<input type="checkbox" role="switch" checked={v==="true"} onChange={e=>change(file,o,String(e.target.checked))}/>:
                     o.type==="choice"?<select value={v} onChange={e=>change(file,o,e.target.value)}>{(o.values??[]).map(x=><option key={x} value={x}>{x}</option>)}</select>:
                     o.type==="integer"?<input type="number" min={o.min} max={o.max} value={v} onChange={e=>change(file,o,e.target.value)}/>:
+                    o.type==="password"?<input type="password" maxLength={o.maxLength} value={v} onChange={e=>change(file,o,e.target.value)}/>:
                     <input type="text" maxLength={o.maxLength} value={v} onChange={e=>change(file,o,e.target.value)}/>}
                 </label>;
               })}

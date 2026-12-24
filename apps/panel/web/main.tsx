@@ -12,6 +12,7 @@ import {NetworkChoice,type Exposure} from "./network.tsx";
 import {SetupGuide} from "./setup-guide.tsx";
 import {FiveMPanel} from "./fivem.tsx";
 import {MyServers} from "./my-servers.tsx";
+import {KeylessSteamGame,KEYLESS_GAMES} from "./steam-game.tsx";
 
 type Release={version:string;build:number;java:number;kind?:string;loader?:string;pack?:Pack};
 type Profile={id:string;label:string;content:"none"|"mods"|"plugins"};
@@ -34,7 +35,8 @@ export async function api(path:string,body?:object){
 function App(){
   const [page,go]=useState("Start");
   const hosting=page==="Battlefield 3";
-  const inCatalog=hosting||["Katalog","Minecraft","Modpacks","open.mp","GTA V","Enshrouded","Counter-Strike 2"].includes(page);
+  const keyless=KEYLESS_GAMES.find(g=>g.title===page);
+  const inCatalog=hosting||["Katalog","Minecraft","Modpacks","open.mp","GTA V","Enshrouded","Counter-Strike 2",...KEYLESS_GAMES.map(g=>g.title)].includes(page);
   const path=page==="Modpacks"?["Katalog","Minecraft","Modpacks"]:["Katalog",page];
   const [loader,change]=useState("");
   const [uploaded,mark]=useState<string[]>([]);
@@ -148,7 +150,7 @@ function App(){
       {message}<button className="quiet" onClick={()=>uploadDialog.current?.close()}>Schließen</button>
     </dialog>
     <header><strong><span>◈</span> Spielhafen</strong>
-      {auth?.authenticated&&<nav className="top">{["Start","Meine Server","Katalog","Schlüssel & Tokens"].map(v=>
+      {auth?.authenticated&&<nav className="top">{["Start","Meine Server","Katalog","Tresor"].map(v=>
         <button key={v} disabled={busy} aria-current={(inCatalog?"Katalog":page)===v?"page":undefined} onClick={()=>go(v)}>{v}</button>)}</nav>}
       {auth?.authenticated&&<button className="quiet" onClick={()=>run(async()=>{await api("logout",{});location.reload();})}>Abmelden</button>}
     </header>
@@ -166,7 +168,7 @@ function App(){
         {auth.setup&&<p>Mindestens 12 Zeichen. Der Code ist 15 Minuten gültig.</p>}
         <button disabled={busy}>{auth.setup?"Zugang erstellen":"Anmelden"}</button>
       </form>}{message}
-    </section>:page==="Schlüssel & Tokens"?<Secrets/>:page==="open.mp"?<>{message}<OpenMP busy={busy} step={s?.step} run={run}/></>:<>
+    </section>:page==="Tresor"?<Secrets/>:page==="open.mp"?<>{message}<OpenMP busy={busy} step={s?.step} run={run}/></>:<>
       {page==="Modpacks"?<>{importButton}<p>Lokales Serverpack oder Modrinth-Datei bis 128 MiB. Startskripte, Welt und Zugangsdaten vor dem Upload aus dem Archiv entfernen.</p>{message}<Packs loader={loader} change={change} locked={busy||!!d} start={startPack}/>
         {d&&<button onClick={()=>action("prepare")}>Installation fortsetzen</button>}</>:<>
       {page==="Start"&&<><div className="harbor"><Landscape id="home"/><div><small>SPIELHAFEN / ÜBERSICHT</small>
@@ -179,7 +181,10 @@ function App(){
       {hosting&&<Hosting page={page}/>}
       {page==="GTA V"&&<FiveMPanel locked={busy||!!s?.step} error={error} run={run} onNavigate={go}/>}
       {(page==="Enshrouded"||page==="Counter-Strike 2")&&<SteamGame key={page} title={page} locked={busy||!!s?.step} run={run}/>}
-      {page==="Meine Server"&&s&&<><div className="row"><h2>Meine Server</h2><button disabled={busy||!!s.step} onClick={()=>go("Katalog")}>+ Server anlegen</button></div>
+      {keyless&&<KeylessSteamGame key={keyless.id} id={keyless.id} title={keyless.title} locked={busy||!!s?.step} run={run}/>}
+      {page==="Meine Server"&&s&&<><div className="server-page-heading"><div><small>SERVERVERWALTUNG</small><h2>Meine Server</h2>
+          <p>Status und Live-Auslastung deiner installierten Spielserver auf einen Blick.</p></div>
+        <button disabled={busy||!!s.step} onClick={()=>go("Katalog")}>+ Server anlegen</button></div>
         <MyServers locked={busy||!!s.step} error={error} run={run} minecraft={s.servers} navigate={go} minecraftDetails={server=><ServerPanel key={server.owner}
           i={server} startPack={startPack} run={run} busy={busy||!!s.step}
           action={action=>void run(async()=>{await api("action",{action,id:server.owner});await load();})}

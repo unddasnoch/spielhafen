@@ -1,0 +1,20 @@
+schema: 2
+id: satisfactory
+name: Satisfactory
+source: {kind: steamcmd, appId: 1690800}
+runtime: linux
+start: satisfactory
+diskMiB: 30720
+ports:
+  - {id: game-tcp, container: 7777, protocol: tcp}
+  - {id: game-udp, container: 7777, protocol: udp}
+  - {id: reliable, container: 8888, protocol: tcp, hostOffset: 1}
+requirements:
+  - type: eula
+    id: steam
+    label: Steam-Nutzungsvertrag
+    purpose: SteamCMD und Serverdateien
+    url: https://store.steampowered.com/subscriber_agreement/?l=german
+    revision: content-sha256
+protected: [FactoryGame, steamapps]
+configs: []

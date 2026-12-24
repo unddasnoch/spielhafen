@@ -1,0 +1,86 @@
+import {useEffect,useRef,useState} from "react";
+import {api} from "./main.tsx";
+import {NetworkAddress,NetworkChoice,type Exposure} from "./network.tsx";
+import {SetupGuide} from "./setup-guide.tsx";
+
+type Term={label:string;url:string;revision:string};
+type State={pending:{port:number;owner:string;exposure?:Exposure}|null;
+  list:{owner:string;port:number;state:string;exposure?:Exposure}[];
+  template:{id:string;name:string;diskMiB:number|"auto";ports:{id:string;container:number;protocol:string}[]}};
+const running=(state:string)=>state==="running";
+export const KEYLESS_GAMES=[
+  {id:"palworld",title:"Palworld",port:8211},
+  {id:"valheim",title:"Valheim",port:2456},
+  {id:"satisfactory",title:"Satisfactory",port:7777},
+  {id:"project-zomboid",title:"Project Zomboid",port:16261},
+  {id:"seven-days-to-die",title:"7 Days to Die",port:26900},
+  {id:"unturned",title:"Unturned",port:27015},
+  {id:"core-keeper",title:"Core Keeper",port:7777},
+  {id:"soulmask",title:"Soulmask",port:8777},
+  {id:"rust",title:"Rust",port:28015},
+  {id:"ark-se",title:"ARK: Survival Evolved",port:7777},
+  {id:"conan-exiles",title:"Conan Exiles",port:7777},
+  {id:"arma-reforger",title:"Arma Reforger",port:2001}
+] as const;
+
+export function KeylessSteamGame({id,title,locked,run}:{id:string;title:string;locked:boolean;run:(fn:()=>Promise<void>)=>Promise<void>}){
+  const [status,set]=useState<State>(),[port,edit]=useState(8211),[terms,show]=useState<Term[]>([]);
+  const [exposure,setExposure]=useState<Exposure>("local"),[installing,setInstalling]=useState(false);
+  const dialog=useRef<HTMLDialogElement>(null);
+  const path=`game/${id}`;
+  const refresh=async()=>set(await api(path));
+  useEffect(()=>{
+    run(async()=>{const initial:State=await api(path);set(initial);edit(initial.pending?.port??initial.template.ports[0].container);setExposure(initial.pending?.exposure??"local");});
+    const timer=setInterval(()=>refresh().catch(()=>set(undefined)),6000);
+    return ()=>clearInterval(timer);
+  },[]);
+  function send(body:object){
+    const isInstall=(body as {action?:string}).action==="install";
+    if(isInstall)setInstalling(true);
+    run(async()=>{
+      try{
+        const result=await api(path,body);
+        if(result.terms){await refresh();show(result.terms);dialog.current?.showModal();}
+      }finally{try{await refresh();}finally{if(isInstall)setInstalling(false);}}
+    });
+  }
+  const disk=status?.template.diskMiB;
+  const gamePort=status?.template.ports[0].container??8211;
+  return <><small>EXPERIMENTELL AUF DOCKER DESKTOP · LINUX · STEAMCMD · OHNE EXTERNEN API-KEY</small><h1>{title}</h1>
+    <SetupGuide steps={[
+      {title:"Voraussetzungen und Verbindung",details:`Freien Speicher und UDP-Port ${gamePort} prüfen. Netzwerkzugriff bleibt standardmäßig lokal.`,state:status?.pending||status?.list.length?"done":"current"},
+      {title:"Verträge bestätigen",details:"Steam-Nutzungsvertrag vor dem Download lesen. Es ist kein API-Key und kein Server-Token nötig.",state:status?.list.length||installing?"done":status?.pending?"current":"waiting"},
+      {title:"Server installieren und starten",details:"Erst nach ausdrücklicher Zustimmung startet SteamCMD. Während des Vorgangs kannst du die Installation stoppen.",state:installing?"current":status?.list.length?"done":"waiting"},
+      {title:"Verbinden und testen",details:"Nach dem Start die angezeigte Adresse im Spiel verwenden. Ein echter Beitritt ist durch den Status allein nicht bestätigt.",state:status?.list.length?"current":"waiting"}
+    ]}/>
+    <section><h2>Server einrichten</h2>
+      <p>{typeof disk!=="number"?"Speicherbedarf wird vom Anbieter ermittelt.":`${disk/1024} GiB freier Docker-Speicher und mindestens 8 GiB Docker-RAM erforderlich.`} Standardmäßig nur lokal erreichbar. Palworld empfiehlt Docker Desktop wegen möglicher Schreib-/Leseprobleme mit Spielständen nicht; vor dem Spielen Backups sichern.</p>
+      <fieldset disabled={locked||!status}>
+        <label>UDP-Port<input type="number" min={1024} max={65535} value={port} onChange={e=>edit(+e.target.value)}/></label>
+        <NetworkChoice value={exposure} onChange={setExposure}/>
+        <button onClick={()=>send({action:"prepare",port,exposure})}>{status?.pending?"Installation fortsetzen":"Lizenz prüfen"}</button>
+        {status?.pending&&<button className="quiet" onClick={()=>send({action:"decline"})}>Entwurf verwerfen</button>}
+      </fieldset>
+    </section>
+    <dialog ref={dialog}><h2>{title} installieren</h2>
+      <p>Bitte lies die Bedingungen. Mit deiner Zustimmung startet der Download über SteamCMD.</p>
+      {terms.map(t=><p key={t.url}><a href={t.url} target="_blank" rel="noreferrer">{t.label} ↗</a></p>)}
+      <fieldset disabled={locked}>
+        <button onClick={()=>{dialog.current?.close();send({action:"decline"});}}>Ablehnen</button>
+        <button disabled={!status?.pending} onClick={()=>{dialog.current?.close();send({action:"install",owner:status?.pending?.owner,revisions:terms.map(t=>t.revision)});}}>Annehmen und installieren</button>
+      </fieldset>
+    </dialog>
+    {status?.list.map(w=><section key={w.owner}><h2>{title} · {w.exposure==="network"?"LAN":"127.0.0.1"}:{w.port}</h2>
+      <p>{w.state==="running"?"Container läuft · Bereitschaft im Spiel prüfen":w.state==="unknown"?"Docker nicht erreichbar":"Gestoppt"}</p>
+      <NetworkAddress value={w.exposure??"local"} port={w.port} protocol="UDP"/>
+      <NetworkChoice value={w.exposure??"local"} disabled={locked||running(w.state)||w.state==="unknown"}
+        onChange={next=>{if(window.confirm("Der Server muss gestoppt sein. Das Volume bleibt erhalten; der Container wird mit neuer Portbindung ersetzt. Fortfahren?"))send({action:"exposure",id:w.owner,exposure:next});}}/>
+      <fieldset disabled={locked||w.state==="unknown"}>
+        <button onClick={()=>send({action:running(w.state)?"stop":"start",id:w.owner})}>{running(w.state)?"Stoppen":"Starten"}</button>
+        <button className="danger" disabled={running(w.state)} onClick={()=>{
+          const confirm=window.prompt(`Zum Löschen inklusive Spielwelt den Port ${w.port} eingeben.`);
+          if(confirm)send({action:"delete",id:w.owner,confirm});
+        }}>Server löschen</button>
+      </fieldset></section>)}
+  </>;
+}

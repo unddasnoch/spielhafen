@@ -1,0 +1,19 @@
+schema: 2
+id: arma-reforger
+name: Arma Reforger
+source: {kind: steamcmd, appId: 1874900}
+runtime: linux
+start: arma-reforger
+diskMiB: 15360
+ports:
+  - {id: game, container: 2001, protocol: udp}
+  - {id: query, container: 17777, protocol: udp, hostOffset: 15776}
+requirements:
+  - type: eula
+    id: steam
+    label: Steam-Nutzungsvertrag
+    purpose: SteamCMD und Serverdateien
+    url: https://store.steampowered.com/subscriber_agreement/?l=german
+    revision: content-sha256
+protected: [addons, steamapps]
+configs: []

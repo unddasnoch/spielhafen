@@ -1,0 +1,16 @@
+#!/bin/bash
+set -eu
+STEAM=/home/game/steam/steamcmd.sh
+case "$1" in
+install)
+  $STEAM +force_install_dir /data +login anonymous +app_update 1690800 validate +quit
+  test -s /data/FactoryServer.sh || exit 41
+  chmod +x /data/FactoryServer.sh
+  test -s /data/FactoryServer-Linux-Shipping || exit 42
+  ;;
+start)
+  cd /data
+  exec ./FactoryServer.sh -Port=7777 -ReliablePort=8888 -ExternalReliablePort=7778 -unattended -log
+  ;;
+*) exit 1 ;;
+esac

@@ -93,7 +93,7 @@ test("CS2: Speicherprüfung und Token verpflichtend, kein Klartextwert im Schema
   assert.throws(() => parse({ ...cs2, requirements: [license, { ...token, value: "test" }] }));
 });
 
-test("Legacy und VU nur experimentell; VU mit Dateien und Key; BF4 gesperrt", () => {
+test("Legacy und VU nur experimentell; VU mit Dateien und Key", () => {
   const legacy = { ...base, source: steam, start: "csgo-legacy", requirements: [license] };
   const files = { ...prompt, type: "upload", id: "files", validator: "game-files", required: true };
   const vu = { ...base, source: { kind: "venice-unleashed" }, start: "venice-unleashed",
@@ -103,5 +103,4 @@ test("Legacy und VU nur experimentell; VU mit Dateien und Key; BF4 gesperrt", ()
     parse({ ...game, experimental: true });
   }
   assert.throws(() => parse({ ...vu, experimental: true, requirements: [license, files] }));
-  assert.throws(() => parse({ ...base, source: { kind: "bf4" }, start: "bf4" }));
 });

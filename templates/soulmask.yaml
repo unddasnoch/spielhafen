@@ -1,0 +1,19 @@
+schema: 2
+id: soulmask
+name: Soulmask
+source: {kind: steamcmd, appId: 3017300}
+runtime: linux
+start: soulmask
+diskMiB: 30720
+ports:
+  - {id: game, container: 8777, protocol: udp}
+  - {id: query, container: 27015, protocol: udp, hostOffset: 18238}
+requirements:
+  - type: eula
+    id: steam
+    label: Steam-Nutzungsvertrag
+    purpose: SteamCMD und Serverdateien
+    url: https://store.steampowered.com/subscriber_agreement/?l=german
+    revision: content-sha256
+protected: [WS, steamapps]
+configs: []

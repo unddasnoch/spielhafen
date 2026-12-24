@@ -1,22 +1,56 @@
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
 
-const games=[
-  ["vanilla","Minecraft","Java Edition · Serverarten, Modpacks und Import","Minecraft"],
-  ["openmp","open.mp","GTA San Andreas · Multiplayer und Gamemodes","open.mp"],
-  ["gtav","GTA V","FiveM · noch unfertig, echter Clienttest offen","GTA V"],
-  ["bf3","Battlefield 3","Unfertig · Host-Ordnerintegration noch in Prüfung","Battlefield 3"],
-  ["satisfactory","Satisfactory","Fabrikbau und Automatisierung"],
-  ["terraria","Terraria","Erkundung und Abenteuer"],
-  ["enshrouded","Enshrouded","Experimentell · SteamCMD und Wine","Enshrouded"],
-  ["cs2","Counter-Strike 2","SteamCMD · Eigener Server mit Steam-Token","Counter-Strike 2"]
-] as const;
+type GameCard={id:string;title:string;description:string;target?:string;planned?:boolean;image?:string};
+const games:GameCard[]=[
+  {id:"vanilla",title:"Minecraft Java",description:"Java Edition · Serverarten, Modpacks und Import",target:"Minecraft",image:"minecraft-java"},
+  {id:"openmp",title:"open.mp",description:"GTA San Andreas · Multiplayer und Gamemodes",target:"open.mp",image:"openmp-game"},
+  {id:"gtav",title:"GTA V",description:"FiveM Dedicated Server · Legacy oder Enhanced",target:"GTA V"},
+  {id:"bf3",title:"Battlefield 3 · Venice Unleashed",description:"Vorgemerkt · Host-Ordnerintegration, Machbarkeit und Lizenzweg noch in Prüfung",target:"Battlefield 3",planned:true},
+  {id:"satisfactory",title:"Satisfactory",description:"SteamCMD · Linux · ohne externen API-Key",target:"Satisfactory"},
+  {id:"terraria",title:"Terraria",description:"Erkundung und Abenteuer"},
+  {id:"csgo",title:"Counter-Strike: Global Offensive (Legacy)",description:"Zusätzlicher Wunsch · Machbarkeit, Serverdateien und Lizenzweg noch zu prüfen",planned:true},
+  {id:"enshrouded",title:"Enshrouded",description:"Experimentell · SteamCMD und Wine",target:"Enshrouded"},
+  {id:"cs2",title:"Counter-Strike 2",description:"SteamCMD · Eigener Server mit Steam-Token",target:"Counter-Strike 2"},
+  {id:"palworld",title:"Palworld",description:"SteamCMD · Linux · ohne externen API-Key",target:"Palworld"},
+  {id:"valheim",title:"Valheim",description:"SteamCMD · Linux · ohne externen API-Key",target:"Valheim"},
+  {id:"project-zomboid",title:"Project Zomboid",description:"SteamCMD · Linux · ohne externen API-Key",target:"Project Zomboid"},
+  {id:"7-days-to-die",title:"7 Days to Die",description:"SteamCMD · Linux · ohne externen API-Key",target:"7 Days to Die"},
+  {id:"unturned",title:"Unturned",description:"SteamCMD · Linux · direkter Beitritt ohne Token",target:"Unturned"},
+  {id:"core-keeper",title:"Core Keeper",description:"SteamCMD · Linux · ohne externen API-Key",target:"Core Keeper"},
+  {id:"soulmask",title:"Soulmask",description:"SteamCMD · Linux · ohne externen API-Key",target:"Soulmask"},
+  {id:"rust",title:"Rust",description:"SteamCMD · Linux · ohne externen API-Key",target:"Rust"},
+  {id:"ark-survival-evolved",title:"ARK: Survival Evolved",description:"SteamCMD · Linux · sehr großer Speicherbedarf",target:"ARK: Survival Evolved"},
+  {id:"conan-exiles",title:"Conan Exiles",description:"SteamCMD · Linux · ohne externen API-Key",target:"Conan Exiles"},
+  {id:"arma-reforger",title:"Arma Reforger",description:"SteamCMD · Linux · ohne externen API-Key",target:"Arma Reforger"}
+];
+const plannedGames:GameCard[]=[
+  {id:"factorio",title:"Factorio",description:"Welle 1 · Linux-Server",planned:true},
+
+  {id:"garrys-mod",title:"Garry's Mod",description:"Welle 2 · SteamCMD, Linux · Token erforderlich",planned:true},
+  {id:"dont-starve-together",title:"Don't Starve Together",description:"Welle 2 · SteamCMD, Linux · Token erforderlich",planned:true},
+  {id:"minecraft-bedrock",title:"Minecraft Bedrock",description:"Welle 2 · Linux · eigener Server-Ping nötig",planned:true},
+  {id:"hytale",title:"Hytale",description:"Welle 2 · Java · Konto-Anmeldung prüfen",planned:true},
+  {id:"v-rising",title:"V Rising",description:"Welle 3 · SteamCMD, Wine",planned:true},
+  {id:"sons-of-the-forest",title:"Sons of the Forest",description:"Welle 3 · SteamCMD, Wine",planned:true},
+  {id:"ark-survival-ascended",title:"ARK: Survival Ascended",description:"Welle 3 · SteamCMD, Wine/Proton · sehr groß",planned:true},
+
+  {id:"windrose",title:"Windrose",description:"Welle 3 · offizielles Docker-Image für Linux prüfen",planned:true},
+  {id:"space-engineers",title:"Space Engineers",description:"Welle 3 · Wine · aufwendiger Sonderweg",planned:true},
+  {id:"dayz",title:"DayZ",description:"Welle 4 · SteamCMD · Steam-Konto und Linux-Stand prüfen",planned:true},
+  {id:"arma-3",title:"Arma 3",description:"Welle 4 · SteamCMD · Konto und Mods prüfen",planned:true}
+];
+games.push(...plannedGames);
 export function Games({go,busy}:{go:(page:string)=>void;busy:boolean}){
   return <><h1>Spielekatalog</h1><div className="cards games">
-    {games.map(([id,title,description,target])=><article key={id}>
-      <div className={"cover brand "+id}><img src={"/brands/"+id} alt=""/></div>
+    {games.map(({id,title,description,target,planned,image})=><article key={id}>
+      <div className={`cover brand ${id}${planned?" planned-cover":""}`}>
+        <img loading="lazy" src={"/brands/"+(image??id)} alt=""/>
+        {planned&&<b>VORGEMERKT</b>}
+      </div>
       <h3>{title}</h3><p>{description}</p>
-       <footer>{target?<button disabled={busy} onClick={()=>go(target)}>{target==="GTA V"?"FiveM installieren · unfertig":target==="Battlefield 3"?"Unfertig · ansehen":"Öffnen"} →</button>:<small>Noch nicht verfügbar</small>}</footer>
+       <footer>{target?<button disabled={busy} onClick={()=>go(target)}>{target==="GTA V"?"FiveM verwalten":target==="Battlefield 3"?"Plan ansehen":"Öffnen"} →</button>:
+         planned?<small className="planned-label">Vorgemerkt · keine Installation</small>:<small>Noch nicht verfügbar</small>}</footer>
     </article>)}
   </div></>;
 }

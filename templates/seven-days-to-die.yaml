@@ -1,0 +1,22 @@
+schema: 2
+id: seven-days-to-die
+name: 7 Days to Die
+source: {kind: steamcmd, appId: 294420}
+runtime: linux
+start: seven-days-to-die
+diskMiB: 20480
+ports:
+  - {id: game-tcp, container: 26900, protocol: tcp}
+  - {id: game-udp, container: 26900, protocol: udp}
+  - {id: game-udp-1, container: 26901, protocol: udp, hostOffset: 1}
+  - {id: game-udp-2, container: 26902, protocol: udp, hostOffset: 2}
+  - {id: game-udp-3, container: 26903, protocol: udp, hostOffset: 3}
+requirements:
+  - type: eula
+    id: steam
+    label: Steam-Nutzungsvertrag
+    purpose: SteamCMD und Serverdateien
+    url: https://store.steampowered.com/subscriber_agreement/?l=german
+    revision: content-sha256
+protected: [7DaysToDieServer_Data, steamapps]
+configs: []

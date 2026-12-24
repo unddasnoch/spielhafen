@@ -1,0 +1,26 @@
+schema: 2
+id: valheim
+name: Valheim
+source: {kind: steamcmd, appId: 896660}
+runtime: linux
+start: valheim
+diskMiB: 20480
+ports:
+  - {id: game, container: 2456, protocol: udp}
+  - {id: game-query, container: 2457, protocol: udp, hostOffset: 1}
+requirements:
+  - type: eula
+    id: steam
+    label: Steam-Nutzungsvertrag
+    purpose: SteamCMD und Serverdateien
+    url: https://store.steampowered.com/subscriber_agreement/?l=german
+    revision: content-sha256
+protected: [valheim_server.x86_64, valheim_server_Data, steamapps]
+configs:
+  - path: panel/valheim.cfg
+    format: properties
+    options:
+      - {key: [name], type: text, maxLength: 64, label: {de: Servername}}
+      - {key: [world], type: text, maxLength: 64, label: {de: Weltname}}
+      - {key: [password], type: password, maxLength: 64, label: {de: Serverpasswort (mindestens 5 Zeichen)}}
+      - {key: [public], type: boolean, label: {de: In der öffentlichen Serverliste anzeigen}}

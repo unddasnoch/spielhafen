@@ -1,0 +1,19 @@
+schema: 2
+id: unturned
+name: Unturned
+source: {kind: steamcmd, appId: 1110390}
+runtime: linux
+start: unturned
+diskMiB: 10240
+ports:
+  - {id: query, container: 27015, protocol: udp}
+  - {id: game, container: 27016, protocol: udp, hostOffset: 1}
+requirements:
+  - type: eula
+    id: steam
+    label: Steam-Nutzungsvertrag
+    purpose: SteamCMD und Serverdateien
+    url: https://store.steampowered.com/subscriber_agreement/?l=german
+    revision: content-sha256
+protected: [Modules, Unturned_Data, steamapps]
+configs: []

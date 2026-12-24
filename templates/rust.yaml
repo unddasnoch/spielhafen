@@ -1,0 +1,19 @@
+schema: 2
+id: rust
+name: Rust
+source: {kind: steamcmd, appId: 258550}
+runtime: linux
+start: rust
+diskMiB: 20480
+ports:
+  - {id: game, container: 28015, protocol: udp}
+  - {id: query, container: 28017, protocol: udp, hostOffset: 2}
+requirements:
+  - type: eula
+    id: steam
+    label: Steam-Nutzungsvertrag
+    purpose: SteamCMD und Serverdateien
+    url: https://store.steampowered.com/subscriber_agreement/?l=german
+    revision: content-sha256
+protected: [RustDedicated_Data, steamapps]
+configs: []

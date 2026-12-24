@@ -1,0 +1,20 @@
+schema: 2
+id: conan-exiles
+name: Conan Exiles
+source: {kind: steamcmd, appId: 443030}
+runtime: linux
+start: conan-exiles
+diskMiB: 30720
+ports:
+  - {id: game, container: 7777, protocol: udp}
+  - {id: pinger, container: 7778, protocol: udp, hostOffset: 1}
+  - {id: query, container: 27015, protocol: udp, hostOffset: 19238}
+requirements:
+  - type: eula
+    id: steam
+    label: Steam-Nutzungsvertrag
+    purpose: SteamCMD und Serverdateien
+    url: https://store.steampowered.com/subscriber_agreement/?l=german
+    revision: content-sha256
+protected: [ConanSandbox/Saved, steamapps]
+configs: []

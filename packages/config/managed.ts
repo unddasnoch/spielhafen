@@ -93,7 +93,7 @@ function readSource(raw: string, options: ConfigOption[]) {
 function formatSourceValue(o: ConfigOption, value: string) {
   if (o.type === "boolean") return value === "true" ? "1" : "0";
   if (o.type === "integer") return String(Number(value));
-  if (o.type === "text") return '"' + value.replaceAll("\\", "\\\\").replaceAll('"', '\\"') + '"';
+  if (o.type === "text" || o.type === "password") return '"' + value.replaceAll("\\", "\\\\").replaceAll('"', '\\"') + '"';
   return value;
 }
 function applySource(raw: string, options: ConfigOption[], changes: Record<string, string>) {
@@ -119,7 +119,47 @@ function applySource(raw: string, options: ConfigOption[], changes: Record<strin
   return out.join("\n") + "\n";
 }
 
+function palworldOption(raw: string) {
+  const match = /^\s*OptionSettings=\((.*)\)\s*$/m.exec(raw);
+  if (!match) throw Error("PalWorldSettings.ini enthält keine lesbare OptionSettings-Zeile.");
+  const values = new Map<string, string>();
+  const source = match[1];
+  const token = /([A-Za-z0-9_]+)=("(?:\\.|[^"\\])*"|[^,()]+|\([^)]*\))/g;
+  let found: RegExpExecArray | null;
+  while ((found = token.exec(source))) values.set(found[1], found[2].trim());
+  return {source, values, whole: raw};
+}
+function unquotePal(value: string) {
+  return value.startsWith('"') && value.endsWith('"')
+    ? value.slice(1, -1).replace(/\\(["\\])/g, "$1") : value;
+}
+function readPalworld(raw: string, options: ConfigOption[]) {
+  const {values} = palworldOption(raw);
+  const result: Record<string, string> = {};
+  for (const o of options) {
+    const value = values.get(o.key[0]);
+    if (value === undefined) continue;
+    const plain = unquotePal(value);
+    result[optionId(o)] = o.type === "boolean" ? (plain.toLowerCase() === "true" ? "true" : "false") : plain;
+  }
+  return result;
+}
+function applyPalworld(raw: string, options: ConfigOption[], changes: Record<string, string>) {
+  const parsed = palworldOption(raw);
+  let body = parsed.source;
+  for (const [id, value] of Object.entries(changes)) {
+    const o = options.find(x => optionId(x) === id)!;
+    const encoded = o.type === "text" ? `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`
+      : o.type === "boolean" ? (value === "true" ? "True" : "False") : value;
+    const pattern = new RegExp(`(^|,)\\s*${o.key[0]}=("(?:\\\\.|[^"\\\\])*"|[^,()]+|\\([^)]*\\))`);
+    if (pattern.test(body)) body = body.replace(pattern, `$1${o.key[0]}=${encoded}`);
+    else body = body ? `${body},${o.key[0]}=${encoded}` : `${o.key[0]}=${encoded}`;
+  }
+  return raw.replace(/^(\s*OptionSettings=\()(.*)(\)\s*)$/m, `$1${body}$3`);
+}
+
 export function configValues(format: ConfigSpec["format"], raw: string, options: ConfigOption[]) {
+  if (format === "palworld") return readPalworld(raw, options);
   if (format === "json") {
     let doc: unknown;
     try { doc = JSON.parse(raw); } catch { throw Error("Konfigurationsdatei ist kein gültiges JSON."); }
@@ -142,6 +182,7 @@ export function applyConfigChanges(format: ConfigSpec["format"], raw: string, op
     if (!o) throw Error("Nicht freigegebene Einstellung: " + id);
     validateOptionValue(o, value);
   }
+  if (format === "palworld") return applyPalworld(raw, options, changes);
   if (format === "json") {
     let doc: unknown;
     try { doc = JSON.parse(raw); } catch { throw Error("Konfigurationsdatei ist kein gültiges JSON."); }

@@ -5,3 +5,4 @@ data/
 backups/
 *.key
 /secrets/
+*.log

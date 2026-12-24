@@ -6,34 +6,54 @@ import {inspect,type Instance} from "./paper.ts";
 import {fivemInspect,type FiveM} from "./fivem.ts";
 import {ompRunning,type Omp} from "./openmp.ts";
 import {worldStatus,type World} from "./enshrouded.ts";
+import {GAME_IDS,gameStatus,gameLabel,type GameId,type GameWorld} from "./steam-games.ts";
 import {parseTemplate,type Template} from "../templates/index.ts";
 import {applyConfigChanges,configValues,type ConfigSpec} from "../config/managed.ts";
 
 const exec=promisify(execFile);
-const labels={minecraft:"local.gameserverpanel.owner",fivem:"local.gameserverpanel.fivem",
-  openmp:"local.gameserverpanel.openmp",enshrouded:"local.gameserverpanel.enshrouded",cs2:"local.gameserverpanel.cs2"} as const;
-export type ManagedKind=keyof typeof labels;
+export const MANAGED_KINDS=["minecraft","fivem","openmp","enshrouded","cs2",...GAME_IDS] as const;
+export type ManagedKind=typeof MANAGED_KINDS[number];
 export type ManagedServer=
   |{kind:"minecraft";server:Instance}
   |{kind:"fivem";server:FiveM}
   |{kind:"openmp";server:Omp}
   |{kind:"enshrouded";server:World}
-  |{kind:"cs2";server:World};
+  |{kind:"cs2";server:World}
+  |{kind:GameId;server:GameWorld};
 export type ManagedBackup={id:string;at:number;volume:string};
+export type ManagedResourceUsage={cpuPercent:number;memoryUsage:string;memoryLimit:string;memoryPercent:number};
 
 function storage(target:ManagedServer){
   const owner=target.server.owner;
   switch(target.kind){
-    case "minecraft":return {owner,volume:`panel-${owner}`,root:"/game",label:labels.minecraft};
-    case "fivem":return {owner,volume:`fivem-${owner}`,root:"/data",label:labels.fivem};
-    case "openmp":return {owner,volume:`omp-${owner}`,root:"/srv/Server",label:labels.openmp};
-    case "enshrouded":return {owner,volume:`ens-${owner}`,root:"/data",label:labels.enshrouded};
-    case "cs2":return {owner,volume:`cs2-${owner}`,root:"/data",label:labels.cs2};
+    case "minecraft":return {owner,volume:`panel-${owner}`,root:"/game",label:"local.gameserverpanel.owner"};
+    case "fivem":return {owner,volume:`fivem-${owner}`,root:"/data",label:"local.gameserverpanel.fivem"};
+    case "openmp":return {owner,volume:`omp-${owner}`,root:"/srv/Server",label:"local.gameserverpanel.openmp"};
+    case "enshrouded":return {owner,volume:`ens-${owner}`,root:"/data",label:"local.gameserverpanel.enshrouded"};
+    case "cs2":return {owner,volume:`cs2-${owner}`,root:"/data",label:"local.gameserverpanel.cs2"};
+    default:return {owner,volume:`${target.kind}-${owner}`,root:"/data",label:gameLabel(target.kind)};
   }
 }
 async function docker(...args:string[]){
   const {stdout}=await exec("docker",args,{timeout:1800000,maxBuffer:2097152,windowsHide:true});
   return stdout.trim();
+}
+export function parseManagedResourceUsage(output:string):ManagedResourceUsage{
+  const row=JSON.parse(output) as Record<string,unknown>;
+  const percent=(value:unknown)=>{
+    const match=/^(\d+(?:\.\d+)?)%$/.exec(String(value??"").trim());
+    return match?Number(match[1]):NaN;
+  };
+  const [memoryUsage,memoryLimit,...extra]=String(row.MemUsage??"").split("/").map(value=>value.trim());
+  const cpuPercent=percent(row.CPUPerc),memoryPercent=percent(row.MemPerc);
+  if(!Number.isFinite(cpuPercent)||!Number.isFinite(memoryPercent)||!memoryUsage||!memoryLimit||extra.length)
+    throw Error("Docker-Auslastungswerte sind ungültig.");
+  return {cpuPercent,memoryUsage,memoryLimit,memoryPercent};
+}
+export async function managedResourceUsage(target:ManagedServer):Promise<ManagedResourceUsage>{
+  const container=target.server.container;
+  if(!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/.test(container))throw Error("Ungültiger Servercontainer.");
+  return parseManagedResourceUsage(await docker("stats","--no-stream","--format","{{json .}}",container));
 }
 async function stopped(target:ManagedServer){
   switch(target.kind){
@@ -41,6 +61,7 @@ async function stopped(target:ManagedServer){
     case "fivem":return !(await fivemInspect(target.server)).running;
     case "openmp":return !await ompRunning(target.server);
     case "enshrouded":case "cs2":return ["exited","created"].includes(await worldStatus(target.server));
+    default:return ["exited","created"].includes(await gameStatus(target.server as GameWorld));
   }
 }
 async function verifyVolume(target:ManagedServer){
@@ -164,6 +185,7 @@ export async function managedLogs(target:ManagedServer){
     case "fivem":await fivemInspect(target.server);break;
     case "openmp":await ompRunning(target.server);break;
     case "enshrouded":case "cs2":await worldStatus(target.server);break;
+    default:await gameStatus(target.server as GameWorld);break;
   }
   const output=await docker("logs","--tail","200",target.server.container);
   const log=output.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g,"").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g,"").slice(-24000).split(/\r?\n/).map(line=>
@@ -228,7 +250,8 @@ export async function exportManagedBackup(target:ManagedServer,backup:ManagedBac
 }
 const configTemplates:Partial<Record<ManagedKind,Template>>={
   enshrouded:parseTemplate(readFileSync("templates/enshrouded.yaml","utf8")),
-  cs2:parseTemplate(readFileSync("templates/cs2.yaml","utf8"))
+  cs2:parseTemplate(readFileSync("templates/cs2.yaml","utf8")),
+  ...Object.fromEntries(GAME_IDS.map(id=>[id,parseTemplate(readFileSync(`templates/${id}.yaml`,"utf8"))]))
 };
 const sha256=(text:string)=>createHash("sha256").update(text).digest("hex");
 function configSpec(kind:ManagedKind,path:string){

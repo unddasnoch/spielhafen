@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {safeRelativePath,validManagedBackup} from "../packages/docker/management.ts";
+import {parseManagedResourceUsage,safeRelativePath,validManagedBackup} from "../packages/docker/management.ts";
 
 test("Dateibrowser: nur relative, begrenzte Pfade unterhalb des Servervolumes",()=>{
   assert.equal(safeRelativePath(""),"");
@@ -8,6 +8,13 @@ test("Dateibrowser: nur relative, begrenzte Pfade unterhalb des Servervolumes",(
   assert.equal(safeRelativePath("logs/server output.txt"),"logs/server output.txt");
   for(const path of ["../etc/passwd","/etc/passwd","a/../b","a//b","a/./b","a\\b",".env","a/.hidden","a\0b","x/"+"a".repeat(240)])
     assert.throws(()=>safeRelativePath(path),/Dateipfad/);
+});
+
+test("Serverübersicht: Docker-Ressourcenwerte werden als echte Messwerte validiert",()=>{
+  assert.deepEqual(parseManagedResourceUsage(JSON.stringify({CPUPerc:"13.24%",MemUsage:"2.3GiB / 8GiB",MemPerc:"28.75%"})),
+    {cpuPercent:13.24,memoryUsage:"2.3GiB",memoryLimit:"8GiB",memoryPercent:28.75});
+  assert.throws(()=>parseManagedResourceUsage(JSON.stringify({CPUPerc:"-1%",MemUsage:"2GiB / 8GiB",MemPerc:"25%"})),/Auslastungswerte/);
+  assert.throws(()=>parseManagedResourceUsage(JSON.stringify({CPUPerc:"25%",MemUsage:"2GiB",MemPerc:"25%"})),/Auslastungswerte/);
 });
 
 test("Backups: Wiederherstellen und Export akzeptieren nur eigene Volume-Zuordnungen",()=>{

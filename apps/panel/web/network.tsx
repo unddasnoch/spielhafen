@@ -10,14 +10,20 @@ async function copyText(text:string){
     const ok=document.execCommand("copy");area.remove();return ok;
   }
 }
-export function AddressBox({address}:{address:string}){
+export function AddressBox({address,compact=false}:{address:string;compact?:boolean}){
   const [copied,setCopied]=useState(false);
   async function copy(){
     if(await copyText(address)){setCopied(true);setTimeout(()=>setCopied(false),1500);}
   }
-  return <span className="address-box">
+  return <span className={`address-box${compact?" address-box-compact":""}`}>
     <code>{address}</code>
-    <button type="button" className="quiet" onClick={()=>void copy()} aria-label={`${address} kopieren`}>{copied?"Kopiert":"Kopieren"}</button>
+    <button type="button" className="quiet address-copy" onClick={()=>void copy()}
+      aria-label={copied?`${address} in Zwischenablage kopiert`:`${address} kopieren`}
+      title={copied?"In Zwischenablage kopiert":"Adresse kopieren"}>
+      <svg aria-hidden="true" viewBox="0 0 20 20" className="copy-icon">
+        {copied?<path d="m4 10 4 4 8-8"/>:<><rect x="6.5" y="6.5" width="10" height="11" rx="2"/><path d="M13.5 6V4.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2H6"/></>}
+      </svg>
+    </button>
   </span>;
 }
 type Props={value:Exposure;onChange:(value:Exposure)=>void;disabled?:boolean;label?:string};

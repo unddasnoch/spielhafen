@@ -1,0 +1,26 @@
+schema: 2
+id: project-zomboid
+name: Project Zomboid
+source: {kind: steamcmd, appId: 380870}
+runtime: linux
+start: project-zomboid
+diskMiB: 20480
+ports:
+  - {id: game, container: 16261, protocol: udp}
+  - {id: direct, container: 16262, protocol: udp, hostOffset: 1}
+requirements:
+  - type: eula
+    id: steam
+    label: Steam-Nutzungsvertrag
+    purpose: SteamCMD und Serverdateien
+    url: https://store.steampowered.com/subscriber_agreement/?l=german
+    revision: content-sha256
+protected: [Zomboid/Saves, projectzomboid.jar, steamapps]
+configs:
+  - path: Zomboid/Server/panel.ini
+    format: properties
+    options:
+      - {key: [Public], type: boolean, label: {de: Öffentlich in der Serverliste}}
+      - {key: [MaxPlayers], type: integer, min: 1, max: 32, label: {de: Maximale Spielerzahl}}
+      - {key: [PVP], type: boolean, label: {de: PvP aktivieren}}
+      - {key: [PauseEmpty], type: boolean, label: {de: "Welt pausieren, wenn niemand online ist"}}

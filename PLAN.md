@@ -1,5 +1,7 @@
 # Gameserver-Panel – Architektur und Etappen
 
+Etappe 12, 24.12.2026: [Palworld](https://docs.palworldgame.com/getting-started/requirements), [Valheim](https://valheim.com/support/a-guide-to-dedicated-servers), [Satisfactory](https://satisfactory.wiki.gg/wiki/Dedicated_servers), [Project Zomboid](https://pzwiki.net/wiki/Dedicated_server), [7 Days to Die](https://7daystodie.wiki.gg/wiki/Server), [Unturned](https://docs.smartlydressedgames.com/en/stable/servers/server-hosting.html), [Core Keeper](https://corekeeper.atma.gg/en/How_to_setup_a_dedicated_server), [Soulmask](https://steamcommunity.com/app/2646460), [Rust](https://wiki.facepunch.com/rust/Creating-a-server), [ARK: Survival Evolved](https://ark.wiki.gg/wiki/Dedicated_server_setup), [Conan Exiles](https://www.conanexiles.com/dedicated-servers/) und [Arma Reforger](https://community.bistudio.com/wiki/Arma_Reforger:Server_Config) geprüft. Der gemeinsame SteamCMD-/Linux-Unterbau integriert diese zwölf Titel mit Vorlage, Startskript, Port-Offsets, Backups, Dateibrowser und Konfigurationseditor (Palworld, Valheim, Project Zomboid). Keine der zwölf benötigt einen vorab vom Nutzer zu beschaffenden API-Key oder Token für den lokalen Start; Unturned erscheint ohne optionalen GSLT nur nicht öffentlich. Die eigentliche Docker-Installation und der Clientbeitritt je Spiel stehen als Live-Abnahme aus. Pocketpairs Docker-Desktop-Warnung bleibt in der Oberfläche sichtbar.
+
 Aktueller Umsetzungs- und Teststand: STATUS.md.
 
 ## Aufbau und Etappen
@@ -36,7 +38,7 @@ Quellen für 5a, geprüft am 21.12.2026: [Paper Fill](https://docs.papermc.io/mi
 | 9 | `templates`, `packages/sources`, `packages/docker`, `packages/secrets`, `apps/panel` | FiveM (GTA V Legacy oder Enhanced): vor Download Ausgabe wählen, aktuelle Cfx-Artefakte und Lizenzrevision prüfen, Cfx-Registrierungsschlüssel blockierend abfragen/verschlüsselt speichern, FXServer isoliert installieren und starten. Keine GTA-Dateien beziehen. Status für Container, FXServer-Bereitschaft, Cfx-Schlüsselauthentifizierung und echten Clientbeitritt getrennt ausweisen. Zunächst nur Linux-Courtesy-Port und entsprechend als experimentell behandeln. |
 | 10 | `deploy`, Projektwurzel | Erste Veröffentlichung: docker-compose.yml, Installationsscript, Image-Build, README; Neuinstallation auf leerem Linux-Host prüfen |
 | nach 10 | Optional: ZFS auf Linux | Nur vormerken: Auf Linux-Hosts mit ZFS Snapshot-Backups anbieten. Bisherige Backups bleiben Standard. Für konsistente Snapshots den Server kurz anhalten oder Speichervorgänge pausieren und anschließend fortsetzen. Zusätzlich Export auf anderes Laufwerk oder anderen Rechner ermöglichen. |
-| 11 | `templates`, `packages/sources`, `apps/panel` | CS:GO Legacy und Battlefield 3 (Venice Unleashed, eigene Spieldateien und Keys) nur nach Machbarkeitsprüfung, in der UI als „Experimentell“ markieren. Für Battlefield 3 ausschließlich einen vom Nutzer explizit ausgewählten Host-Ordner vorsehen: keine Browser-Uploads und keine freien Pfade, schreibgeschützt in alle BF3-Server mounten, gemeinsam nutzbar. Ordnerinhalt/Lizenzweg vor Umsetzung prüfen. Battlefield 4 ausschließlich recherchieren; ohne belegte Selbsthosting-Möglichkeit kein Installationsangebot |
+| 11 | `templates`, `packages/sources`, `apps/panel` | CS:GO Legacy und Battlefield 3 (Venice Unleashed, eigene Spieldateien und Keys) nur nach Machbarkeitsprüfung, in der UI als „Experimentell“ markieren. Für Battlefield 3 ausschließlich einen vom Nutzer explizit ausgewählten Host-Ordner vorsehen: keine Browser-Uploads und keine freien Pfade, schreibgeschützt in alle BF3-Server mounten, gemeinsam nutzbar. Ordnerinhalt/Lizenzweg vor Umsetzung prüfen |
 
 Plugins (Paper/Purpur) und Mods (Fabric, Quilt, Forge, NeoForge) getrennt verwalten. Vanilla bietet beides nicht an. Wechsel der Serverart legt eine neue Instanz mit eigenem Volume an. Die bestehende Instanz bleibt erhalten.
 
@@ -46,7 +48,7 @@ Nach jeder Etappe, einschließlich 5a, Testergebnisse und offene Punkte vorlegen
 
 Verbindliche Vorgaben für Zugangsschlüssel, blockierende In-App-Dialoge und automatisches Fortsetzen neuer Spiele: [GAME-INTEGRATION-GUIDE.md](GAME-INTEGRATION-GUIDE.md).
 
-„Schlüssel & Tokens“ und Installationsdialog verwenden denselben Speicher. CurseForge gilt panelweit, Steam-Tokens pro Server. Nur ein positiver Anbietercheck ergibt „geprüft“. Verschlüsselte SQLite-Daten und die separate Schlüsseldatei unabhängig sichern. Beim Umzug die Originaldatei über `PANEL_KEY_FILE` einbinden. Ohne sie lassen sich gespeicherte Werte nicht wiederherstellen.
+„Tresor“ und Installationsdialog verwenden denselben Speicher. CurseForge gilt panelweit, Steam-Tokens pro Server. Nur ein positiver Anbietercheck ergibt „geprüft“. Verschlüsselte SQLite-Daten und die separate Schlüsseldatei unabhängig sichern. Beim Umzug die Originaldatei über `PANEL_KEY_FILE` einbinden. Ohne sie lassen sich gespeicherte Werte nicht wiederherstellen.
 
 Automatisch ermittelbare Angaben selbst beschaffen. Vor dem Spieledownload Metadaten, Speicher, Laufzeit, Ports und alle bekannten Anforderungen prüfen. Der Nutzer bekommt pro Spiel einen sichtbaren Installationsleitfaden von Voraussetzungen und Konto/API-Key/Steam-Token über Lizenz und Installation bis zum Verbindungs-/Clienttest. Nur bei fehlenden Angaben ein Popup mit Bezeichnung, Zweck, Bezugslink, passendem Eingabefeld und sofortiger Prüfung zeigen. Lokale Formatprüfung und tatsächliche Anbieterbestätigung getrennt ausweisen. Bei später erkannten Anforderungen pausieren.
 
@@ -86,7 +88,7 @@ Nur lokal geprüfte, schreibgeschützt bereitgestellte Vorlagen, keine Uploads a
 | Feld | Bedeutung |
 |---|---|
 | `schema`, `id`, `name`, `experimental` | Version 2, eindeutige ID, Anzeigename und experimenteller Status. Legacy und VU erfordern `true`. |
-| `source.kind` | `paper` (fill-v3, latest-stable, STABLE), `modpack` (provider modrinth/curseforge, loader auto), `steamcmd` (appId, optional branch), `openmp`, `venice-unleashed`. BF4 bleibt Forschungsfrage. |
+| `source.kind` | `paper` (fill-v3, latest-stable, STABLE), `modpack` (provider modrinth/curseforge, loader auto), `steamcmd` (appId, optional branch), `openmp`, `venice-unleashed`. |
 | `requirements` | Geordnete Liste mit eindeutiger `id`, `label`, `purpose`, HTTPS-`url` und `type`. Mindestens eine `eula` mit `revision: content-sha256`. Weitere Lizenzen separat bestätigen. |
 | `type: secret` | `validator`: `curseforge-api-key`, `steam-token`, `server-key` oder `game-key`. Ausschließlich Abfragebeschreibung. |
 | `type: upload` | `required` und `validator`: `gamemode`, `game-files` oder `key-file`. |

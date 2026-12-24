@@ -4,8 +4,9 @@ import type {Server} from "./server.tsx";
 import {BackupsTab,ConfigEditor,FilesTab,LogsTab} from "./server-tools.tsx";
 import {AddressBox} from "./network.tsx";
 
-type Item={owner:string;kind:"minecraft"|"fivem"|"openmp"|"enshrouded"|"cs2";game:string;name:string;port:number;
-  protocol:"TCP"|"UDP";exposure?:"local"|"network";addresses?:string[];state:"running"|"stopped"|"unknown";players:{online:number;max:number}|null;details?:string[];maxClients?:number};
+type Item={owner:string;kind:string;game:string;name:string;port:number;
+  protocol:"TCP"|"UDP";exposure?:"local"|"network";addresses?:string[];state:"running"|"stopped"|"unknown";players:{online:number;max:number}|null;
+  resources?:{cpuPercent:number;memoryUsage:string;memoryLimit:string;memoryPercent:number}|null;details?:string[];maxClients?:number};
 type Inventory={list:Item[]};
 type Props={locked:boolean;error:string;run:(fn:()=>Promise<void>)=>Promise<void>;minecraft:Server[];
   minecraftDetails:(server:Server)=>ReactNode;navigate:(page:string)=>void};
@@ -59,21 +60,45 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
         const mc=item.kind==="minecraft"?minecraft.find(server=>server.owner===item.owner):undefined;
         const unknown=item.state==="unknown";
         const running=item.state==="running";
-        return <article key={`${item.kind}:${item.owner}`}>
-          <div className="server-card-head"><small>{item.game} · {unknown?"Status unbekannt":running?"Läuft":"Gestoppt"}</small>
-            <button className="quiet server-gear" aria-label={`${item.name} · Servereinstellungen`} title="Serverdetails und Einstellungen" onClick={()=>setDetailKey(`${item.kind}:${item.owner}`)}>⚙</button>
+        const resourceState=unknown?"Status unklar":running?"Nicht verfügbar":"Server gestoppt";
+        return <article className={`server-card ${running?"is-running":unknown?"is-unknown":"is-stopped"}`} key={`${item.kind}:${item.owner}`}>
+          <div className="server-card-content">
+            <div className="server-card-top">
+              <div className="server-game-mark" aria-hidden="true">{item.game.split(/\s+/).map(part=>part[0]).join("").slice(0,2).toUpperCase()}</div>
+              <div className="server-card-meta"><span className="server-game-name">{item.game}</span>
+                <span className={`server-state ${running?"online":unknown?"unknown":"offline"}`}><i/>{unknown?"Unbekannt":running?"Online":"Gestoppt"}</span>
+              </div>
+              <button className="quiet server-gear" aria-label={`${item.name} · Servereinstellungen`} title="Serverdetails und Einstellungen" onClick={()=>setDetailKey(`${item.kind}:${item.owner}`)}>⚙</button>
+            </div>
+            <div className="server-card-title-row"><h3>{item.name}</h3>
+              <div className="server-address-block"><span className="server-overline">ADRESSE · {item.protocol}</span>
+                <div className="server-addresses">{(item.addresses??[]).length?item.addresses!.map(address=><AddressBox key={address} address={`${address}:${item.port}`} compact/>):<span className="muted">Nicht verfügbar</span>}</div>
+              </div>
+            </div>
+            <div className="server-resource-grid" aria-label="Ressourcennutzung">
+              <ResourceMetric label="CPU" value={item.resources?`${item.resources.cpuPercent.toFixed(1)}%`:resourceState} percent={item.resources?item.resources.cpuPercent:null}/>
+              <ResourceMetric label="ARBEITSSPEICHER" value={item.resources?`${item.resources.memoryUsage} / ${item.resources.memoryLimit}`:resourceState} percent={item.resources?item.resources.memoryPercent:null}/>
+            </div>
+            <div className="server-card-facts"><div><span>Spieler</span><strong>{item.players?`${item.players.online} / ${item.players.max}`:"Nicht verfügbar"}</strong></div>
+              <div><span>Port</span><strong>{item.port} · {item.protocol}</strong></div></div>
+            <footer className="server-card-actions">
+              {running?<button className="quiet" disabled={locked||unknown} onClick={()=>void control(item,"stop")}>Server stoppen</button>:
+                <button disabled={locked||unknown} onClick={()=>void control(item,"start")}>Server starten</button>}
+              <button className="danger server-delete" disabled={locked||unknown||running} onClick={()=>void control(item,"delete")}>Löschen</button>
+            </footer>
           </div>
-          <h3>{item.name}</h3>
-          <p><strong>IP:</strong> {(item.addresses??[]).length?item.addresses!.map(address=><AddressBox key={address} address={`${address}:${item.port}`}/>):"LAN-IP nicht gefunden"} · {item.protocol}</p>
-          <p><strong>Spieler:</strong> {item.players?`${item.players.online} / ${item.players.max}`:"Nicht verfügbar"}</p>
-          <footer>
-            <button disabled={locked||unknown||running} onClick={()=>void control(item,"start")}>Starten</button>
-            <button disabled={locked||unknown||!running} onClick={()=>void control(item,"stop")}>Stoppen</button>
-            <button className="danger" disabled={locked||unknown||running} onClick={()=>void control(item,"delete")}>Server löschen</button>
-          </footer>
         </article>;
       })}</div>}
   </>;
+}
+
+function ResourceMetric({label,value,percent}:{label:string;value:string;percent:number|null}){
+  const visual=percent===null?0:Math.max(0,Math.min(100,percent));
+  return <div className="server-resource">
+    <span className="server-overline">{label}</span>
+    <strong title={value}>{value}</strong>
+    <progress max={100} value={visual} aria-label={`${label}: ${value}`} className={percent===null?"is-empty":""}/>
+  </div>;
 }
 
 function ServerSettings({item,locked,error,run,refresh,stop,navigate,onBack}:{item:Item;locked:boolean;error:string;run:(fn:()=>Promise<void>)=>Promise<void>;
@@ -102,7 +127,7 @@ function ServerSettings({item,locked,error,run,refresh,stop,navigate,onBack}:{it
   async function saveFivem(){
     await run(async()=>{await api("fivem",{action:"settings",id:item.owner,name:name.trim(),maxClients});await refresh();});
   }
-  const gamePage=item.kind==="openmp"?"open.mp":item.kind==="fivem"?"GTA V":item.kind==="cs2"?"Counter-Strike 2":"Enshrouded";
+  const gamePage=item.kind==="openmp"?"open.mp":item.kind==="fivem"?"GTA V":item.kind==="cs2"?"Counter-Strike 2":item.kind==="enshrouded"?"Enshrouded":item.game.split(" · ")[0];
   return <><small>{item.game} · SERVERDETAILS</small><h1>{item.name}</h1>{error&&<p role="alert">{error}</p>}
     <nav className="server-tabs" aria-label="Serverdetails">
       {(["Übersicht","Einstellungen","Konfiguration","Dateien","Terminal","Backups"] as const).map(value=><button key={value} className={tab===value?"current":"quiet"} aria-pressed={tab===value} onClick={()=>setTab(value)}>{value}</button>)}
@@ -125,7 +150,7 @@ function ServerSettings({item,locked,error,run,refresh,stop,navigate,onBack}:{it
       {isRunning&&<p role="status">Server zuerst stoppen. Nutze die Schaltfläche in „Übersicht“ und warte, bis der Status „gestoppt“ lautet.</p>}
       {checked&&checkedPort===port&&<p role="status">Port {port} ist für {protocols.join(" und ")} frei. Vor dem Übernehmen erfolgt die Prüfung erneut.</p>}
     </section>}
-    {tab==="Konfiguration"&&((item.kind==="enshrouded"||item.kind==="cs2")?
+    {tab==="Konfiguration"&&(!["minecraft","fivem","openmp"].includes(item.kind)?
       <ConfigEditor kind={item.kind} owner={item.owner} state={item.state} locked={locked} run={run}/>:
       <section><h2>Konfiguration</h2>
         {item.kind==="fivem"&&<>

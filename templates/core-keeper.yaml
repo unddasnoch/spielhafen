@@ -1,0 +1,18 @@
+schema: 2
+id: core-keeper
+name: Core Keeper
+source: {kind: steamcmd, appId: 1963720}
+runtime: linux
+start: core-keeper
+diskMiB: 10240
+ports:
+  - {id: game, container: 7777, protocol: udp}
+requirements:
+  - type: eula
+    id: steam
+    label: Steam-Nutzungsvertrag
+    purpose: SteamCMD und Serverdateien
+    url: https://store.steampowered.com/subscriber_agreement/?l=german
+    revision: content-sha256
+protected: [CoreKeeperServer_Data, steamapps]
+configs: []

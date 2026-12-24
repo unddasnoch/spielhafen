@@ -1,0 +1,28 @@
+schema: 2
+id: palworld
+name: Palworld
+source: {kind: steamcmd, appId: 2394010}
+runtime: linux
+start: palworld
+diskMiB: 30720
+ports:
+  - {id: game, container: 8211, protocol: udp}
+requirements:
+  - type: eula
+    id: steam
+    label: Steam-Nutzungsvertrag
+    purpose: SteamCMD und Serverdateien
+    url: https://store.steampowered.com/subscriber_agreement/?l=german
+    revision: content-sha256
+protected: [Pal/Saved/SaveGames, Pal/Binaries, Pal/Content, steamapps, steamclient.so]
+configs:
+  - path: Pal/Saved/Config/LinuxServer/PalWorldSettings.ini
+    format: palworld
+    options:
+      - {key: [ServerName], type: text, maxLength: 64, label: {de: Servername}}
+      - {key: [ServerPlayerMaxNum], type: integer, min: 1, max: 128, label: {de: Maximale Spielerzahl}}
+      - {key: [bIsPvP], type: boolean, label: {de: PvP aktivieren}}
+      - {key: [ExpRate], type: integer, min: 1, max: 100, label: {de: Erfahrungspunkte-Multiplikator}}
+      - {key: [DeathPenalty], type: choice, values: [None, Item, ItemAndEquipment, All], label: {de: Strafe bei Tod}}
+      - {key: [RCONEnabled], type: boolean, label: {de: RCON aktivieren}}
+      - {key: [RESTAPIEnabled], type: boolean, label: {de: REST-API aktivieren}}

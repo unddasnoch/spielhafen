@@ -84,7 +84,7 @@ export class Vault{
   }
   async searchPacks(q:string,loader?:"forge"|"fabric"|"quilt"|"neoforge",request:typeof fetch=fetch){
     const kind="curseforge-api-key",scope="global",value=this.read(kind,scope);
-    if(!value)throw Error("CurseForge-Key fehlt. Bitte unter „Schlüssel & Tokens“ speichern.");
+    if(!value)throw Error("CurseForge-Key fehlt. Bitte unter „Tresor“ speichern.");
     const params=new URLSearchParams({gameId:"432",classId:"4471",pageSize:"12"});
     if(q)params.set("searchFilter",q);
     if(loader)params.set("modLoaderType",String({forge:1,fabric:4,quilt:5,neoforge:6}[loader]));
@@ -95,7 +95,7 @@ export class Vault{
       }).catch(()=>null);
       if(!response)throw Error("CurseForge nicht erreichbar. Verbindung prüfen und erneut versuchen.");
       const status=response.status;
-      if(status===401)throw Error("CurseForge: Key fehlt oder ist ungültig (HTTP 401). Bitte unter „Schlüssel & Tokens“ prüfen.");
+      if(status===401)throw Error("CurseForge: Key fehlt oder ist ungültig (HTTP 401). Bitte unter „Tresor“ prüfen.");
       if(status===403)throw Error("CurseForge lehnt den Key für die Modpack-Suche ab (HTTP 403). Bitte Key und Freigabe für die Drittanbieter-API prüfen.");
       if(status===429)throw Error("CurseForge: Zu viele Anfragen (HTTP 429). Bitte später erneut versuchen.");
       if(status!==200)throw Error(`CurseForge: Modpack-Suche fehlgeschlagen (HTTP ${status}).`);

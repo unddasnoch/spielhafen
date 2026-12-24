@@ -1,0 +1,20 @@
+schema: 2
+id: ark-se
+name: "ARK: Survival Evolved"
+source: {kind: steamcmd, appId: 376030}
+runtime: linux
+start: ark-se
+diskMiB: 61440
+ports:
+  - {id: game, container: 7777, protocol: udp}
+  - {id: peer, container: 7778, protocol: udp, hostOffset: 1}
+  - {id: query, container: 27015, protocol: udp, hostOffset: 19238}
+requirements:
+  - type: eula
+    id: steam
+    label: Steam-Nutzungsvertrag
+    purpose: SteamCMD und Serverdateien
+    url: https://store.steampowered.com/subscriber_agreement/?l=german
+    revision: content-sha256
+protected: [ShooterGame/Saved, ShooterGame/Binaries, steamapps]
+configs: []
