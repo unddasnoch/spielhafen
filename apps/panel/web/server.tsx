@@ -8,7 +8,7 @@ import {GameConsole} from "./console.tsx";
 import {Versions,type StartPack} from "./catalog.tsx";
 import {NetworkAddress,NetworkChoice,type Exposure} from "./network.tsx";
 import {toast} from "./toast.tsx";
-import {RamInput} from "./ui.tsx";
+import {deleteConfirmName,RamInput} from "./ui.tsx";
 
 export type Server=Instance&{status:string};
 type Files={fields:typeof fields;hash:string;values:Record<string,string>;ops:string[];whitelist:string[];bans:string[]};
@@ -278,12 +278,13 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
       <div className="confirm-icon" aria-hidden="true">!</div>
       <h2>Server löschen?</h2>
       <p>Du bist dabei, den Server <strong>{i.name}</strong> dauerhaft zu löschen. Alle Serverdaten und das Server-Volume werden entfernt. Dieser Vorgang kann nicht rückgängig gemacht werden.</p>
-      <label>Zur Bestätigung den Servernamen eingeben<input autoFocus value={confirm} onChange={e=>confirmName(e.target.value)} placeholder={i.name} autoComplete="off" spellCheck={false}/></label>
-      <p className="confirm-hint">{confirm&&confirm!==i.name?"Der Name stimmt noch nicht überein.":"Exakte Schreibweise inklusive Groß- und Kleinschreibung."}</p>
+      <p className="delete-code-box">Löschcode: <code>{deleteConfirmName("minecraft",i.port)}</code></p>
+      <label>Zur Bestätigung den Löschcode eingeben<input autoFocus value={confirm} onChange={e=>confirmName(e.target.value)} placeholder="Löschcode eingeben" autoComplete="off" spellCheck={false}/></label>
+      <p className="confirm-hint">{confirm&&confirm!==deleteConfirmName("minecraft",i.port)?"Der Löschcode stimmt noch nicht überein.":"Der Code wird nur in diesem Löschfenster angezeigt."}</p>
       <div className="confirm-actions">
         <button type="button" className="quiet" onClick={()=>removal.current?.close()}>Abbrechen</button>
-        <button type="button" className="danger" disabled={confirm!==i.name||busy}
-          onClick={()=>run(async()=>{removal.current?.close();await manage({action:"delete",confirm});await reload();})}>Löschen</button>
+        <button type="button" className="danger" disabled={confirm!==deleteConfirmName("minecraft",i.port)||busy}
+          onClick={()=>run(async()=>{removal.current?.close();await manage({action:"delete",confirm:i.name});await reload();})}>Löschen</button>
       </div>
     </dialog>
     <dialog ref={eula}><h2>Lizenz geändert</h2><a href={terms} target="_blank" rel="noreferrer">Vollständige EULA lesen ↗</a>

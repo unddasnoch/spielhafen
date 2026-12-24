@@ -1,6 +1,6 @@
-# Arbeitsstand, Version 0.18.0, 24.12.2026
+# Arbeitsstand, Version 0.19.0, 24.12.2026
 
-Server-Löschen ohne Browser-Prompt: zentriertes `.confirm-dialog`-Modal mit Warnsymbol, Nennung des Servernamens und Eingabe des exakten Namens. Gilt für alle Servereinträge in MyServers und die Minecraft-Serverdetails; „Löschen“ bleibt bis zur exakten Übereinstimmung deaktiviert.
+Löschcode-Regel umgesetzt: Jeder Server hat im Löschfenster einen generierten Code `<typ>-<port>` (z. B. `valheim-2456`, Minecraft `minecraft-25565`). Er wird nur dort angezeigt und muss exakt eingegeben werden. Backend-Bestätigungen bleiben intern kompatibel; keine Browser-Prompts. Regel in AGENTS.md und STYLEGUIDE.md dokumentiert.
 
 Minecraft-Einrichtung ist eine vollwertige Seite (kein Dialog): Setup-Guide, Meta-Chips, EULA-Schritt, Konfigurationskarte und optionaler Modpack-Overlay-Bereich; nach Installation automatische Navigation zu „Meine Server“. Forge/NeoForge-Overlay heißt jetzt klar „Optional: Modpack-Auswahl“ und ist auch nachträglich im Mods-Tab bestehender Server verfügbar (Upload bis 512 MiB, automatisches Backup, Ersetzen/Entfernen). Overlay-Apply auf Erstinstallation setzt bei fehlendem Pack-Baseline auch vorhandene Configs korrekt. Live-Docker-Test steht aus.
 

@@ -334,6 +334,8 @@ button.game-card-main:hover{filter:none}
 .confirm-dialog p{margin:0 0 14px;font-size:14px;line-height:1.55}
 .confirm-dialog p strong{font-size:15px;letter-spacing:0;color:#ffd6dc}
 .confirm-dialog label{margin:0;font-size:14px;color:#dbe8f2}
+.delete-code-box{margin:0 0 16px!important;padding:12px 14px;border:1px solid #5b3540;border-radius:12px;background:#24131a;color:#e5b9c1;font-size:13px!important}
+.delete-code-box code{display:inline-block;margin-left:6px;padding:3px 8px;border:1px solid #75404c;border-radius:7px;background:#12090d;color:#ffd6dc;font:700 15px/1.3 ui-monospace,Consolas,monospace;letter-spacing:.02em;user-select:all}
 .confirm-dialog .confirm-hint{min-height:18px;margin:6px 0 0;font-size:12px;color:#c798a2}
 .confirm-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:20px}
 dialog.review{width:min(720px,94%);overflow-wrap:anywhere}

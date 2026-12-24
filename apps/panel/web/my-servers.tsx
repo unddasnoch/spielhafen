@@ -3,7 +3,7 @@ import {api} from "./main.tsx";
 import type {Server} from "./server.tsx";
 import {BackupsTab,ConfigEditor,FilesTab,LogsTab} from "./server-tools.tsx";
 import {AddressBox,NetworkChoice,type Exposure} from "./network.tsx";
-import {ActionBar,EmptyState,InfoTile,SettingCard,TabHeader} from "./ui.tsx";
+import {ActionBar,deleteConfirmName,EmptyState,InfoTile,SettingCard,TabHeader} from "./ui.tsx";
 
 type Item={owner:string;kind:string;game:string;name:string;port:number;
   protocol:"TCP"|"UDP";exposure?:"local"|"network";addresses?:string[];state:"running"|"stopped"|"unknown";players:{online:number;max:number}|null;
@@ -39,8 +39,9 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
       await refresh();
     });
   }
-  async function requestDelete(item:Item,name:string){
-    const confirmValue=item.kind==="minecraft"||item.kind==="openmp"?name:String(item.port);
+  async function requestDelete(item:Item,code:string){
+    if(code!==deleteConfirmName(item.kind,item.port))return;
+    const confirmValue=item.kind==="minecraft"||item.kind==="openmp"?item.name:String(item.port);
     if(item.kind==="minecraft")await api(`${item.owner}/manage`,{action:"delete",confirm:confirmValue});
     else if(item.kind==="fivem")await api("fivem",{action:"delete",id:item.owner,confirm:confirmValue});
     else if(item.kind==="openmp")await api("openmp",{action:"delete",id:item.owner,confirm:confirmValue});
@@ -52,7 +53,7 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
   function openDelete(item:Item){setDeleting(item);setDeleteName("");deleteDialog.current?.showModal();}
   function closeDelete(){deleteDialog.current?.close();setDeleting(undefined);setDeleteName("");}
   async function confirmDelete(){
-    if(!deleting||deleteName!==deleting.name)return;
+    if(!deleting||deleteName!==deleteConfirmName(deleting.kind,deleting.port))return;
     const item=deleting;
     let success=false;
     await run(async()=>{await requestDelete(item,deleteName);await refresh();success=true;});
@@ -107,13 +108,14 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
         <div className="confirm-icon" aria-hidden="true">!</div>
         <h2>Server löschen?</h2>
         <p>Du bist dabei, den Server <strong>{deleting.name}</strong> dauerhaft zu löschen. Alle Serverdaten und das Server-Volume werden entfernt. Dieser Vorgang kann nicht rückgängig gemacht werden.</p>
-        <label>Zur Bestätigung den Servernamen eingeben
-          <input autoFocus value={deleteName} onChange={e=>setDeleteName(e.target.value)} placeholder={deleting.name} autoComplete="off" spellCheck={false}/>
+        <p className="delete-code-box">Löschcode: <code>{deleteConfirmName(deleting.kind,deleting.port)}</code></p>
+        <label>Zur Bestätigung den Löschcode eingeben
+          <input autoFocus value={deleteName} onChange={e=>setDeleteName(e.target.value)} placeholder="Löschcode eingeben" autoComplete="off" spellCheck={false}/>
         </label>
-        <p className="confirm-hint">{deleteName&&deleteName!==deleting.name?"Der Name stimmt noch nicht überein.":"Exakte Schreibweise inklusive Groß- und Kleinschreibung."}</p>
+        <p className="confirm-hint">{deleteName&&deleteName!==deleteConfirmName(deleting.kind,deleting.port)?"Der Löschcode stimmt noch nicht überein.":"Der Code wird nur in diesem Löschfenster angezeigt."}</p>
         <div className="confirm-actions">
           <button type="button" className="quiet" onClick={closeDelete}>Abbrechen</button>
-          <button type="button" className="danger" disabled={deleteName!==deleting.name||locked} onClick={()=>void confirmDelete()}>Löschen</button>
+          <button type="button" className="danger" disabled={deleteName!==deleteConfirmName(deleting.kind,deleting.port)||locked} onClick={()=>void confirmDelete()}>Löschen</button>
         </div>
       </>}
     </dialog>

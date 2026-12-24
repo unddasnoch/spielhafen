@@ -2,6 +2,13 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.19.0] – 2026-12-24
+
+### Changed
+- Server-Löschung verwendet jetzt einen generierten Löschcode `<typ>-<port>` (z. B. `valheim-2456`), der nur im Löschfenster sichtbar ist.
+- Bestätigung erfolgt durch exakte Eingabe dieses Codes; funktioniert unabhängig von Servernamen und Sonderzeichen.
+- Minecraft-Serverdetails nutzen denselben Löschcode (`minecraft-<port>`).
+
 ## [0.18.0] – 2026-12-24
 
 ### Changed
