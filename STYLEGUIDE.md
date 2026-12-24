@@ -8,6 +8,7 @@ Verbindliche Gestaltungsregeln für Oberfläche und Formulare. Ziel: alle Seiten
 - **Ein klares Raster:** Abstände verwenden das 4-/8-Raster (`4, 8, 12, 16, 24, 32, 40px`). Keine zufälligen Einzelwerte.
 - **Alles auf einer Linie:** Überschriften, Karten, Formulare und Aktionszeilen starten links auf derselben Kante. In Desktop-Setupformularen steht der Button rechts neben den Eingabefeldern und schließt bündig mit deren Unterkante ab; auf schmalen Bildschirmen rutscht er mittig darunter. Buttons stehen niemals versetzt auf halber Höhe unterschiedlich hoher Eingabefelder.
 - **Ruhige Hierarchie:** Pro Abschnitt höchstens eine primäre Aktion. Sekundäre Aktionen sind `.quiet`, zerstörende Aktionen `.danger`.
+- **Setup bleibt Setup:** Auf Katalog-/Einrichtungsseiten erscheinen niemals Listen bereits installierter Server. Nach erfolgreicher Installation wird immer automatisch zu „Meine Server“ navigiert; sämtliche laufende Verwaltung findet dort statt.
 - **Konsistente Zustände:** Fokus, Disabled, Running, Stopped und Fehler werden über unterschiedliche Farben, Formen bzw. Symbole klar getrennt.
 
 ## Farben

@@ -1,12 +1,11 @@
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
 import {SecretField,type Entry} from "./secrets.tsx";
-import {NetworkAddress,NetworkChoice,type Exposure} from "./network.tsx";
+import {NetworkChoice,type Exposure} from "./network.tsx";
 import {SetupGuide} from "./setup-guide.tsx";
 type Term={label:string;url:string;revision:string};
 type State={pending:{port:number;owner:string;exposure?:Exposure}|null;tokens:Entry[];list:{owner:string;port:number;state:string;exposure?:Exposure}[]};
-const running=(state:string)=>state==="running"||state==="ready";
-export function SteamGame({title,locked,run}:{title:string;locked:boolean;run:(fn:()=>Promise<void>)=>Promise<void>}){
+export function SteamGame({title,locked,run,onNavigate}:{title:string;locked:boolean;run:(fn:()=>Promise<void>)=>Promise<void>;onNavigate?:(page:string)=>void}){
   const cs=title==="Counter-Strike 2",path=cs?"cs2":"enshrouded",initialPort=cs?27015:15637;
   const [status,set]=useState<State>(),[port,edit]=useState(initialPort),[terms,show]=useState<Term[]>([]);
   const [exposure,setExposure]=useState<Exposure>("local");
@@ -23,10 +22,14 @@ export function SteamGame({title,locked,run}:{title:string;locked:boolean;run:(f
     const isInstall=(body as {action?:string}).action==="install";
     if(isInstall)setInstalling(true);
     run(async()=>{
+      let installed=false;
       try{
         const result=await api(path,body);
         if(result.terms){await refresh();show(result.terms);dialog.current?.showModal();}
-      }finally{try{await refresh();}finally{if(isInstall)setInstalling(false);}}
+        if(isInstall){installed=true;onNavigate?.("Meine Server");}
+      }finally{
+        if(!installed)try{await refresh();}finally{if(isInstall)setInstalling(false);}
+      }
     });
   }
   return <><small>{cs?"LINUX · STEAMCMD · DUST II":"EXPERIMENTELL · WINDOWS ÜBER WINE"}</small><h1>{title}</h1>
@@ -59,19 +62,5 @@ export function SteamGame({title,locked,run}:{title:string;locked:boolean;run:(f
         <button disabled={!status?.pending||(cs&&(!entry||entry.status==="fehlt"))} onClick={()=>{dialog.current?.close();send({action:"install",port,owner:status?.pending?.owner,exposure:status?.pending?.exposure??"local",revisions:terms.map(t=>t.revision)});}}>{cs?"Annehmen":"Beide annehmen"}</button>
       </fieldset>
     </dialog>
-    {status?.list.map(w=><section key={w.owner}><h2>{title} · {w.exposure==="network"?"LAN":"127.0.0.1"}:{w.port}</h2>
-      <p>{w.state==="ready"?"Server meldet HostOnline":w.state==="running"?cs?"Container läuft · Steam-Anmeldung unbestätigt":"Container läuft · Keine aktuelle Startbestätigung":w.state==="unknown"?"Docker nicht erreichbar":"Gestoppt"}</p>
-      <NetworkAddress value={w.exposure??"local"} port={w.port} protocol="UDP"/>
-      <NetworkChoice value={w.exposure??"local"} disabled={locked||running(w.state)||w.state==="unknown"}
-        onChange={next=>{if(window.confirm("Der Server muss gestoppt sein. Das Volume bleibt erhalten; der Container wird mit neuer Portbindung ersetzt. Fortfahren?"))send({action:"exposure",id:w.owner,exposure:next});}}/>
-      {cs&&<p>Im Spiel über die Konsole verbinden: <code>connect {w.exposure==="network"?"&lt;Host-IP&gt;":"127.0.0.1"}:{w.port}</code></p>}
-      {!cs&&running(w.state)&&<p>Die Welt wird alle fünf Minuten gespeichert. Vor dem Stoppen den nächsten Speicherstand abwarten.</p>}
-      <fieldset disabled={locked||w.state==="unknown"}>
-        <button onClick={()=>send({action:running(w.state)?"stop":"start",id:w.owner})}>{running(w.state)?"Stoppen":"Starten"}</button>
-        <button className="danger" disabled={running(w.state)} onClick={()=>{
-          const confirm=window.prompt(`Zum Löschen inklusive Spielwelt den Port ${w.port} eingeben.`);
-          if(confirm)send({action:"delete",id:w.owner,confirm});
-        }}>Server löschen</button>
-      </fieldset></section>)}
   </>;
 }

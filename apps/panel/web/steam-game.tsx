@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
-import {NetworkAddress,NetworkChoice,type Exposure} from "./network.tsx";
+import {NetworkChoice,type Exposure} from "./network.tsx";
 import {SetupGuide} from "./setup-guide.tsx";
 import {SecretField,type Entry} from "./secrets.tsx";
 
@@ -8,7 +8,6 @@ type Term={label:string;url:string;revision:string};
 type State={pending:{port:number;owner:string;exposure?:Exposure}|null;token?:Entry|null;
   list:{owner:string;port:number;state:string;exposure?:Exposure}[];
   template:{id:string;name:string;diskMiB:number|"auto";ports:{id:string;container:number;protocol:string}[];requiresToken?:boolean}};
-const running=(state:string)=>state==="running";
 export const KEYLESS_GAMES=[
   {id:"palworld",title:"Palworld",port:8211},
   {id:"valheim",title:"Valheim",port:2456},
@@ -25,7 +24,7 @@ export const KEYLESS_GAMES=[
   {id:"csgo-legacy",title:"Counter-Strike: Global Offensive (Legacy)",port:27015}
 ] as const;
 
-export function KeylessSteamGame({id,title,locked,run}:{id:string;title:string;locked:boolean;run:(fn:()=>Promise<void>)=>Promise<void>}){
+export function KeylessSteamGame({id,title,locked,run,onNavigate}:{id:string;title:string;locked:boolean;run:(fn:()=>Promise<void>)=>Promise<void>;onNavigate?:(page:string)=>void}){
   const [status,set]=useState<State>(),[port,edit]=useState(8211),[terms,show]=useState<Term[]>([]);
   const [exposure,setExposure]=useState<Exposure>("local"),[installing,setInstalling]=useState(false);
   const dialog=useRef<HTMLDialogElement>(null);
@@ -40,10 +39,14 @@ export function KeylessSteamGame({id,title,locked,run}:{id:string;title:string;l
     const isInstall=(body as {action?:string}).action==="install";
     if(isInstall)setInstalling(true);
     run(async()=>{
+      let installed=false;
       try{
         const result=await api(path,body);
         if(result.terms){await refresh();show(result.terms);dialog.current?.showModal();}
-      }finally{try{await refresh();}finally{if(isInstall)setInstalling(false);}}
+        if(isInstall){installed=true;onNavigate?.("Meine Server");}
+      }finally{
+        if(!installed)try{await refresh();}finally{if(isInstall)setInstalling(false);}
+      }
     });
   }
   const disk=status?.template.diskMiB;
@@ -81,17 +84,5 @@ export function KeylessSteamGame({id,title,locked,run}:{id:string;title:string;l
         <button disabled={!status?.pending||tokenMissing} onClick={()=>{dialog.current?.close();send({action:"install",owner:status?.pending?.owner,revisions:terms.map(t=>t.revision)});}}>{requiresToken&&tokenMissing?"Token speichern, dann installieren":"Annehmen und installieren"}</button>
       </fieldset>
     </dialog>
-    {status?.list.map(w=><section key={w.owner}><h2>{title} · {w.exposure==="network"?"LAN":"127.0.0.1"}:{w.port}</h2>
-      <p>{w.state==="running"?"Container läuft · Bereitschaft im Spiel prüfen":w.state==="unknown"?"Docker nicht erreichbar":"Gestoppt"}</p>
-      <NetworkAddress value={w.exposure??"local"} port={w.port} protocol="UDP"/>
-      <NetworkChoice value={w.exposure??"local"} disabled={locked||running(w.state)||w.state==="unknown"}
-        onChange={next=>{if(window.confirm("Der Server muss gestoppt sein. Das Volume bleibt erhalten; der Container wird mit neuer Portbindung ersetzt. Fortfahren?"))send({action:"exposure",id:w.owner,exposure:next});}}/>
-      <fieldset disabled={locked||w.state==="unknown"}>
-        <button onClick={()=>send({action:running(w.state)?"stop":"start",id:w.owner})}>{running(w.state)?"Stoppen":"Starten"}</button>
-        <button className="danger" disabled={running(w.state)} onClick={()=>{
-          const confirm=window.prompt(`Zum Löschen inklusive Spielwelt den Port ${w.port} eingeben.`);
-          if(confirm)send({action:"delete",id:w.owner,confirm});
-        }}>Server löschen</button>
-      </fieldset></section>)}
   </>;
 }

@@ -2,7 +2,7 @@ import {useEffect,useState,type ReactNode} from "react";
 import {api} from "./main.tsx";
 import type {Server} from "./server.tsx";
 import {BackupsTab,ConfigEditor,FilesTab,LogsTab} from "./server-tools.tsx";
-import {AddressBox} from "./network.tsx";
+import {AddressBox,NetworkChoice,type Exposure} from "./network.tsx";
 
 type Item={owner:string;kind:string;game:string;name:string;port:number;
   protocol:"TCP"|"UDP";exposure?:"local"|"network";addresses?:string[];state:"running"|"stopped"|"unknown";players:{online:number;max:number}|null;
@@ -127,6 +127,22 @@ function ServerSettings({item,locked,error,run,refresh,stop,navigate,onBack}:{it
   async function saveFivem(){
     await run(async()=>{await api("fivem",{action:"settings",id:item.owner,name:name.trim(),maxClients});await refresh();});
   }
+  async function applyExposure(next:Exposure){
+    if(next===(item.exposure??"local"))return;
+    if(!window.confirm("Netzwerkzugriff umstellen? Der Server muss gestoppt sein. Das Datenvolume bleibt erhalten; der Container wird neu angebunden. Fortfahren?"))return;
+    await run(async()=>{
+      if(item.kind==="openmp")await api("openmp",{action:"exposure",id:item.owner,exposure:next});
+      else if(item.kind==="cs2"||item.kind==="enshrouded")await api(item.kind,{action:"exposure",id:item.owner,exposure:next});
+      else await api(`game/${item.kind}`,{action:"exposure",id:item.owner,exposure:next});
+      await refresh();
+    });
+  }
+  async function changeOmpMode(mode:string){
+    await run(async()=>{await api("openmp",{action:"mode",id:item.owner,mode});await refresh();});
+  }
+  async function uploadOmp(file:File){
+    await run(async()=>{await api("openmp?id="+item.owner,file);await refresh();});
+  }
   const gamePage=item.kind==="openmp"?"open.mp":item.kind==="fivem"?"GTA V":item.kind==="cs2"?"Counter-Strike 2":item.kind==="enshrouded"?"Enshrouded":item.game.split(" · ")[0];
   return <><small>{item.game} · SERVERDETAILS</small><h1>{item.name}</h1>{error&&<p role="alert">{error}</p>}
     <nav className="server-tabs" aria-label="Serverdetails">
@@ -149,6 +165,12 @@ function ServerSettings({item,locked,error,run,refresh,stop,navigate,onBack}:{it
         <button disabled={locked||unknown||isRunning||!checked||checkedPort!==port||port===item.port} onClick={()=>void applyPort()}>Port übernehmen</button></div>
       {isRunning&&<p role="status">Server zuerst stoppen. Nutze die Schaltfläche in „Übersicht“ und warte, bis der Status „gestoppt“ lautet.</p>}
       {checked&&checkedPort===port&&<p role="status">Port {port} ist für {protocols.join(" und ")} frei. Vor dem Übernehmen erfolgt die Prüfung erneut.</p>}
+      {item.kind!=="fivem"&&<>
+        <h3>Netzwerkzugriff</h3>
+        <p>Standardmäßig ist der Server nur auf diesem PC erreichbar. Für andere Geräte im lokalen Netzwerk auf „Netzwerkgeräte zulassen“ umstellen. Der Server muss dafür gestoppt sein.</p>
+        <NetworkChoice value={item.exposure??"local"} disabled={locked||unknown||isRunning} onChange={next=>void applyExposure(next)}/>
+        {isRunning&&<p role="status">Server zuerst stoppen, um den Netzwerkzugriff zu ändern.</p>}
+      </>}
     </section>}
     {tab==="Konfiguration"&&(!["minecraft","fivem","openmp"].includes(item.kind)?
       <ConfigEditor kind={item.kind} owner={item.owner} state={item.state} locked={locked} run={run}/>:
@@ -162,8 +184,19 @@ function ServerSettings({item,locked,error,run,refresh,stop,navigate,onBack}:{it
           </fieldset>
           {isRunning&&<p role="status">FiveM zuerst stoppen, um Einstellungen zu ändern.</p>}
         </>}
-        {item.kind==="openmp"&&<p>Gamemode und vertrauenswürdige AMX-Datei kannst du in der bestehenden open.mp-Verwaltung ändern.</p>}
-        {item.kind==="openmp"&&<button className="quiet" onClick={()=>navigate(gamePage)}>Vorhandene Spielverwaltung öffnen →</button>}
+        {item.kind==="openmp"&&<>
+          <p>Gamemode und eigene AMX-Dateien nur bei gestopptem Server ändern. Eigene .amx-Dateien führen Code im Container aus; nur vertrauenswürdige Skripte ohne externe Plugins verwenden.</p>
+          <fieldset className="settings" disabled={locked||unknown||isRunning}>
+            <div className="form-actions">
+              {["gungame","derby","simpletdm"].map(mode=><button className="quiet" key={mode} onClick={()=>void changeOmpMode(mode)}>{mode}</button>)}
+            </div>
+            <label>Eigene .amx · bis 16 MiB<input type="file" accept=".amx" onChange={e=>{
+              const file=e.target.files?.[0];e.target.value="";
+              if(file)void uploadOmp(file);
+            }}/></label>
+          </fieldset>
+          {isRunning&&<p role="status">open.mp zuerst stoppen, um Gamemode oder Dateien zu ändern.</p>}
+        </>}
       </section>)}
     {tab==="Dateien"&&<FilesTab kind={item.kind} owner={item.owner} state={item.state} locked={locked} stop={stop}/>}
     {tab==="Terminal"&&<LogsTab kind={item.kind} owner={item.owner}/>}

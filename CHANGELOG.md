@@ -2,6 +2,14 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.4.0] – 2026-12-24
+
+### Changed
+- Setup-Seiten zeigen keine installierten Server mehr unter dem Einrichtungsformular.
+- Nach erfolgreicher Installation werden Nutzer bei allen Spielen automatisch zu „Meine Server“ weitergeleitet.
+- Netzwerkzugriff (lokal/LAN) wird jetzt zentral in den Servereinstellungen unter „Meine Server“ geändert.
+- open.mp-Gamemode-Wechsel und AMX-Upload wurden in „Meine Server“ verschoben.
+
 ## [0.3.3] – 2026-12-24
 
 ### Fixed

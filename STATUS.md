@@ -1,6 +1,6 @@
-# Arbeitsstand, Version 0.3.3, 24.12.2026
+# Arbeitsstand, Version 0.4.0, 24.12.2026
 
-White-Page-Fix: Cache-Busting-Query wird bei der öffentlichen Asset-Prüfung ignoriert; `/app.css?v=…`, `/app.js?v=…` liefern wieder 200, `/favicon.ico` 204. Panel neu gestartet und im Browser ohne Konsolenfehler geprüft.
+Setup/Verwaltung getrennt: Setup-Seiten (Steam-Titel, CS2, Enshrouded, FiveM, open.mp) zeigen keine installierten Server mehr unter dem Formular. Nach erfolgreicher Installation leitet die Oberfläche zu „Meine Server“ weiter. Netzwerkzugriff (lokal/LAN) ist in den Servereinstellungen unter „Meine Server“ verfügbar; open.mp-Gamemode und AMX-Upload ebenfalls. Regel in `STYLEGUIDE.md` ergänzt. Vorher: White-Page-Fix durch Pfadprüfung ohne Query-String.
 
 UI-Politur abgeschlossen: Einrichtungsassistenten nutzen ein gemeinsames Zwei-Spalten-Eingaberaster. Auf Desktop steht der Aktionsbutton rechts neben den zwei Feldern und bündig auf deren Unterkante; auf schmalen Bildschirmen rutscht er zentriert darunter. Der Tresor nutzt dieselbe Aktionszeile. Regeln stehen in `STYLEGUIDE.md`. CSS/JS werden mit der Panel-Version als Cache-Buster geladen; der Panel-Server wurde neu gestartet. Letzter Commit: `2d3fb13`.
 
