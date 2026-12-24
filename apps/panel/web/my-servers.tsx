@@ -53,7 +53,7 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
     const mc=selected.kind==="minecraft"?minecraft.find(server=>server.owner===selected.owner):undefined;
     return <><button className="quiet" onClick={()=>setDetailKey("")}>← Zurück zu Meine Server</button>
       {mc?minecraftDetails(mc):selected.kind==="minecraft"?<p role="status">Minecraft-Details werden geladen …</p>:<ServerSettings item={selected} locked={locked} error={error} run={run} refresh={refresh}
-        toggle={()=>control(selected,selected.state==="running"?"stop":"start")} stop={()=>control(selected,"stop")} onBack={()=>setDetailKey("")}/>}
+        toggle={()=>control(selected,selected.state==="running"?"stop":"start")} onBack={()=>setDetailKey("")}/>}
     </>;
   }
   return <>{error&&<p role="alert">{error}</p>}
@@ -103,8 +103,8 @@ function ResourceMetric({label,value,percent}:{label:string;value:string;percent
   </div>;
 }
 
-function ServerSettings({item,locked,error,run,refresh,toggle,stop,onBack}:{item:Item;locked:boolean;error:string;run:(fn:()=>Promise<void>)=>Promise<void>;
-  refresh:()=>Promise<void>;toggle:()=>Promise<void>;stop:()=>Promise<void>;onBack:()=>void}){
+function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item;locked:boolean;error:string;run:(fn:()=>Promise<void>)=>Promise<void>;
+  refresh:()=>Promise<void>;toggle:()=>Promise<void>;onBack:()=>void}){
   const [port,setPort]=useState(item.port),[checked,setChecked]=useState(false),[checkedPort,setCheckedPort]=useState<number>(),[protocols,setProtocols]=useState<string[]>([]);
   const [name,setName]=useState(item.name),[maxClients,setMaxClients]=useState(item.maxClients??8);
   const [tab,setTab]=useState<"Übersicht"|"Einstellungen"|"Konfiguration"|"Dateien"|"Terminal"|"Backups">("Übersicht");
@@ -148,7 +148,17 @@ function ServerSettings({item,locked,error,run,refresh,toggle,stop,onBack}:{item
   const statusLabel=unknown?"Unbekannt":isRunning?"Online":"Gestoppt";
   const exposedLabel=item.exposure==="network"?"LAN / Netzwerk":"Nur dieser PC";
   return <><div className="server-detail-heading"><div><small>{item.game} · SERVERDETAILS</small><h1>{item.name}</h1></div>
-      <span className={`server-state ${isRunning?"online":unknown?"unknown":"offline"}`}><i/>{statusLabel}</span></div>
+      <div className="server-detail-controls">
+        <span className={`server-state ${isRunning?"online":unknown?"unknown":"offline"}`}><i/>{statusLabel}</span>
+        <div className="power-controls" role="group" aria-label="Serversteuerung">
+          <button type="button" className="power-button play" disabled={locked||unknown||isRunning} onClick={()=>void toggle()} aria-label="Server starten" title="Server starten">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 4.2 15.2 10l-8.7 5.8z"/></svg>
+          </button>
+          <button type="button" className="power-button pause" disabled={locked||unknown||!isRunning} onClick={()=>void toggle()} aria-label="Server stoppen" title="Server stoppen">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5.2" y="4.5" width="3.4" height="11" rx="1"/><rect x="11.4" y="4.5" width="3.4" height="11" rx="1"/></svg>
+          </button>
+        </div>
+      </div></div>
     {error&&<p role="alert">{error}</p>}
     <nav className="server-tabs" aria-label="Serverdetails">
       {(["Übersicht","Einstellungen","Konfiguration","Dateien","Terminal","Backups"] as const).map(value=><button key={value} className={tab===value?"current":"quiet"} aria-pressed={tab===value} onClick={()=>setTab(value)}>{value}</button>)}
@@ -168,10 +178,6 @@ function ServerSettings({item,locked,error,run,refresh,toggle,stop,onBack}:{item
       {(item.details??[]).length>0&&<SettingCard title="Serverdetails" description="Version, Laufzeit und technische Zusatzinformationen.">
         <ul className="detail-list">{item.details!.map(value=><li key={value}>{value}</li>)}</ul>
       </SettingCard>}
-      <ActionBar align="between">
-        <span className="action-hint">{isRunning?"Zum Bearbeiten von Einstellungen muss der Server gestoppt werden.":"Server kann jederzeit gestartet werden."}</span>
-        <button className={isRunning?"danger":""} disabled={locked||unknown} onClick={()=>void toggle()}>{isRunning?"Server stoppen":"Server starten"}</button>
-      </ActionBar>
     </section>}
     {tab==="Einstellungen"&&<section className="server-tab-panel">
       <TabHeader title="Einstellungen" description="Spielport und Netzwerkzugriff. Änderungen sind nur bei gestopptem Server möglich."/>
@@ -222,8 +228,8 @@ function ServerSettings({item,locked,error,run,refresh,toggle,stop,onBack}:{item
           {isRunning&&<p role="status">open.mp zuerst stoppen, um Gamemode oder Dateien zu ändern.</p>}
         </>}
       </section>)}
-    {tab==="Dateien"&&<FilesTab kind={item.kind} owner={item.owner} state={item.state} locked={locked} stop={stop}/>}
+    {tab==="Dateien"&&<FilesTab kind={item.kind} owner={item.owner} state={item.state} locked={locked}/>}
     {tab==="Terminal"&&<LogsTab kind={item.kind} owner={item.owner}/>}
-    {tab==="Backups"&&<BackupsTab kind={item.kind} owner={item.owner} state={item.state} locked={locked} run={run} stop={stop}/>}
+    {tab==="Backups"&&<BackupsTab kind={item.kind} owner={item.owner} state={item.state} locked={locked} run={run}/>}
   </>;
 }

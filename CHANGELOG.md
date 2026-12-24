@@ -2,6 +2,12 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.8.0] – 2026-12-24
+
+### Changed
+- Start/Stopp-Steuerung in den Detailkopf neben den Online-Status verschoben: dezente Play- und Pause-Icon-Buttons, jeweils nur im passenden Zustand aktiv.
+- Redundante „Server stoppen“-Buttons aus Übersicht, Dateien und Backups entfernt; Hinweise verweisen auf den Pause-Button oben.
+
 ## [0.7.0] – 2026-12-24
 
 ### Added

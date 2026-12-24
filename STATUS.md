@@ -1,6 +1,6 @@
-# Arbeitsstand, Version 0.7.0, 24.12.2026
+# Arbeitsstand, Version 0.8.0, 24.12.2026
 
-Serververwaltung überarbeitet: Neue wiederverwendbare Bausteine in `apps/panel/web/ui.tsx` (`TabHeader`, `InfoTile`, `SettingCard`, `EmptyState`, `ActionBar`). Übersicht zeigt Info-Kacheln, Verbindungsadressen und Details in Karten mit Start/Stopp-Aktion. Einstellungen sind in Spielport- und Netzwerk-Karten aufgeteilt. Backups nutzen Statistik-Kacheln, Leerzustand und Backup-Karten mit klar gruppierten Aktionen. Konfiguration, Dateien und Logs nutzen dieselben Tab-Header. Gilt für alle Spieltypen zentral.
+Start/Stopp aus den Tab-Inhalten in den Server-Detailkopf verschoben: Neben dem Status-Badge sitzen dezente Play-/Pause-Icon-Buttons (36px), jeweils passend aktiviert/deaktiviert. Übersicht, Dateien und Backups enthalten keine eigenen Stopp-Buttons mehr; Hinweise verweisen auf den Pause-Button oben. Die wiederverwendbaren Server-Bausteine aus `ui.tsx` (TabHeader, InfoTile, SettingCard, EmptyState, ActionBar) bleiben für alle Spieltypen im Einsatz.
 
 Serversteuerung für alle neuen Steam-Titel korrigiert: Start/Stopp/Löschen laufen über `/api/game/:id`. Fehlerberichte enthalten nun Detail, Anfragepfad und HTTP-Status. Adress-Kopieren zeigt einen Haken und bestätigt per Toast unten rechts; Clipboard-Fallback für nicht sichere Kontexte ergänzt. Typprüfung, 69 Tests, Bundle-Build und Browser-Ladeprüfung bestanden; Panel neu gestartet.
 

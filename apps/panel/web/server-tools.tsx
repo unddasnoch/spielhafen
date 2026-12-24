@@ -3,11 +3,11 @@ import {api} from "./main.tsx";
 import {ActionBar,EmptyState,InfoTile,SettingCard,TabHeader} from "./ui.tsx";
 
 type Kind=string;
-type Props={kind:Kind;owner:string;state:"running"|"stopped"|"unknown";locked:boolean;stop:()=>Promise<void>};
+type Props={kind:Kind;owner:string;state:"running"|"stopped"|"unknown";locked:boolean};
 const size=(n:number)=>n<1024?`${n} B`:n<1048576?`${(n/1024).toFixed(1)} KiB`:`${(n/1048576).toFixed(1)} MiB`;
 const route=(kind:Kind,owner:string,suffix:string)=>`my-servers/${kind}/${owner}/${suffix}`;
 
-export function FilesTab({kind,owner,state,locked,stop}:Props){
+export function FilesTab({kind,owner,state,locked}:Props){
   const [path,setPath]=useState(""),[entries,setEntries]=useState<{name:string;path:string;type:"directory"|"file";size:number}[]>([]);
   const [selected,setSelected]=useState<{path:string;text:string;size:number}>(),[loading,setLoading]=useState(false),[error,setError]=useState("");
   async function browse(directory=path){
@@ -27,8 +27,7 @@ export function FilesTab({kind,owner,state,locked,stop}:Props){
   }
   const parent=path.includes("/")?path.slice(0,path.lastIndexOf("/")):"";
   return <section className="server-tab-panel"><TabHeader title="Dateien" description="Schreibgeschützter Dateibrowser für das Server-Volume. Der Server muss gestoppt sein. Symlinks, versteckte Dateien und Dateien mit erkennbaren Zugangsdaten werden nicht geöffnet."/>
-    {state!=="stopped"?<><p>{state==="unknown"?"Serverstatus unbekannt; Dateizugriff bleibt gesperrt.":"Bitte den Server stoppen, bevor Dateien gelesen werden."}</p>
-      {state==="running"&&<button className="danger" disabled={locked} onClick={()=>void stop()}>Server stoppen</button>}</>:
+    {state!=="stopped"?<p>{state==="unknown"?"Serverstatus unbekannt; Dateizugriff bleibt gesperrt.":"Server läuft – Dateien sind schreibgeschützt gesperrt. Zum Lesen den Server oben über den Pause-Button stoppen."}</p>:
       <>
         <div className="row file-toolbar"><strong>/{path}</strong><div>
           {path&&<button className="quiet" disabled={loading} onClick={()=>void browse(parent)}>Übergeordnet</button>}
@@ -65,7 +64,7 @@ export function LogsTab({kind,owner}:Pick<Props,"kind"|"owner">){
 }
 
 type Backup={id:string;at:number};
-export function BackupsTab({kind,owner,state,locked,run,stop}:Props&{run:(fn:()=>Promise<void>)=>Promise<void>}){
+export function BackupsTab({kind,owner,state,locked,run}:Props&{run:(fn:()=>Promise<void>)=>Promise<void>}){
   const [backups,setBackups]=useState<Backup[]>([]),[error,setError]=useState(""),[note,setNote]=useState(""),[loading,setLoading]=useState(false);
   async function refresh(){
     setLoading(true);setError("");
@@ -96,8 +95,7 @@ export function BackupsTab({kind,owner,state,locked,run,stop}:Props&{run:(fn:()=
       <button disabled={!canCreate} onClick={()=>void create()}>{loading?"Backups werden geladen …":"Backup erstellen"}</button>
     }/>
     {state==="running"&&<div className="inline-notice">
-      <div><strong>Server läuft</strong><p>Zum Erstellen einer Sicherung muss der Server gestoppt werden. Bestehende Sicherungen können weiterhin exportiert oder gelöscht werden.</p></div>
-      <button className="danger" disabled={locked} onClick={()=>void stop()}>Server stoppen</button>
+      <div><strong>Server läuft</strong><p>Zum Erstellen oder Wiederherstellen einer Sicherung den Server oben über den Pause-Button stoppen. Bestehende Sicherungen können weiterhin exportiert oder gelöscht werden.</p></div>
     </div>}
     {state==="unknown"&&<p role="status">Status unbekannt; neue Sicherungen und Wiederherstellungen sind gesperrt.</p>}
     {loading&&<p role="status">Backup-Liste wird geladen …</p>}{error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
