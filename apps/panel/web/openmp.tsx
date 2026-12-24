@@ -31,21 +31,25 @@ export function OpenMP({busy,step,run}:{busy:boolean;step?:string;run:(fn:()=>Pr
     {error&&<p role="alert">{error}</p>}
     <section>
       <h2>Server anlegen</h2>
-      <div className="row">
-        <label>Servername<input value={name} maxLength={48} onChange={e=>rename(e.target.value)}/></label>
-        <label>UDP-Port<input type="number" min={1024} max={65535} value={port} onChange={e=>edit(+e.target.value)}/></label>
-        <NetworkChoice value={exposure} onChange={setExposure}/>
-        <button disabled={busy||!!step||!name.trim()||port<1024||port>65535} onClick={()=>run(async()=>{
-          show(await api("openmp/license"));popup.current?.showModal();
-        })}>Mit GunGame einrichten →</button>
-      </div>
+      <fieldset className="setup-form" disabled={busy||!!step}>
+        <div className="setup-fields">
+          <label>Servername<input value={name} maxLength={48} onChange={e=>rename(e.target.value)}/></label>
+          <label>UDP-Port<input type="number" min={1024} max={65535} value={port} onChange={e=>edit(+e.target.value)}/></label>
+          <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
+        </div>
+        <div className="form-actions">
+          <button disabled={busy||!!step||!name.trim()||port<1024||port>65535} onClick={()=>run(async()=>{
+            show(await api("openmp/license"));popup.current?.showModal();
+          })}>Mit GunGame einrichten →</button>
+        </div>
+      </fieldset>
     </section>
     <dialog ref={popup}>
       <h2>Mozilla Public License 2.0</h2>
       <p>Für {name} wird der offizielle open.mp-Server im Linux-Container installiert. Der erste Aufbau kann einige Minuten dauern.</p>
       <a href={license?.terms} target="_blank" rel="noreferrer">Vollständige Lizenz lesen ↗</a>
-      <fieldset><button onClick={()=>popup.current?.close()}>Ablehnen</button>
       {exposure==="network"&&<p>Der UDP-Port wird im lokalen Netzwerk erreichbar. Firewall prüfen, keine Router-Portweiterleitung einrichten.</p>}
+      <fieldset><button className="quiet" onClick={()=>popup.current?.close()}>Ablehnen</button>
       <button disabled={!license} onClick={()=>{popup.current?.close();send({action:"install",name,port,exposure,revision:license?.revision});}}>Annehmen und starten</button></fieldset>
     </dialog>
     {status?.list.map(i=><section className="omp" key={i.owner}>

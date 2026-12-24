@@ -24,7 +24,7 @@ export function SecretField({entry:e,refresh}:{entry:Entry;refresh:()=>Promise<u
     <input type="password" aria-label={e.title} autoComplete="new-password" value={value}
       placeholder={saved?"••••••••••••":"Schlüssel eingeben"} onChange={ev=>set(ev.target.value)}/>
     {value&&!valid&&<p role="alert">{e.kind==="steam-token"?"32 hexadezimale Zeichen erforderlich.":"Mindestens 8 Zeichen, keine Leerzeichen."}</p>}
-    <fieldset disabled={busy}>
+    <fieldset className="form-actions secret-actions" disabled={busy}>
       <button disabled={!valid} onClick={()=>submit("save")}>{saved?"Ersetzen":"Speichern"}</button>
       {e.kind==="curseforge-api-key"&&<button className="quiet" disabled={!saved||!!value} onClick={()=>submit("verify")}>Prüfen</button>}
       <button className="danger" disabled={!saved} onClick={()=>submit("delete")}>Löschen</button>

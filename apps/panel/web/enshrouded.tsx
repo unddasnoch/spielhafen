@@ -39,11 +39,15 @@ export function SteamGame({title,locked,run}:{title:string;locked:boolean;run:(f
     <section><h2>Server einrichten</h2>
       <p>{cs?100:30} GiB freier Docker-Speicher und 8 GiB Docker-RAM erforderlich. Standardmäßig nur lokal erreichbar. Der Server kann sich bei Steam anmelden und in der Serverliste erscheinen.</p>
       {cs&&<p>Für jeden Server einen eigenen Steam-Token für App 730 erstellen. Bei Docker Desktop auch den freien Platz auf dem Windows-Laufwerk prüfen.</p>}
-      <fieldset disabled={locked||!status}>
-        <label>UDP-Port<input type="number" min={1024} max={65535} value={port} onChange={e=>edit(+e.target.value)}/></label>
-        <NetworkChoice value={exposure} onChange={setExposure}/>
-        <button onClick={()=>send({action:"prepare",port,exposure})}>{status?.pending?"Installation fortsetzen":"Lizenzen prüfen"}</button>
-        {status?.pending&&<button className="quiet" onClick={()=>send({action:"decline"})}>Entwurf verwerfen</button>}
+      <fieldset className="setup-form" disabled={locked||!status}>
+        <div className="setup-fields">
+          <label>UDP-Port<input type="number" min={1024} max={65535} value={port} onChange={e=>edit(+e.target.value)}/></label>
+          <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
+        </div>
+        <div className="form-actions">
+          <button onClick={()=>send({action:"prepare",port,exposure})}>{status?.pending?"Installation fortsetzen":"Lizenzen prüfen"}</button>
+          {status?.pending&&<button className="quiet" onClick={()=>send({action:"decline"})}>Entwurf verwerfen</button>}
+        </div>
       </fieldset>
     </section>
     <dialog ref={dialog}><h2>{title} installieren</h2>

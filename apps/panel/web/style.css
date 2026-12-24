@@ -2,7 +2,7 @@
 .archiveInput{display:none}
 .omp{margin-top:20px}
 body{margin:0;background:radial-gradient(ellipse at 70% 0,#173239,transparent 58%),#0c141c;color:#f0f6fa;font:16px/1.5 system-ui,sans-serif;min-height:100vh}
-main{width:min(920px,92%);margin:auto}
+main{width:min(1180px,94%);margin:0 auto;padding-bottom:80px}
 header,fieldset{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 header{justify-content:space-between;padding:24px 0;border-bottom:1px solid #30404a;margin-bottom:9vh}
 strong{font-size:22px;letter-spacing:-.7px}
@@ -18,13 +18,23 @@ p{color:#b6c8d4;max-width:60ch}
 label{display:block;margin:20px 0 12px}
 input,button{font:inherit;border-radius:10px;padding:12px 18px;font-weight:600}
 input{display:block;background:#0e1922;color:white;border:1px solid #466171;width:100%;margin-top:8px}
-button{background:#70edcd;color:#09221e;border:1px solid transparent;cursor:pointer}
+button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;background:#70edcd;color:#09221e;border:1px solid transparent;cursor:pointer;line-height:1.2;text-align:center}
 button:hover{filter:brightness(1.12)}
 button:disabled{opacity:.55;cursor:wait}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #98ffe5;outline-offset:2px}
 .quiet{background:transparent;color:#dbe8f2;border-color:#49606d}
 dialog>.quiet{margin-top:16px;display:block}
 fieldset{border:0;padding:0;margin:28px 0 0}
 dialog fieldset button{flex:1}
+.setup-form{display:block;width:100%;margin:26px 0 0}
+.setup-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 24px;align-items:start}
+.setup-fields>label,.field-group>label{margin:0}
+.field-group{min-width:0}
+.form-actions{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;width:100%;margin:22px 0 0}
+.form-actions button{min-width:min(220px,100%)}
+.setup-form>.form-actions{margin-top:26px}
+.setup-form>p{margin:16px 0 0}
+.secret-actions{margin-top:14px}
 [role=alert]{display:flex;align-items:flex-start;gap:12px;width:100%;max-width:none;margin:16px 0;padding:14px 16px;border-radius:12px;border:1px solid #ff6078;border-left:6px solid #ff6078;background:linear-gradient(135deg,#42111b,#2b0c13);color:#ffe0e5;font-weight:700;line-height:1.45;box-shadow:0 0 0 1px #00000055,0 12px 30px #0000004d}
 [role=alert]::before{content:"!";display:grid;place-items:center;flex:0 0 26px;height:26px;margin-top:1px;border-radius:50%;background:#ff6078;color:#2a050a;font-size:17px;font-weight:900}
 progress{accent-color:#70edcd;width:100%}
@@ -47,7 +57,6 @@ progress{accent-color:#70edcd;width:100%}
 .setup-waiting{opacity:.75}
 dialog>.activity{position:sticky;bottom:0;left:auto;transform:none;width:100%;margin-top:16px}
 main:has(>.activity){padding-bottom:220px}
-main{width:min(1180px,94%);padding-bottom:80px}
 header{margin-bottom:40px}
 .row,.layout,nav,.option,.metrics,.save{display:flex;align-items:center;gap:12px}
 .row,.option{justify-content:space-between;margin:16px 0}
@@ -241,4 +250,4 @@ dialog.review{width:min(720px,94%);overflow-wrap:anywhere}
 .review section{padding:16px;margin-top:12px}
 .review fieldset{margin-top:12px}
 .review button{max-width:100%;overflow-wrap:anywhere}
-@media(max-width:780px){.layout{display:block}aside{width:100%;margin-bottom:20px}.grid{grid-template-columns:1fr}nav button,nav .quiet{font-size:14px;padding:8px}.option{flex-wrap:wrap}.option input:not([type=checkbox]),.option select{width:100%}.server-page-heading{align-items:flex-start;padding:18px;flex-wrap:wrap}.server-page-heading>button{width:100%}.cards.server-list{grid-template-columns:1fr}.server-card-title-row{align-items:flex-start;flex-wrap:wrap}.server-address-block{max-width:100%;margin-left:auto}.server-addresses{justify-content:flex-end}}
+@media(max-width:780px){.layout{display:block}aside{width:100%;margin-bottom:20px}.grid,.setup-fields{grid-template-columns:1fr}nav button,nav .quiet{font-size:14px;padding:8px}.option{flex-wrap:wrap}.option input:not([type=checkbox]),.option select{width:100%}.server-page-heading{align-items:flex-start;padding:18px;flex-wrap:wrap}.server-page-heading>button{width:100%}.cards.server-list{grid-template-columns:1fr}.server-card-title-row{align-items:flex-start;flex-wrap:wrap}.server-address-block{max-width:100%;margin-left:auto}.server-addresses{justify-content:flex-end}.form-actions{flex-direction:column}.form-actions button{width:100%}}

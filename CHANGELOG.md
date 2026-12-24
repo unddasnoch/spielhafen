@@ -2,6 +2,16 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.3.0] – 2026-12-24
+
+### Added
+- Verbindlicher `STYLEGUIDE.md` für einheitliche Ausrichtung, Abstände, Farben, Buttons, Formulare und Responsive-Verhalten.
+
+### Changed
+- Einrichtungsassistenten von CS2, Enshrouded, Palworld und weiteren Steam-Titeln auf zentrierte Aktionszeilen umgestellt.
+- FiveM-, open.mp- und Tresor-Formulare vereinheitlicht: Eingaben im Raster, Aktionen mittig darunter.
+- Globale Button- und Fokus-Stile konsolidiert; doppelte Layout-Overrides entfernt.
+
 ## [0.2.0] – 2026-12-24
 
 ### Added

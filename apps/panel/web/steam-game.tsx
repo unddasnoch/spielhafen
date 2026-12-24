@@ -61,11 +61,15 @@ export function KeylessSteamGame({id,title,locked,run}:{id:string;title:string;l
     ]}/>
     <section><h2>Server einrichten</h2>
       <p>{typeof disk!=="number"?"Speicherbedarf wird vom Anbieter ermittelt.":`${disk/1024} GiB freier Docker-Speicher und mindestens 8 GiB Docker-RAM erforderlich.`} Standardmäßig nur lokal erreichbar.{csgo?" CS:GO Legacy ist eingefroren und benötigt zur öffentlichen Anmeldung einen Steam-GSLT. Für direkte Verbindungen muss die passende Legacy-Clientvariante verwendet werden; der Stand wird ausdrücklich als experimentell behandelt.":" Palworld empfiehlt Docker Desktop wegen möglicher Schreib-/Leseprobleme mit Spielständen nicht; vor dem Spielen Backups sichern."}</p>
-      <fieldset disabled={locked||!status}>
-        <label>UDP-Port<input type="number" min={1024} max={65535} value={port} onChange={e=>edit(+e.target.value)}/></label>
-        <NetworkChoice value={exposure} onChange={setExposure}/>
-        <button onClick={()=>send({action:"prepare",port,exposure})}>{status?.pending?"Installation fortsetzen":"Lizenz prüfen"}</button>
-        {status?.pending&&<button className="quiet" onClick={()=>send({action:"decline"})}>Entwurf verwerfen</button>}
+      <fieldset className="setup-form" disabled={locked||!status}>
+        <div className="setup-fields">
+          <label>UDP-Port<input type="number" min={1024} max={65535} value={port} onChange={e=>edit(+e.target.value)}/></label>
+          <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
+        </div>
+        <div className="form-actions">
+          <button onClick={()=>send({action:"prepare",port,exposure})}>{status?.pending?"Installation fortsetzen":"Lizenz prüfen"}</button>
+          {status?.pending&&<button className="quiet" onClick={()=>send({action:"decline"})}>Entwurf verwerfen</button>}
+        </div>
       </fieldset>
     </section>
     <dialog ref={dialog}><h2>{title} installieren</h2>

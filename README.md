@@ -161,6 +161,7 @@ npm test
 Weitere Projektdokumente:
 
 - [`CHANGELOG.md`](CHANGELOG.md) – Versionen und Änderungshistorie
+- [`STYLEGUIDE.md`](STYLEGUIDE.md) – verbindliche Layout- und UI-Regeln
 - [`AGENTS.md`](AGENTS.md) – verbindliche Arbeits-, Commit- und Übergaberegeln
 - [`PLAN.md`](PLAN.md) – Architektur, Etappen und geprüfte Quellen
 - [`DECISIONS.md`](DECISIONS.md) – getroffene Entscheidungen

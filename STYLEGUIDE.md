@@ -1,0 +1,106 @@
+# Spielhafen Styleguide
+
+Verbindliche Gestaltungsregeln für Oberfläche und Formulare. Ziel: alle Seiten wirken ruhig, geradlinig, lesbar und auf derselben vertikalen Linie. Neue Komponenten übernehmen diese Regeln, statt eigene Abstände oder Ausrichtungen zu erfinden.
+
+## Grundprinzipien
+
+- **Eine zentrale Inhaltsspalte:** `main` nutzt maximal `1180px` bzw. `94%` Breite und ist horizontal zentriert.
+- **Ein klares Raster:** Abstände verwenden das 4-/8-Raster (`4, 8, 12, 16, 24, 32, 40px`). Keine zufälligen Einzelwerte.
+- **Alles auf einer Linie:** Überschriften, Karten, Formulare und Aktionszeilen starten links auf derselben Kante. Buttons stehen in eigenen Aktionszeilen mittig, niemals versetzt auf Höhe unterschiedlich hoher Eingabefelder.
+- **Ruhige Hierarchie:** Pro Abschnitt höchstens eine primäre Aktion. Sekundäre Aktionen sind `.quiet`, zerstörende Aktionen `.danger`.
+- **Konsistente Zustände:** Fokus, Disabled, Running, Stopped und Fehler werden über unterschiedliche Farben, Formen bzw. Symbole klar getrennt.
+
+## Farben
+
+| Verwendung | Wert |
+|---|---|
+| Seitenhintergrund | `#0c141c` mit dunklem Tiefenverlauf |
+| Karten / Dialoge | `#15232f` mit Rahmen `#304451` |
+| Eingabefelder | `#0e1922` mit Rahmen `#466171` |
+| Primärfarbe / Akzent | `#70edcd` |
+| Sekundärtext | `#b6c8d4` |
+| Primärtext | `#f0f6fa` |
+| Gefahr / Fehler | `#ff6078`, dunkler Hintergrund `#42111b` |
+| Warnung | `#ffdb91` |
+
+## Typografie
+
+- Systemschrift, Fließtext `16px`, Zeilenhöhe `1.5`.
+- `h1`: `clamp(32px, 5vw, 46px)`, `h2`: `31px`, Kartenüberschrift `24px`.
+- Textblöcke bleiben auf lesbarer Breite (`max-width: 60ch`).
+- Codes, Adressen und Logs nutzen Monospace-Schriften.
+
+## Buttons
+
+- Immer zentrierter Inhalt, Mindesthöhe `44px`, Innenabstand `12px 18px`, Radius `10px`.
+- Buttons stehen in eigenen Aktionscontainern (`.form-actions`) mittig unter dem Formular.
+- Primäre Aktion zuerst, optional sekundäre Aktion daneben, destruktive Aktion räumlich getrennt.
+- Auf mobilen Viewports werden Aktionszeilen untereinander angeordnet und Buttons nutzen volle Breite.
+
+## Formulare und Einrichtungsassistenten
+
+Standardstruktur für neue Spieleseiten und Dialoge:
+
+```tsx
+<fieldset className="setup-form" disabled={locked}>
+  <div className="setup-fields">
+    <label>Port<input type="number" /></label>
+    <div className="field-group"><NetworkChoice ... /></div>
+  </div>
+  <div className="form-actions">
+    <button>Lizenz prüfen</button>
+  </div>
+</fieldset>
+```
+
+- `.setup-form`: blockartiger Fieldset-Container, `26px` Abstand nach oben.
+- `.setup-fields`: zweispaltiges Grid auf Desktop, einspaltig bis `780px`.
+- `.field-group`: umschließt zusammengehörige Auswahlfelder inklusive dynamischer Hinweise.
+- `.form-actions`: mittig ausgerichtete Aktionszeile, `22px` Abstand nach oben.
+- Labels innerhalb von `.setup-fields` haben keinen zusätzlichen oberen Außenabstand.
+- Formularhinweise stehen als eigener Absatz zwischen Eingaben und Aktion.
+- Dialoge behalten ihre eigene Breite (`max. 490px` bzw. breite Review-Dialoge), Buttons nutzen dort eine gleichmäßige Zeile.
+
+## Karten und Listen
+
+- Karten nutzen Grid mit automatischer Spaltenanzahl, Radius `18–20px`, dunklen Verlauf und dezenten Rahmen.
+- Gleiche Karten in einer Reihe haben gleiche Höhe; Footer/Aktionen werden mit `margin-top:auto` nach unten ausgerichtet.
+- Serverübersicht: Statusfarbe an der oberen Kante, Name links, Adresse rechts, Aktionen in einer Fußzeile.
+- Keine manuellen Pixel-Positionierungen. Ausrichtung über Flexbox/Grid.
+
+## Hinweise und Fehler
+
+- Fehler verwenden `role="alert"` und werden global als rote Box mit Warnsymbol dargestellt.
+- Positive/neutrale Hinweise verwenden `role="status"`.
+- Hinweise stehen direkt beim betroffenen Formular oder Abschnitt, nicht als unbeschrifteter Fließtext.
+- Keine Geheimnisse in Hinweisen, Logs oder Fehlermeldungen ausgeben.
+
+## Dialoge und Aktivitätsanzeige
+
+- Dialoge sind horizontal zentriert und auf mobilen Geräten auf `94–100%` Breite begrenzt.
+- Lange Inhalte schützen gegen Überlauf (`overflow-wrap:anywhere`).
+- Die Aktivitätsanzeige bleibt sichtbar am unteren Rand; in Dialogen dockt sie sticky unten an.
+- Schließen/Ablehnen verwerfen oder pausieren klar beschriftet; keine stillen Löschungen.
+
+## Responsive Leitlinien
+
+- Breakpoint `780px`: zweispaltige Formular- und Einstellungsraster wechseln auf eine Spalte, Aktionsbuttons volle Breite.
+- Breakpoint `850px`: Top-Navigation darf umbrechen und eine eigene Zeile nutzen.
+- Keine horizontalen Scrollbar in normalen Seiteninhalten. Lange Logs/Dateien scrollen nur innerhalb ihres eigenen Bereichs.
+
+## Barrierefreiheit
+
+- Sichtbarer Tastaturfokus (`outline: 2px solid #98ffe5`).
+- Jede Eingabe besitzt ein sichtbares Label; Seiteneffekte haben klare Button-Texte.
+- Zustände nur selten allein über Farbe transportieren; zusätzlich Text oder Symbol verwenden.
+- Kontraste dunkler Text auf Mint sowie heller Text auf dunklen Flächen beibehalten.
+
+## Checkliste für neue Seiten
+
+1. Seite beginnt mit Eyebrow, `h1`, optional Setup-Guide.
+2. Formulare nutzen `.setup-form`, `.setup-fields`, `.form-actions`.
+3. Aktionsbuttons sind horizontal zentriert und nicht auf Eingabehöhe ausgerichtet.
+4. Karten/Listen füllen die zentrale Spalte ohne horizontales Überlaufen.
+5. Fehler erscheinen als `role="alert"`, Status als `role="status"`.
+6. Mobile Ansicht unter `780px` prüfen.
+7. Keine doppelten Layout-Overrides; Standardklassen verwenden.

@@ -57,15 +57,21 @@ export function FiveMPanel({locked,error,run,onNavigate=()=>{}}:{locked:boolean;
       {title:"Mit FiveM-Client beitreten",details:"Der echte Clientbeitritt ist erst bestätigt, wenn du dich selbst mit dem angezeigten Host und Port verbindest.",state:status?.list.length?"current":"waiting"}
     ]}/>
     <section><h2>Server einrichten</h2>
-      <label>Servername<input value={name} maxLength={48} onChange={e=>setName(e.target.value)}/></label>
-      <label>GTA-V-Ausgabe<select value={edition} onChange={e=>setEdition(e.target.value as Edition)}>
-        <option value="legacy">GTA V Legacy · empfohlen für diesen Test</option><option value="enhanced">GTA V Enhanced · Early Access</option>
-      </select></label>
-      <p>Legacy und Enhanced verwenden verschiedene FXServer-Artefakte. Enhanced hat zusätzliche Änderungen und ist laut Cfx noch Early Access. Linux wird von Cfx als Courtesy-Port bereitgestellt.</p>
-      <label>TCP- und UDP-Port<input type="number" min={1024} max={65535} value={port} onChange={e=>setPort(+e.target.value)}/></label>
-      <NetworkChoice value={exposure} onChange={setExposure}/>
-      {exposure==="network"&&<p>Der Server wird im lokalen Netzwerk erreichbar. Firewall prüfen; keine Router-Portweiterleitung einrichten.</p>}
-      <button disabled={busy||!status||!name.trim()||port<1024||port>65535} onClick={()=>void prepare()}>{pending?"Einrichtung fortsetzen":"FiveM installieren →"}</button>
+      <fieldset className="setup-form" disabled={busy||!status}>
+        <div className="setup-fields">
+          <label>Servername<input value={name} maxLength={48} onChange={e=>setName(e.target.value)}/></label>
+          <label>GTA-V-Ausgabe<select value={edition} onChange={e=>setEdition(e.target.value as Edition)}>
+            <option value="legacy">GTA V Legacy · empfohlen für diesen Test</option><option value="enhanced">GTA V Enhanced · Early Access</option>
+          </select></label>
+          <label>TCP- und UDP-Port<input type="number" min={1024} max={65535} value={port} onChange={e=>setPort(+e.target.value)}/></label>
+          <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
+        </div>
+        <p>Legacy und Enhanced verwenden verschiedene FXServer-Artefakte. Enhanced hat zusätzliche Änderungen und ist laut Cfx noch Early Access. Linux wird von Cfx als Courtesy-Port bereitgestellt.</p>
+        {exposure==="network"&&<p>Der Server wird im lokalen Netzwerk erreichbar. Firewall prüfen; keine Router-Portweiterleitung einrichten.</p>}
+        <div className="form-actions">
+          <button disabled={busy||!status||!name.trim()||port<1024||port>65535} onClick={()=>void prepare()}>{pending?"Einrichtung fortsetzen":"FiveM installieren →"}</button>
+        </div>
+      </fieldset>
     </section>
     <dialog ref={dialog} onCancel={e=>{e.preventDefault();if(!busy)dialog.current?.close();}}>
       <h2>FiveM vorbereiten</h2>
