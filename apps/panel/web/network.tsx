@@ -1,19 +1,31 @@
-import {useEffect,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
+import {toast} from "./toast.tsx";
 export type Exposure="local"|"network";
 async function copyText(text:string){
-  try{await navigator.clipboard.writeText(text);return true;}
-  catch{
-    const area=document.createElement("textarea");
-    area.value=text;area.style.position="fixed";area.style.opacity="0";
-    document.body.appendChild(area);area.select();
-    const ok=document.execCommand("copy");area.remove();return ok;
+  if(navigator.clipboard&&window.isSecureContext){
+    try{await navigator.clipboard.writeText(text);return true;}catch{}
   }
+  const area=document.createElement("textarea");
+  area.value=text;area.setAttribute("readonly","");
+  area.style.position="fixed";area.style.left="-9999px";area.style.top="0";area.style.opacity="0";
+  document.body.appendChild(area);
+  try{
+    area.focus();area.select();area.setSelectionRange(0,text.length);
+    return document.execCommand("copy");
+  }catch{return false;}
+  finally{area.remove();}
 }
 export function AddressBox({address,compact=false}:{address:string;compact?:boolean}){
   const [copied,setCopied]=useState(false);
+  const timer=useRef<number|undefined>(undefined);
+  useEffect(()=>()=>{if(timer.current)window.clearTimeout(timer.current);},[]);
   async function copy(){
-    if(await copyText(address)){setCopied(true);setTimeout(()=>setCopied(false),1500);}
+    if(!await copyText(address)){toast(`Kopieren fehlgeschlagen: ${address}`,"error");return;}
+    setCopied(true);
+    toast(`${address} in die Zwischenablage kopiert`);
+    if(timer.current)window.clearTimeout(timer.current);
+    timer.current=window.setTimeout(()=>setCopied(false),2200);
   }
   return <span className={`address-box${compact?" address-box-compact":""}`}>
     <code>{address}</code>

@@ -13,6 +13,9 @@ import {SetupGuide} from "./setup-guide.tsx";
 import {FiveMPanel} from "./fivem.tsx";
 import {MyServers} from "./my-servers.tsx";
 import {KeylessSteamGame,KEYLESS_GAMES} from "./steam-game.tsx";
+import {Toaster} from "./toast.tsx";
+class ApiError extends Error{status:number;constructor(message:string,status:number){super(message);this.status=status;}}
+const requestLabel=(path:string)=>`/api/${path.split("?")[0]}`;
 
 type Release={version:string;build:number;java:number;kind?:string;loader?:string;pack?:Pack};
 type Profile={id:string;label:string;content:"none"|"mods"|"plugins"};
@@ -22,14 +25,22 @@ type Status={profiles:Profile[];servers:Server[];contact:string;draft:null|{upda
 export async function api(path:string,body?:object){
   const task=body instanceof File?"Datei hochladen und prüfen":body?"Anfrage wird bearbeitet":
     ({packs:"Modpacks suchen","pack-versions":"Pack-Versionen laden",versions:"Serverversionen laden",secrets:"Schlüsselstatus laden"} as Record<string,string>)[path.split("?")[0]];
-  const id=Symbol();
+  const id=Symbol(),method=body?"POST":"GET",target=`/api/${path}`;
   if(task)window.dispatchEvent(new CustomEvent("panel-task",{detail:{id,task}}));
   try{
-  const res=await fetch(`/api/${path}`,body instanceof File?{method:"POST",headers:{"Content-Type":"application/octet-stream"},body}:body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});
-  const result=await res.json();
-  if(res.status===401) location.reload();
-  if(!res.ok) throw Error(result.error);
-  return result;
+    const res=await fetch(target,body instanceof File?{method:"POST",headers:{"Content-Type":"application/octet-stream"},body}:body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});
+    let result:Record<string,unknown>={};
+    try{result=await res.json();}catch{}
+    if(res.status===401) location.reload();
+    if(!res.ok){
+      const base=String(result.error??result.message??res.statusText??"Unbekannter Serverfehler");
+      const detail=result.detail?`\nDetails: ${typeof result.detail==="string"?result.detail:JSON.stringify(result.detail)}`:"";
+      throw new ApiError(`${base}${detail}\nAnfrage: ${method} ${requestLabel(path)} · HTTP ${res.status}`,res.status);
+    }
+    return result as any;
+  }catch(error){
+    if(error instanceof ApiError)throw error;
+    throw Error(`Netzwerkfehler: ${error instanceof Error?error.message:"Verbindung fehlgeschlagen"}\nAnfrage: ${method} ${requestLabel(path)} · Panel nicht erreichbar`);
   }finally{if(task)window.dispatchEvent(new CustomEvent("panel-task",{detail:{id}}));}
 }
 function App(){
@@ -126,6 +137,7 @@ function App(){
   const message=error&&<p role="alert">{error}</p>;
   return <main>
     <ActivityBar busy={busy} authenticated={!!auth?.authenticated} onCancel={requestInstallCancel}/>
+    <Toaster/>
     <input ref={archiveInput} className="archiveInput" type="file" accept=".zip,.mrpack" onChange={e=>{
       const file=e.target.files?.[0];e.target.value="";
       if(file)run(async()=>{

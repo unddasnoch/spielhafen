@@ -40,7 +40,8 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
       }else if(item.kind==="openmp"){
         await api("openmp",action==="delete"?{action,id:item.owner,confirm:confirmValue}:{action,id:item.owner});
       }else{
-        await api(item.kind,action==="delete"?{action,id:item.owner,confirm:String(item.port)}:{action,id:item.owner});
+        const path=item.kind==="cs2"||item.kind==="enshrouded"?item.kind:`game/${item.kind}`;
+        await api(path,action==="delete"?{action,id:item.owner,confirm:String(item.port)}:{action,id:item.owner});
       }
       await refresh();
     });

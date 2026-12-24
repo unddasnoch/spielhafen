@@ -71,7 +71,8 @@ Standardstruktur für neue Spieleseiten und Dialoge:
 
 ## Hinweise und Fehler
 
-- Fehler verwenden `role="alert"` und werden global als rote Box mit Warnsymbol dargestellt.
+- Fehler verwenden `role="alert"` und werden global als rote Box mit Warnsymbol dargestellt. Meldungen enthalten wenn möglich Ursache, Serverdetail, Anfragepfad und HTTP-Status.
+- Kopierbestätigungen erscheinen als Toast unten rechts; das Kopier-Icon wechselt für etwa zwei Sekunden zum Haken.
 - Positive/neutrale Hinweise verwenden `role="status"`.
 - Hinweise stehen direkt beim betroffenen Formular oder Abschnitt, nicht als unbeschrifteter Fließtext.
 - Keine Geheimnisse in Hinweisen, Logs oder Fehlermeldungen ausgeben.

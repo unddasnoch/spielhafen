@@ -37,9 +37,15 @@ fieldset.setup-form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-
 .form-actions{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;width:100%;margin:22px 0 0}
 .form-actions button{min-width:min(220px,100%)}
 .secret-actions{margin-top:14px}
-[role=alert]{display:flex;align-items:flex-start;gap:12px;width:100%;max-width:none;margin:16px 0;padding:14px 16px;border-radius:12px;border:1px solid #ff6078;border-left:6px solid #ff6078;background:linear-gradient(135deg,#42111b,#2b0c13);color:#ffe0e5;font-weight:700;line-height:1.45;box-shadow:0 0 0 1px #00000055,0 12px 30px #0000004d}
+[role=alert]{display:flex;align-items:flex-start;gap:12px;width:100%;max-width:none;margin:16px 0;padding:14px 16px;border-radius:12px;border:1px solid #ff6078;border-left:6px solid #ff6078;background:linear-gradient(135deg,#42111b,#2b0c13);color:#ffe0e5;font-weight:700;line-height:1.45;box-shadow:0 0 0 1px #00000055,0 12px 30px #0000004d;white-space:pre-wrap;overflow-wrap:anywhere}
 [role=alert]::before{content:"!";display:grid;place-items:center;flex:0 0 26px;height:26px;margin-top:1px;border-radius:50%;background:#ff6078;color:#2a050a;font-size:17px;font-weight:900}
 progress{accent-color:#70edcd;width:100%}
+.toast-stack{position:fixed;right:20px;bottom:20px;z-index:60;display:grid;gap:10px;width:min(380px,calc(100vw - 40px));pointer-events:none}
+.toast{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:14px;border:1px solid #3e8a75;background:linear-gradient(135deg,#16352f,#102620);color:#dffcf3;box-shadow:0 18px 42px #0000008c;font-weight:700;line-height:1.35;animation:toast-in .22s ease-out;overflow-wrap:anywhere}
+.toast.error{border-color:#ff6078;background:linear-gradient(135deg,#42111b,#2b0c13);color:#ffe0e5}
+.toast-icon{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;border-radius:50%;background:#70edcd;color:#09221e;font-weight:900}
+.toast.error .toast-icon{background:#ff6078;color:#2a050a}
+@keyframes toast-in{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
 .activity{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);width:min(590px,94vw);background:#102630;border:1px solid #408e82;box-shadow:0 12px 40px #030910aa;border-radius:16px;padding:15px 20px;z-index:20;font-variant-numeric:tabular-nums;pointer-events:none}
 .activity>div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .activity>div+progress+div{font-size:14px;color:#c7dce6}

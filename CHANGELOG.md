@@ -2,6 +2,16 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.4.1] – 2026-12-24
+
+### Added
+- Globaler Toast unten rechts für Kopieraktionen und Fehler.
+- Detaillierte API-Fehler mit Serverdetail, Anfragepfad und HTTP-Status.
+
+### Fixed
+- Serversteuerung der neuen Steam-Titel nutzt die korrekte Route `/api/game/:id`; „Not Found“ beim Stoppen/Starten behoben.
+- IP- und Adress-Kopieren nutzt robusten Clipboard-Fallback, zeigt Haken und bestätigt per Toast.
+
 ## [0.4.0] – 2026-12-24
 
 ### Changed

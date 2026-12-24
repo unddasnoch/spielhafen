@@ -70,13 +70,21 @@ app.addHook("onRequest",async(req,reply)=>{
   if(!publicPaths.includes(pathname) && !authenticated(req.cookies.sid))
     return reply.code(401).send({error:"Bitte erneut anmelden."});
 });
+const safeErrorDetail=(value:unknown)=>{
+  const raw=value instanceof Error?value.message:String(value??"");
+  return raw
+    .replace(/((?:password|passwort|token|secret|license[_ -]?key|rcon[_ -]?password|authorization)\s*[:=]\s*)\S+/gi,"$1[ausgeblendet]")
+    .split(/\r?\n/).filter(Boolean).slice(0,4).join("\n").slice(0,500);
+};
 app.setErrorHandler((e:Error,req,reply)=>{
+  const zodDetail=e instanceof z.ZodError?e.issues.map(issue=>`${issue.path.join(".")||"Eingabe"}: ${issue.message}`).join("; "):"";
   const message = e instanceof InstallCancelled ? e.message :
-    e instanceof z.ZodError ? "Eingaben oder Anbieterantwort ungültig. Bitte überprüfen." :
-    e.message.startsWith("Command failed") ? "Docker-Befehl fehlgeschlagen. Docker Desktop, Port 25565 und freien Speicher prüfen." :
-    e.message.includes("fetch") || e.name==="TimeoutError" ? "Anbieter nicht erreichbar. Internetverbindung prüfen." :
-    /^[A-ZÄÖÜ]/.test(e.message) && e.message.length<180 ? e.message : "Vorgang fehlgeschlagen. Einstellungen und Verbindung prüfen.";
-  reply.code(e instanceof InstallCancelled?409:400).send({error:message});
+    e instanceof z.ZodError ? "Eingaben oder Anbieterantwort ungültig." :
+    e.message.startsWith("Command failed") ? "Docker-Befehl fehlgeschlagen. Docker Desktop, freien Speicher und Portbelegung prüfen." :
+    e.message.includes("fetch") || e.name==="TimeoutError" ? "Anbieter nicht erreichbar." :
+    /^[A-ZÄÖÜ]/.test(e.message)&&e.message.length<180 ? e.message : "Vorgang fehlgeschlagen.";
+  const detail=zodDetail||safeErrorDetail(e);
+  reply.code(e instanceof InstallCancelled?409:400).send({error:message,...(detail?{detail}:{}),method:req.method,path:req.url.split("?")[0]});
 });
 const assetVersion=String((JSON.parse(readFileSync("package.json","utf8")) as {version?:string}).version??Date.now());
 app.get("/",async(_,reply)=>reply.type("text/html").send(`<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Spielhafen</title><link rel="stylesheet" href="/app.css?v=${encodeURIComponent(assetVersion)}"><div id="root"></div><script src="/app.js?v=${encodeURIComponent(assetVersion)}"></script></html>`));
