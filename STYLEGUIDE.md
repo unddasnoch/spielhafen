@@ -40,6 +40,10 @@ Verbindliche Gestaltungsregeln für Oberfläche und Formulare. Ziel: alle Seiten
 - Primäre Aktion zuerst, optional sekundäre Aktion daneben, destruktive Aktion räumlich getrennt.
 - Auf mobilen Viewports werden Aktionszeilen untereinander angeordnet und Buttons nutzen volle Breite.
 
+### Startoptionen als Auswahlkarten
+
+Wenn ein Spiel mehrere Startarten erlaubt, werden sie als gleichwertige `.choice-card`-Karten in `.choice-cards` dargestellt: Icon, kurzer Titel, Erklärung. Die aktive Karte ist über Rahmen und Hintergrund markiert. Abhängige Uploadfelder erscheinen darunter in einer `.upload-box`.
+
 ## Formulare und Einrichtungsassistenten
 
 Standardstruktur für neue Spieleseiten und Dialoge:

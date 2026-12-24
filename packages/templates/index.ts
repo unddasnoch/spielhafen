@@ -75,7 +75,8 @@ const template = z.strictObject({
   if (files.some((f, i) => [...files.slice(0, i), ...t.protected, "eula.txt", "server.jar"]
     .some(p => overlaps(f, p.toLowerCase())))) fail("Konfigurationspfad kollidiert mit reserviertem Pfad");
   const req = t.requirements;
-  if (!unique(req.map(r => r.id)) || !req.some(r => r.type === "eula")) fail("EULA fehlt oder doppelte ID");
+  if (!unique(req.map(r => r.id)) || (t.source.kind !== "openmp" && !req.some(r => r.type === "eula")))
+    fail("EULA fehlt oder doppelte ID");
   const secret = (key: string) => req.some(r => r.type === "secret" && r.validator === key);
   const windows = t.runtime === "wine" || t.runtime === "proton";
   const kind = t.source.kind;

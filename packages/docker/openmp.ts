@@ -3,9 +3,11 @@ import {promisify} from "node:util";
 import {randomUUID} from "node:crypto";
 import {createSocket} from "node:dgram";
 import {tmpdir} from "node:os";
-import {join} from "node:path";
-import {copyFile,mkdtemp,writeFile,rm,readFile} from "node:fs/promises";
-import {parseTemplate} from "../templates/index.ts";
+import {join,dirname} from "node:path";
+import {copyFile,mkdtemp,writeFile,rm,mkdir} from "node:fs/promises";
+import {buffer} from "node:stream/consumers";
+import {crc32} from "node:zlib";
+import {fromBufferPromise} from "yauzl";
 import {portFree,portMapping,type Exposure} from "./network.ts";
 import {sha} from "../sources/paper.ts";
 import {installSignal,registerInstallCleanup,timeoutSignal,withoutInstallCancellation} from "./cancellation.ts";
@@ -15,14 +17,6 @@ export const ompVersion="1.6.7.3218";
 const image=`spielhafen-openmp:${ompVersion}`;
 const checksum="0f7bfe70bb68ea780fe24a910b69412046e53d10feb65a9d4a9de8ff1f7f1329";
 const label="local.gameserverpanel.openmp";
-const template=parseTemplate(await readFile("templates/openmp.yaml","utf8"));
-export const ompTerms=template.requirements[0].url;
-export async function ompRevision(){
-  const res=await fetch(ompTerms,{redirect:"error",signal:timeoutSignal(15000)});
-  const text=await res.text();
-  if(!res.ok||!text.startsWith("Mozilla Public License Version 2.0")||text.length<10000)throw Error("Lizenz nicht erreichbar.");
-  return sha(text);
-}
 async function docker(...args:string[]){
   const {stdout}=await exec("docker",args,{timeout:480000,maxBuffer:8388608,windowsHide:true,signal:installSignal()});
   return stdout.trim();
@@ -99,14 +93,133 @@ export async function configureOmp(i:Omp,mode:string,bytes?:Buffer){
     return {...i,mode:name};
   }finally{await rm(dir,{recursive:true,force:true});}
 }
+const ompSkipExt=/\.(pwn|inc|p|pawn|cpp|cc|cxx|h|hpp|sma|cs|exe|dll|bat|cmd|ps1|sh)$/i;
+const ompRuntimeTop=/^(gamemodes|filterscripts|npcmodes|scriptfiles|plugins|components|config\.json|omp-server)$/i;
+const ompAllowed=(path:string)=>{
+  if(/^gamemodes\/[^/]+\.amx$/i.test(path))return "gamemode";
+  if(/^filterscripts\/[^/]+\.amx$/i.test(path))return "filterscript";
+  if(/^npcmodes\/[^/]+\.amx$/i.test(path))return "npc";
+  if(/^(plugins|components)\/[^/]+\.so$/i.test(path))return "plugin";
+  if(/^scriptfiles\/.+/.test(path)&&!ompSkipExt.test(path))return "data";
+  if(path==="config.json")return "config";
+  return null;
+};
+export type OmpPackage={files:Map<string,Buffer>;skipped:string[];mainScripts:string[];sideScripts:string[];legacyPlugins:string[];mode:string};
+export async function inspectOmpPackage(bytes:Buffer):Promise<OmpPackage>{
+  if(bytes.length<4||bytes.length>134217728)throw Error("open.mp-Paket muss ein ZIP-Archiv bis 128 MiB sein.");
+  const bad=(message="Unsicherer oder beschädigter ZIP-Eintrag im open.mp-Paket."):never=>{throw Error(message);};
+  let zip;
+  try{zip=await fromBufferPromise(bytes,{strictFileNames:true});}catch{return bad("open.mp-Paket ist kein gültiges ZIP-Archiv.");}
+  const raw:{entry:any;path:string}[]=[];
+  const skipped:string[]=[],seen=new Set<string>(),files=new Map<string,Buffer>();
+  let total=0;
+  try{
+    if(zip.entryCount>6000)bad("open.mp-Paket enthält zu viele Dateien (maximal 6000).");
+    for await(const entry of zip.eachEntry()){
+      if(entry.fileName.endsWith("/"))continue;
+      total+=entry.uncompressedSize;
+      if(total>268435456||entry.uncompressedSize>67108864)bad("open.mp-Paket ist zu groß (maximal 256 MiB entpackt, 64 MiB je Datei).");
+      if(entry.isEncrypted()||((entry.externalFileAttributes>>>16)&0xf000)===0xa000||entry.fileName.startsWith("/")||/^[a-zA-Z]:/.test(entry.fileName)||entry.fileName.includes("\\"))
+        bad();
+      raw.push({entry,path:entry.fileName});
+    }
+    let paths=raw.map(item=>item.path),prefix="";
+    while(paths.length&&paths.every(path=>path.includes("/"))){
+      const top=paths[0].split("/")[0];
+      if(!paths.every(path=>path.split("/")[0]===top)||ompRuntimeTop.test(top))break;
+      prefix+=top+"/";paths=paths.map(path=>path.slice(top.length+1));
+    }
+    for(const {entry,path:rawPath} of raw){
+      if(!rawPath.startsWith(prefix))bad();
+      const path=rawPath.slice(prefix.length),parts=path.split("/");
+      if(!path||parts.some(part=>!part||part==="."||part===".."))bad();
+      if(parts.some(part=>part.startsWith("."))){if(skipped.length<200)skipped.push(path);continue;}
+      const kind=ompAllowed(path);
+      if(!kind||path.length>240){if(skipped.length<200)skipped.push(path);continue;}
+      const key=path.toLowerCase();
+      if(seen.has(key))bad("Doppelte Datei im open.mp-Paket: "+path);
+      seen.add(key);
+      const data=await buffer(await zip.openReadStreamPromise(entry));
+      if(crc32(data)!==entry.crc32)bad("Prüfsumme im open.mp-Paket stimmt nicht: "+path);
+      if(kind==="gamemode"||kind==="filterscript"||kind==="npc"){
+        try{checkAmx(data);}catch{throw Error(`${path}: Keine gültige kompilierte 32-Bit-Pawn-AMX-Datei.`);}
+      }
+      if(kind==="plugin"&&(data.length<52||data[0]!==0x7f||data[1]!==0x45||data[2]!==0x4c||data[3]!==0x46||data[4]!==1))
+        throw Error(`${path}: Keine gültige 32-Bit-Linux-Bibliothek (.so). Windows-DLLs werden nicht übernommen.`);
+      if(kind==="config"&&data.length>1048576)bad("config.json im Paket ist zu groß.");
+      files.set(path,data);
+    }
+  }finally{zip.close();}
+  const configBytes=files.get("config.json");
+  files.delete("config.json");
+  let pawn:any={};
+  if(configBytes){
+    try{const parsed=JSON.parse(configBytes.toString("utf8"));if(parsed&&typeof parsed==="object"&&parsed.pawn&&typeof parsed.pawn==="object")pawn=parsed.pawn;}catch{bad("config.json im open.mp-Paket ist kein gültiges JSON.");}
+  }
+  const scriptEntry=(value:unknown)=>{
+    if(typeof value!=="string")return null;
+    const trimmed=value.trim();
+    const match=/^([A-Za-z0-9_.-]+)(?:\s+(\d+))?$/.exec(trimmed);
+    if(!match)return null;
+    const name=match[1].replace(/\.amx$/i,"");
+    if(!/^[A-Za-z0-9_.-]+$/.test(name))return null;
+    return {name,value:match[2]?`${name} ${match[2]}`:name};
+  };
+  const rawMain=Array.isArray(pawn.main_scripts)?pawn.main_scripts:[];
+  let mainScripts=rawMain.map(scriptEntry).filter((item:any)=>item&&files.has(`gamemodes/${item.name}.amx`)).map((item:any)=>item.value).slice(0,16);
+  const modes=[...files.keys()].filter(path=>/^gamemodes\/[^/]+\.amx$/i.test(path)).map(path=>path.slice("gamemodes/".length,-4));
+  if(!mainScripts.length){
+    if(modes.includes("gungame"))mainScripts=["gungame 1"];
+    else if(modes.length===1)mainScripts=[`${modes[0]} 1`];
+    else if(!modes.length)throw Error("Im open.mp-Paket wurde kein Gamemode unter gamemodes/*.amx gefunden.");
+    else throw Error(`Mehrere Gamemodes im Paket (${modes.slice(0,8).join(", ")}). Bitte config.json mit pawn.main_scripts mitliefern.`);
+  }
+  const rawSide=Array.isArray(pawn.side_scripts)?pawn.side_scripts:[];
+  const sideScripts=rawSide.map(scriptEntry).filter((item:any)=>item&&files.has(`filterscripts/${item.name}.amx`)).map((item:any)=>item.value).slice(0,32);
+  const rawPlugins=Array.isArray(pawn.legacy_plugins)?pawn.legacy_plugins:[];
+  const legacyPlugins=rawPlugins.map((value:unknown)=>{
+    if(typeof value!=="string")return null;
+    const name=value.trim().replace(/\.so$/i,"");
+    return /^[A-Za-z0-9_.-]+$/.test(name)&&files.has(`plugins/${name}.so`)?name:null;
+  }).filter(Boolean).slice(0,32);
+  const mode=mainScripts[0].split(/\s+/)[0];
+  return {files,skipped,mainScripts,sideScripts,legacyPlugins,mode};
+}
+async function applyOmpPackage(i:Omp,pkg:OmpPackage){
+  const dir=await mkdtemp(join(tmpdir(),"omp-package-"));
+  try{
+    const payload=join(dir,"payload");
+    for(const [rel,data] of pkg.files){
+      const target=join(payload,...rel.split("/"));
+      await mkdir(dirname(target),{recursive:true});
+      await writeFile(target,data);
+    }
+    if(pkg.files.size)await docker("cp",join(payload).replaceAll("\\","/")+"/.",`${i.container}:/srv/Server/`);
+    const config={name:i.name,announce:false,enable_query:true,max_players:32,network:{port:7777},
+      rcon:{enable:false},pawn:{main_scripts:pkg.mainScripts,legacy_plugins:pkg.legacyPlugins,side_scripts:pkg.sideScripts}};
+    await writeFile(join(dir,"config.json"),JSON.stringify(config));
+    await docker("cp",join(dir,"config.json"),`${i.container}:/srv/Server/config.json`);
+    await docker("run","--rm","--network","none","--read-only","--pids-limit","64","--memory","256m","--user","0:0","-v",`omp-${i.owner}:/target`,"node:24-alpine","chown","-R","1000:1000","/target");
+    return {...i,mode:pkg.mode};
+  }finally{await rm(dir,{recursive:true,force:true});}
+}
+export async function configureOmpPackage(i:Omp,bytes:Buffer){
+  if(await ompRunning(i))throw Error("Server zuerst stoppen.");
+  const pkg=await inspectOmpPackage(bytes);
+  return applyOmpPackage(i,pkg);
+}
 async function createContainer(i:Omp,name=`omp-${i.owner}`){
   return docker("create","--name",name,"--label",`${label}=${i.owner}`,"--user","1000:1000","--cap-drop","ALL",
     "--security-opt","no-new-privileges","--pids-limit","256","--memory","768m","--cpus","2","--log-opt","max-size=5m","--log-opt","max-file=2",
     "-v",`omp-${i.owner}:/srv/Server`,"-p",portMapping(i.port,7777,"udp",i.exposure),image);
 }
-export async function installOmp(name:string,port:number,exposure?:Exposure){
-  if(await docker("info","--format","{{.Architecture}}")!=="x86_64")throw Error("Open.mp benötigt Docker auf x86-64.");
+export type OmpStart={mode:"gungame"|"custom"|"package";bytes?:Buffer};
+export async function installOmp(name:string,port:number,exposure?:Exposure,start:OmpStart={mode:"gungame"}){
+  if(await docker("info","--format","{{.Architecture}}")!=="x86_64")throw Error("open.mp benötigt Docker auf x86-64.");
   if(!await portFree(port,"udp"))throw Error("UDP-Port auf einer Netzwerkschnittstelle belegt.");
+  if(start.mode!=="gungame"&&!start.bytes)throw Error("Für diese Startoption fehlt die hochgeladene Datei.");
+  if(start.mode==="custom")checkAmx(start.bytes!);
+  const pkg=start.mode==="package"?await inspectOmpPackage(start.bytes!):undefined;
   if(await docker("image","inspect","--format",'{{index .Config.Labels "spielhafen.source"}}',image).catch(()=>"")!==checksum)await buildOmp();
   const owner=randomUUID(),volume=`omp-${owner}`;
   let container="";
@@ -115,9 +228,10 @@ export async function installOmp(name:string,port:number,exposure?:Exposure){
     await docker("volume","create","--label",`${label}=${owner}`,volume);
     const initial={owner,container:"",name,port,mode:"gungame",exposure};
     container=await createContainer(initial,volume);
-    const configured=await configureOmp({...initial,container},"gungame");
+    const created={...initial,container};
+    const configured=pkg?await applyOmpPackage(created,pkg):start.mode==="custom"?await configureOmp(created,"custom",start.bytes):await configureOmp(created,"gungame");
     releaseCleanup();
-    return configured;
+    return {server:configured,...(pkg?{packageInfo:{imported:pkg.files.size,skipped:pkg.skipped.length,mode:pkg.mode}}:{})};
   }catch(e){
     if(container)await removeOwnedContainer(container,owner).catch(()=>{});
     await removeOwnedContainer(volume,owner).catch(()=>{});

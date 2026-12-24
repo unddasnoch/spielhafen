@@ -6,12 +6,6 @@ runtime: linux
 start: openmp
 ports: [{ id: game, container: 7777, protocol: udp }]
 requirements:
-  - type: eula
-    id: mpl
-    label: Mozilla Public License 2.0
-    purpose: Lizenz des open.mp-Servers
-    url: https://raw.githubusercontent.com/openmultiplayer/open.mp/v1.6.7.3218/LICENSE.md
-    revision: content-sha256
   - type: upload
     id: gamemode
     label: Eigener Gamemode (.amx)

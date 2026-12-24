@@ -21,7 +21,7 @@ import {Vault,keyPath,kinds} from "../../../packages/secrets/vault.ts";
 import {choice,packVersions,plan,ManualArchive} from "../../../packages/sources/packs.ts";
 import {localPlan} from "../../../packages/sources/local-pack.ts";
 import {applyPack,mods,packContainer,packSpace} from "../../../packages/docker/paper.ts";
-import {changeOmpExposure,changeOmpPort,discardOmp,installOmp,ompControl,ompPing,ompRunning,ompTerms,ompRevision,ompVersion,configureOmp,type Omp} from "../../../packages/docker/openmp.ts";
+import {changeOmpExposure,changeOmpPort,configureOmp,configureOmpPackage,discardOmp,installOmp,ompControl,ompPing,ompRunning,ompVersion,type Omp,type OmpStart} from "../../../packages/docker/openmp.ts";
 import {exposureSchema,portFree,privateIp,type Exposure} from "../../../packages/docker/network.ts";
 import {cancellableInstall,cancelInstall,installCancelable,installCancelling,InstallCancelled} from "../../../packages/docker/cancellation.ts";
 import {changeFivemPort,fivemAgreements,fivemControl,fivemInspect,fivemPreflight,fivemState,installFivem,type Edition,type FiveM} from "../../../packages/docker/fivem.ts";
@@ -734,38 +734,23 @@ app.get("/api/openmp",async()=>{
     const players=running?await ompPing(i.port).catch(()=>null):null;
     return {...i,running,players};
   }));
-  return {list,version:ompVersion,terms:ompTerms};
+  return {list,version:ompVersion};
 });
-app.get("/api/openmp/license",async()=>{
-  if(step)throw Error("Ein Vorgang läuft bereits.");
-  step="Open.mp-Lizenz prüfen";
-  try{return {revision:await cancellableInstall(()=>ompRevision()),terms:ompTerms};}
-  finally{step="";installAborting=false;}
-});
-app.post("/api/openmp",{bodyLimit:16777216},async req=>{
+app.post("/api/openmp",{bodyLimit:134217728},async req=>{
   if(step)throw Error("Ein Vorgang läuft bereits.");
   step="Open.mp prüfen";
   try{
     const list=ompList();
     const upload=Buffer.isBuffer(req.body);
-    const body=upload?{action:"upload" as const,id:z.object({id:z.uuid()}).parse(req.query).id}:
-      z.discriminatedUnion("action",[
-        z.strictObject({action:z.literal("install"),revision:z.hash("sha256"),name:serverName,port:z.int().min(1024).max(65535),exposure:exposureSchema}),
-        z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
-        z.strictObject({action:z.literal("exposure"),id:z.uuid(),exposure:exposureSchema}),
-        z.strictObject({action:z.literal("delete"),id:z.uuid(),confirm:serverName}),
-        z.strictObject({action:z.literal("mode"),id:z.uuid(),mode:z.enum(["gungame","derby","simpletdm"])})
-      ]).parse(req.body);
-    if(body.action==="install"){
-      if(body.revision!==await cancellableInstall(()=>ompRevision()))throw Error("Lizenz geändert. Bitte neu prüfen.");
-      if(list.some(i=>i.port===body.port))throw Error("UDP-Port bereits vergeben.");
-      db.prepare("INSERT INTO consents VALUES(?,?,?,?)").run("admin",ompTerms,body.revision,new Date().toISOString());
+    const install=async(name:string,port:number,exposure:Exposure|undefined,start:OmpStart)=>{
+      if(ompList().some(i=>i.port===port))throw Error("UDP-Port bereits vergeben.");
       step="Open.mp und Linux-Laufzeit installieren";
-      let created:Omp|undefined;
+      let created:Omp|undefined,packageInfo:{imported:number;skipped:number;mode:string}|undefined;
       try{
         await cancellableInstall(async()=>{
-          created=await installOmp(body.name,body.port,body.exposure);
-          set("openmp",[...list,created]);
+          const result=await installOmp(name,port,exposure,start);
+          created=result.server;packageInfo=result.packageInfo;
+          set("openmp",[...ompList(),created]);
           await ompControl(created,"start");
         });
       }catch(error){
@@ -776,15 +761,39 @@ app.post("/api/openmp",{bodyLimit:16777216},async req=>{
         throw error;
       }
       if(!created)throw Error("open.mp-Installation lieferte keinen Server.");
-      return {id:created.owner};
+      return {id:created.owner,...(packageInfo?{packageInfo}:{})};
+    };
+    if(upload){
+      const query=z.object({
+        id:z.uuid().optional(),action:z.literal("install").optional(),mode:z.enum(["amx","package"]).optional(),
+        name:z.string().optional(),port:z.coerce.number().int().optional(),exposure:exposureSchema.optional()
+      }).parse(req.query);
+      if(query.action==="install"){
+        const name=serverName.parse(query.name),port=z.int().min(1024).max(65535).parse(query.port);
+        return await install(name,port,query.exposure,{mode:query.mode==="package"?"package":"custom",bytes:req.body as Buffer});
+      }
+      if(!query.id)throw Error("Server-ID für den Upload fehlt.");
+      const i=list.find(v=>v.owner===query.id);
+      if(!i)throw Error("Open.mp-Server fehlt.");
+      const next=query.mode==="package"?await configureOmpPackage(i,req.body as Buffer):await configureOmp(i,"custom",req.body as Buffer);
+      set("openmp",list.map(v=>v===i?next:v));
+      return {ok:true,...(query.mode==="package"?{packageInfo:{mode:next.mode}}:{})};
     }
+    const body=z.discriminatedUnion("action",[
+      z.strictObject({action:z.literal("install"),name:serverName,port:z.int().min(1024).max(65535),exposure:exposureSchema}),
+      z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
+      z.strictObject({action:z.literal("exposure"),id:z.uuid(),exposure:exposureSchema}),
+      z.strictObject({action:z.literal("delete"),id:z.uuid(),confirm:serverName}),
+      z.strictObject({action:z.literal("mode"),id:z.uuid(),mode:z.enum(["gungame","derby","simpletdm"])})
+    ]).parse(req.body);
+    if(body.action==="install")return await install(body.name,body.port,body.exposure,{mode:"gungame"});
     const i=list.find(v=>v.owner===body.id);
     if(!i)throw Error("Open.mp-Server fehlt.");
     if(body.action==="exposure"){
       const next=await changeOmpExposure(i,body.exposure);
       set("openmp",list.map(v=>v.owner===i.owner?next:v));
-    }else if(body.action==="upload"||body.action==="mode"){
-      const next=body.action==="upload"?await configureOmp(i,"custom",req.body as Buffer):await configureOmp(i,body.mode);
+    }else if(body.action==="mode"){
+      const next=await configureOmp(i,body.mode);
       set("openmp",list.map(v=>v===i?next:v));
     }else{
       if(body.action==="delete"&&body.confirm!==i.name)throw Error("Servername stimmt nicht überein.");

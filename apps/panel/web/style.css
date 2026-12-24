@@ -37,6 +37,22 @@ fieldset.setup-form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-
 .form-actions{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;width:100%;margin:22px 0 0}
 .form-actions button{min-width:min(220px,100%)}
 .secret-actions{margin-top:14px}
+.omp-setup{display:block;width:100%;margin:26px 0 0}
+.start-options{margin-top:24px}
+.start-options h3{margin:0 0 10px;font-size:19px;letter-spacing:-.3px}
+.choice-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.choice-card{position:relative;display:grid;align-content:start;gap:4px;margin:0;padding:16px;border:1px solid #304451;border-radius:14px;background:#0f1b24;cursor:pointer;transition:border-color .15s,background .15s,transform .15s}
+.choice-card:hover{border-color:#4a7480;background:#13232e;transform:translateY(-1px)}
+.choice-card.is-selected{border-color:#4d9c8a;background:#14312f;box-shadow:inset 0 0 0 1px #4d9c8a}
+.choice-card input{position:absolute;width:1px;height:1px;margin:0;padding:0;opacity:0;pointer-events:none}
+.choice-icon{display:grid;place-items:center;width:36px;height:36px;margin-bottom:6px;border:1px solid #35515d;border-radius:10px;background:#172a34;font-size:18px}
+.choice-card strong{font-size:16px;letter-spacing:-.2px}
+.choice-card p{margin:0;font-size:13px;line-height:1.45;color:#9eb3bf;max-width:none}
+.upload-box{margin-top:18px;padding:16px;border:1px solid #304451;border-radius:14px;background:#101b25}
+.upload-box label{margin:0}
+.upload-file{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 0;padding:10px 12px;border:1px solid #2f6b59;border-radius:10px;background:#123029;color:#bdf3e1;font-size:14px}
+.upload-file strong{min-width:0;overflow-wrap:anywhere;font-size:14px;letter-spacing:0}
+.upload-file span{flex:none;color:#9eb3bf;font-size:12px;letter-spacing:0}
 [role=alert]{display:flex;align-items:flex-start;gap:12px;width:100%;max-width:none;margin:16px 0;padding:14px 16px;border-radius:12px;border:1px solid #ff6078;border-left:6px solid #ff6078;background:linear-gradient(135deg,#42111b,#2b0c13);color:#ffe0e5;font-weight:700;line-height:1.45;box-shadow:0 0 0 1px #00000055,0 12px 30px #0000004d;white-space:pre-wrap;overflow-wrap:anywhere}
 [role=alert]::before{content:"!";display:grid;place-items:center;flex:0 0 26px;height:26px;margin-top:1px;border-radius:50%;background:#ff6078;color:#2a050a;font-size:17px;font-weight:900}
 progress{accent-color:#70edcd;width:100%}
@@ -367,5 +383,5 @@ dialog.review{width:min(720px,94%);overflow-wrap:anywhere}
 .empty-state strong{font-size:17px;letter-spacing:-.2px}
 .empty-state p{margin:0;max-width:52ch;font-size:14px}
 @media(max-width:900px){.file-browser .file-list{max-height:360px}.file-editor-panel .file-preview{max-height:360px}.file-editor-topbar{grid-template-columns:1fr;gap:10px}.file-back-button{justify-self:start}.file-editor-topbar .file-editor-title{justify-content:flex-start;text-align:left;order:-1}.file-editor-top-actions{justify-content:space-between}}
-@media(max-width:780px){.settings-grid{grid-template-columns:1fr}.tab-header-action,.tab-header-action button{width:100%}.section-actions.align-between{align-items:stretch}.action-hint{flex-basis:100%}.inline-notice{align-items:flex-start}.inline-notice button{width:100%}.backup-card .section-actions button,.backup-card .section-actions a{width:100%}}
+@media(max-width:780px){.settings-grid,.choice-cards{grid-template-columns:1fr}.tab-header-action,.tab-header-action button{width:100%}.section-actions.align-between{align-items:stretch}.action-hint{flex-basis:100%}.inline-notice{align-items:flex-start}.inline-notice button{width:100%}.backup-card .section-actions button,.backup-card .section-actions a{width:100%}}
 @media(max-width:780px){.layout{display:block}aside{width:100%;margin-bottom:20px}.grid,.setup-fields{grid-template-columns:1fr}nav button,nav .quiet{font-size:14px;padding:8px}.option{flex-wrap:wrap}.option input:not([type=checkbox]),.option select{width:100%}.server-page-heading{align-items:flex-start;padding:18px;flex-wrap:wrap}.server-page-heading>button{width:100%}.cards.server-list{grid-template-columns:1fr}.server-card-title-row{align-items:flex-start;flex-wrap:wrap}.server-address-block{max-width:100%;margin-left:auto}.server-addresses{justify-content:flex-end}fieldset.setup-form{grid-template-columns:1fr}.setup-form>.setup-fields,.setup-form>.form-actions{grid-column:1;grid-row:auto}.setup-form>.form-actions{justify-content:center;flex-wrap:wrap}.form-actions{flex-direction:column}.form-actions button{width:100%}}

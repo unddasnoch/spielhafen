@@ -38,9 +38,7 @@ try{
   }
   assert.ok(out.includes(origin));
   await api("login",{code:out.match(/Minuten\): (\w+)/)?.[1],password:randomBytes(24).toString("hex")});
-  const {revision}=await api("openmp/license");
-  assert.equal(revision,process.env.TEST_OMP_REVISION);
-  id=(await api("openmp",{action:"install",name,port,revision})).id;
+  id=(await api("openmp",{action:"install",name,port,exposure:"local"})).id;
   await ready("gungame is a gun game mode");
   const tmp=join(root,"source");
   const {mkdirSync}=await import("node:fs");

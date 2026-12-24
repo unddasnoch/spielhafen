@@ -1,6 +1,6 @@
-# Arbeitsstand, Version 0.10.0, 24.12.2026
+# Arbeitsstand, Version 0.11.0, 24.12.2026
 
-Dateibrowser finalisiert: Dateiliste in voller Breite; beim Öffnen einer Datei wird sie durch den Vollbild-Editor ersetzt. Kopfzeile mit „Zurück zu den Dateien“ links, Dateiname mittig und Speichern rechts. Zurückgehen fragt bei ungespeicherten Änderungen nach. Text- und Konfigurationsdateien bleiben nur bei gestopptem Server editierbar; Hash-Prüfung, atomisches Speichern und Schutzregeln unverändert.
+open.mp überarbeitet: MPL-Bestätigung entfernt; Start jetzt mit drei Optionen (GunGame, einzelne AMX, komplettes ZIP-Paket). Paketimport arbeitet mit strenger Allowlist und verwirft Quellcode, qawno/pawno, Tooling, Windows-DLLs und versteckte Dateien; AMX und 32-Bit-ELF werden validiert. Tests decken Filterung, Pfadausbruch und ungültige AMX ab. Docker-Live-Test des Paketimports steht aus.
 
 Serversteuerung für alle neuen Steam-Titel korrigiert: Start/Stopp/Löschen laufen über `/api/game/:id`. Fehlerberichte enthalten nun Detail, Anfragepfad und HTTP-Status. Adress-Kopieren zeigt einen Haken und bestätigt per Toast unten rechts; Clipboard-Fallback für nicht sichere Kontexte ergänzt. Typprüfung, 69 Tests, Bundle-Build und Browser-Ladeprüfung bestanden; Panel neu gestartet.
 

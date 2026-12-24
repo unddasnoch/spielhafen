@@ -2,6 +2,16 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.11.0] – 2026-12-24
+
+### Added
+- Drei open.mp-Startoptionen: mitgeliefertes GunGame, einzelne AMX-Datei oder komplettes open.mp-Serverpaket als ZIP.
+- Sicherer Paketimport mit Allowlist: nur `gamemodes/*.amx`, `filterscripts/*.amx`, `npcmodes/*.amx`, Linux-`plugins/*.so`, `components/*.so` und Daten unter `scriptfiles/`.
+- Paketprüfung auf ZIP-Traversal, Duplikate, CRC, AMX-Format und 32-Bit-ELF; Quellcode, Compiler, Tooling, Windows-DLLs und versteckte Dateien werden verworfen.
+
+### Removed
+- Sinnlose Mozilla-MPL-Bestätigung und Lizenz-Gating bei open.mp entfernt.
+
 ## [0.10.0] – 2026-12-24
 
 ### Changed
