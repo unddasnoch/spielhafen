@@ -1,4 +1,8 @@
-# Arbeitsstand, Version 0.22.2, 24.12.2026
+# Arbeitsstand, Version 0.22.3, 24.12.2026
+
+Fallschnee im Weihnachtstheme auf sichtbare animierte Schneeflocken über die gesamte Seite umgestellt (36 Flocken, unterschiedliche Größe/Geschwindigkeit/Drift, `christmas.tsx` + `christmas.css`). Bei `prefers-reduced-motion` ausgeblendet. Tests: 88 bestanden.
+
+## Bisher
 
 Temporäres Weihnachtstheme ergänzt (`christmas.css` + `christmas.tsx`, Aktivierung in `main.tsx` bis 31.12.2026 23:59:59): warme Farben, Lichterkette, Schneefall, Weihnachtsbaum im Kopfbereich sowie kleiner Schneemann unten links mit Schaufelanimation und durchgehender Schneedecke am unteren Rand. Entfernen: Imports/Dateien und die markierten Zeilen in `main.tsx` löschen; danach läuft es automatisch aus. Tests: 88 bestanden.
 

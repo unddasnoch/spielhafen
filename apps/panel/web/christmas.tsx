@@ -1,5 +1,30 @@
+import type {CSSProperties} from "react";
+
+const flakes=Array.from({length:36},(_,index)=>{
+  const random=(seed:number)=>{
+    const value=Math.sin((index+1)*(seed+1)*12.9898)*43758.5453;
+    return value-Math.floor(value);
+  };
+  return {
+    left:`${(random(1)*100).toFixed(2)}%`,
+    size:`${(2+random(2)*4.5).toFixed(1)}px`,
+    duration:`${(9+random(3)*13).toFixed(1)}s`,
+    delay:`-${(random(4)*22).toFixed(1)}s`,
+    drift:`${((random(5)-.5)*72).toFixed(0)}px`,
+    opacity:(.35+random(6)*.5).toFixed(2)
+  };
+});
+
 export function ChristmasDecor(){
   return <div className="christmas-decor" aria-hidden="true">
+    {flakes.map((flake,index)=><span key={index} className="christmas-flake" style={{
+      "--flake-left":flake.left,
+      "--flake-size":flake.size,
+      "--flake-duration":flake.duration,
+      "--flake-delay":flake.delay,
+      "--flake-drift":flake.drift,
+      "--flake-opacity":flake.opacity
+    } as CSSProperties}/>)}
     <div className="christmas-ground"/>
     <svg className="christmas-snowman" viewBox="0 0 72 64" focusable="false">
       <g className="snow-pile">

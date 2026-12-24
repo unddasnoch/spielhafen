@@ -2,6 +2,11 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.22.3] – 2026-12-24
+
+### Changed
+- Weihnachtstheme: Fallschnee läuft jetzt als sichtbare Schneeflocken mit unterschiedlicher Größe, Geschwindigkeit, Drift und Startposition durch die gesamte Seite. Bei reduzierter Bewegung werden die Flocken ausgeblendet.
+
 ## [0.22.2] – 2026-12-24
 
 ### Changed
