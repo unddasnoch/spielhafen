@@ -2,6 +2,11 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.20.1] – 2026-12-24
+
+### Changed
+- „Meine Server“ zeigt fest maximal zwei Serverkarten pro Zeile; weitere Server erscheinen in der nächsten Zeile. Mobil bleibt eine Spalte.
+
 ## [0.20.0] – 2026-12-24
 
 ### Changed

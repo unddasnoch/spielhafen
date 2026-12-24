@@ -160,7 +160,7 @@ h3{margin:30px 0 12px}
 .server-page-heading h2{font-size:clamp(27px,4vw,36px);margin:5px 0 4px}
 .server-page-heading p{margin:0;color:#9fb4c0}
 .server-page-heading>button{flex:none}
-.cards.server-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px;margin:0}
+.cards.server-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0}
 .cards.server-list article.server-card{position:relative;gap:0;min-width:0;padding:20px;background:linear-gradient(155deg,#172a36,#111d27 75%);border-color:#2b414e;border-radius:20px;box-shadow:0 12px 28px #03091033;transition:border-color .18s,box-shadow .18s,transform .18s}
 .cards.server-list article.server-card:hover{transform:translateY(-2px);border-color:#477a78;box-shadow:0 18px 34px #03091055}
 .server-card.is-running{border-top:2px solid #48c9a6!important}
