@@ -2,6 +2,11 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.22.5] – 2026-12-24
+
+### Changed
+- Weihnachtsschneemann auf dreifache Größe vergrößert (138 × 126 px). Er läuft am unteren Rand nach rechts und wieder nach links, dreht dabei die Blickrichtung und schippt weiter mit animierter Schaufel Schnee.
+
 ## [0.22.4] – 2026-12-24
 
 ### Fixed

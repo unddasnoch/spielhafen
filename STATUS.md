@@ -1,4 +1,8 @@
-# Arbeitsstand, Version 0.22.4, 24.12.2026
+# Arbeitsstand, Version 0.22.5, 24.12.2026
+
+Weihnachtsschneemann auf dreifache Größe (138 × 126 px) vergrößert und mit Hin-und-her-Laufanimation über den unteren Rand versehen; Blickrichtung und Schaufel wechseln beim Laufen, Schneehaufen wandert mit. Tests: 88 bestanden.
+
+## Bisher
 
 Fallschnee im Weihnachtstheme auf sichtbare animierte Schneeflocken über die gesamte Seite umgestellt (36 Flocken, unterschiedliche Größe/Geschwindigkeit/Drift, `christmas.tsx` + `christmas.css`). Ursache für unsichtbaren Schnee gefunden: Das System meldet `prefers-reduced-motion: reduce`; die Ausblendung wurde entfernt, damit Flocken und Schneemann-Animationen auch dort laufen. Tests: 88 bestanden.
 
