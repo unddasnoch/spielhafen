@@ -2,6 +2,13 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.18.0] – 2026-12-24
+
+### Changed
+- Server-Löschen nutzt jetzt ein eigenes, zentriertes Bestätigungsmodal statt Browser-Prompt.
+- Modal nennt den konkreten Servernamen, warnt vor dauerhaftem Verlust des Server-Volumes und verlangt die exakte Eingabe des Servernamens.
+- Einheitliches Modal auch für Minecraft-Serverdetails; „Löschen“ bleibt deaktiviert, bis der Name exakt übereinstimmt.
+
 ## [0.17.0] – 2026-12-24
 
 ### Fixed

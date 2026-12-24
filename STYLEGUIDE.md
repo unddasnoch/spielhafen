@@ -113,6 +113,7 @@ Neue Tabs oder Spiele binden diese Bausteine ein, statt eigenes Markup mit abwei
 - Lange Inhalte schützen gegen Überlauf (`overflow-wrap:anywhere`).
 - Die Aktivitätsanzeige bleibt sichtbar am unteren Rand; in Dialogen dockt sie sticky unten an.
 - Schließen/Ablehnen verwerfen oder pausieren klar beschriftet; keine stillen Löschungen.
+- Destruktive Server-Löschungen verwenden das zentrierte `.confirm-dialog`-Modal: Warnsymbol, Servername, irreversible Warnung, Namenseingabe zur Bestätigung und deaktivierter Löschen-Button bis zur exakten Übereinstimmung. Keine `window.confirm`-/`window.prompt`-Dialoge.
 
 ## Responsive Leitlinien
 

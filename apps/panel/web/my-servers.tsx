@@ -1,4 +1,4 @@
-import {useEffect,useState,type ReactNode} from "react";
+import {useEffect,useRef,useState,type ReactNode} from "react";
 import {api} from "./main.tsx";
 import type {Server} from "./server.tsx";
 import {BackupsTab,ConfigEditor,FilesTab,LogsTab} from "./server-tools.tsx";
@@ -14,6 +14,8 @@ type Props={locked:boolean;error:string;run:(fn:()=>Promise<void>)=>Promise<void
 
 export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}:Props){
   const [inventory,setInventory]=useState<Inventory>(),[detailKey,setDetailKey]=useState("");
+  const [deleting,setDeleting]=useState<Item>(),[deleteName,setDeleteName]=useState("");
+  const deleteDialog=useRef<HTMLDialogElement>(null);
   function normalize(value:Inventory){
     return {list:Array.isArray(value?.list)?value.list.map(item=>({...item,addresses:Array.isArray(item.addresses)?item.addresses:[],
       details:Array.isArray(item.details)?item.details:[],exposure:item.exposure??"local"})):[]};
@@ -25,27 +27,36 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
     void read();const timer=setInterval(read,5000);
     return()=>{active=false;clearInterval(timer);};
   },[]);
-  async function control(item:Item,action:"start"|"stop"|"delete"){
-    let confirmValue="";
-    if(action==="delete"){
-      const expected=item.kind==="minecraft"||item.kind==="openmp"?item.name:String(item.port);
-      confirmValue=window.prompt(`Zum Löschen von ${item.name} bitte ${item.kind==="minecraft"||item.kind==="openmp"?"den Servernamen":"dem Port"} „${expected}“ eingeben.`)??"";
-      if(confirmValue!==expected)return;
-    }
+  async function control(item:Item,action:"start"|"stop"){
     await run(async()=>{
-      if(item.kind==="minecraft"){
-        if(action==="delete")await api(`${item.owner}/manage`,{action,confirm:confirmValue});
-        else await api("action",{action,id:item.owner});
-      }else if(item.kind==="fivem"){
-        await api("fivem",action==="delete"?{action,id:item.owner,confirm:String(item.port)}:{action,id:item.owner});
-      }else if(item.kind==="openmp"){
-        await api("openmp",action==="delete"?{action,id:item.owner,confirm:confirmValue}:{action,id:item.owner});
-      }else{
+      if(item.kind==="minecraft")await api("action",{action,id:item.owner});
+      else if(item.kind==="fivem")await api("fivem",{action,id:item.owner});
+      else if(item.kind==="openmp")await api("openmp",{action,id:item.owner});
+      else{
         const path=item.kind==="cs2"||item.kind==="enshrouded"?item.kind:`game/${item.kind}`;
-        await api(path,action==="delete"?{action,id:item.owner,confirm:String(item.port)}:{action,id:item.owner});
+        await api(path,{action,id:item.owner});
       }
       await refresh();
     });
+  }
+  async function requestDelete(item:Item,name:string){
+    const confirmValue=item.kind==="minecraft"||item.kind==="openmp"?name:String(item.port);
+    if(item.kind==="minecraft")await api(`${item.owner}/manage`,{action:"delete",confirm:confirmValue});
+    else if(item.kind==="fivem")await api("fivem",{action:"delete",id:item.owner,confirm:confirmValue});
+    else if(item.kind==="openmp")await api("openmp",{action:"delete",id:item.owner,confirm:confirmValue});
+    else{
+      const path=item.kind==="cs2"||item.kind==="enshrouded"?item.kind:`game/${item.kind}`;
+      await api(path,{action:"delete",id:item.owner,confirm:confirmValue});
+    }
+  }
+  function openDelete(item:Item){setDeleting(item);setDeleteName("");deleteDialog.current?.showModal();}
+  function closeDelete(){deleteDialog.current?.close();setDeleting(undefined);setDeleteName("");}
+  async function confirmDelete(){
+    if(!deleting||deleteName!==deleting.name)return;
+    const item=deleting;
+    let success=false;
+    await run(async()=>{await requestDelete(item,deleteName);await refresh();success=true;});
+    if(success)closeDelete();
   }
   const list=inventory?.list??[];
   const selected=list.find(item=>`${item.kind}:${item.owner}`===detailKey);
@@ -86,11 +97,26 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
             <footer className="server-card-actions">
               {running?<button className="quiet" disabled={locked||unknown} onClick={()=>void control(item,"stop")}>Server stoppen</button>:
                 <button disabled={locked||unknown} onClick={()=>void control(item,"start")}>Server starten</button>}
-              <button className="danger server-delete" disabled={locked||unknown||running} onClick={()=>void control(item,"delete")}>Löschen</button>
+              <button className="danger server-delete" disabled={locked||unknown||running} onClick={()=>openDelete(item)}>Löschen</button>
             </footer>
           </div>
         </article>;
       })}</div>}
+    <dialog ref={deleteDialog} className="confirm-dialog" onCancel={e=>{e.preventDefault();if(!locked)closeDelete();}}>
+      {deleting&&<>
+        <div className="confirm-icon" aria-hidden="true">!</div>
+        <h2>Server löschen?</h2>
+        <p>Du bist dabei, den Server <strong>{deleting.name}</strong> dauerhaft zu löschen. Alle Serverdaten und das Server-Volume werden entfernt. Dieser Vorgang kann nicht rückgängig gemacht werden.</p>
+        <label>Zur Bestätigung den Servernamen eingeben
+          <input autoFocus value={deleteName} onChange={e=>setDeleteName(e.target.value)} placeholder={deleting.name} autoComplete="off" spellCheck={false}/>
+        </label>
+        <p className="confirm-hint">{deleteName&&deleteName!==deleting.name?"Der Name stimmt noch nicht überein.":"Exakte Schreibweise inklusive Groß- und Kleinschreibung."}</p>
+        <div className="confirm-actions">
+          <button type="button" className="quiet" onClick={closeDelete}>Abbrechen</button>
+          <button type="button" className="danger" disabled={deleteName!==deleting.name||locked} onClick={()=>void confirmDelete()}>Löschen</button>
+        </div>
+      </>}
+    </dialog>
   </>;
 }
 

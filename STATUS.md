@@ -1,6 +1,6 @@
-# Arbeitsstand, Version 0.17.0, 24.12.2026
+# Arbeitsstand, Version 0.18.0, 24.12.2026
 
-Java-Versionsabdeckung vollständig geprüft: Paper 1.7.10+, Purpur 1.14.1+, Vanilla 1.2.5+ (Server-Jar), Fabric 1.14+, Quilt 1.14.4+, Forge 1.7.10+, NeoForge 1.20.1+ (Legacy-Artefakt). Java-Mapping auf verfügbare Temurin-Images normalisiert; Paper/Purpur nutzen Paper-Tabelle (1.16.5→17 statt nicht verfügbarem Temurin 16), Mojang-Fallback für 1.6.x→8. Vanilla akzeptiert launcher.mojang.com. Live-Auflösung für alle sieben Provider geprüft; Docker-Starttests älterer Versionen weiterhin offen.
+Server-Löschen ohne Browser-Prompt: zentriertes `.confirm-dialog`-Modal mit Warnsymbol, Nennung des Servernamens und Eingabe des exakten Namens. Gilt für alle Servereinträge in MyServers und die Minecraft-Serverdetails; „Löschen“ bleibt bis zur exakten Übereinstimmung deaktiviert.
 
 Minecraft-Einrichtung ist eine vollwertige Seite (kein Dialog): Setup-Guide, Meta-Chips, EULA-Schritt, Konfigurationskarte und optionaler Modpack-Overlay-Bereich; nach Installation automatische Navigation zu „Meine Server“. Forge/NeoForge-Overlay heißt jetzt klar „Optional: Modpack-Auswahl“ und ist auch nachträglich im Mods-Tab bestehender Server verfügbar (Upload bis 512 MiB, automatisches Backup, Ersetzen/Entfernen). Overlay-Apply auf Erstinstallation setzt bei fehlendem Pack-Baseline auch vorhandene Configs korrekt. Live-Docker-Test steht aus.
 

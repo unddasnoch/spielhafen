@@ -274,10 +274,18 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
       <fieldset><button className="quiet" onClick={()=>conflicts.current?.close()}>Abbrechen</button>
       <button disabled={busy||!review||review.conflicts.some(c=>!choices[c.id])} onClick={()=>{conflicts.current?.close();save(review!.start,undefined,review!.ticket);}}>Auswahl anwenden und aktualisieren</button></fieldset>
     </dialog>
-    <dialog ref={removal}><h2>Server löschen?</h2><p>Alle Daten, Welten und zugeordneten Sicherungen dieses Servers werden dauerhaft gelöscht. Zur Bestätigung „{i.name}“ eingeben.</p>
-      <input value={confirm} onChange={e=>confirmName(e.target.value)}/>
-      <button className="quiet" onClick={()=>removal.current?.close()}>Abbrechen</button> <button className="danger" disabled={confirm!==i.name||busy}
-        onClick={()=>run(async()=>{removal.current?.close();await manage({action:"delete",confirm});await reload();})}>Endgültig löschen</button></dialog>
+    <dialog ref={removal} className="confirm-dialog">
+      <div className="confirm-icon" aria-hidden="true">!</div>
+      <h2>Server löschen?</h2>
+      <p>Du bist dabei, den Server <strong>{i.name}</strong> dauerhaft zu löschen. Alle Serverdaten und das Server-Volume werden entfernt. Dieser Vorgang kann nicht rückgängig gemacht werden.</p>
+      <label>Zur Bestätigung den Servernamen eingeben<input autoFocus value={confirm} onChange={e=>confirmName(e.target.value)} placeholder={i.name} autoComplete="off" spellCheck={false}/></label>
+      <p className="confirm-hint">{confirm&&confirm!==i.name?"Der Name stimmt noch nicht überein.":"Exakte Schreibweise inklusive Groß- und Kleinschreibung."}</p>
+      <div className="confirm-actions">
+        <button type="button" className="quiet" onClick={()=>removal.current?.close()}>Abbrechen</button>
+        <button type="button" className="danger" disabled={confirm!==i.name||busy}
+          onClick={()=>run(async()=>{removal.current?.close();await manage({action:"delete",confirm});await reload();})}>Löschen</button>
+      </div>
+    </dialog>
     <dialog ref={eula}><h2>Lizenz geändert</h2><a href={terms} target="_blank" rel="noreferrer">Vollständige EULA lesen ↗</a>
       <fieldset><button onClick={()=>eula.current?.close()}>Ablehnen</button><button onClick={()=>{eula.current?.close();save(request!.start,request!.revision);}}>Annehmen</button></fieldset></dialog>
   </section>;

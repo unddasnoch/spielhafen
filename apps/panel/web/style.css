@@ -328,6 +328,14 @@ button.game-card-main:hover{filter:none}
 .overlay-ready{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0 0;padding:10px 12px;border:1px solid #2f6b59;border-radius:10px;background:#123029;color:#bdf3e1;font-size:13px}
 .overlay-ready strong{font-size:13px;letter-spacing:0}
 .overlay-ready span{letter-spacing:0;color:#9fd6c8}
+.confirm-dialog{width:min(470px,94%);padding:28px;border-color:#5b3540;background:linear-gradient(160deg,#1b2029,#141b23);box-shadow:0 28px 80px #000000a6;overflow-wrap:anywhere}
+.confirm-icon{display:grid;place-items:center;width:42px;height:42px;margin-bottom:12px;border:1px solid #ff6078;border-radius:50%;background:#42111b;color:#ff6078;font-size:22px;font-weight:900}
+.confirm-dialog h2{margin:0 0 10px;font-size:26px}
+.confirm-dialog p{margin:0 0 14px;font-size:14px;line-height:1.55}
+.confirm-dialog p strong{font-size:15px;letter-spacing:0;color:#ffd6dc}
+.confirm-dialog label{margin:0;font-size:14px;color:#dbe8f2}
+.confirm-dialog .confirm-hint{min-height:18px;margin:6px 0 0;font-size:12px;color:#c798a2}
+.confirm-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:20px}
 dialog.review{width:min(720px,94%);overflow-wrap:anywhere}
 .review section{padding:16px;margin-top:12px}
 .review fieldset{margin-top:12px}
@@ -411,5 +419,5 @@ dialog.review{width:min(720px,94%);overflow-wrap:anywhere}
 .empty-state strong{font-size:17px;letter-spacing:-.2px}
 .empty-state p{margin:0;max-width:52ch;font-size:14px}
 @media(max-width:900px){.file-browser .file-list{max-height:360px}.file-editor-panel .file-preview{max-height:360px}.file-editor-topbar{grid-template-columns:1fr;gap:10px}.file-back-button{justify-self:start}.file-editor-topbar .file-editor-title{justify-content:flex-start;text-align:left;order:-1}.file-editor-top-actions{justify-content:space-between}}
-@media(max-width:780px){.settings-grid,.choice-cards{grid-template-columns:1fr}.tab-header-action,.tab-header-action button{width:100%}.section-actions.align-between{align-items:stretch}.action-hint{flex-basis:100%}.inline-notice{align-items:flex-start}.inline-notice button{width:100%}.backup-card .section-actions button,.backup-card .section-actions a{width:100%}}
+@media(max-width:780px){.confirm-actions{flex-direction:column-reverse}.confirm-actions button{width:100%}.settings-grid,.choice-cards{grid-template-columns:1fr}.tab-header-action,.tab-header-action button{width:100%}.section-actions.align-between{align-items:stretch}.action-hint{flex-basis:100%}.inline-notice{align-items:flex-start}.inline-notice button{width:100%}.backup-card .section-actions button,.backup-card .section-actions a{width:100%}}
 @media(max-width:780px){.layout{display:block}aside{width:100%;margin-bottom:20px}.grid,.setup-fields{grid-template-columns:1fr}nav button,nav .quiet{font-size:14px;padding:8px}.option{flex-wrap:wrap}.option input:not([type=checkbox]),.option select{width:100%}.server-page-heading{align-items:flex-start;padding:18px;flex-wrap:wrap}.server-page-heading>button{width:100%}.cards.server-list{grid-template-columns:1fr}.server-card-title-row{align-items:flex-start;flex-wrap:wrap}.server-address-block{max-width:100%;margin-left:auto}.server-addresses{justify-content:flex-end}fieldset.setup-form{grid-template-columns:1fr}.setup-form>.setup-fields,.setup-form>.form-actions{grid-column:1;grid-row:auto}.setup-form>.form-actions{justify-content:center;flex-wrap:wrap}.form-actions{flex-direction:column}.form-actions button{width:100%}}
