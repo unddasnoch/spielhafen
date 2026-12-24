@@ -2,6 +2,12 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.3.1] – 2026-12-24
+
+### Fixed
+- CSS und JavaScript werden mit der Panel-Version als Cache-Buster geladen, damit neue Oberflächen sofort nach dem Neustart sichtbar sind.
+- Setup-Fieldsets erzwingen die Blockdarstellung mit höherer Spezifität; die Aktionszeile bleibt sicher unter den Eingabefeldern.
+
 ## [0.3.0] – 2026-12-24
 
 ### Added

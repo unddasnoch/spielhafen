@@ -26,7 +26,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 dialog>.quiet{margin-top:16px;display:block}
 fieldset{border:0;padding:0;margin:28px 0 0}
 dialog fieldset button{flex:1}
-.setup-form{display:block;width:100%;margin:26px 0 0}
+fieldset.setup-form{display:block;width:100%;margin:26px 0 0}
 .setup-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 24px;align-items:start}
 .setup-fields>label,.field-group>label{margin:0}
 .field-group{min-width:0}
