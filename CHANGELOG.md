@@ -2,6 +2,12 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.20.2] – 2026-12-24
+
+### Changed
+- Dauerhafte farbige Statuskante am oberen Rand der Serverkarten entfernt.
+- Beim Hover erscheint die Umrandung vollständig und einheitlich rund um die Karte.
+
 ## [0.20.1] – 2026-12-24
 
 ### Changed

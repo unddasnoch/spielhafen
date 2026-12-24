@@ -163,9 +163,6 @@ h3{margin:30px 0 12px}
 .cards.server-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0}
 .cards.server-list article.server-card{position:relative;gap:0;min-width:0;padding:20px;background:linear-gradient(155deg,#172a36,#111d27 75%);border-color:#2b414e;border-radius:20px;box-shadow:0 12px 28px #03091033;transition:border-color .18s,box-shadow .18s,transform .18s}
 .cards.server-list article.server-card:hover{transform:translateY(-2px);border-color:#477a78;box-shadow:0 18px 34px #03091055}
-.server-card.is-running{border-top:2px solid #48c9a6!important}
-.server-card.is-stopped{border-top:2px solid #526370!important}
-.server-card.is-unknown{border-top:2px solid #d3a85d!important}
 .server-card-content{display:flex;flex:1;flex-direction:column;width:min(100%,960px);margin:0 auto}
 .server-card-top{display:flex;align-items:center;gap:12px;min-width:0}
 .server-game-mark{display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid #3c5d68;border-radius:13px;background:linear-gradient(145deg,#24414a,#182a35);color:#c6f4e8;font-size:15px;font-weight:800;letter-spacing:.04em}

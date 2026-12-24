@@ -1,6 +1,6 @@
-# Arbeitsstand, Version 0.20.1, 24.12.2026
+# Arbeitsstand, Version 0.20.2, 24.12.2026
 
-Serverliste auf maximal zwei Spalten begrenzt (2 Karten pro Zeile, weitere darunter; mobil eine Spalte). Styleguide aktualisiert.
+Statuskante oben an Serverkarten entfernt; Hover zeigt die Umrandung vollständig rundherum. Styleguide aktualisiert.
 
 Löschcode-Regel verfeinert: Code ist der normalisierte Slug des Servernamens (`Mein FiveM-Server` → `mein-fivem-server`, `Valheim` → `valheim`), niemals Typ oder Port. Ports werden nicht mehr automatisch an Servernamen in „Meine Server“ angehängt; Port bleibt separat in Adresse/Fakten. Regel in AGENTS.md und STYLEGUIDE.md aktualisiert.
 
