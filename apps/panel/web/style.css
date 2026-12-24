@@ -312,6 +312,16 @@ h3{margin:30px 0 12px}
 .backup{padding:18px 0;border-top:1px solid #304451}
 .backup strong{font-size:17px}
 .backup .row{justify-content:flex-start}
+.overlay-box{margin:18px 0;padding:16px;border:1px solid #31515d;border-radius:14px;background:#101b25}
+.overlay-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.overlay-head h3{margin:0 0 6px;font-size:18px;letter-spacing:-.2px}
+.overlay-head h3 span{display:inline-block;margin-left:6px;padding:2px 7px;border:1px solid #35515d;border-radius:999px;color:#9eb3bf;font-size:10px;letter-spacing:.05em;text-transform:uppercase;vertical-align:middle}
+.overlay-head p{margin:0;font-size:13px;line-height:1.55}
+.overlay-head button{flex:none;min-height:38px;padding:8px 12px;font-size:13px}
+.overlay-box label{margin:14px 0 0}
+.overlay-ready{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0 0;padding:10px 12px;border:1px solid #2f6b59;border-radius:10px;background:#123029;color:#bdf3e1;font-size:13px}
+.overlay-ready strong{font-size:13px;letter-spacing:0}
+.overlay-ready span{letter-spacing:0;color:#9fd6c8}
 dialog.review{width:min(720px,94%);overflow-wrap:anywhere}
 .review section{padding:16px;margin-top:12px}
 .review fieldset{margin-top:12px}

@@ -13,7 +13,7 @@ import {SetupGuide} from "./setup-guide.tsx";
 import {FiveMPanel} from "./fivem.tsx";
 import {MyServers} from "./my-servers.tsx";
 import {KeylessSteamGame,KEYLESS_GAMES} from "./steam-game.tsx";
-import {Toaster} from "./toast.tsx";
+import {Toaster,toast} from "./toast.tsx";
 class ApiError extends Error{status:number;constructor(message:string,status:number){super(message);this.status=status;}}
 const requestLabel=(path:string)=>`/api/${path.split("?")[0]}`;
 
@@ -243,6 +243,24 @@ function App(){
               <button onClick={()=>action("accept")}>Annehmen</button></fieldset></>:
             <>{d.secrets.map(e=><SecretField key={e.kind+e.scope} entry={e} refresh={load}/>)}
               <label>Servername<input disabled={!!d.update} value={name} onChange={e=>rename(e.target.value)} maxLength={48}/></label>
+              {(d.release.kind==="forge"||d.release.kind==="neoforge")&&!d.update&&(!pack||pack.source==="Import")&&<div className="overlay-box">
+                <div className="overlay-head"><div><h3>Modpack-ZIP hinzufügen <span>optional</span></h3>
+                  <p>Das Panel installiert einen vollständigen Standard-{d.release.kind==="forge"?"Forge":"NeoForge"}-Server für Minecraft {d.release.version} und verschmilzt ihn mit deinem Modpack. Du musst keinen kompletten Server hochladen: Es werden nur <code>mods/</code>, <code>config/</code>, <code>defaultconfigs/</code>, <code>kubejs/</code>, <code>scripts/</code>, <code>serverconfig/</code>, <code>global_packs/</code>, <code>openloader/</code> und <code>datapacks/</code> übernommen. Alles andere wird verworfen. ZIP bis 512 MiB.</p></div>
+                  {pack?.source==="Import"&&<button className="quiet" disabled={busy} onClick={()=>run(async()=>{await api("overlay/remove",{});await load();toast("Modpack-Overlay entfernt");})}>Overlay entfernen</button>}
+                </div>
+                {(!pack||pack.source==="Import")&&<label>{pack?.source==="Import"?"Anderes Modpack-ZIP wählen":"Modpack-ZIP auswählen (.zip)"}
+                  <input type="file" accept=".zip,application/zip" disabled={busy} onChange={e=>{
+                    const file=e.target.files?.[0];e.target.value="";
+                    if(file)run(async()=>{
+                      if(file.size>536870912)throw Error("Modpack-ZIP zu groß. Maximal 512 MiB hochladen. Tipp: Nur die Ordner mods, config, defaultconfigs, kubejs, scripts, serverconfig, global_packs, openloader und datapacks in das ZIP packen.");
+                      const result=await api("overlay",file);
+                      toast(`Modpack-ZIP geprüft: ${result.pack.count} Dateien werden übernommen, ${result.pack.skippedCount} übersprungen.`);
+                      await load();
+                    });
+                  }}/>
+                </label>}
+                {pack?.source==="Import"&&<p className="overlay-ready"><strong>{pack.title}</strong><span>{pack.count} relevante Dateien{pack.skipped.length?` · ${pack.skipped.length} übersprungen`:""}</span></p>}
+              </div>}
               <label>Minecraft-Version<select disabled={busy||!!pack} value={version} onChange={e=>{
                 const next=e.target.value;
                 run(async()=>{

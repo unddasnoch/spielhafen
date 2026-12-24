@@ -7,7 +7,7 @@ Selbstgehostetes, deutschsprachiges Ein-Klick-Panel für eigene Spielserver. Ein
 ## Unterstützte Spiele
 
 **Vollständig eingebunden:**
-- Minecraft Java: Paper, Purpur, Vanilla, Fabric, Quilt, Forge, NeoForge und Modpacks
+- Minecraft Java: Paper, Purpur, Vanilla, Fabric, Quilt, Forge, NeoForge und Modpacks inklusive Forge-/NeoForge-Overlay-ZIPs (nur serverrelevante Ordner)
 - open.mp (GTA San Andreas Multiplayer)
 - Enshrouded (Wine, experimentell)
 - Counter-Strike 2 (SteamCMD, Steam-GSLT erforderlich)

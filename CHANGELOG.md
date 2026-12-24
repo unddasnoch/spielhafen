@@ -2,6 +2,16 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.12.0] – 2026-12-24
+
+### Added
+- Forge-/NeoForge-Overlay-Import: Standard-Loader-Server aus dem Panel plus optionales Modpack-ZIP mit `mods/`, `config/`, `defaultconfigs/`, `kubejs/`, `scripts/`, `serverconfig/`, `global_packs/`, `openloader/` und `datapacks/`.
+- Overlay-Upload bis 512 MiB, Statusanzeige mit übernommenen/übersprungenen Dateien und Option zum Entfernen.
+- Archivvalidierung gegen falsche Loader-/Minecraft-Version, Pfadausbruch, Duplikate, unsichere Dateien und übergroße Inhalte.
+
+### Changed
+- Lokale Modpack-Archive dürfen bis 1 GiB entpackt und 256 MiB je Datei groß sein; clientseitige Dateien wie `saves/`, `options.txt`, `libraries/` und `server.jar` werden beim Overlay verworfen.
+
 ## [0.11.0] – 2026-12-24
 
 ### Added

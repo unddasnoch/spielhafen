@@ -198,7 +198,7 @@ app.post("/api/pack",async req=>{
     throw e;
   }finally{step="";installAborting=false;}
 });
-app.addContentTypeParser("application/octet-stream",{parseAs:"buffer",bodyLimit:134217728},(_,body,done)=>done(null,body));
+app.addContentTypeParser("application/octet-stream",{parseAs:"buffer",bodyLimit:536870912},(_,body,done)=>done(null,body));
 app.post("/api/import",{bodyLimit:134217728},async req=>{
   if(step||draft())throw Error("Offene Installation zuerst abschließen oder abbrechen.");
   if(!Buffer.isBuffer(req.body))throw Error("ZIP oder .mrpack wählen.");
@@ -212,6 +212,31 @@ app.post("/api/import",{bodyLimit:134217728},async req=>{
     set("draft",d);
     return {ok:true};
   }finally{step="";}
+});
+app.post("/api/overlay",{bodyLimit:536870912},async req=>{
+  if(step)throw Error("Ein Vorgang läuft bereits. Bitte warten.");
+  if(!Buffer.isBuffer(req.body))throw Error("Modpack-ZIP wählen.");
+  const d=draft();
+  if(!d)throw Error("Bitte zuerst Forge oder NeoForge auswählen und die Einrichtung öffnen.");
+  if(d.update)throw Error("Modpack-Overlay wird nur bei einer neuen Installation unterstützt.");
+  const kind=d.release.kind;
+  if(kind!=="forge"&&kind!=="neoforge"||!d.release.loader)throw Error("Modpack-Overlay ist nur für Forge- und NeoForge-Server verfügbar.");
+  if(d.release.pack&&d.release.pack.source!=="Import")throw Error("Für diese Installation ist bereits ein anderes Modpack gewählt.");
+  step="Modpack-ZIP prüfen und filtern";
+  try{
+    const plan=await cancellableInstall(()=>localPlan(req.body as Buffer,{kind,mc:d.release.version,pin:d.release.loader!}));
+    await packSpace(plan.pack.space);
+    db.prepare("INSERT OR REPLACE INTO local_import VALUES(1,?)").run(req.body);
+    d.release.pack=plan.pack;set("draft",d);
+    return {ok:true,pack:{title:plan.pack.title,count:plan.pack.count,space:plan.pack.space,skipped:plan.pack.skipped.slice(0,80),skippedCount:plan.pack.skipped.length}};
+  }finally{step="";installAborting=false;}
+});
+app.post("/api/overlay/remove",async()=>{
+  if(step)throw Error("Ein Vorgang läuft bereits. Bitte warten.");
+  const d=draft();
+  if(!d||d.release.pack?.source!=="Import")throw Error("Kein entfernbares Modpack-Overlay vorhanden.");
+  delete d.release.pack;set("draft",d);db.exec("DELETE FROM local_import");
+  return {ok:true};
 });
 app.post("/api/upload",{bodyLimit:134217728},async req=>{
   const {hash}=z.object({hash:z.hash("sha1")}).parse(req.query);
@@ -1043,7 +1068,8 @@ app.post("/api/action",async req=>{
     for(const r of vault.requirements(template,d.scope))if(!vault.read(r.kind,r.scope))throw Error("Benötigter Schlüssel fehlt.");
     if(d.heap+1024>await capacity())throw Error("Docker hat zu wenig RAM. Heap verkleinern oder Docker mehr Speicher geben.");
     const pack=d.release.pack;
-    const prepared=pack?.source==="Import"?await localPlan(Buffer.from(db.prepare("SELECT bytes FROM local_import WHERE id=1").get()!.bytes as Uint8Array)):
+    const overlayBase=(d.release.kind==="forge"||d.release.kind==="neoforge")&&d.release.loader?{kind:d.release.kind,mc:d.release.version,pin:d.release.loader}:undefined;
+    const prepared=pack?.source==="Import"?await localPlan(Buffer.from(db.prepare("SELECT bytes FROM local_import WHERE id=1").get()!.bytes as Uint8Array),overlayBase):
       pack?await cancellableInstall(()=>plan(choice.parse(pack),cfKey(),s=>{step=s;},uploads)).catch(e=>{
       if(e instanceof ManualArchive){archiveRequest=e.details.hash;return e;}
       throw e;

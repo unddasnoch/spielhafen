@@ -11,7 +11,8 @@ const version=z.string().regex(/^\d+\.\d+(?:\.\d+){0,2}$/);
 const loader=z.enum(["fabric","quilt","forge","neoforge"]);
 const roots=/^(mods|config|defaultconfigs|kubejs|scripts|serverconfig|global_packs|openloader|datapacks)\//;
 const bad=():never=>{throw Error("Unsicherer oder doppelter ZIP-Eintrag. Bitte Archiv prüfen.");};
-export async function inspectArchive(bytes:Buffer){
+export type OverlayBase={kind:"forge"|"neoforge";mc:string;pin:string};
+export async function inspectArchive(bytes:Buffer,fallback?:OverlayBase){
   const zip=await fromBufferPromise(bytes,{strictFileNames:true});
   const regular=new Map<string,Item>(),overrides=new Map<string,Item>(),server=new Map<string,Item>();
   const skipped:string[]=[],seen=new Set<string>();
@@ -23,7 +24,7 @@ export async function inspectArchive(bytes:Buffer){
     for await(const entry of zip.eachEntry()){
       if(entry.fileName.endsWith("/"))continue;
       total+=entry.uncompressedSize;
-      if(total>512*1024*1024||entry.uncompressedSize>128*1024*1024)throw Error("Archiv zu groß: maximal 512 MiB entpackt, 128 MiB je Datei.");
+      if(total>1024*1024*1024||entry.uncompressedSize>256*1024*1024)throw Error("Archiv zu groß: maximal 1 GiB entpackt, 256 MiB je Datei.");
       if(entry.isEncrypted()||((entry.externalFileAttributes>>>16)&0xf000)===0xa000||
         entry.fileName.split("/").some(part=>!part||part===".."||part==="."))bad();
       entries.push(entry);
@@ -88,18 +89,28 @@ export async function inspectArchive(bytes:Buffer){
       mc=game;kind=type;pin=build;
     }
   }
+  if(fallback){
+    if(index||manifest||hints.size||variables){
+      if(!mc||!kind||!pin)throw Error("Versionsangaben im Archiv sind unvollständig.");
+      if(kind!==fallback.kind||mc!==fallback.mc||pin!==fallback.pin)
+        throw Error(`Archiv passt nicht zum gewählten ${fallback.kind === "forge" ? "Forge" : "NeoForge"}-Server (${fallback.mc} · ${fallback.pin}).`);
+    }else{
+      mc=fallback.mc;kind=fallback.kind;pin=fallback.pin;title="Modpack-Overlay";label="Lokale Mods & Konfiguration";
+    }
+  }
   if(!mc||!kind||!pin)throw Error("Versionen fehlen. variables.txt mit MINECRAFT_VERSION, MODLOADER und MODLOADER_VERSION oder Pack-Manifest beilegen.");
   for(const map of [regular,overrides,server])for(const [path,item] of map)files.set(path,item);
-  if(!files.size||new Set([...files.keys()].map(k=>k.toLowerCase())).size!==files.size)bad();
+  if(!files.size)throw Error("Keine serverrelevanten Dateien gefunden. Erlaubt sind mods/, config/, defaultconfigs/, kubejs/, scripts/, serverconfig/, global_packs/, openloader/ und datapacks/.");
+  if(new Set([...files.keys()].map(k=>k.toLowerCase())).size!==files.size)bad();
   const hash=digest(bytes);
   const space=[...files.values()].reduce((s,f)=>s+f.size,bytes.length)*2+2147483648;
   const pack:Pack={source:"Import",project:hash,file:hash,title:z.string().trim().min(1).max(200).parse(title),
     version:z.string().max(100).parse(label),ram:z.int().positive().safeParse(ram).data,skipped,missing:[],count:files.size,space,digest:hash};
   return {pack,files:[...files.values()],kind:loader.parse(kind),mc:version.parse(mc),pin:version.parse(pin)};
 }
-export async function localPlan(bytes:Buffer){
-  const {pack,files,kind,mc,pin}=await inspectArchive(bytes).catch(e=>{
-    if(e instanceof Error&&/^(Unsicherer|Archiv zu groß|CurseForge-Export|Versionen fehlen|Mehrere Loader|Externe Downloadquelle)/.test(e.message))throw e;
+export async function localPlan(bytes:Buffer,fallback?:OverlayBase){
+  const {pack,files,kind,mc,pin}=await inspectArchive(bytes,fallback).catch(e=>{
+    if(e instanceof Error&&/^(Unsicherer|Archiv zu groß|CurseForge-Export|Versionen fehlen|Mehrere Loader|Externe Downloadquelle|Archiv passt nicht|Versionsangaben|Keine serverrelevanten)/.test(e.message))throw e;
     throw Error("Kein gültiges Serverarchiv. Format, Pfade und Versionsangaben prüfen.");
   });
   const release=await resolveRelease(kind,mc,pin);
