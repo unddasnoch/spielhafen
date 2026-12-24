@@ -507,13 +507,6 @@ app.get("/api/my-servers",async()=>{
   ]);
   return {list:[...minecraft,...fivem,...openmp,...steamGroups.flat(),...terraria,...venice,...worldGroups.flat()]};
 });
-app.post("/api/maintenance/docker",async req=>{
-  z.strictObject({action:z.literal("cleanup")}).parse(req.body);
-  if(step)throw Error("Ein Vorgang läuft bereits. Bitte warten.");
-  step="Docker aufräumen";
-  try{return {ok:true,...await cleanupDocker({forceUnusedImages:true,pruneAllBuildCache:true})};}
-  finally{step="";}
-});
 function managedServer(kind:ManagedKind,owner:string):ManagedServer{
   if(kind==="minecraft"){
     const server=servers().find(w=>w.owner===owner);if(server)return {kind,server};

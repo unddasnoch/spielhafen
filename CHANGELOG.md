@@ -2,6 +2,12 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.22.7] – 2026-12-25
+
+### Changed
+- Manueller Docker-Aufräumknopf und zugehöriger API-Endpunkt von der Startseite entfernt, damit Nutzer nicht versehentlich Images oder Cache löschen können.
+- Automatische Image-Bereinigung bleibt bestehen: Beim Löschen eines Servers wird das zugehörige Spiel-Image entfernt, sofern es kein anderer Container mehr nutzt. Die tägliche Hintergrundbereinigung alter Build-Caches und verwaister eigener Spiel-Images bleibt unverändert.
+
 ## [0.22.6] – 2026-12-24
 
 ### Changed

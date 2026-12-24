@@ -1,6 +1,6 @@
-# Arbeitsstand, Version 0.22.6, 24.12.2026
+# Arbeitsstand, Version 0.22.7, 25.12.2026
 
-Weihnachtsschneemann deutlich verlangsamt: Laufanimation 65 s (vorher 22 s), Schaufel/Schneehaufen 3,4 s (vorher 1,7 s). Tests: 88 bestanden.
+Manuellen Docker-Aufräumknopf und `/api/maintenance/docker` entfernt (Verwechslungs-/Fehlbedienungsrisiko). Automatische Bereinigung bleibt: Beim Löschen eines Servers wird das zugehörige Spiel-Image entfernt, wenn es kein anderer Container nutzt; tägliche Hintergrundbereinigung bleibt unverändert. Tests: 88 bestanden.
 
 ## Bisher
 

@@ -10,7 +10,7 @@ export function isOwnGameImage(repository:string,tag:string){
   return /^spielhafen-[a-z0-9-]+$/.test(repository)&&repository!=="spielhafen-panel"&&!!tag&&tag!=="<none>";
 }
 export type DockerCleanupResult={removedImages:string[];dangling:string;buildCache:string};
-export type DockerCleanupOptions={forceUnusedImages?:boolean;maxImageAgeHours?:number;pruneAllBuildCache?:boolean;buildCacheUntil?:string};
+export type DockerCleanupOptions={maxImageAgeHours?:number;buildCacheUntil?:string};
 
 export async function removeImageIfUnused(image:string){
   try{await docker("image","rm",image);return true;}catch{return false;}
@@ -27,7 +27,7 @@ export async function cleanupDocker(options:DockerCleanupOptions={}):Promise<Doc
     .map(line=>{const [id,repository,tag]=line.split("|");return {id,repository,tag};})
     .filter(row=>row.id&&isOwnGameImage(row.repository,row.tag));
   const used=await usedImageIds();
-  const maxAge=options.forceUnusedImages?0:(options.maxImageAgeHours??24*7)*3600000;
+  const maxAge=(options.maxImageAgeHours??24*7)*3600000;
   const now=Date.now(),seen=new Set<string>();
   for(const row of rows){
     const name=`${row.repository}:${row.tag}`;
@@ -45,10 +45,10 @@ export async function cleanupDocker(options:DockerCleanupOptions={}):Promise<Doc
   }
   try{result.dangling=await docker("image","prune","-f");}catch{}
   try{
-    let raw="";
-    if(options.pruneAllBuildCache)raw=await docker("builder","prune","-f");
-    else if(options.buildCacheUntil)raw=await docker("builder","prune","-f","--filter",`until=${options.buildCacheUntil}`);
-    if(raw)result.buildCache=raw.split(/\r?\n/).filter(Boolean).at(-1)??raw;
+    if(options.buildCacheUntil){
+      const raw=await docker("builder","prune","-f","--filter",`until=${options.buildCacheUntil}`);
+      if(raw)result.buildCache=raw.split(/\r?\n/).filter(Boolean).at(-1)??raw;
+    }
   }catch{}
   return result;
 }

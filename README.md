@@ -44,7 +44,7 @@ Selbstgehostetes, deutschsprachiges Ein-Klick-Panel für eigene Spielserver. Ein
 - Dateimanager mit sicherem Texteditor für freigegebene Text- und Konfigurationsdateien bei gestopptem Server
 - Vollständige Backups inklusive Wiederherstellung und `.tar.gz`-Export
 - Laufende Installationsjobs sind stoppbar und räumen temporäre Daten auf
-- Docker-Wartung: nicht verwendete Spiel-Images und Build-Cache automatisch und per Knopfdruck aufräumen, ohne Server, Container oder Daten-Volumes anzutasten
+- Docker-Wartung: Beim Löschen eines Servers wird das zugehörige Spiel-Image automatisch entfernt, sofern es kein anderer Container nutzt; zusätzlich werden verwaiste eigene Images und alter Build-Cache täglich im Hintergrund bereinigt, ohne Server, Container oder Daten-Volumes anzutasten
 - SteamCMD-Fortschritt mit Dateigröße und Phasen
 
 ## Voraussetzungen

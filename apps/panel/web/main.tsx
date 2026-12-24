@@ -194,8 +194,7 @@ function App(){
         <p>{s?.servers.length??0} Minecraft-Server · {s?.servers.filter(v=>v.status.startsWith("Online")).length??0} online</p>
          <button onClick={()=>go("Meine Server")}>Serverübersicht →</button></div></div>
          <div className="shortcuts">{[["Katalog","Spiel auswählen und Server einrichten"],["Meine Server","Alle Spiele · Status und Verwaltung"]].map(([title,text])=>
-          <button key={title} onClick={()=>go(title)}>{title} ↗<em>{text}</em></button>)}</div>
-         <DockerMaintenance locked={busy||!!s?.step} run={run}/></>}
+          <button key={title} onClick={()=>go(title)}>{title} ↗<em>{text}</em></button>)}</div></>}
       {page==="Katalog"&&<Games go={go} busy={busy}/>}
       {page==="Terraria"&&<TerrariaPanel locked={busy||!!s?.step} run={run} onNavigate={go}/>}
       {page==="Battlefield 3"&&<VenicePanel locked={busy||!!s?.step} run={run} onNavigate={go}/>}
@@ -301,30 +300,5 @@ function App(){
       </>}
     </>}
   </main>;
-}
-function DockerMaintenance({locked,run}:{locked:boolean;run:(fn:()=>Promise<void>)=>Promise<void>}){
-  const [working,setWorking]=useState(false),[result,setResult]=useState<{removedImages:string[]}|null>(null),[error,warn]=useState("");
-  async function cleanup(){
-    setWorking(true);setResult(null);warn("");
-    await run(async()=>{
-      try{
-        const r=await api("maintenance/docker",{action:"cleanup"});
-        setResult(r);
-        toast(r.removedImages.length?`Docker aufgeräumt: ${r.removedImages.length} ungenutzte Spiel-Images entfernt.`:"Docker aufgeräumt: Build-Cache und verwaiste Images bereinigt.");
-      }catch(e){warn(e instanceof Error?e.message:"Docker konnte nicht aufgeräumt werden.");throw e;}
-      finally{setWorking(false);}
-    });
-  }
-  return <section className="docker-maintenance">
-    <div>
-      <small>DOCKER-SPEICHER</small>
-      <h2>Nicht verwendete Spiel-Images aufräumen</h2>
-      <p>Entfernt nur eigene, nicht mehr von einem Container verwendete Spiel-Images sowie nicht mehr benötigten Build-Cache. Laufende und gestoppte Server, Container und Daten-Volumes bleiben unangetastet. Wird ein Image später wieder gebraucht, baut oder lädt das Panel es beim nächsten Einsatz neu.</p>
-      <p className="setting-note">Automatisch: Beim Löschen eines Servers entfernt das Panel das zugehörige Image, sofern es kein anderer Server nutzt. Täglich werden außerdem verwaiste eigene Spiel-Images (älter als 7 Tage), dangling Images und Build-Cache älter als 7 Tage bereinigt.</p>
-      {result&&<p className="inline-success" role="status">{result.removedImages.length?`Entfernt: ${result.removedImages.join(", ")}.`:"Keine ungenutzten Spiel-Images gefunden; Build-Cache und verwaiste Images wurden bereinigt."}</p>}
-      {error&&<p role="alert">{error}</p>}
-    </div>
-    <button className="quiet" disabled={locked||working} onClick={()=>void cleanup()}>{working?"Wird aufgeräumt …":"Docker aufräumen"}</button>
-  </section>;
 }
 createRoot(document.getElementById("root")!).render(<App/>);
