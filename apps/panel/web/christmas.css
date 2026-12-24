@@ -16,4 +16,11 @@ html.christmas .setup-guide{border-color:#5c3a3a}
 html.christmas .setup-current{border-color:#f3c969!important;background:#2d2120}
 html.christmas .form-actions button:not(.quiet):not(.danger),html.christmas .login>form button,html.christmas .secret-actions button:not(.quiet):not(.danger),html.christmas .server-card-actions button:not(.quiet):not(.danger){background:linear-gradient(135deg,#e05a4f,#c93737);color:#fff7ed;border-color:#f0a35e}
 html.christmas .form-actions button:not(.quiet):not(.danger):hover,html.christmas .login>form button:hover,html.christmas .server-card-actions button:not(.quiet):not(.danger):hover{filter:brightness(1.08)}
-@media(prefers-reduced-motion:reduce){html.christmas body::before{animation:none}}
+html.christmas .christmas-decor{position:fixed;inset:auto 0 0 0;height:20px;z-index:13;pointer-events:none;overflow:visible}
+html.christmas .christmas-ground{position:absolute;inset:0;background:radial-gradient(circle at 24px 20px,#f8fcff 0 17px,transparent 18px) 0 0/72px 24px repeat-x,radial-gradient(circle at 60px 22px,#dcebf5 0 13px,transparent 14px) 18px 0/120px 26px repeat-x,linear-gradient(to top,#eef6fc 0 13px,transparent 13px);filter:drop-shadow(0 -2px 5px #9cc7e633)}
+html.christmas .christmas-snowman{position:absolute;left:clamp(10px,3vw,38px);bottom:7px;width:46px;height:42px;overflow:visible}
+html.christmas .christmas-snowman .snowman-shovel{transform-origin:38px 39px;animation:christmas-shovel 1.7s ease-in-out infinite}
+html.christmas .christmas-snowman .snow-pile{transform-origin:60px 63px;animation:christmas-pile 1.7s ease-in-out infinite}
+@keyframes christmas-shovel{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(8deg)}}
+@keyframes christmas-pile{0%,100%{transform:translateX(0) scaleY(1)}50%{transform:translateX(1.6px) scaleY(.94)}}
+@media(prefers-reduced-motion:reduce){html.christmas body::before,html.christmas .christmas-snowman .snowman-shovel,html.christmas .christmas-snowman .snow-pile{animation:none}}

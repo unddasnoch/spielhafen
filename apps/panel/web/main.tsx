@@ -2,6 +2,7 @@ import { useState,useEffect,useRef } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 import "./christmas.css";
+import {ChristmasDecor} from "./christmas.tsx";
 import {ServerPanel,type Server} from "./server.tsx";
 import {Secrets,SecretField,type Entry} from "./secrets.tsx";
 import {Catalog,Games,Landscape,Packs,type StartPack} from "./catalog.tsx";
@@ -21,7 +22,8 @@ import {RamInput} from "./ui.tsx";
 // Temporäres Weihnachtstheme: läuft automatisch am 31.12.2026 ab.
 // Sofort entfernen: Datum in die Vergangenheit setzen oder CSS-Import und christmas.css löschen.
 const CHRISTMAS_THEME_UNTIL="2026-12-31T23:59:59";
-if(Date.now()<=Date.parse(CHRISTMAS_THEME_UNTIL))document.documentElement.classList.add("christmas");
+const christmasActive=Date.now()<=Date.parse(CHRISTMAS_THEME_UNTIL);
+if(christmasActive)document.documentElement.classList.add("christmas");
 class ApiError extends Error{status:number;constructor(message:string,status:number){super(message);this.status=status;}}
 const requestLabel=(path:string)=>`/api/${path.split("?")[0]}`;
 
@@ -142,6 +144,7 @@ function App(){
   return <main>
     <ActivityBar busy={busy} authenticated={!!auth?.authenticated} onCancel={requestInstallCancel}/>
     <Toaster/>
+    {christmasActive&&<ChristmasDecor/>}
     <input ref={archiveInput} className="archiveInput" type="file" accept=".zip,.mrpack" onChange={e=>{
       const file=e.target.files?.[0];e.target.value="";
       if(file)run(async()=>{

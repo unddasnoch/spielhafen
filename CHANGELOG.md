@@ -2,6 +2,11 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.22.2] – 2026-12-24
+
+### Changed
+- Weihnachtstheme ergänzt: kleiner Schneemann unten links, der mit animiertem Schaufelzug einen Schneehaufen schippt, sowie eine durchgehende kleine Schneedecke über den gesamten unteren Seitenrand. Bei reduzierter Bewegung bleiben die Animationen aus.
+
 ## [0.22.1] – 2026-12-24
 
 ### Added
