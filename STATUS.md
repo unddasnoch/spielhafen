@@ -1,6 +1,6 @@
-# Arbeitsstand, Version 0.8.0, 24.12.2026
+# Arbeitsstand, Version 0.9.0, 24.12.2026
 
-Start/Stopp aus den Tab-Inhalten in den Server-Detailkopf verschoben: Neben dem Status-Badge sitzen dezente Play-/Pause-Icon-Buttons (36px), jeweils passend aktiviert/deaktiviert. Übersicht, Dateien und Backups enthalten keine eigenen Stopp-Buttons mehr; Hinweise verweisen auf den Pause-Button oben. Die wiederverwendbaren Server-Bausteine aus `ui.tsx` (TabHeader, InfoTile, SettingCard, EmptyState, ActionBar) bleiben für alle Spieltypen im Einsatz.
+Dateibrowser überarbeitet: zweigeteilter Dateimanager mit Liste links und Editor/Ansicht rechts. Text- und Konfigurationsdateien (MD, TXT, JSON, YAML, INI, CFG, CONF, Properties, XML, TOML, CSV) sind bei gestopptem Server editierbar, mit Hash-Konfliktprüfung und atomarem Speichern. Zugangsdaten, Binärdateien, versteckte Dateien und Symlinks bleiben gesperrt. Panel neu gestartet; Docker-Live-Test des Schreibpfads steht aus.
 
 Serversteuerung für alle neuen Steam-Titel korrigiert: Start/Stopp/Löschen laufen über `/api/game/:id`. Fehlerberichte enthalten nun Detail, Anfragepfad und HTTP-Status. Adress-Kopieren zeigt einen Haken und bestätigt per Toast unten rechts; Clipboard-Fallback für nicht sichere Kontexte ergänzt. Typprüfung, 69 Tests, Bundle-Build und Browser-Ladeprüfung bestanden; Panel neu gestartet.
 

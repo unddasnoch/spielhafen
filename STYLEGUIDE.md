@@ -83,6 +83,14 @@ Neue Tabs oder Spiele binden diese Bausteine ein, statt eigenes Markup mit abwei
 - Serverübersicht: Statusfarbe an der oberen Kante, Name links, Adresse rechts, Aktionen in einer Fußzeile.
 - Keine manuellen Pixel-Positionierungen. Ausrichtung über Flexbox/Grid.
 
+## Dateibrowser und Editor
+
+- Zweispaltiges Layout: links Dateiliste mit Pfad und Navigation, rechts Editor oder klarer Leerzustand.
+- Textdateien zeigen einen Änderungsstatus (`Gespeichert` / `Ungespeicherte Änderungen`), Verwerfen und Speichern in einer Aktionszeile.
+- Nicht bearbeitbare Dateien werden nur lesend angezeigt und klar gekennzeichnet.
+- Bei laufendem Server wird der Dateizugriff mit Hinweis auf den Pause-Button oben gesperrt.
+- Versteckte Dateien, Symlinks, Binärdateien und wahrscheinliche Zugangsdaten werden weder angezeigt noch bearbeitet.
+
 ## Hinweise und Fehler
 
 - Fehler verwenden `role="alert"` und werden global als rote Box mit Warnsymbol dargestellt. Meldungen enthalten wenn möglich Ursache, Serverdetail, Anfragepfad und HTTP-Status.

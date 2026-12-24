@@ -39,7 +39,7 @@ Selbstgehostetes, deutschsprachiges Ein-Klick-Panel für eigene Spielserver. Ein
 - Start, Stopp, Neustart, Portwechsel und lokaler/LAN-Zugriff
 - Live-Serverübersicht „Meine Server“ mit Containerstatus, CPU/RAM und Adressen
 - Freigegebene Konfigurationseditoren (u. a. Palworld, Valheim, Project Zomboid, Enshrouded, CS2)
-- Dateibrowser für Servervolumes (geplanter Schutz vor Zugangsdaten)
+- Dateimanager mit sicherem Texteditor für freigegebene Text- und Konfigurationsdateien bei gestopptem Server
 - Vollständige Backups inklusive Wiederherstellung und `.tar.gz`-Export
 - Laufende Installationsjobs sind stoppbar und räumen temporäre Daten auf
 - SteamCMD-Fortschritt mit Dateigröße und Phasen

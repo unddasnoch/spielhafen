@@ -2,6 +2,17 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.9.0] – 2026-12-24
+
+### Added
+- Zweigeteilter Dateimanager mit Dateiliste links und Editor/Ansicht rechts.
+- Bearbeitbarer Texteditor für MD, TXT, JSON, YAML, INI, CFG, CONF, Properties, XML, TOML und CSV bei gestopptem Server.
+- Optimistische Hash-Prüfung und atomares Speichern über temporäre Datei; Schutz vor Symlinks, versteckten Dateien, Binärinhalt und erkannten Zugangsdaten.
+
+### Changed
+- Dateiliste mit Typ-Badges, Aktivzustand, Pfadanzeige, Aktualisieren/Nach oben und klaren Leerzuständen.
+- Editor mit Änderungsstatus, Verwerfen, Speichern und Toast-Bestätigung; Logs bleiben schreibgeschützt.
+
 ## [0.8.0] – 2026-12-24
 
 ### Changed

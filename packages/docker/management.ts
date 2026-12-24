@@ -79,8 +79,12 @@ export function safeRelativePath(value:string){
   return parts.join("/");
 }
 const script=`
-const fs=require('node:fs'),path=require('node:path');
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const root='/data';
+const textExtensions=/\\.(json|cfg|ini|txt|properties|ya?ml|log|conf|toml|xml|md|csv)$/i;
+const editableExtensions=/\\.(json|cfg|ini|txt|properties|ya?ml|conf|toml|xml|md|csv)$/i;
+const secretPattern=/(?:password|token|secret|license[_ -]?key|sv_licensekey|rcon[_ -]?password)\\s*['"]?\\s*[:=]\\s*['"]?[^'"\\s,}]{4,}/i;
+const hashOf=value=>crypto.createHash('sha256').update(value).digest('hex');
 function safeName(name){return !name.startsWith('.')&&!/(?:^|[._-])(secret|token|password|license|credential|key)(?:[._-]|$)/i.test(name)&&name!=='server.cfg'}
 function locate(rel){
   if(rel){for(const part of rel.split('/'))if(!safeName(part))throw Error('Der Pfad ist geschützt.');}
@@ -127,10 +131,27 @@ if(process.argv[1]==='list'){
   console.log(JSON.stringify(items));
 }else if(process.argv[1]==='read'){
   const rel=process.argv[2]||'',file=locate(rel);
-  if(!/\\.(json|cfg|ini|txt|properties|ya?ml|log|conf|toml|xml|md)$/i.test(file))throw Error('Dateityp wird im Browser nicht als Text geöffnet.');
+  if(!textExtensions.test(file))throw Error('Dateityp wird im Browser nicht als Text geöffnet.');
   const text=regularText(file);
-  if(/(?:password|token|secret|license[_ -]?key|sv_licensekey|rcon[_ -]?password)\\s*['\"]?\\s*[:=]\\s*['\"]?[^'\"\\s,}]{4,}/i.test(text))throw Error('Datei enthält wahrscheinlich Zugangsdaten und wird nicht angezeigt.');
-  console.log(JSON.stringify({path:rel,text,size:Buffer.byteLength(text)}));
+  if(secretPattern.test(text))throw Error('Datei enthält wahrscheinlich Zugangsdaten und wird nicht angezeigt.');
+  const editable=editableExtensions.test(file)&&!/\\.log$/i.test(file);
+  console.log(JSON.stringify({path:rel,text,size:Buffer.byteLength(text),hash:hashOf(text),editable}));
+}else if(process.argv[1]==='write'){
+  const rel=process.argv[2]||'',expected=process.argv[3]||'',file=locate(rel);
+  if(!rel||!editableExtensions.test(file)||/\\.log$/i.test(file))throw Error('Dieser Dateityp kann im Browser nicht bearbeitet werden.');
+  const stat=fs.lstatSync(file);
+  if(!stat.isFile()||stat.nlink!==1||stat.size>262144)throw Error('Datei ist keine reguläre Textdatei bis 256 KiB.');
+  const existing=regularText(file);
+  if(secretPattern.test(existing))throw Error('Datei enthält wahrscheinlich Zugangsdaten und bleibt gesperrt.');
+  if(hashOf(existing)!==expected)throw Error('Datei wurde inzwischen geändert. Bitte neu laden.');
+  const text=fs.readFileSync(0,'utf8');
+  if(Buffer.byteLength(text)>262144)throw Error('Datei wäre zu groß (maximal 256 KiB).');
+  if(text.includes('\\0'))throw Error('Binärinhalt kann nicht gespeichert werden.');
+  if(secretPattern.test(text))throw Error('Datei würde Zugangsdaten enthalten und bleibt gesperrt.');
+  const dir=path.dirname(file),tmp=path.join(dir,'.panel-'+crypto.randomUUID());
+  fs.writeFileSync(tmp,text,{flag:'wx',mode:0o600});
+  try{fs.renameSync(tmp,file);}catch(e){fs.rmSync(tmp,{force:true});throw e;}
+  console.log(JSON.stringify({ok:true,hash:hashOf(text),size:Buffer.byteLength(text)}));
 }else if(process.argv[1]==='config-read'){
   const file=configFile(process.argv[2],true);
   if(!fs.existsSync(file))console.log(JSON.stringify({exists:false}));
@@ -162,7 +183,7 @@ async function helperInput(target:ManagedServer,args:string[],input:string){
     let stderr="";
     child.stderr?.on("data",chunk=>{if(stderr.length<2048)stderr+=chunk.toString();});
     child.once("error",reject);
-    child.once("close",code=>code===0?resolve():reject(Error(`Konfiguration konnte nicht gespeichert werden${stderr.trim()?`: ${stderr.trim().slice(0,300)}`:"."}`)));
+    child.once("close",code=>code===0?resolve():reject(Error(`${args[0]==="config-write"?"Konfiguration":"Datei"} konnte nicht gespeichert werden${stderr.trim()?`: ${stderr.trim().slice(0,300)}`:"."}`)));
     child.stdin?.on("error",()=>{});
     child.stdin?.end(input);
   });
@@ -177,7 +198,16 @@ export async function managedFile(target:ManagedServer,path:string){
   const relative=safeRelativePath(path);
   if(!relative)throw Error("Bitte zuerst eine Textdatei auswählen.");
   if(!await stopped(target))throw Error("Server zuerst stoppen, damit Dateien konsistent angezeigt werden.");
-  return JSON.parse(await helper(target,["read",relative])) as {path:string;text:string;size:number};
+  return JSON.parse(await helper(target,["read",relative])) as {path:string;text:string;size:number;hash:string;editable:boolean};
+}
+export async function writeManagedFile(target:ManagedServer,path:string,text:string,hash:string){
+  const relative=safeRelativePath(path);
+  if(!relative||typeof text!=="string"||text.length>262144||!/^[a-f0-9]{64}$/i.test(hash))
+    throw Error("Ungültige Dateiänderung.");
+  if(Buffer.byteLength(text)>262144)throw Error("Datei wäre zu groß (maximal 256 KiB).");
+  if(!await stopped(target))throw Error("Server zuerst stoppen, damit Dateien konsistent bearbeitet werden können.");
+  await helperInput(target,["write",relative,hash],text);
+  return managedFile(target,relative);
 }
 export async function managedLogs(target:ManagedServer){
   switch(target.kind){

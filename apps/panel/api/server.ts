@@ -25,7 +25,7 @@ import {changeOmpExposure,changeOmpPort,discardOmp,installOmp,ompControl,ompPing
 import {exposureSchema,portFree,privateIp,type Exposure} from "../../../packages/docker/network.ts";
 import {cancellableInstall,cancelInstall,installCancelable,installCancelling,InstallCancelled} from "../../../packages/docker/cancellation.ts";
 import {changeFivemPort,fivemAgreements,fivemControl,fivemInspect,fivemPreflight,fivemState,installFivem,type Edition,type FiveM} from "../../../packages/docker/fivem.ts";
-import {createManagedBackup,deleteManagedBackup,exportManagedBackup,MANAGED_KINDS,managedConfigSpecs,managedFile,managedFiles,managedLogs,managedResourceUsage,readManagedConfig,restoreManagedBackup,writeManagedConfig,type ManagedBackup,type ManagedKind,type ManagedServer} from "../../../packages/docker/management.ts";
+import {createManagedBackup,deleteManagedBackup,exportManagedBackup,MANAGED_KINDS,managedConfigSpecs,managedFile,managedFiles,managedLogs,managedResourceUsage,readManagedConfig,restoreManagedBackup,writeManagedConfig,writeManagedFile,type ManagedBackup,type ManagedKind,type ManagedServer} from "../../../packages/docker/management.ts";
 import {changeGameExposure,changeGamePort,createGame,discardGame,GAME_IDS,gameAgreements,gameControl,gameDisplay,gameStatus,isGameId,templateForGame,type GameId,type GameWorld} from "../../../packages/docker/steam-games.ts";
 
 const template = parseTemplate(readFileSync("templates/paper.yaml","utf8"));
@@ -444,6 +444,16 @@ app.get("/api/my-servers/:kind/:owner/file",async req=>{
   step="Serverdatei lesen";
   try{return await managedFile(managedServer(kind as ManagedKind,owner),query.path);}
   finally{step="";}
+});
+app.post("/api/my-servers/:kind/:owner/file",{bodyLimit:300000},async req=>{
+  const {kind,owner}=managedParams(req);
+  const body=z.strictObject({path:z.string().min(1).max(240),hash:z.hash("sha256"),text:z.string().max(262144)}).parse(req.body);
+  if(step)throw Error("Ein anderer Vorgang läuft. Bitte kurz warten.");
+  step="Serverdatei speichern";
+  try{
+    const file=await writeManagedFile(managedServer(kind as ManagedKind,owner),body.path,body.text,body.hash);
+    return {ok:true,file};
+  }finally{step="";}
 });
 app.get("/api/my-servers/:kind/:owner/logs",async req=>{
   const {kind,owner}=managedParams(req);

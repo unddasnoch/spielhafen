@@ -1,17 +1,21 @@
 import {useEffect,useState} from "react";
 import {api} from "./main.tsx";
 import {ActionBar,EmptyState,InfoTile,SettingCard,TabHeader} from "./ui.tsx";
+import {toast} from "./toast.tsx";
 
 type Kind=string;
 type Props={kind:Kind;owner:string;state:"running"|"stopped"|"unknown";locked:boolean};
 const size=(n:number)=>n<1024?`${n} B`:n<1048576?`${(n/1024).toFixed(1)} KiB`:`${(n/1048576).toFixed(1)} MiB`;
 const route=(kind:Kind,owner:string,suffix:string)=>`my-servers/${kind}/${owner}/${suffix}`;
 
+type FileEntry={name:string;path:string;type:"directory"|"file";size:number};
+type OpenedFile={path:string;text:string;size:number;hash:string;editable:boolean};
 export function FilesTab({kind,owner,state,locked}:Props){
-  const [path,setPath]=useState(""),[entries,setEntries]=useState<{name:string;path:string;type:"directory"|"file";size:number}[]>([]);
-  const [selected,setSelected]=useState<{path:string;text:string;size:number}>(),[loading,setLoading]=useState(false),[error,setError]=useState("");
+  const [path,setPath]=useState(""),[entries,setEntries]=useState<FileEntry[]>([]);
+  const [selected,setSelected]=useState<OpenedFile>(),[draft,setDraft]=useState("");
+  const [loading,setLoading]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(""),[note,setNote]=useState("");
   async function browse(directory=path){
-    setLoading(true);setError("");setSelected(undefined);
+    setLoading(true);setError("");setNote("");setSelected(undefined);setDraft("");
     try{
       const result=await api(`${route(kind,owner,"files")}?path=${encodeURIComponent(directory)}`);
       setPath(result.path);setEntries(result.entries);
@@ -20,30 +24,71 @@ export function FilesTab({kind,owner,state,locked}:Props){
   }
   useEffect(()=>{if(state==="stopped")void browse("");},[kind,owner,state]);
   async function open(file:string){
-    setLoading(true);setError("");
-    try{setSelected(await api(`${route(kind,owner,"file")}?path=${encodeURIComponent(file)}`));}
-    catch(e){setError(e instanceof Error?e.message:"Datei kann nicht angezeigt werden.");}
+    setLoading(true);setError("");setNote("");
+    try{
+      const result:OpenedFile=await api(`${route(kind,owner,"file")}?path=${encodeURIComponent(file)}`);
+      setSelected(result);setDraft(result.text);
+    }catch(e){setError(e instanceof Error?e.message:"Datei kann nicht angezeigt werden.");}
     finally{setLoading(false);}
   }
+  async function save(){
+    if(!selected||draft===selected.text)return;
+    setSaving(true);setError("");setNote("");
+    try{
+      const result=await api(route(kind,owner,"file"),{path:selected.path,hash:selected.hash,text:draft});
+      setSelected(result.file);setDraft(result.file.text);
+      setNote("Datei gespeichert. Die Änderung wird beim nächsten Laden des Spiels wirksam.");
+      toast(`${selected.path} gespeichert`);
+    }catch(e){setError(e instanceof Error?e.message:"Datei konnte nicht gespeichert werden.");}
+    finally{setSaving(false);}
+  }
   const parent=path.includes("/")?path.slice(0,path.lastIndexOf("/")):"";
-  return <section className="server-tab-panel"><TabHeader title="Dateien" description="Schreibgeschützter Dateibrowser für das Server-Volume. Der Server muss gestoppt sein. Symlinks, versteckte Dateien und Dateien mit erkennbaren Zugangsdaten werden nicht geöffnet."/>
-    {state!=="stopped"?<p>{state==="unknown"?"Serverstatus unbekannt; Dateizugriff bleibt gesperrt.":"Server läuft – Dateien sind schreibgeschützt gesperrt. Zum Lesen den Server oben über den Pause-Button stoppen."}</p>:
-      <>
-        <div className="row file-toolbar"><strong>/{path}</strong><div>
-          {path&&<button className="quiet" disabled={loading} onClick={()=>void browse(parent)}>Übergeordnet</button>}
-          <button className="quiet" disabled={loading} onClick={()=>void browse(path)}>Neu laden</button>
-          {selected&&<button className="quiet" disabled={loading} onClick={()=>setSelected(undefined)}>Dateiliste</button>}
-        </div></div>
+  const dirty=!!selected&&draft!==selected.text;
+  const ext=(name:string)=>name.includes(".")?name.split(".").pop()!.toUpperCase().slice(0,4):"TXT";
+  return <section className="server-tab-panel">
+    <TabHeader title="Dateien" description="Dateimanager und Texteditor für das Server-Volume. Bearbeiten ist nur bei gestopptem Server möglich; Symlinks, versteckte Dateien, Binärdateien und wahrscheinliche Zugangsdaten bleiben gesperrt."/>
+    {state==="unknown"&&<p role="status">Serverstatus unbekannt; Dateizugriff bleibt gesperrt.</p>}
+    {state==="running"&&<div className="inline-notice"><div><strong>Server läuft</strong><p>Dateien und Editor sind gesperrt. Zum Durchsuchen oder Bearbeiten den Server oben über den Pause-Button stoppen.</p></div></div>}
+    {error&&<p role="alert">{error}</p>}
+    {state==="stopped"&&<div className="file-browser">
+      <aside className="file-browser-sidebar">
+        <div className="file-browser-toolbar">
+          <div className="file-path"><span>Aktueller Ordner</span><code>/{path}</code></div>
+          <div className="file-browser-buttons">
+            {path&&<button className="quiet" disabled={loading||saving} onClick={()=>void browse(parent)}>Nach oben</button>}
+            <button className="quiet" disabled={loading||saving} onClick={()=>void browse(path)}>Aktualisieren</button>
+          </div>
+        </div>
         {loading&&<p role="status">Dateien werden gelesen …</p>}
-        {error&&<p role="alert">{error}</p>}
-        {selected?<><h3>{selected.path} · {size(selected.size)}</h3><pre className="file-preview">{selected.text}</pre></>:
+        {!loading&&!entries.length?<EmptyState icon="📁" title="Ordner ist leer" text="In diesem Verzeichnis wurden keine sichtbaren Dateien oder Unterordner gefunden."/>:
           <ul className="file-list">{[...entries].sort((a,b)=>Number(b.type==="directory")-Number(a.type==="directory")||a.name.localeCompare(b.name)).map(entry=><li key={entry.path}>
-            <button className="quiet" disabled={loading} onClick={()=>entry.type==="directory"?void browse(entry.path):void open(entry.path)}>
-              {entry.type==="directory"?"📁":"📄"} {entry.name}{entry.type==="file"?` · ${size(entry.size)}`:""}
+            <button className={`file-entry${selected?.path===entry.path?" is-active":""}`} disabled={loading||saving} onClick={()=>entry.type==="directory"?void browse(entry.path):void open(entry.path)}>
+              <span className={`file-entry-icon ${entry.type==="directory"?"dir":"doc"}`} aria-hidden="true">{entry.type==="directory"?"📁":"📄"}</span>
+              <span className="file-entry-name">{entry.name}</span>
+              <span className="file-entry-meta">{entry.type==="directory"?"Ordner":`${ext(entry.name)} · ${size(entry.size)}`}</span>
             </button>
           </li>)}</ul>}
-        {!loading&&!error&&!selected&&!entries.length&&<p>Dieser Ordner ist leer.</p>}
-      </>}
+      </aside>
+      <div className="file-editor-panel">
+        {selected?<>
+          <header className="file-editor-header">
+            <div className="file-editor-title"><span className="file-kind-badge">{ext(selected.path)}</span><div><strong>{selected.path}</strong><small>{size(selected.size)}</small></div></div>
+            <span className={`file-edit-state ${dirty?"is-dirty":""}`}>{dirty?"Ungespeicherte Änderungen":"Gespeichert"}</span>
+          </header>
+          {note&&<p className="inline-success" role="status">{note}</p>}
+          {selected.editable?
+            <textarea className="file-editor" aria-label={`${selected.path} bearbeiten`} spellCheck={false} value={draft} disabled={saving||locked||state!=="stopped"} onChange={event=>{setDraft(event.target.value);setNote("");}}/>:
+            <><p className="setting-note">Diese Datei wird aus Sicherheitsgründen nur zur Ansicht geöffnet.</p><pre className="file-preview">{selected.text}</pre></>}
+          <ActionBar align="between">
+            <span className="action-hint">{selected.editable?"Änderungen werden erst mit „Speichern“ in die Datei geschrieben.":"Nur-Lese-Ansicht für diesen Dateityp."}</span>
+            <div className="file-editor-actions">
+              {selected.editable&&<button className="quiet" disabled={!dirty||saving||locked} onClick={()=>{setDraft(selected.text);setNote("");}}>Verwerfen</button>}
+              {selected.editable&&<button disabled={!dirty||saving||locked||state!=="stopped"} onClick={()=>void save()}>{saving?"Speichert …":"Speichern"}</button>}
+            </div>
+          </ActionBar>
+        </>:<EmptyState icon="📄" title="Datei auswählen" text="Wähle links eine Text-, Konfigurations- oder Dokumentationsdatei aus. Unterstützte Formate wie MD, TXT, JSON, INI, YAML und XML können direkt bearbeitet und gespeichert werden."/>}
+      </div>
+    </div>}
   </section>;
 }
 
