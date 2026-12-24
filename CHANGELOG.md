@@ -2,6 +2,11 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.22.4] – 2026-12-24
+
+### Fixed
+- Fallschnee und Schneemann-Animationen werden nicht mehr ausgeblendet, wenn Windows/Chromium `prefers-reduced-motion: reduce` meldet. Dadurch ist der Schnee auch auf Systemen mit deaktivierten Animationseffekten sichtbar.
+
 ## [0.22.3] – 2026-12-24
 
 ### Changed

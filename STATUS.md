@@ -1,6 +1,6 @@
-# Arbeitsstand, Version 0.22.3, 24.12.2026
+# Arbeitsstand, Version 0.22.4, 24.12.2026
 
-Fallschnee im Weihnachtstheme auf sichtbare animierte Schneeflocken über die gesamte Seite umgestellt (36 Flocken, unterschiedliche Größe/Geschwindigkeit/Drift, `christmas.tsx` + `christmas.css`). Bei `prefers-reduced-motion` ausgeblendet. Tests: 88 bestanden.
+Fallschnee im Weihnachtstheme auf sichtbare animierte Schneeflocken über die gesamte Seite umgestellt (36 Flocken, unterschiedliche Größe/Geschwindigkeit/Drift, `christmas.tsx` + `christmas.css`). Ursache für unsichtbaren Schnee gefunden: Das System meldet `prefers-reduced-motion: reduce`; die Ausblendung wurde entfernt, damit Flocken und Schneemann-Animationen auch dort laufen. Tests: 88 bestanden.
 
 ## Bisher
 

@@ -23,4 +23,4 @@ html.christmas .christmas-snowman .snowman-shovel{transform-origin:38px 39px;ani
 html.christmas .christmas-snowman .snow-pile{transform-origin:60px 63px;animation:christmas-pile 1.7s ease-in-out infinite}
 @keyframes christmas-shovel{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(8deg)}}
 @keyframes christmas-pile{0%,100%{transform:translateX(0) scaleY(1)}50%{transform:translateX(1.6px) scaleY(.94)}}
-@media(prefers-reduced-motion:reduce){html.christmas .christmas-flake,html.christmas .christmas-snowman .snowman-shovel,html.christmas .christmas-snowman .snow-pile{animation:none}html.christmas .christmas-flake{display:none}}
+
