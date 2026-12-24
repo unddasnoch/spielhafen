@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useRef,useState,type ReactNode} from "react";
 import {api} from "./main.tsx";
 
 type GameCard={id:string;title:string;description:string;target?:string;planned?:boolean;image?:string};
@@ -41,14 +41,20 @@ const plannedGames:GameCard[]=[
   {id:"arma-3",title:"Arma 3",description:"Welle 4 · SteamCMD · Konto und Mods prüfen",planned:true}
 ];
 games.push(...plannedGames);
+function CardMain({onOpen,disabled=false,children}:{onOpen?:()=>void;disabled?:boolean;children:ReactNode}){
+  if(!onOpen)return <div className="game-card-main">{children}</div>;
+  return <button type="button" className="game-card-main" aria-disabled={disabled||undefined} onClick={()=>{if(!disabled)onOpen();}}>{children}</button>;
+}
 export function Games({go,busy}:{go:(page:string)=>void;busy:boolean}){
   return <><h1>Spielekatalog</h1><div className="cards games">
     {games.map(({id,title,description,target,planned,image})=><article key={id}>
-      <div className={`cover brand ${id}${planned?" planned-cover":""}`}>
-        <img loading="lazy" src={"/brands/"+(image??id)} alt=""/>
-        {planned&&<b>VORGEMERKT</b>}
-      </div>
-      <h3>{title}</h3><p>{description}</p>
+      <CardMain onOpen={target?()=>go(target):undefined} disabled={busy}>
+        <div className={`cover brand ${id}${planned?" planned-cover":""}`}>
+          <img loading="lazy" src={"/brands/"+(image??id)} alt=""/>
+          {planned&&<b>VORGEMERKT</b>}
+        </div>
+        <h3>{title}</h3><p>{description}</p>
+      </CardMain>
        <footer>{target?<button disabled={busy} onClick={()=>go(target)}>{target==="GTA V"?"FiveM verwalten":target==="Battlefield 3"?"Plan ansehen":"Öffnen"} →</button>:
          planned?<small className="planned-label">Vorgemerkt · keine Installation</small>:<small>Noch nicht verfügbar</small>}</footer>
     </article>)}
@@ -190,8 +196,10 @@ export function Packs({loader,change,start,locked}:{loader:string;change:(v:stri
 }
 export function Catalog({profiles,install,packs,locked}:{profiles:{id:string;label:string;content:string}[];install:(id:string)=>void;packs:(id:string)=>void;locked:boolean}){
   return <div className="cards">{profiles.map(({id,label,content})=><article key={id}>
-    <div className={"cover brand "+id}><img src={"/brands/"+id} alt={id==="fabric"?"Fabric API":label}/><b>{content==="mods"?"Mods":content==="plugins"?"Plugins":"Original"}</b></div>
-    <h3>{label}</h3><p>{scenes[id][5]}</p>
+    <CardMain onOpen={()=>install(id)} disabled={locked}>
+      <div className={"cover brand "+id}><img src={"/brands/"+id} alt={id==="fabric"?"Fabric API":label}/><b>{content==="mods"?"Mods":content==="plugins"?"Plugins":"Original"}</b></div>
+      <h3>{label}</h3><p>{scenes[id][5]}</p>
+    </CardMain>
     <footer><button disabled={locked} onClick={()=>install(id)}>Einrichten →</button>
       {content==="mods"&&<button className="quiet" onClick={()=>packs(id)}>Modpacks</button>}</footer>
   </article>)}</div>;

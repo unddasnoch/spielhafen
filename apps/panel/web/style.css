@@ -290,7 +290,12 @@ h3{margin:30px 0 12px}
 .planned-mark{color:#e0f3f3;font-size:clamp(42px,8vw,76px);font-weight:900;letter-spacing:-.08em;text-shadow:0 8px 26px #0009}
 .planned-label{color:#d8c898;font-size:12px;letter-spacing:.04em}
 .games article{position:relative}
-.games button::after{content:"";position:absolute;inset:0}
+.game-card-main{display:flex;flex-direction:column;align-items:stretch;width:calc(100% + 40px);margin:0 -20px;padding:0 20px;min-height:0;border:0;border-radius:18px 18px 0 0;background:transparent;color:inherit;text-align:left;cursor:pointer;font-weight:inherit;line-height:inherit}
+button.game-card-main:hover{filter:none}
+.game-card-main .cover{width:calc(100% + 40px);margin:0 -20px}
+.game-card-main[aria-disabled=true]{cursor:not-allowed}
+.game-card-main:focus-visible{outline:2px solid #98ffe5;outline-offset:-4px}
+.cards article>footer{position:relative;z-index:1}
 .games article:not(:has(button)):hover{transform:none;border-color:#314854}
 .crumbs{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0}
 .crumbs button{background:transparent;color:#69decb;padding:6px 0}

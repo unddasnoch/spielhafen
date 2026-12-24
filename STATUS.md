@@ -1,4 +1,6 @@
-# Arbeitsstand, Version 0.13.0, 24.12.2026
+# Arbeitsstand, Version 0.14.0, 24.12.2026
+
+Katalogkarten-Klicks repariert: Statt eines überlagernden Pseudo-Elements ist der obere Karteninhalt (Bild, Titel, Beschreibung) ein eigener fokussierbarer Klickbereich; der Footer mit Aktionen bleibt separat. Gilt für Spielekatalog und Minecraft-Profilkarten.
 
 Minecraft-Einrichtung ist eine vollwertige Seite (kein Dialog): Setup-Guide, Meta-Chips, EULA-Schritt, Konfigurationskarte und optionaler Modpack-Overlay-Bereich; nach Installation automatische Navigation zu „Meine Server“. Forge/NeoForge-Overlay heißt jetzt klar „Optional: Modpack-Auswahl“ und ist auch nachträglich im Mods-Tab bestehender Server verfügbar (Upload bis 512 MiB, automatisches Backup, Ersetzen/Entfernen). Overlay-Apply auf Erstinstallation setzt bei fehlendem Pack-Baseline auch vorhandene Configs korrekt. Live-Docker-Test steht aus.
 

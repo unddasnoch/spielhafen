@@ -2,6 +2,13 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.14.0] – 2026-12-24
+
+### Fixed
+- Katalogkarten sind jetzt im gesamten oberen Bereich (Bild, Titel, Beschreibung) klickbar und öffnen zuverlässig das Spiel.
+- Der untere Aktionsbereich bleibt separat; „Modpacks“ und andere Footer-Buttons lösen nicht mehr versehentlich die Karten-Navigation aus.
+- Minecraft-Profilkarten führen per Klick auf Bild/Titel/Beschreibung direkt in die Einrichtung.
+
 ## [0.13.0] – 2026-12-24
 
 ### Changed

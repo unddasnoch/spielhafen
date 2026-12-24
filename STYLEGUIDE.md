@@ -85,6 +85,7 @@ Neue Tabs oder Spiele binden diese Bausteine ein, statt eigenes Markup mit abwei
 
 - Karten nutzen Grid mit automatischer Spaltenanzahl, Radius `18–20px`, dunklen Verlauf und dezenten Rahmen.
 - Gleiche Karten in einer Reihe haben gleiche Höhe; Footer/Aktionen werden mit `margin-top:auto` nach unten ausgerichtet.
+- Klickbare Karten besitzen einen eigenen oberen Klickbereich (`.game-card-main`) für Bild, Titel und Beschreibung; der Footer bleibt davon getrennt, damit Aktionsbuttons nie mit der Karten-Navigation kollidieren.
 - Serverübersicht: Statusfarbe an der oberen Kante, Name links, Adresse rechts, Aktionen in einer Fußzeile.
 - Keine manuellen Pixel-Positionierungen. Ausrichtung über Flexbox/Grid.
 
