@@ -118,9 +118,11 @@ export function minecraftArgs(t:Template,i:Instance){
   const r=i.release;
   if(!r.loader)return args;
   if(r.kind==="forge"&&r.java===8)return [...args.slice(0,3),"forge-launch.jar","nogui"];
-  if(!/^[\d.]+$/.test(r.loader)||!/^[\d.]+$/.test(r.version))throw Error("Ungültige Loader-Version.");
+  const neoLegacy=r.kind==="neoforge"&&r.loader.includes("-");
+  if((!neoLegacy&&!/^[\d.]+$/.test(r.loader))||!/^[\d.]+$/.test(r.version))throw Error("Ungültige Loader-Version.");
   if(r.kind==="fabric"||r.kind==="quilt")return [...args.slice(0,3),r.kind==="fabric"?"panel-source.jar":"quilt-server-launch.jar","nogui"];
-  const path=r.kind==="forge"?`net/minecraftforge/forge/${r.version}-${r.loader}`:`net/neoforged/neoforge/${r.loader}`;
+  const path=r.kind==="forge"?`net/minecraftforge/forge/${r.version}-${r.loader}`:
+    neoLegacy?`net/neoforged/forge/${r.loader}`:`net/neoforged/neoforge/${r.loader}`;
   return [...args.slice(0,2),`@libraries/${path}/unix_args.txt`,"nogui"];
 }
 async function create(t:Template,i:Instance,defaults=false,name=`panel-${i.owner}-${randomUUID().slice(0,8)}`){

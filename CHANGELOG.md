@@ -2,6 +2,15 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.17.0] – 2026-12-24
+
+### Fixed
+- Java-Versionslisten vollständig geöffnet: Paper ab 1.7.10, Purpur ab 1.14.1, Vanilla ab 1.2.5, Fabric ab 1.14, Quilt ab 1.14.4, Forge ab 1.7.10 und NeoForge ab 1.20.1.
+- Paper-Java-Tabelle nutzt für 1.16.5 Temurin 17 statt des nicht verfügbaren Java-16-Images; Purpur übernimmt die Paper-Java-Zuordnung statt pauschal Java 21.
+- Mojang-Metadaten ohne `javaVersion` (z. B. 1.6.x) fallen auf die korrekte Versionszuordnung (Java 8) zurück.
+- Vanilla akzeptiert auch alte offizielle `launcher.mojang.com`-Server-URLs.
+- NeoForge 1.20.1 über das Legacy-Artefakt `net.neoforged:forge` samt korrektem `unix_args.txt`-Pfad ergänzt.
+
 ## [0.16.1] – 2026-12-24
 
 ### Fixed

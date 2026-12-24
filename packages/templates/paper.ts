@@ -10,7 +10,7 @@ export function paperJava(version: string) {
     throw Error("Java-Anforderung noch nicht geprüft");
   if (minor >= 20) return 21;
   if (minor >= 17) return 17;
-  if (minor === 16 && patch >= 5) return 16;
+  if (minor === 16 && patch >= 5) return 17; // Java 16 empfohlen, aber kein Temurin-16-JRE-Image verfügbar
   return minor >= 12 ? 11 : 8;
 }
 

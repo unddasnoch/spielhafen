@@ -63,7 +63,7 @@ test("Fill-Daten: neueste stabile Version und höchste stabile Build-ID", async 
 
 test("Java-Auswahl und Xmx-Grenzen", () => {
   assert.deepEqual(["1.11", "1.16.4", "1.16.5", "1.19", "1.21.11", "26.1"].map(paperJava),
-    [8, 11, 16, 17, 21, 25]);
+    [8, 11, 17, 17, 21, 25]);
   assert.throws(() => paperJava("27.1"));
   assert.equal(paperArgs(paper)[1], "-Xmx2048M");
   assert.equal(paperArgs(paper, 4096)[1], "-Xmx4096M");

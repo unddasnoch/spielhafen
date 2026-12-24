@@ -1,6 +1,6 @@
-# Arbeitsstand, Version 0.16.1, 24.12.2026
+# Arbeitsstand, Version 0.17.0, 24.12.2026
 
-Java-Laufzeit automatisch: Mojang-Java-Anforderungen werden auf verfügbare Temurin-LTS-Images normalisiert (≤8→8, 9–17→17, 18–21→21, >21→25). Damit läuft 1.17.1/Forge trotz Java-16-Anforderung auf Temurin 17; 1.7.10/1.12.2/1.16.5 auf Java 8, 1.18–1.20 auf Java 17, 1.20.5–1.21 auf Java 21, 26.x auf Java 25. Tests ergänzt.
+Java-Versionsabdeckung vollständig geprüft: Paper 1.7.10+, Purpur 1.14.1+, Vanilla 1.2.5+ (Server-Jar), Fabric 1.14+, Quilt 1.14.4+, Forge 1.7.10+, NeoForge 1.20.1+ (Legacy-Artefakt). Java-Mapping auf verfügbare Temurin-Images normalisiert; Paper/Purpur nutzen Paper-Tabelle (1.16.5→17 statt nicht verfügbarem Temurin 16), Mojang-Fallback für 1.6.x→8. Vanilla akzeptiert launcher.mojang.com. Live-Auflösung für alle sieben Provider geprüft; Docker-Starttests älterer Versionen weiterhin offen.
 
 Minecraft-Einrichtung ist eine vollwertige Seite (kein Dialog): Setup-Guide, Meta-Chips, EULA-Schritt, Konfigurationskarte und optionaler Modpack-Overlay-Bereich; nach Installation automatische Navigation zu „Meine Server“. Forge/NeoForge-Overlay heißt jetzt klar „Optional: Modpack-Auswahl“ und ist auch nachträglich im Mods-Tab bestehender Server verfügbar (Upload bis 512 MiB, automatisches Backup, Ersetzen/Entfernen). Overlay-Apply auf Erstinstallation setzt bei fehlendem Pack-Baseline auch vorhandene Configs korrekt. Live-Docker-Test steht aus.
 
