@@ -27,6 +27,8 @@ import {cancellableInstall,cancelInstall,installCancelable,installCancelling,Ins
 import {changeFivemPort,fivemAgreements,fivemControl,fivemInspect,fivemPreflight,fivemState,installFivem,type Edition,type FiveM} from "../../../packages/docker/fivem.ts";
 import {createManagedBackup,deleteManagedBackup,exportManagedBackup,MANAGED_KINDS,managedConfigSpecs,managedFile,managedFiles,managedLogs,managedResourceUsage,readManagedConfig,restoreManagedBackup,writeManagedConfig,writeManagedFile,type ManagedBackup,type ManagedKind,type ManagedServer} from "../../../packages/docker/management.ts";
 import {changeGameExposure,changeGamePort,createGame,discardGame,GAME_IDS,gameAgreements,gameControl,gameDisplay,gameStatus,isGameId,templateForGame,type GameId,type GameWorld} from "../../../packages/docker/steam-games.ts";
+import {changeTerrariaExposure,changeTerrariaPort,createTerraria,discardTerraria,terrariaControl,terrariaDisplay,terrariaStatus,terrariaTemplate,type TerrariaWorld} from "../../../packages/docker/terraria.ts";
+import {changeVeniceExposure,changeVenicePort,createVenice,discardVenice,listHostFolders,validateBf3Folder,veniceAgreements,veniceControl,veniceDisplay,veniceState,veniceStatus,veniceTemplate,type VeniceWorld} from "../../../packages/docker/venice.ts";
 
 const template = parseTemplate(readFileSync("templates/paper.yaml","utf8"));
 const data = process.env.PANEL_DATA || "data";
@@ -122,11 +124,21 @@ const draft=()=>get<Draft>("draft");
 const legacy=get<Instance>("instance");
 if(!get("servers"))set("servers",legacy?[{...legacy,port:25565,name:"Paper"}]:[]);
 const servers=()=>get<Instance[]>("servers")!;
+function veniceEntries(){
+  const draft=get<VeniceDraft>("veniceDraft");
+  const rows=[...(get<VeniceWorld[]>("venice-unleashed")??[]).map(w=>({w,label:w.name})),
+    ...(draft?[{w:draft,label:draft.name+" (Installation)"}]:[])];
+  return rows.flatMap(({w,label})=>[
+    {...vault.status("server-key",w.owner),server:`Battlefield 3 · ${label}`},
+    {...vault.status("ea-token",w.owner),server:`Battlefield 3 · ${label}`}
+  ]);
+}
 function entries(){
   const d=draft();
   return [vault.status("curseforge-api-key","global"),
     vault.status("cfx-registration-key","global"),
     ...csEntries(),
+    ...veniceEntries(),
     ...(d?vault.requirements(template,d.scope).filter(r=>r.scope!=="global").map(r=>({...r,server:d.name+" (Installation)"})):[])];
 }
 app.get("/api/secrets",async()=>entries());
@@ -289,10 +301,18 @@ app.post("/api/:id/overlay/remove",async req=>{
   }finally{step="";}
 });
 app.post("/api/secrets",async req=>{
-  const {kind,scope,action,value}=z.strictObject({kind:kinds,scope:z.string(),action:z.enum(["save","delete","verify"]),value:z.string().optional()}).parse(req.body);
+  const {kind,scope,action,value}=z.strictObject({kind:kinds,scope:z.string(),action:z.enum(["save","delete","verify","save-file"]),value:z.string().optional()}).parse(req.body);
   if(!entries().some(r=>r.kind===kind&&r.scope===scope))throw Error("Zuordnung nicht gefunden.");
   if(step)throw Error("Bitte laufenden Vorgang abwarten.");
-  if(action==="save")vault.save(kind,scope,value??"");
+  if(action==="save-file"){
+    if(kind!=="server-key")throw Error("Nur Server-Key-Dateien können hochgeladen werden.");
+    if(!value||!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value))throw Error("Ungültige Server-Key-Datei.");
+    const bytes=Buffer.from(value,"base64");
+    vault.saveBytes(kind,scope,bytes);
+  }else if(action==="save"){
+    if(kind==="server-key")throw Error("Bitte die Datei server.key auswählen.");
+    vault.save(kind,scope,value??"");
+  }
   if(action==="delete")vault.remove(kind,scope);
   if(action==="verify")await vault.verify(kind,scope);
   return vault.status(kind,scope);
@@ -431,7 +451,7 @@ app.get("/api/network",async()=>({addresses:lanAddresses(),warning:"Docker binde
 const resourceUsage=(target:ManagedServer,running:boolean)=>running?managedResourceUsage(target).catch(()=>null):Promise.resolve(null);
 app.get("/api/my-servers",async()=>{
   const addresses=(exposure?:Exposure)=>exposure==="network"?lanAddresses():["127.0.0.1"];
-  const [minecraft,fivem,openmp,games,enshrouded,cs2]=await Promise.all([
+  const [minecraft,fivem,openmp,steamGroups,terraria,venice,worldGroups]=await Promise.all([
     Promise.all(servers().map(async w=>{
       const running=await inspect(w).catch(()=>null);
       const players=running?await statusPing(w.port).then(p=>({online:p.online,max:p.max})).catch(()=>null):null;
@@ -452,24 +472,38 @@ app.get("/api/my-servers",async()=>{
         state:running===null?"unknown":running?"running":"stopped",players:count===null?null:{online:count,max:32},resources:await resourceUsage({kind:"openmp",server:w},running===true),
         details:[`Gamemode: ${w.mode}`,`open.mp ${ompVersion}`]};
     })),
-    ...GAME_IDS.map(async kind=>Promise.all((get<GameWorld[]>(kind)??[]).map(async w=>{
+    Promise.all(GAME_IDS.map(kind=>Promise.all((get<GameWorld[]>(kind)??[]).map(async w=>{
       const current=await gameDisplay(w).catch(()=>"unknown");
       const running=current==="running", t=templateForGame(kind);
       const protocols=[...new Set(t.ports.map(p=>p.protocol.toUpperCase()))].join("/");
       return {owner:w.owner,kind,game:t.name,name:t.name,port:w.port,protocol:protocols,addresses:addresses(w.exposure),exposure:w.exposure??"local",
         state:current==="unknown"?"unknown":running?"running":"stopped",players:null,resources:await resourceUsage({kind,server:w},running),
         details:[`Dockerstatus: ${current}`,`Ports: ${t.ports.map(p=>`${p.container}/${p.protocol.toUpperCase()}`).join(", ")}`]};
-    }))),
-    ...(["enshrouded","cs2"] as const).map(async kind=>Promise.all((get<World[]>(kind)??[]).map(async w=>{
+    })))),
+    Promise.all((get<TerrariaWorld[]>("terraria")??[]).map(async w=>{
+      const current=await terrariaDisplay(w).catch(()=>"unknown");
+      const running=current==="running";
+      return {owner:w.owner,kind:"terraria",game:"Terraria",name:w.name,port:w.port,protocol:"TCP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
+        state:current==="unknown"?"unknown":running?"running":"stopped",players:null,resources:await resourceUsage({kind:"terraria",server:w},running),
+        details:[`Terraria ${w.version}`,`Dockerstatus: ${current}`,`Port: ${w.port}/TCP`]};
+    })),
+    Promise.all((get<VeniceWorld[]>("venice-unleashed")??[]).map(async w=>{
+      const current=await veniceState(w);
+      return {owner:w.owner,kind:"venice-unleashed",game:"Battlefield 3 · Venice Unleashed",name:w.name,port:w.port,protocol:"UDP/TCP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
+        state:current.state==="unknown"?"unknown":current.running?"running":"stopped",players:null,resources:await resourceUsage({kind:"venice-unleashed",server:w},current.running),
+        details:[`VU-Client: ${w.vuSource??"unbekannt"}`,current.authenticated?"VU/EA-Anmeldung bestätigt":"VU-Anmeldung nicht bestätigt",current.ready?"Server bereit":"Server nicht bereit",
+          `Ports: ${veniceTemplate.ports.map(p=>`${w.port+p.hostOffset}→${p.container}/${p.protocol.toUpperCase()}`).join(", ")}`]};
+    })),
+    Promise.all((["enshrouded","cs2"] as const).map(kind=>Promise.all((get<World[]>(kind)??[]).map(async w=>{
       const current=await worldDisplay(w).catch(()=>"unknown");
       const running=current==="running"||current==="ready";
       const state=current==="unknown"?"unknown":running?"running":"stopped";
       const game=kind==="cs2"?"Counter-Strike 2":"Enshrouded";
       return {owner:w.owner,kind,game,name:game,port:w.port,protocol:"UDP",addresses:addresses(w.exposure),exposure:w.exposure??"local",state,players:null,
         resources:await resourceUsage({kind,server:w},running),details:[`Dockerstatus: ${current}`]};
-    })))
+    }))))
   ]);
-  return {list:[...minecraft,...fivem,...openmp,...games.flat(),...enshrouded,...cs2]};
+  return {list:[...minecraft,...fivem,...openmp,...steamGroups.flat(),...terraria,...venice,...worldGroups.flat()]};
 });
 function managedServer(kind:ManagedKind,owner:string):ManagedServer{
   if(kind==="minecraft"){
@@ -480,6 +514,10 @@ function managedServer(kind:ManagedKind,owner:string):ManagedServer{
     const server=ompList().find(w=>w.owner===owner);if(server)return {kind,server};
   }else if(isGameId(kind)){
     const server=(get<GameWorld[]>(kind)??[]).find(w=>w.owner===owner);if(server)return {kind,server};
+  }else if(kind==="terraria"){
+    const server=(get<TerrariaWorld[]>("terraria")??[]).find(w=>w.owner===owner);if(server)return {kind,server};
+  }else if(kind==="venice-unleashed"){
+    const server=(get<VeniceWorld[]>("venice-unleashed")??[]).find(w=>w.owner===owner);if(server)return {kind,server};
   }else{
     const server=(get<World[]>(kind)??[]).find(w=>w.owner===owner);if(server)return {kind,server};
   }
@@ -585,6 +623,8 @@ app.post("/api/my-servers",async req=>{
       ...servers().map(w=>({owner:w.owner,port:w.port})),
       ...fiveMList().map(w=>({owner:w.owner,port:w.port})),
       ...(get<Omp[]>("openmp")??[]).map(w=>({owner:w.owner,port:w.port})),
+      ...(get<TerrariaWorld[]>("terraria")??[]).map(w=>({owner:w.owner,port:w.port})),
+      ...(get<VeniceWorld[]>("venice-unleashed")??[]).map(w=>({owner:w.owner,port:w.port})),
       ...(get<World[]>("enshrouded")??[]).map(w=>({owner:w.owner,port:w.port})),
       ...(get<World[]>("cs2")??[]).map(w=>({owner:w.owner,port:w.port})),
       ...GAME_IDS.flatMap(id=>(get<GameWorld[]>(id)??[]).map(w=>({owner:w.owner,port:w.port})))
@@ -592,22 +632,36 @@ app.post("/api/my-servers",async req=>{
     const target=body.kind==="fivem"?fiveMList().find(w=>w.owner===body.owner):
       body.kind==="openmp"?(get<Omp[]>("openmp")??[]).find(w=>w.owner===body.owner):
       isGameId(body.kind)?(get<GameWorld[]>(body.kind)??[]).find(w=>w.owner===body.owner):
+      body.kind==="terraria"?(get<TerrariaWorld[]>("terraria")??[]).find(w=>w.owner===body.owner):
+      body.kind==="venice-unleashed"?(get<VeniceWorld[]>("venice-unleashed")??[]).find(w=>w.owner===body.owner):
       (get<World[]>(body.kind)??[]).find(w=>w.owner===body.owner);
     if(!target)throw Error("Server nicht gefunden.");
+    const gamePorts=body.kind==="fivem"?undefined:
+      isGameId(body.kind)?templateForGame(body.kind).ports:
+      body.kind==="terraria"?terrariaTemplate.ports:
+      body.kind==="venice-unleashed"?veniceTemplate.ports:undefined;
     const protocols=body.kind==="fivem"?["tcp","udp"] as const:
-      isGameId(body.kind)?[...new Set(templateForGame(body.kind).ports.map(p=>p.protocol))] as ("tcp"|"udp")[]:["udp"] as const;
+      gamePorts?[...new Set(gamePorts.map(p=>p.protocol))] as ("tcp"|"udp")[]:["udp"] as const;
     if(target.port===body.port)return {ok:true,unchanged:true,port:body.port,protocols};
     if(body.kind==="fivem"){
       const state=await fivemInspect(target as FiveM);
       if(state.running)throw Error("Server zuerst stoppen und warten, bis der Container gestoppt ist.");
     }else if(body.kind==="openmp"){
       if(await ompRunning(target as Omp))throw Error("Server zuerst stoppen und warten, bis der Container gestoppt ist.");
+    }else if(body.kind==="terraria"){
+      if(!["exited","created"].includes(await terrariaStatus(target as TerrariaWorld)))
+        throw Error("Server zuerst stoppen und warten, bis der Container gestoppt ist.");
+    }else if(body.kind==="venice-unleashed"){
+      if(!["exited","created"].includes(await veniceStatus(target as VeniceWorld)))
+        throw Error("Server zuerst stoppen und warten, bis der Container gestoppt ist.");
     }else if(!["exited","created"].includes(await worldStatus(target as World)))
       throw Error("Server zuerst stoppen und warten, bis der Container gestoppt ist.");
     if(allPorts.some(x=>x.owner!==body.owner&&x.port===body.port))throw Error(`Port ${body.port} ist bereits einem anderen Server zugeordnet.`);
-    if(isGameId(body.kind)){
-      for(const p of templateForGame(body.kind).ports)
+    if(gamePorts){
+      for(const p of gamePorts){
+        if(body.port+p.hostOffset>65535)throw Error("Der gewählte Grundport überschreitet mit den Folgenden Ports den gültigen Bereich.");
         if(!await portFree(body.port+p.hostOffset,p.protocol))throw Error(`Port ${body.port+p.hostOffset}/${p.protocol.toUpperCase()} ist bereits belegt.`);
+      }
     }else for(const protocol of protocols)if(!await portFree(body.port,protocol))throw Error(`Port ${body.port}/${protocol.toUpperCase()} ist bereits belegt.`);
     if(body.action==="port-check")return {ok:true,port:body.port,protocols};
     if(body.kind==="fivem"){
@@ -619,6 +673,12 @@ app.post("/api/my-servers",async req=>{
     }else if(isGameId(body.kind)){
       const updated=await changeGamePort(target as GameWorld,body.port);
       set(body.kind,(get<GameWorld[]>(body.kind)??[]).map(w=>w.owner===updated.owner?updated:w));
+    }else if(body.kind==="terraria"){
+      const updated=await changeTerrariaPort(target as TerrariaWorld,body.port);
+      set("terraria",(get<TerrariaWorld[]>("terraria")??[]).map(w=>w.owner===updated.owner?updated:w));
+    }else if(body.kind==="venice-unleashed"){
+      const updated=await changeVenicePort(target as VeniceWorld,body.port);
+      set("venice-unleashed",(get<VeniceWorld[]>("venice-unleashed")??[]).map(w=>w.owner===updated.owner?updated:w));
     }else{
       const updated=await changeWorldPort(target as World,body.port);
       set(body.kind,(get<World[]>(body.kind)??[]).map(w=>w.owner===updated.owner?updated:w));
@@ -778,6 +838,156 @@ app.post("/api/game/:id",async req=>{
     if(body.action==="delete"){
       set(id,list().filter(v=>v.owner!==w.owner));
       if(id==="csgo-legacy")vault.forget(w.owner);
+    }
+    return {ok:true};
+  }finally{step=lastStep="";started=changed=0;transfer=undefined;installAborting=false;}
+});
+type VeniceDraft={name:string;owner:string;port:number;exposure?:Exposure;bf3Path:string};
+const veniceList=()=>get<VeniceWorld[]>("venice-unleashed")??[];
+app.get("/api/terraria",async()=>({
+  list:await Promise.all((get<TerrariaWorld[]>("terraria")??[]).map(async w=>({owner:w.owner,name:w.name,port:w.port,version:w.version,exposure:w.exposure??"local",state:await terrariaDisplay(w).catch(()=>"unknown")}))),
+  template:{id:terrariaTemplate.id,name:terrariaTemplate.name,diskMiB:terrariaTemplate.diskMiB,ports:terrariaTemplate.ports}
+}));
+app.post("/api/terraria",async req=>{
+  if(step)throw Error("Ein Vorgang läuft bereits.");
+  const body=z.discriminatedUnion("action",[
+    z.strictObject({action:z.literal("install"),name:serverName,port:z.int().min(1024).max(65535),exposure:exposureSchema}),
+    z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
+    z.strictObject({action:z.literal("exposure"),id:z.uuid(),exposure:exposureSchema}),
+    z.strictObject({action:z.literal("delete"),id:z.uuid(),confirm:z.string()})
+  ]).parse(req.body);
+  started=Date.now();
+  reportStep(terrariaTemplate.name+" · "+({install:"Voraussetzungen prüfen",exposure:"Netzwerkzugriff umstellen",start:"Server starten",stop:"Server stoppen",delete:"Server löschen"})[body.action]);
+  try{
+    const list=()=>get<TerrariaWorld[]>("terraria")??[];
+    if(body.action==="install"){
+      if(list().some(w=>w.port===body.port))throw Error("TCP-Port bereits vergeben.");
+      let created:TerrariaWorld|undefined;
+      try{
+        await cancellableInstall(async()=>{
+          created=await createTerraria(body.name,body.port,reportStep,undefined,body.exposure);
+          set("terraria",[...list(),created]);
+          reportStep("Terraria · Server starten");
+          await terrariaControl(created,"start");
+        });
+      }catch(error){
+        if(error instanceof InstallCancelled&&created){
+          set("terraria",list().filter(v=>v.owner!==created!.owner));
+          await discardTerraria(created);
+        }
+        throw error;
+      }
+      return {ok:true,id:created?.owner};
+    }
+    const w=list().find(v=>v.owner===body.id);
+    if(!w)throw Error("Server fehlt.");
+    if(body.action==="delete"&&body.confirm!==String(w.port))throw Error("Port stimmt nicht überein.");
+    if(body.action==="exposure"){
+      const next=await changeTerrariaExposure(w,body.exposure);
+      set("terraria",list().map(v=>v.owner===w.owner?next:v));return {ok:true};
+    }
+    await terrariaControl(w,body.action);
+    if(body.action==="delete")set("terraria",list().filter(v=>v.owner!==w.owner));
+    return {ok:true};
+  }finally{step=lastStep="";started=changed=0;transfer=undefined;installAborting=false;}
+});
+app.get("/api/venice",async()=>{
+  const pending=get<VeniceDraft>("veniceDraft")??null,hostFolder=get<string>("bf3HostFolder")??null;
+  let hostValid=false;
+  try{hostValid=!!hostFolder&&validateBf3Folder(hostFolder)===hostFolder;}catch{}
+  return {
+    pending,host:{path:hostFolder,valid:hostValid},
+    key:pending?vault.status("server-key",pending.owner):null,
+    token:pending?vault.status("ea-token",pending.owner):null,
+    list:await Promise.all(veniceList().map(async w=>{
+      const state=await veniceState(w);
+      return {owner:w.owner,name:w.name,port:w.port,exposure:w.exposure??"local",state:state.state,ready:state.ready,authenticated:state.authenticated};
+    })),
+    template:{id:veniceTemplate.id,name:veniceTemplate.name,diskMiB:veniceTemplate.diskMiB,ports:veniceTemplate.ports}
+  };
+});
+app.get("/api/venice/folders",async req=>{
+  const {path}=z.object({path:z.string().max(1000).optional()}).parse(req.query);
+  return listHostFolders(path);
+});
+app.post("/api/venice/host-folder",async req=>{
+  const {path}=z.strictObject({path:z.string().min(1).max(1000)}).parse(req.body);
+  const resolved=validateBf3Folder(path);
+  set("bf3HostFolder",resolved);
+  return {ok:true,path:resolved};
+});
+app.post("/api/venice",async req=>{
+  if(step)throw Error("Ein Vorgang läuft bereits.");
+  const body=z.discriminatedUnion("action",[
+    z.strictObject({action:z.literal("prepare"),name:serverName,port:z.int().min(1024).max(65535),exposure:exposureSchema}),
+    z.strictObject({action:z.literal("decline")}),
+    z.strictObject({action:z.literal("install"),owner:z.uuid(),revisions:z.array(z.hash("sha256")).length(1)}),
+    z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
+    z.strictObject({action:z.literal("exposure"),id:z.uuid(),exposure:exposureSchema}),
+    z.strictObject({action:z.literal("delete"),id:z.uuid(),confirm:z.string()})
+  ]).parse(req.body);
+  started=Date.now();
+  reportStep("Battlefield 3 · "+({prepare:"Lizenz abrufen",install:"Voraussetzungen prüfen",decline:"Entwurf verwerfen",exposure:"Netzwerkzugriff umstellen",start:"Server starten",stop:"Server stoppen",delete:"Server löschen"})[body.action]);
+  try{
+    const list=()=>veniceList(),pending=get<VeniceDraft>("veniceDraft");
+    if(body.action==="decline"){
+      if(pending)vault.forget(pending.owner);
+      set("veniceDraft",null);return {ok:true};
+    }
+    if(body.action==="prepare"){
+      const host=get<string>("bf3HostFolder");
+      if(!host)throw Error("Bitte zuerst den Battlefield-3-Spielordner auf dem Host auswählen.");
+      const bf3Path=validateBf3Folder(host);
+      if(list().some(w=>w.port===body.port))throw Error("UDP-Port bereits vergeben.");
+      if(veniceTemplate.ports.some(p=>body.port+p.hostOffset>65535))throw Error("Der gewählte Grundport überschreitet mit den Folgenden Ports den gültigen Bereich.");
+      const terms=await cancellableInstall(()=>veniceAgreements());
+      set("veniceDraft",{name:body.name,owner:pending?.owner??randomUUID(),port:body.port,exposure:body.exposure,bf3Path});
+      return {terms};
+    }
+    if(body.action==="install"){
+      if(!pending||pending.owner!==body.owner)throw Error("Entwurf fehlt oder wurde geändert. Bitte Bedingungen erneut laden.");
+      if(list().some(w=>w.port===pending.port))throw Error("UDP-Port bereits vergeben.");
+      const bf3Path=validateBf3Folder(pending.bf3Path);
+      const terms=await cancellableInstall(()=>veniceAgreements());
+      if(terms.some((v,n)=>v.revision!==body.revisions[n]))throw Error("Lizenztext hat sich geändert. Bitte erneut lesen.");
+      const key=vault.readBytes("server-key",pending.owner),token=vault.read("ea-token",pending.owner);
+      if(!key?.length)throw Error("VU-Server-Key fehlt. Bitte server.key zuerst hochladen.");
+      if(!token)throw Error("EA-Token fehlt. Bitte zuerst im Setup speichern.");
+      for(const term of terms)db.prepare("INSERT INTO consents VALUES(?,?,?,?)").run("admin",term.url,term.revision,new Date().toISOString());
+      let created:VeniceWorld|undefined;
+      try{
+        await cancellableInstall(async()=>{
+          created=await createVenice(pending.name,pending.port,bf3Path,reportStep,pending.owner,pending.exposure);
+          set("venice-unleashed",[...list(),created]);set("veniceDraft",null);
+          reportStep("Battlefield 3 · Server starten");
+          await veniceControl(created,"start",{key:key!,token:token!});
+        });
+      }catch(error){
+        if(error instanceof InstallCancelled&&created){
+          set("venice-unleashed",list().filter(v=>v.owner!==created!.owner));set("veniceDraft",pending);
+          await discardVenice(created);
+        }
+        throw error;
+      }
+      return {ok:true,id:created?.owner};
+    }
+    const w=list().find(v=>v.owner===body.id);
+    if(!w)throw Error("Server fehlt.");
+    if(body.action==="delete"&&body.confirm!==String(w.port))throw Error("Port stimmt nicht überein.");
+    if(body.action==="exposure"){
+      const next=await changeVeniceExposure(w,body.exposure);
+      set("venice-unleashed",list().map(v=>v.owner===w.owner?next:v));return {ok:true};
+    }
+    let secrets:{key:Buffer;token:string}|undefined;
+    if(body.action==="start"){
+      const key=vault.readBytes("server-key",w.owner),token=vault.read("ea-token",w.owner);
+      if(!key?.length||!token)throw Error("VU-Server-Key oder EA-Token fehlt im Tresor. Bitte im Tresor ergänzen.");
+      secrets={key,token};
+    }
+    await veniceControl(w,body.action,secrets);
+    if(body.action==="delete"){
+      set("venice-unleashed",list().filter(v=>v.owner!==w.owner));
+      vault.forget(w.owner);
     }
     return {ok:true};
   }finally{step=lastStep="";started=changed=0;transfer=undefined;installAborting=false;}

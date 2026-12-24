@@ -6,9 +6,9 @@ const games:GameCard[]=[
   {id:"vanilla",title:"Minecraft Java",description:"Java Edition · Serverarten, Modpacks und Import",target:"Minecraft",image:"minecraft-java"},
   {id:"openmp",title:"open.mp",description:"GTA San Andreas · Multiplayer und Gamemodes",target:"open.mp",image:"openmp-game"},
   {id:"gtav",title:"GTA V",description:"FiveM Dedicated Server · Legacy oder Enhanced",target:"GTA V"},
-  {id:"bf3",title:"Battlefield 3 · Venice Unleashed",description:"Vorgemerkt · Host-Ordnerintegration, Machbarkeit und Lizenzweg noch in Prüfung",target:"Battlefield 3",planned:true},
+  {id:"bf3",title:"Battlefield 3 · Venice Unleashed",description:"Experimentell · Host-Ordner für BF3-Dateien, VU-Server-Key und EA-Token",target:"Battlefield 3"},
   {id:"satisfactory",title:"Satisfactory",description:"SteamCMD · Linux · ohne externen API-Key",target:"Satisfactory"},
-  {id:"terraria",title:"Terraria",description:"Erkundung und Abenteuer"},
+  {id:"terraria",title:"Terraria",description:"Offizieller Dedicated Server · Linux · ohne API-Key",target:"Terraria"},
   {id:"csgo",title:"Counter-Strike: Global Offensive (Legacy)",description:"Experimentell · SteamCMD · Steam-GSLT erforderlich",target:"Counter-Strike: Global Offensive (Legacy)",image:"csgo"},
   {id:"enshrouded",title:"Enshrouded",description:"Experimentell · SteamCMD und Wine",target:"Enshrouded"},
   {id:"cs2",title:"Counter-Strike 2",description:"SteamCMD · Eigener Server mit Steam-Token",target:"Counter-Strike 2"},
@@ -55,7 +55,7 @@ export function Games({go,busy}:{go:(page:string)=>void;busy:boolean}){
         </div>
         <h3>{title}</h3><p>{description}</p>
       </CardMain>
-       <footer>{target?<button disabled={busy} onClick={()=>go(target)}>{target==="GTA V"?"FiveM verwalten":target==="Battlefield 3"?"Plan ansehen":"Öffnen"} →</button>:
+       <footer>{target?<button disabled={busy} onClick={()=>go(target)}>{target==="GTA V"?"FiveM verwalten":"Öffnen"} →</button>:
          planned?<small className="planned-label">Vorgemerkt · keine Installation</small>:<small>Noch nicht verfügbar</small>}</footer>
     </article>)}
   </div></>;

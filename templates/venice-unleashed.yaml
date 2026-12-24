@@ -1,0 +1,106 @@
+schema: 2
+id: venice-unleashed
+name: "Battlefield 3 – Venice Unleashed"
+experimental: true
+source: {kind: venice-unleashed}
+runtime: wine
+start: venice-unleashed
+diskMiB: 4096
+ports:
+  - {id: game, container: 25200, protocol: udp}
+  - {id: harmony, container: 7948, protocol: udp, hostOffset: 1}
+  - {id: rcon, container: 47200, protocol: tcp, hostOffset: 2}
+requirements:
+  - type: eula
+    id: ea-user-agreement
+    label: EA-Nutzungsvereinbarung
+    purpose: Battlefield-3-Betrieb und EA-Konto für Venice Unleashed
+    url: https://www.ea.com/legal/user-agreement
+    revision: content-sha256
+  - type: upload
+    id: bf3-files
+    label: Battlefield-3-Spielordner auf dem Host
+    purpose: Vorhandene BF3-Clientdateien (bf3.exe) schreibgeschützt einbinden
+    validator: game-files
+    required: true
+    url: https://docs.veniceunleashed.net/hosting/prereq/
+  - type: upload
+    id: server-key
+    label: Venice-Unleashed-Server-Key (server.key)
+    purpose: Eindeutiger Server-Key aus dem VU-Konto
+    validator: key-file
+    required: true
+    url: https://veniceunleashed.net/keys
+  - type: secret
+    id: ea-token
+    validator: ea-token
+    label: EA-Anmeldetoken
+    purpose: Aktiviert Battlefield 3 für VU; kann nach Ablauf ersetzt werden
+    url: https://docs.veniceunleashed.net/hosting/setup-win/#activating-the-game
+protected: [Admin/Mods, logs]
+configs:
+  - path: panel/vu.conf
+    format: properties
+    options:
+      - {key: [frequency], type: choice, values: ["30", high60, high120], label: {de: "Serverfrequenz (30 Hz, 60 Hz oder 120 Hz)"}}
+      - {key: [unlisted], type: boolean, label: {de: "Nicht in der öffentlichen Serverliste anzeigen"}}
+      - {key: [highResTerrain], type: boolean, label: {de: "Hochauflösendes Terrain"}}
+      - {key: [disableTerrainInterp], type: boolean, label: {de: "Terrain-Interpolation deaktivieren"}}
+      - {key: [skipChecksum], type: boolean, label: {de: "Level-Prüfsumme beim Beitritt nicht prüfen"}}
+      - {key: [maxPlayersTotal], type: integer, min: 1, max: 128, label: {de: "Maximale Gesamtzahl Spieler inklusive Zuschauer"}}
+  - path: Admin/Startup.txt
+    format: vu
+    options:
+      - {key: [vars.serverName], type: text, maxLength: 63, label: {de: "Servername"}}
+      - {key: [vars.serverDescription], type: text, maxLength: 256, label: {de: "Serverbeschreibung"}}
+      - {key: [vars.serverMessage], type: text, maxLength: 256, label: {de: "Begrüßungsnachricht"}}
+      - {key: [vars.gamePassword], type: password, maxLength: 16, label: {de: "Beitrittspasswort"}}
+      - {key: [admin.password], type: password, maxLength: 64, label: {de: "RCON-Administratorpasswort"}}
+      - {key: [vars.maxPlayers], type: integer, min: 1, max: 64, label: {de: "Maximale Spieler"}}
+      - {key: [vars.ranked], type: boolean, label: {de: "Ranked-Modus"}}
+      - {key: [vars.autoBalance], type: boolean, label: {de: "Teams automatisch ausgleichen"}}
+      - {key: [vars.friendlyFire], type: boolean, label: {de: "Friendly Fire"}}
+      - {key: [vars.killCam], type: boolean, label: {de: "Killcam"}}
+      - {key: [vars.miniMap], type: boolean, label: {de: "Minikarte"}}
+      - {key: [vars.hud], type: boolean, label: {de: "HUD"}}
+      - {key: [vars.crossHair], type: boolean, label: {de: "Fadenkreuz für alle Waffen"}}
+      - {key: [vars.3dSpotting], type: boolean, label: {de: "Markierte Ziele in 3D sichtbar"}}
+      - {key: [vars.miniMapSpotting], type: boolean, label: {de: "Markierte Ziele auf der Minikarte"}}
+      - {key: [vars.nameTag], type: boolean, label: {de: "Namensschilder"}}
+      - {key: [vars.3pCam], type: boolean, label: {de: "Third-Person-Fahrzeugkameras"}}
+      - {key: [vars.regenerateHealth], type: boolean, label: {de: "Gesundheitsregeneration"}}
+      - {key: [vars.onlySquadLeaderSpawn], type: boolean, label: {de: "Nur am Truppführer spawnen"}}
+      - {key: [vars.vehicleSpawnAllowed], type: boolean, label: {de: "Fahrzeuge spawnen"}}
+      - {key: [vars.vehicleSpawnDelay], type: integer, min: 0, max: 1000, label: {de: "Fahrzeug-Spawnverzögerung (Prozent)"}}
+      - {key: [vars.soldierHealth], type: integer, min: 1, max: 1000, label: {de: "Soldaten-Lebenspunkte (Prozent)"}}
+      - {key: [vars.playerRespawnTime], type: integer, min: 0, max: 1000, label: {de: "Respawn-Zeit (Prozent)"}}
+      - {key: [vars.playerManDownTime], type: integer, min: 0, max: 1000, label: {de: "Man-Down-Zeit (Prozent)"}}
+      - {key: [vars.bulletDamage], type: integer, min: 1, max: 1000, label: {de: "Kugelschaden (Prozent)"}}
+      - {key: [vars.gameModeCounter], type: integer, min: 1, max: 1000, label: {de: "Tickets-Faktor für Rundenende (Prozent)"}}
+      - {key: [vars.premiumStatus], type: boolean, label: {de: "Nur für Premium-Spieler"}}
+      - {key: [vars.unlockMode], type: choice, values: [default, all], label: {de: "Waffen- und Ausrüstungsfreischaltung"}}
+      - {key: [vars.roundStartPlayerCount], type: integer, min: 0, max: 64, label: {de: "Mindestspieler für Rundenstart"}}
+      - {key: [vars.roundRestartPlayerCount], type: integer, min: 0, max: 64, label: {de: "Mindestspieler für Rundenneustart"}}
+      - {key: [vars.roundLockdownCountdown], type: integer, min: 0, max: 300, label: {de: "Dauer der Vorrunde in Sekunden"}}
+      - {key: [vars.teamKillCountForKick], type: integer, min: 0, max: 100, label: {de: "Teamkills bis Kick"}}
+      - {key: [vars.teamKillValueForKick], type: integer, min: 0, max: 1000, label: {de: "Maximaler Teamkill-Wert bis Kick"}}
+      - {key: [vars.teamKillValueIncrease], type: integer, min: 0, max: 1000, label: {de: "Teamkill-Wert-Anstieg"}}
+      - {key: [vars.teamKillValueDecreasePerSecond], type: integer, min: 0, max: 1000, label: {de: "Teamkill-Wert-Abnahme pro Sekunde"}}
+      - {key: [vars.teamKillKickForBan], type: integer, min: 0, max: 100, label: {de: "Teamkill-Kicks bis Bann"}}
+      - {key: [vars.idleTimeout], type: integer, min: 0, max: 86400, label: {de: "Leerlauf-Timeout in Sekunden"}}
+      - {key: [vars.idleBanRounds], type: integer, min: 0, max: 100, label: {de: "Leerlauf-Bannrunden"}}
+      - {key: [vu.ColorCorrectionEnabled], type: boolean, label: {de: "Blaufilter-Farbkorrektur"}}
+      - {key: [vu.DesertingAllowed], type: boolean, label: {de: "Verlassen des Kampfgebiets erlauben"}}
+      - {key: [vu.DestructionEnabled], type: boolean, label: {de: "Zerstörung aktiviert"}}
+      - {key: [vu.HighPerformanceReplication], type: boolean, label: {de: "Hochleistungs-Replikation für alle Spieler"}}
+      - {key: [vu.SquadSize], type: integer, min: 1, max: 16, label: {de: "Maximale Truppgröße"}}
+      - {key: [vu.SunFlareEnabled], type: boolean, label: {de: "Sonnenreflexionen"}}
+      - {key: [vu.SuppressionMultiplier], type: integer, min: 0, max: 500, label: {de: "Unterdrückungsmultiplikator (0 = aus)"}}
+      - {key: [vu.FriendlyFireSuppression], type: boolean, label: {de: "Unterdrückung durch Verbündete"}}
+      - {key: [vu.TimeScale], type: text, maxLength: 4, label: {de: "Zeitfaktor (0.0 bis 2.0)"}}
+      - {key: [vu.VehicleDisablingEnabled], type: boolean, label: {de: "Fahrzeuge können deaktiviert werden"}}
+      - {key: [vu.DisablePreRound], type: boolean, label: {de: "Vorrunde deaktivieren"}}
+      - {key: [vu.TeamActivatedMines], type: boolean, label: {de: "Eigene Minen durch Teamkameraden auslösbar"}}
+      - {key: [vu.CorpseDamageEnabled], type: boolean, label: {de: "Schaden an Leichen ermöglichen"}}
+      - {key: [vu.HttpAssetUrl], type: text, maxLength: 256, label: {de: "Externe Asset-URL für Mods"}}
+      - {key: [vu.ServerBanner], type: text, maxLength: 256, label: {de: "Server-Banner-URL (JPEG)"}}

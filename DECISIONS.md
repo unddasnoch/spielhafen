@@ -17,3 +17,5 @@
 - Tresor: AES-256-GCM mit separater 32-Byte-Datei unter `~/.spielhafen` oder `PANEL_KEY_FILE`. Anbieter und Server-ID werden authentifiziert. Nur Status und Maske an den Browser senden.
 - Installationsleitfaden führt von Voraussetzungen und Zusatzschlüsseln über Lizenz/Installation bis zum Clientbeitritt. Aktiver Job ist stoppbar; Entwurf und verschlüsselte Zugangsdaten bleiben für Fortsetzen, während „Abbrechen“ den Entwurf separat verwirft. Bereits vorhandene Spielwelten werden nicht durch Abbruch gelöscht.
 - ZFS ist nach Etappe 9 optional vorgesehen. Aktuelle Docker-Volume-Sicherungen bleiben der Standard.
+- Terraria nutzt das offizielle terraria.org-Paket ohne SteamCMD und ohne Geheimnis; Booleans werden im `terraria`-Format als 0/1 geschrieben.
+- Battlefield 3/VU bindet BF3-Spieldateien nur aus einem vom Nutzer ausgewählten Host-Ordner mit `bf3.exe` schreibgeschützt ein. `server.key` (binär) und EA-Token werden verschlüsselt gespeichert und beim Start über stdin in ein tmpfs übergeben; der EA-Token wird nur für die offizielle Aktivierung im Container verwendet.

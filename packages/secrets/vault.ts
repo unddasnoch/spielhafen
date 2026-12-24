@@ -6,14 +6,15 @@ import type {DatabaseSync} from "node:sqlite";
 import type {Template} from "../templates/index.ts";
 import {z} from "zod";
 
-export const kinds=z.enum(["curseforge-api-key","steam-token","cfx-registration-key","server-key","game-key"]);
+export const kinds=z.enum(["curseforge-api-key","steam-token","cfx-registration-key","server-key","game-key","ea-token"]);
 type Kind=z.infer<typeof kinds>;
 export const catalog={
   "curseforge-api-key":{title:"CurseForge-API-Key",description:"Zugang zur Drittanbieter-API für Minecraft.",purpose:"„Prüfen“ testet die Modpack-Suche mit dem gespeicherten Key.",url:"https://support.curseforge.com/en/support/solutions/articles/9000208346-about-the-curseforge-api-and-how-to-apply-for-a-key"},
   "steam-token":{title:"Steam-Server-Token (GSLT)",description:"Verknüpft einen Spielserver mit deinem Steam-Konto.",purpose:"Anmeldung eines CS2-Servers in Etappe 8. Pro Server ein Token.",url:"https://steamcommunity.com/dev/managegameservers"},
   "cfx-registration-key":{title:"Cfx-Registrierungsschlüssel",description:"Cfx-Schlüssel für FXServer.",purpose:"Wird beim FXServer-Start als sv_licenseKey verwendet und gilt panelweit für alle FiveM-Server. Das Panel kann ihn nicht separat beim Anbieter prüfen.",url:"https://portal.cfx.re/servers/registration-keys"},
-  "server-key":{title:"Serverschlüssel",description:"Individueller Schlüssel des Anbieters.",purpose:"Aktivierung dieses Spielservers.",url:""},
-  "game-key":{title:"Spielschlüssel",description:"Lizenz des jeweiligen Spiels.",purpose:"Lizenznachweis für diesen Server.",url:""}
+  "server-key":{title:"Venice-Unleashed-Server-Key",description:"Individuelle Schlüsseldatei server.key aus dem VU-Konto.",purpose:"Wird beim Start schreibgeschützt in den VU-Server eingebunden und gilt nur für diesen Server.",url:"https://veniceunleashed.net/keys"},
+  "game-key":{title:"Spielschlüssel",description:"Lizenz des jeweiligen Spiels.",purpose:"Lizenznachweis für diesen Server.",url:""},
+  "ea-token":{title:"EA-Anmeldetoken (Battlefield 3)",description:"Temporärer EA-Anmeldetoken zur Aktivierung von Battlefield 3 für Venice Unleashed.",purpose:"Wird beim Serverstart zur EA-Aktivierung genutzt. Der Token läuft regelmäßig ab und kann hier ersetzt werden; er wird verschlüsselt gespeichert.",url:"https://docs.veniceunleashed.net/hosting/setup-win/#activating-the-game"}
 };
 export const scopeFor=(kind:Kind,owner:string)=>kind==="curseforge-api-key"||kind==="cfx-registration-key"?"global":owner;
 export function keyPath(data:string){
@@ -35,15 +36,35 @@ export class Vault{
     for(const row of db.prepare("SELECT kind,scope FROM secrets").all())this.read(row.kind as Kind,String(row.scope));
   }
   save(kind:Kind,scope:string,value:string){
-    if(!/^[\x21-\x7e]{8,4096}$/.test(value)||kind==="steam-token"&&!/^[a-f0-9]{32}$/i.test(value))
-      throw Error("Ungültiges Format. Schlüssel ohne Leerzeichen prüfen.");
+    const valid=kind==="steam-token"?/^[a-f0-9]{32}$/i.test(value)
+      :kind==="ea-token"?/^[\x21-\x7e]{16,16384}$/.test(value)
+      :/^[\x21-\x7e]{8,16384}$/.test(value);
+    if(!valid)throw Error(kind==="ea-token"?"Ungültiges Format. EA-Token ohne Leerzeichen und mit mindestens 16 Zeichen prüfen.":"Ungültiges Format. Schlüssel ohne Leerzeichen prüfen.");
+    this.store(kind,scope,Buffer.from(value,"utf8"));
+  }
+  saveBytes(kind:Kind,scope:string,value:Buffer){
+    if(kind!=="server-key")throw Error("Nur Server-Key-Dateien können als Datei gespeichert werden.");
+    if(!Buffer.isBuffer(value)||value.length<1||value.length>8192)throw Error("Server-Key-Datei muss zwischen 1 Byte und 8 KiB groß sein.");
+    this.store(kind,scope,value);
+  }
+  private store(kind:Kind,scope:string,plain:Buffer){
     const panelwide=kind==="curseforge-api-key"||kind==="cfx-registration-key";
     if(!scope||scopeFor(kind,scope)!==scope||!panelwide&&scope==="global")throw Error("Ungültige Zuordnung.");
     const iv=randomBytes(12);
     const c=createCipheriv("aes-256-gcm",this.#key,iv);
     c.setAAD(Buffer.from(JSON.stringify([kind,scope])));
-    const bytes=Buffer.concat([c.update(value,"utf8"),c.final()]);
+    const bytes=Buffer.concat([c.update(plain),c.final()]);
     this.db.prepare("INSERT OR REPLACE INTO secrets VALUES(?,?,?,?,?,NULL)").run(kind,scope,iv,c.getAuthTag(),bytes);
+  }
+  readBytes(kind:Kind,scope:string){
+    const row=this.db.prepare("SELECT * FROM secrets WHERE kind=? AND scope=?").get(kind,scope);
+    if(!row)return null;
+    try{
+      const d=createDecipheriv("aes-256-gcm",this.#key,row.iv as Uint8Array);
+      d.setAAD(Buffer.from(JSON.stringify([kind,scope])));
+      d.setAuthTag(row.tag as Uint8Array);
+      return Buffer.concat([d.update(row.cipher as Uint8Array),d.final()]);
+    }catch{throw Error("Schlüsseldatei oder gespeicherter Eintrag ungültig. Sicherung prüfen.");}
   }
   read(kind:Kind,scope:string){
     const row=this.db.prepare("SELECT * FROM secrets WHERE kind=? AND scope=?").get(kind,scope);

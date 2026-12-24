@@ -1,0 +1,54 @@
+import {useEffect,useState} from "react";
+import {api} from "./main.tsx";
+import {NetworkChoice,type Exposure} from "./network.tsx";
+import {SetupGuide} from "./setup-guide.tsx";
+
+type State={template:{id:string;name:string;diskMiB:number|"auto";ports:{id:string;container:number;protocol:string}[]}};
+
+export function TerrariaPanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()=>Promise<void>)=>Promise<void>;onNavigate?:(page:string)=>void}){
+  const [status,set]=useState<State>(),[name,rename]=useState("Mein Terraria-Server"),[port,edit]=useState(7777);
+  const [exposure,setExposure]=useState<Exposure>("local"),[installing,setInstalling]=useState(false),[error,warn]=useState("");
+  useEffect(()=>{
+    api("terraria").then((value:State)=>{set(value);edit(value.template.ports[0]?.container??7777);}).catch(e=>warn(e instanceof Error?e.message:"Terraria-Status konnte nicht geladen werden."));
+  },[]);
+  async function install(){
+    if(!name.trim()||port<1024||port>65535||locked||installing)return;
+    setInstalling(true);warn("");
+    await run(async()=>{
+      try{
+        await api("terraria",{action:"install",name:name.trim(),port,exposure});
+        onNavigate?.("Meine Server");
+      }catch(e){
+        warn(e instanceof Error?e.message:"Terraria konnte nicht installiert werden.");
+        throw e;
+      }finally{setInstalling(false);}
+    });
+  }
+  const disk=status?.template.diskMiB;
+  const gamePort=status?.template.ports[0]?.container??7777;
+  return <>
+    <small>OFFIZIELLER DEDICATED SERVER · LINUX · OHNE API-KEY ODER TOKEN</small><h1>Terraria</h1>
+    <SetupGuide steps={[
+      {title:"Voraussetzungen und Verbindung",details:`Freien Speicher und TCP-Port ${gamePort} prüfen. Netzwerkzugriff bleibt standardmäßig lokal.`,state:installing?"done":"current"},
+      {title:"Server installieren und starten",details:"Das Panel lädt das offizielle Terraria-Serverpaket direkt von terraria.org, richtet eine neue Welt ein und startet den Server. Es ist kein API-Key und kein Token nötig.",state:installing?"current":"waiting"},
+      {title:"Welt und Einstellungen anpassen",details:"Nach der Installation kannst du unter „Meine Server“ Konfiguration, Dateien, Logs und Backups verwalten. Die erste Weltgenerierung kann einen Moment dauern.",state:"waiting"},
+      {title:"Verbinden und testen",details:"Nach dem Start die angezeigte Adresse und den TCP-Port im Spiel unter Mehrspieler → Über IP beitreten verwenden. Ein echter Clientbeitritt wird separat bestätigt.",state:"waiting"}
+    ]}/>
+    {error&&<p role="alert">{error}</p>}
+    <section><h2>Server einrichten</h2>
+      <p>{typeof disk==="number"?`${disk/1024} GiB freier Docker-Speicher und mindestens 2 GiB Docker-RAM erforderlich.`:"Speicherbedarf wird geprüft."} Standardmäßig nur lokal erreichbar.</p>
+      <p className="setting-note">Terraria benötigt offiziell keinen API-Key und kein Server-Token. Der Download erfolgt ohne Steam-Anmeldung über das offizielle Paket von terraria.org. Eigene Welten, Konfiguration und Backups bleiben im Docker-Volume.</p>
+      <fieldset className="setup-form" disabled={locked||installing}>
+        <div className="setup-fields">
+          <label>Servername<input value={name} maxLength={48} onChange={e=>rename(e.target.value)}/></label>
+          <label>TCP-Port<input type="number" min={1024} max={65535} value={port} onChange={e=>edit(+e.target.value)}/></label>
+          <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
+        </div>
+        {exposure==="network"&&<p className="setting-note">Der Spielport ist aus dem lokalen Netzwerk erreichbar. Host-Firewall prüfen; keine Router-Portweiterleitung einrichten.</p>}
+        <div className="form-actions">
+          <button disabled={locked||installing||!name.trim()||port<1024||port>65535} onClick={()=>void install()}>{installing?"Wird installiert und gestartet …":"Installieren und starten"}</button>
+        </div>
+      </fieldset>
+    </section>
+  </>;
+}

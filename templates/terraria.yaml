@@ -1,0 +1,52 @@
+schema: 2
+id: terraria
+name: Terraria
+source: {kind: terraria}
+runtime: linux
+start: terraria
+diskMiB: 4096
+ports:
+  - {id: game, container: 7777, protocol: tcp}
+requirements: []
+protected: [terraria, worlds]
+configs:
+  - path: serverconfig.txt
+    format: terraria
+    options:
+      - {key: [worldname], type: text, maxLength: 64, label: {de: "Name der neuen Welt"}}
+      - {key: [autocreate], type: choice, values: ["1", "2", "3"], label: {de: "Weltgröße bei neuer Welt (1 klein, 2 mittel, 3 groß)"}}
+      - {key: [seed], type: text, maxLength: 64, label: {de: "Weltseed (leer = zufällig)"}}
+      - {key: [difficulty], type: choice, values: ["0", "1", "2", "3"], label: {de: "Schwierigkeit (0 Klassisch, 1 Experte, 2 Meister, 3 Reise)"}}
+      - {key: [maxplayers], type: integer, min: 1, max: 255, label: {de: "Maximale Spielerzahl"}}
+      - {key: [password], type: password, maxLength: 64, label: {de: "Serverpasswort (leer = offen)"}}
+      - {key: [motd], type: text, maxLength: 256, label: {de: "Nachricht des Tages"}}
+      - {key: [worldrollbackstokeep], type: integer, min: 0, max: 20, label: {de: "Aufzubewahrende Welt-Backups"}}
+      - {key: [secure], type: boolean, label: {de: "Zusätzlicher Cheat-Schutz"}}
+      - {key: [language], type: choice, values: [en-US, de-DE, it-IT, fr-FR, es-ES, ru-RU, zh-Hans, pt-BR, pl-PL, ja-JP, ko-KR, zh-Hant], label: {de: "Sprache des Servers"}}
+      - {key: [upnp], type: boolean, label: {de: "UPnP-Portweiterleitung (im Container meist wirkungslos)"}}
+      - {key: [npcstream], type: integer, min: 0, max: 1000, label: {de: "NPC-Streaming (0 = aus, kleiner = weniger Aussetzer)"}}
+      - {key: [priority], type: choice, values: ["0", "1", "2", "3", "4", "5"], label: {de: "Prozesspriorität (0 Echtzeit, 1 Hoch, 2 Über Normal, 3 Normal, 4 Unter Normal, 5 Leerlauf)"}}
+      - {key: [slowliquids], type: boolean, label: {de: "Flüssigkeitsberechnung verlangsamen"}}
+      - {key: [seed_celebration], type: boolean, label: {de: "Seed-Option: Celebration"}}
+      - {key: [seed_theconstant], type: boolean, label: {de: "Seed-Option: The Constant"}}
+      - {key: [seed_notthebees], type: boolean, label: {de: "Seed-Option: Not the Bees"}}
+      - {key: [seed_notraps], type: boolean, label: {de: "Seed-Option: No Traps"}}
+      - {key: [seed_fortheworthy], type: boolean, label: {de: "Seed-Option: For the Worthy"}}
+      - {key: [seed_remix], type: boolean, label: {de: "Seed-Option: Remix"}}
+      - {key: [seed_drunk], type: boolean, label: {de: "Seed-Option: Drunk World"}}
+      - {key: [seed_zenith], type: boolean, label: {de: "Seed-Option: Zenith"}}
+      - {key: [journeypermission_time_setfrozen], type: choice, values: ["0", "1", "2"], label: {de: "Reise: Zeit einfrieren (0 gesperrt, 1 nur Host, 2 alle)"}}
+      - {key: [journeypermission_time_setdawn], type: choice, values: ["0", "1", "2"], label: {de: "Reise: Morgengrauen (0/1/2)"}}
+      - {key: [journeypermission_time_setnoon], type: choice, values: ["0", "1", "2"], label: {de: "Reise: Mittag (0/1/2)"}}
+      - {key: [journeypermission_time_setdusk], type: choice, values: ["0", "1", "2"], label: {de: "Reise: Abenddämmerung (0/1/2)"}}
+      - {key: [journeypermission_time_setmidnight], type: choice, values: ["0", "1", "2"], label: {de: "Reise: Mitternacht (0/1/2)"}}
+      - {key: [journeypermission_godmode], type: choice, values: ["0", "1", "2"], label: {de: "Reise: Godmode (0/1/2)"}}
+      - {key: [journeypermission_wind_setstrength], type: choice, values: ["0", "1", "2"], label: {de: "Reise: Windstärke (0/1/2)"}}
+      - {key: [journeypermission_rain_setstrength], type: choice, values: ["0", "1", "2"], label: {de: "Reise: Regenstärke (0/1/2)"}}
+      - {key: [journeypermission_time_setspeed], type: choice, values: ["0", "1", "2"], label: {de: "Reise: Zeitgeschwindigkeit (0/1/2)"}}
+      - {key: [journeypermission_rain_setfrozen], type: choice, values: ["0", "1", "2"], label: {de: "Reise: Regen einfrieren (0/1/2)"}}
+      - {key: [journeypermission_wind_setfrozen], type: choice, values: ["0", "1", "2"], label: {de: "Reise: Wind einfrieren (0/1/2)"}}
+      - {key: [journeypermission_increaseplacementrange], type: choice, values: ["0", "1", "2"], label: {de: "Reise: Platzierungsreichweite erhöhen (0/1/2)"}}
+      - {key: [journeypermission_setdifficulty], type: choice, values: ["0", "1", "2"], label: {de: "Reise: Schwierigkeit ändern (0/1/2)"}}
+      - {key: [journeypermission_biomespread_setfrozen], type: choice, values: ["0", "1", "2"], label: {de: "Reise: Biome-Ausbreitung einfrieren (0/1/2)"}}
+      - {key: [journeypermission_setspawnrate], type: choice, values: ["0", "1", "2"], label: {de: "Reise: Spawnrate ändern (0/1/2)"}}

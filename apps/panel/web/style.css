@@ -398,6 +398,15 @@ dialog.review{width:min(720px,94%);overflow-wrap:anywhere}
 .inline-notice p{margin:4px 0 0;color:#decda9;font-size:14px}
 .inline-notice button{flex:none}
 .inline-success{margin:14px 0 0;padding:10px 12px;border:1px solid #2f6b59;border-radius:10px;background:#13312b;color:#bdf3e1;font-size:14px}
+.host-folder-browser,.venice-credentials,.license-box{margin-top:18px;padding:20px;border:1px solid #304451;border-radius:16px;background:#101b25}
+.host-folder-browser .file-list{max-height:360px;margin:12px 0 0;padding:0 10px;border:1px solid #293e49;border-radius:12px;background:#0d1720}
+.host-folder-browser .file-entry{display:flex;align-items:center;gap:10px;padding:9px 10px}
+.host-folder-browser .file-entry-meta{color:#9eb3bf;font-size:12px}
+.venice-credentials h3,.license-box h3{margin:0 0 10px;font-size:18px}
+.venice-credentials .secret:first-of-type{padding-top:8px;border-top:0}
+.venice-credentials label{display:block;margin-top:12px}
+.license-box .setting-note{margin:8px 0 0}
+.license-box .form-actions{margin-top:16px}
 .section-title{display:flex;align-items:center;gap:10px;margin:26px 0 12px;font-size:21px}
 .count-badge{display:inline-grid;place-items:center;min-width:28px;height:24px;padding:0 8px;border:1px solid #365565;border-radius:999px;background:#1a303b;color:#c8e8ee;font-size:12px;letter-spacing:0}
 .backup-list,.config-list{display:grid;gap:14px}

@@ -2,6 +2,25 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.21.0] – 2026-12-24
+
+### Added
+- Terraria als vollständige Integration: offizielles Dedicated-Server-Paket von terraria.org, automatische Versionsermittlung, Linux-Docker-Image, Installations-/Startskript, vollständige `serverconfig.txt` mit allen dokumentierten Optionen (inkl. Seed-Optionen, Weltgröße, Schwierigkeit, Sprache, Priorität und Journey-Berechtigungen), Konfigurationseditor, Dateimanager, Backups und Logs. Kein API-Key und kein Token erforderlich.
+- Battlefield 3 · Venice Unleashed (experimentell): Host-Ordner-Auswahl für vorhandene BF3-Dateien (`bf3.exe`) mit schreibgeschützter Einbindung, verschlüsselter Upload der `server.key`-Datei, verschlüsselter EA-Anmeldetoken pro Server, EA-Nutzungsvereinbarung mit Revisionsprüfung, offizielles VU-Client-Paket im Wine-Image, Startkonfiguration (`Startup.txt`) und Launch-Optionen (`panel/vu.conf`), Konfigurationseditor, Dateimanager, Backups und Logs.
+- Neue Konfigurationsformate `terraria` (0/1-Booleans) und `vu` (Befehle mit Anführungszeichen) sowie binäre verschlüsselte Speicherung für Server-Key-Dateien.
+
+### Changed
+- Spielkatalog führt Terraria und Battlefield 3 nicht mehr als vorgemerkt; beide besitzen vollständige Einrichtungsseiten.
+- Projektversion auf 0.21.0 erhöht.
+
+### Fixed
+- „Meine Server“ listet jetzt alle integrierten Spiele vollständig auf; zuvor wurden durch eine falsche Promise-Verschachtelung nur die ersten SteamCMD-Titel und keine Terraria-/VU-Server angezeigt.
+
+### Known issues
+- Battlefield 3/VU: echte EA-Aktivierung, VU-Anmeldung und Clientbeitritt stehen als Live-Test aus; der EA-Token muss bei Ablauf manuell im Tresor ersetzt werden.
+- VU-Host-Ordnerauswahl setzt voraus, dass das Panel die Host-Laufwerke sehen kann (lokaler Panel-Betrieb); für Container-Bereitstellung muss der Host-Ordner entsprechend bereitgestellt werden.
+- Terraria: echter Clientbeitritt wurde noch nicht durchgeführt; der Serverstart, die Weltgenerierung, das Speichern beim Stoppen und das Aufräumen wurden live in Docker geprüft.
+
 ## [0.20.2] – 2026-12-24
 
 ### Changed

@@ -1,6 +1,12 @@
-# Arbeitsstand, Version 0.20.2, 24.12.2026
+# Arbeitsstand, Version 0.21.0, 24.12.2026
 
-Statuskante oben an Serverkarten entfernt; Hover zeigt die Umrandung vollständig rundherum. Styleguide aktualisiert.
+Terraria integriert (offizielles Paket von terraria.org, Version 1.4.6.2): Docker-Image mit Linux-Laufzeit, `serverconfig.txt`-Editor mit allen 37 dokumentierten Optionen (0/1-Booleans, Seed-Optionen, Journey-Rechte), Dateimanager, Backups und Logs. Kein API-Key/Token nötig. Live in Docker geprüft: Download, Installation, Weltgenerierung, „Listening on port 7777“, Stoppen mit „Saving before exit…“ und Löschen. Echter Clientbeitritt bleibt offen.
+
+Battlefield 3 · Venice Unleashed ist experimentell integriert: BF3-Spielordner wird über Host-Ordnerauswahl (nur Ordner mit `bf3.exe`) schreibgeschützt eingebunden, `server.key` und EA-Token liegen verschlüsselt im Tresor, EA-Nutzungsvereinbarung wird mit Hash geprüft. Offizielles VU-Paket wird beim ersten Bedarf in ein Wine-Image gebaut; `Admin/Startup.txt` (alle dokumentierten `vars.*`/`vu.*`-Optionen) und `panel/vu.conf` sind editierbar, Ports 25200/UDP, 7948/UDP (+1) und 47200/TCP (+2). Docker-Image-Bau, Init-Konfiguration und Secret-Übergabe an den Container wurden geprüft; echte EA-Aktivierung, VU-Anmeldung und Clientbeitritt stehen als Live-Test aus (Nutzer testet BF3). Host-Ordnerauswahl benötigt Host-Sichtbarkeit des Panels; Container-Deployment muss den Ordner entsprechend bereitstellen.
+
+Zusätzlich behoben: „Meine Server“ verschachtelte die Promise-Ergebnisse der SteamCMD-Titel falsch und zeigte nur einen Teil der Spiele. Jetzt werden alle SteamCMD-, Terraria-, VU-, Enshrouded- und CS2-Server vollständig aufgelistet. Mit temporärem PanelAPI-Livetest geprüft: Terraria-Installation, laufende Konfiguration lesbar/gesperrt, Konfiguration schreiben, Dateien, Backup erstellen/löschen, Start/Stopp/Löschen; VU-Vorbereitung, Host-Ordner-Auswahl, Key-/Token-Speicherung und Verwerfen.
+
+Bestanden: `npm run check`, `npm run templates`, `npm test` (87), Webbundle-Build; Panel neu gestartet.
 
 Löschcode-Regel verfeinert: Code ist der normalisierte Slug des Servernamens (`Mein FiveM-Server` → `mein-fivem-server`, `Valheim` → `valheim`), niemals Typ oder Port. Ports werden nicht mehr automatisch an Servernamen in „Meine Server“ angehängt; Port bleibt separat in Adresse/Fakten. Regel in AGENTS.md und STYLEGUIDE.md aktualisiert.
 

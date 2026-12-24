@@ -13,6 +13,8 @@ Selbstgehostetes, deutschsprachiges Ein-Klick-Panel für eigene Spielserver. Ein
 - Counter-Strike 2 (SteamCMD, Steam-GSLT erforderlich)
 - Counter-Strike: Global Offensive (Legacy) (SteamCMD App 740, Steam-GSLT erforderlich, experimentell; eingefrorener Legacy-Client)
 - FiveM / GTA V Legacy & Enhanced (Cfx-Registrierungsschlüssel erforderlich, experimentell)
+- Terraria (offizieller Dedicated Server von terraria.org, Linux, ohne API-Key oder Token)
+- Battlefield 3 · Venice Unleashed (experimentell; Host-Ordner mit BF3-Dateien, VU-Server-Key und EA-Token erforderlich)
 
 **Keyless über SteamCMD/Linux ohne persönlichen API-Key oder Token:**
 - Palworld
@@ -29,7 +31,7 @@ Selbstgehostetes, deutschsprachiges Ein-Klick-Panel für eigene Spielserver. Ein
 - Arma Reforger
 
 **Geplant / noch nicht installierbar:**
-- Minecraft Bedrock, Factorio, Terraria, Hytale, V Rising, Sons of the Forest, ARK: Survival Ascended, Windrose, Space Engineers, DayZ, Arma 3, Garry’s Mod, Don’t Starve Together und Battlefield 3 (Venice Unleashed)
+- Minecraft Bedrock, Factorio, Hytale, V Rising, Sons of the Forest, ARK: Survival Ascended, Windrose, Space Engineers, DayZ, Arma 3, Garry’s Mod und Don’t Starve Together
 
 ## Funktionen
 
@@ -38,7 +40,7 @@ Selbstgehostetes, deutschsprachiges Ein-Klick-Panel für eigene Spielserver. Ein
 - **Tresor** für verschlüsselte API-Keys, Steam-Tokens und Serverregistrierungen
 - Start, Stopp, Neustart, Portwechsel und lokaler/LAN-Zugriff
 - Live-Serverübersicht „Meine Server“ mit Containerstatus, CPU/RAM und Adressen
-- Freigegebene Konfigurationseditoren (u. a. Palworld, Valheim, Project Zomboid, Enshrouded, CS2)
+- Freigegebene Konfigurationseditoren (u. a. Palworld, Valheim, Project Zomboid, Enshrouded, CS2, Terraria und Battlefield 3/VU)
 - Dateimanager mit sicherem Texteditor für freigegebene Text- und Konfigurationsdateien bei gestopptem Server
 - Vollständige Backups inklusive Wiederherstellung und `.tar.gz`-Export
 - Laufende Installationsjobs sind stoppbar und räumen temporäre Daten auf

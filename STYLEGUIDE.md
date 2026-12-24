@@ -88,6 +88,8 @@ Neue Tabs oder Spiele binden diese Bausteine ein, statt eigenes Markup mit abwei
 - Gleiche Karten in einer Reihe haben gleiche Höhe; Footer/Aktionen werden mit `margin-top:auto` nach unten ausgerichtet.
 - Klickbare Karten besitzen einen eigenen oberen Klickbereich (`.game-card-main`) für Bild, Titel und Beschreibung; der Footer bleibt davon getrennt, damit Aktionsbuttons nie mit der Karten-Navigation kollidieren.
 - Serverübersicht: Keine dauerhafte farbige Statuskante oben an der Karte; Status zeigt das Badge. Beim Hover erhält die Karte eine vollständige Umrandung rundherum. Name links, Adresse rechts, Aktionen in einer Fußzeile. Maximal zwei Serverkarten pro Zeile; weitere Karten brechen darunter um, auf schmalen Bildschirmen eine Spalte.
+- Einrichtungsseiten listen niemals installierte Server; nach erfolgreicher Installation wird automatisch zu „Meine Server“ weitergeleitet. Mehrstufige Assistenten (auch Terraria und Battlefield 3/VU) sind vollständige, scrollbare Seiten.
+- Host-Ordner für Battlefield 3 werden ausschließlich über einen klickbaren Ordnerbrowser gewählt (kein freies Pfadfeld); der aktuelle Ordner zeigt klar an, ob `bf3.exe` gefunden wurde.
 - Keine manuellen Pixel-Positionierungen. Ausrichtung über Flexbox/Grid.
 
 ## Dateibrowser und Editor

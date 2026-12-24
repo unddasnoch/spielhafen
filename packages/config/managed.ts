@@ -236,6 +236,94 @@ function applyLines(raw: string, options: ConfigOption[], changes: Record<string
   return out.join("\n") + "\n";
 }
 
+function applyTerraria(raw: string, options: ConfigOption[], changes: Record<string, string>) {
+  const byId = new Map(options.map(o => [optionId(o), o]));
+  const seen = new Set<string>();
+  const lines = raw ? raw.split(/\r?\n/) : [];
+  if (lines.length && lines.at(-1) === "") lines.pop();
+  const encode = (o: ConfigOption, value: string) => o.type === "boolean" ? (value === "true" ? "1" : "0") : value;
+  const out = lines.map(line => {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) return line;
+    const m = /^([\w.-]+)\s*=/.exec(line);
+    if (!m || !byId.has(m[1]) || !Object.hasOwn(changes, m[1])) return line;
+    if (seen.has(m[1])) throw Error(`Mehrdeutige Einstellung: ${m[1]}`);
+    seen.add(m[1]);
+    return `${m[1]}=${encode(byId.get(m[1])!, changes[m[1]])}`;
+  });
+  for (const [id, value] of Object.entries(changes)) {
+    if (seen.has(id)) continue;
+    out.push(`${id}=${encode(byId.get(id)!, value)}`);
+  }
+  return out.join("\n") + "\n";
+}
+function parseVuValue(raw: string) {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (trimmed.startsWith('"')) {
+    let out = "", closed = false;
+    for (let i = 1; i < trimmed.length; i++) {
+      const c = trimmed[i];
+      if (c === "\\" && i + 1 < trimmed.length) { out += trimmed[++i]; continue; }
+      if (c === '"') {
+        closed = true;
+        const rest = trimmed.slice(i + 1).trim();
+        if (rest && !rest.startsWith("#")) throw Error("Ungültiger Wert in der VU-Konfiguration.");
+        break;
+      }
+      out += c;
+    }
+    if (!closed) throw Error("Nicht geschlossene Anführungszeichen in der VU-Konfiguration.");
+    return out;
+  }
+  const comment = trimmed.indexOf("#");
+  return (comment >= 0 ? trimmed.slice(0, comment) : trimmed).trim();
+}
+function readVu(raw: string, options: ConfigOption[]) {
+  const byKey = new Map(options.map(o => [o.key[0], o]));
+  const values: Record<string, string> = {};
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const m = /^([A-Za-z0-9_.]+)(?:\s+(.*))?$/.exec(trimmed);
+    if (!m || !byKey.has(m[1])) continue;
+    const o = byKey.get(m[1])!, id = optionId(o);
+    if (Object.hasOwn(values, id)) throw Error(`Mehrdeutige Einstellung: ${m[1]}`);
+    const parsed = parseVuValue(m[2] ?? "");
+    values[id] = o.type === "boolean" ? (parsed === "1" || parsed.toLowerCase() === "true" ? "true" : "false") : parsed;
+  }
+  return values;
+}
+function formatVuValue(o: ConfigOption, value: string) {
+  if (o.type === "boolean") return value === "true" ? "true" : "false";
+  if (o.type === "integer") return String(Number(value));
+  if (o.type === "choice") return value;
+  return '"' + value.replaceAll("\\", "\\\\").replaceAll('"', '\\"') + '"';
+}
+function applyVu(raw: string, options: ConfigOption[], changes: Record<string, string>) {
+  const byKey = new Map(options.map(o => [o.key[0], o]));
+  const seen = new Set<string>();
+  const lines = raw ? raw.split(/\r?\n/) : [];
+  if (lines.length && lines.at(-1) === "") lines.pop();
+  const out = lines.map(line => {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) return line;
+    const m = /^([A-Za-z0-9_.]+)(?:\s+|$)/.exec(trimmed);
+    if (!m || !byKey.has(m[1])) return line;
+    const o = byKey.get(m[1])!, id = optionId(o);
+    if (!Object.hasOwn(changes, id)) return line;
+    if (seen.has(id)) throw Error(`Mehrdeutige Einstellung: ${m[1]}`);
+    seen.add(id);
+    return `${m[1]} ${formatVuValue(o, changes[id])}`;
+  });
+  for (const [id, value] of Object.entries(changes)) {
+    if (seen.has(id)) continue;
+    const o = options.find(x => optionId(x) === id)!;
+    out.push(`${o.key[0]} ${formatVuValue(o, value)}`);
+  }
+  return out.join("\n") + "\n";
+}
+
 function palworldOption(raw: string) {
   const match = /^\s*OptionSettings=\((.*)\)\s*$/m.exec(raw);
   if (!match) throw Error("PalWorldSettings.ini enthält keine lesbare OptionSettings-Zeile.");
@@ -277,7 +365,8 @@ function applyPalworld(raw: string, options: ConfigOption[], changes: Record<str
 
 export function configValues(format: ConfigSpec["format"], raw: string, options: ConfigOption[]) {
   if (format === "palworld") return readPalworld(raw, options);
-  if (format === "properties") return readKeyValues(raw, options, false);
+  if (format === "vu") return readVu(raw, options);
+  if (format === "properties" || format === "terraria") return readKeyValues(raw, options, false);
   if (format === "ini") return readKeyValues(raw, options, true);
   if (format === "propertyxml") return readPropertyXml(raw, options);
   if (format === "lines") return readLines(raw, options);
@@ -304,6 +393,8 @@ export function applyConfigChanges(format: ConfigSpec["format"], raw: string, op
     validateOptionValue(o, value);
   }
   if (format === "palworld") return applyPalworld(raw, options, changes);
+  if (format === "vu") return applyVu(raw, options, changes);
+  if (format === "terraria") return applyTerraria(raw, options, changes);
   if (format === "properties") return applyKeyValues(raw, options, changes, false);
   if (format === "ini") return applyKeyValues(raw, options, changes, true);
   if (format === "propertyxml") return applyPropertyXml(raw, options, changes);

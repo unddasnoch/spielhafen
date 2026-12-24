@@ -19,18 +19,18 @@ const option = z.discriminatedUnion("type", [
 
 const config = z.strictObject({
   path,
-  format: z.enum(["properties", "ini", "json", "yaml", "source", "palworld", "propertyxml", "lines", "unknown"]),
+  format: z.enum(["properties", "ini", "json", "yaml", "source", "palworld", "propertyxml", "lines", "terraria", "vu", "unknown"]),
   options: z.array(option).default([])
 }).refine(c => unique(c.options.map(o => JSON.stringify(o.key))) &&
   c.options.every(o => c.format !== "unknown" &&
-    (!["properties", "source", "propertyxml", "lines"].includes(c.format) || o.key.length === 1) &&
+    (!["properties", "source", "propertyxml", "lines", "terraria", "vu"].includes(c.format) || o.key.length === 1) &&
     (c.format !== "ini" || o.key.length <= 2)), "Ungültige oder doppelte Optionsschlüssel");
 
 const prompt = { id, label: text, purpose: text, url: z.url({ protocol: /^https$/ }) };
 const requirement = z.discriminatedUnion("type", [
   z.strictObject({ ...prompt, type: z.literal("eula"), revision: z.literal("content-sha256") }),
   z.strictObject({ ...prompt, type: z.literal("secret"),
-    validator: z.enum(["curseforge-api-key", "steam-token", "cfx-registration-key", "server-key", "game-key"]) }),
+    validator: z.enum(["curseforge-api-key", "steam-token", "cfx-registration-key", "server-key", "game-key", "ea-token"]) }),
   z.strictObject({ ...prompt, type: z.literal("upload"), required: z.boolean(),
     validator: z.enum(["gamemode", "game-files", "key-file"]) }),
   z.strictObject({ ...prompt, type: z.literal("pack"), validator: z.literal("catalog") })
@@ -48,16 +48,17 @@ const template = z.strictObject({
     z.strictObject({ kind: z.literal("openmp") }),
     z.strictObject({ kind: z.literal("venice-unleashed") }),
     z.strictObject({ kind: z.literal("fivem"), edition: z.enum(["legacy", "enhanced"]) }),
+    z.strictObject({ kind: z.literal("terraria") }),
     z.strictObject({ kind: z.literal("steamcmd"), appId: z.int().positive().max(4294967295),
       branch: id.optional() })
   ]),
-  requirements: z.array(requirement).min(1),
+  requirements: z.array(requirement).default([]),
   diskMiB: z.union([z.literal("auto"), z.int().positive()]).optional(),
   runtime: z.enum(["java-auto", "linux", "wine", "proton"]),
   heapMiB: heap.optional(),
   start: z.union([z.tuple([z.literal("java"), z.literal("-Xmx{heapMiB}M"),
     z.literal("-jar"), z.literal("server.jar"), z.literal("--nogui")]),
-     z.enum(["modpack", "openmp", "enshrouded", "cs2", "csgo-legacy", "venice-unleashed", "fivem",
+     z.enum(["modpack", "openmp", "enshrouded", "cs2", "csgo-legacy", "venice-unleashed", "fivem", "terraria",
        "palworld", "valheim", "satisfactory", "project-zomboid", "seven-days-to-die",
        "unturned", "core-keeper", "soulmask", "rust", "ark-se", "conan-exiles", "arma-reforger", "csgo-legacy"])]),
   ports: z.array(z.strictObject({ id, container: z.int().min(1).max(65535),
@@ -75,7 +76,7 @@ const template = z.strictObject({
   if (files.some((f, i) => [...files.slice(0, i), ...t.protected, "eula.txt", "server.jar"]
     .some(p => overlaps(f, p.toLowerCase())))) fail("Konfigurationspfad kollidiert mit reserviertem Pfad");
   const req = t.requirements;
-  if (!unique(req.map(r => r.id)) || (t.source.kind !== "openmp" && !req.some(r => r.type === "eula")))
+  if (!unique(req.map(r => r.id)) || (!["openmp", "terraria"].includes(t.source.kind) && !req.some(r => r.type === "eula")))
     fail("EULA fehlt oder doppelte ID");
   const secret = (key: string) => req.some(r => r.type === "secret" && r.validator === key);
   const windows = t.runtime === "wine" || t.runtime === "proton";
@@ -90,6 +91,10 @@ const template = z.strictObject({
   } else if (t.heapMiB || t.runtime === "java-auto") fail("Kein Java-Profil");
   if (kind === "openmp" && (t.start !== kind || t.runtime !== "linux" ||
     !req.some(r => r.type === "upload" && r.validator === "gamemode"))) fail("open.mp-Profil unvollständig");
+  if (kind === "terraria" && (t.start !== kind || t.runtime !== "linux" || !t.diskMiB || req.some(r => r.type === "secret")))
+    fail("Terraria-Profil benötigt Linux, Speicherprüfung und keine Geheimnisse");
+  if (kind === "terraria" && t.configs.some(c => !["properties", "terraria"].includes(c.format)))
+    fail("Terraria-Konfiguration muss das Terraria-Format nutzen");
   if (kind === "fivem" && (t.start !== kind || t.runtime !== "linux" || !t.experimental ||
     !secret("cfx-registration-key") || t.ports.length !== 2 ||
     !t.ports.some(p => p.container === 30120 && p.protocol === "tcp") ||
@@ -106,11 +111,11 @@ const template = z.strictObject({
         fail("Steam-Linux-Profil benötigt Linux, Speicherprüfung und passendes Konfigurationsformat");
     } else if (t.start !== "enshrouded" || !windows) fail("Steam-Profil ungültig");
   }
-  if (kind === "venice-unleashed" && (t.start !== kind || !t.experimental ||
+  if (kind === "venice-unleashed" && (t.start !== kind || t.runtime !== "wine" || !t.experimental || !t.diskMiB ||
     !req.some(r => r.type === "upload" && r.required && r.validator === "game-files") ||
-    !(secret("server-key") || secret("game-key") ||
-      req.some(r => r.type === "upload" && r.required && r.validator === "key-file"))))
-    fail("Experimentelles VU-Profil benötigt eigene Dateien und Schlüssel");
+    !req.some(r => r.type === "upload" && r.required && r.validator === "key-file") ||
+    !secret("ea-token")))
+    fail("Experimentelles VU-Profil benötigt Host-Spielordner, Server-Key-Datei, EA-Token und Speicherprüfung");
 });
 
 export type Template = z.infer<typeof template>;

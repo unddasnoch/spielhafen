@@ -93,17 +93,21 @@ test("CS2: Speicherprüfung und Token verpflichtend, kein Klartextwert im Schema
   assert.throws(() => parse({ ...cs2, requirements: [license, { ...token, value: "test" }] }));
 });
 
-test("Legacy und VU nur experimentell; VU mit Dateien und Key", () => {
+test("Legacy und VU nur experimentell; VU mit Host-Spielordner, Server-Key-Datei und EA-Token", () => {
   const legacy = { ...base, source: steam, start: "csgo-legacy", diskMiB: "auto", requirements: [license, token] };
   const files = { ...prompt, type: "upload", id: "files", validator: "game-files", required: true };
-  const vu = { ...base, source: { kind: "venice-unleashed" }, start: "venice-unleashed",
-    requirements: [license, files, { ...token, validator: "server-key" }] };
+  const keyFile = { ...prompt, type: "upload", id: "server-key", validator: "key-file", required: true };
+  const ea = { ...token, validator: "ea-token" };
+  const vu = { ...base, source: { kind: "venice-unleashed" }, start: "venice-unleashed", runtime: "wine", diskMiB: 4096,
+    requirements: [license, files, keyFile, ea] };
   for (const game of [legacy, vu]) {
     assert.throws(() => parse(game));
     parse({ ...game, experimental: true });
   }
   assert.throws(() => parse({ ...legacy, experimental: true, requirements: [license] }));
   assert.throws(() => parse({ ...vu, experimental: true, requirements: [license, files] }));
+  assert.throws(() => parse({ ...vu, experimental: true, requirements: [license, files, ea] }));
+  assert.throws(() => parse({ ...vu, experimental: true, requirements: [license, keyFile, ea] }));
 });
 
 test("CS:GO Legacy: App 740, experimentell, GSLT und UDP 27015", () => {

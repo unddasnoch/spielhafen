@@ -27,15 +27,13 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
     void read();const timer=setInterval(read,5000);
     return()=>{active=false;clearInterval(timer);};
   },[]);
+  const gamePath=(kind:string)=>kind==="terraria"?"terraria":kind==="venice-unleashed"?"venice":kind==="cs2"||kind==="enshrouded"?kind:`game/${kind}`;
   async function control(item:Item,action:"start"|"stop"){
     await run(async()=>{
       if(item.kind==="minecraft")await api("action",{action,id:item.owner});
       else if(item.kind==="fivem")await api("fivem",{action,id:item.owner});
       else if(item.kind==="openmp")await api("openmp",{action,id:item.owner});
-      else{
-        const path=item.kind==="cs2"||item.kind==="enshrouded"?item.kind:`game/${item.kind}`;
-        await api(path,{action,id:item.owner});
-      }
+      else await api(gamePath(item.kind),{action,id:item.owner});
       await refresh();
     });
   }
@@ -45,10 +43,7 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
     if(item.kind==="minecraft")await api(`${item.owner}/manage`,{action:"delete",confirm:confirmValue});
     else if(item.kind==="fivem")await api("fivem",{action:"delete",id:item.owner,confirm:confirmValue});
     else if(item.kind==="openmp")await api("openmp",{action:"delete",id:item.owner,confirm:confirmValue});
-    else{
-      const path=item.kind==="cs2"||item.kind==="enshrouded"?item.kind:`game/${item.kind}`;
-      await api(path,{action:"delete",id:item.owner,confirm:confirmValue});
-    }
+    else await api(gamePath(item.kind),{action:"delete",id:item.owner,confirm:confirmValue});
   }
   function openDelete(item:Item){setDeleting(item);setDeleteName("");deleteDialog.current?.showModal();}
   function closeDelete(){deleteDialog.current?.close();setDeleting(undefined);setDeleteName("");}
@@ -162,7 +157,8 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
     if(!window.confirm("Netzwerkzugriff umstellen? Der Server muss gestoppt sein. Das Datenvolume bleibt erhalten; der Container wird neu angebunden. Fortfahren?"))return;
     await run(async()=>{
       if(item.kind==="openmp")await api("openmp",{action:"exposure",id:item.owner,exposure:next});
-      else if(item.kind==="cs2"||item.kind==="enshrouded")await api(item.kind,{action:"exposure",id:item.owner,exposure:next});
+      else if(item.kind==="cs2"||item.kind==="enshrouded"||item.kind==="terraria")await api(item.kind,{action:"exposure",id:item.owner,exposure:next});
+      else if(item.kind==="venice-unleashed")await api("venice",{action:"exposure",id:item.owner,exposure:next});
       else await api(`game/${item.kind}`,{action:"exposure",id:item.owner,exposure:next});
       await refresh();
     });

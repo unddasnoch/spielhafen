@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import "./style.css";
 import {ServerPanel,type Server} from "./server.tsx";
 import {Secrets,SecretField,type Entry} from "./secrets.tsx";
-import {Catalog,Games,Hosting,Landscape,Packs,type StartPack} from "./catalog.tsx";
+import {Catalog,Games,Landscape,Packs,type StartPack} from "./catalog.tsx";
 import type {Pack} from "../../../packages/sources/packs.ts";
 import {OpenMP} from "./openmp.tsx";
 import {SteamGame} from "./enshrouded.tsx";
@@ -13,6 +13,8 @@ import {SetupGuide} from "./setup-guide.tsx";
 import {FiveMPanel} from "./fivem.tsx";
 import {MyServers} from "./my-servers.tsx";
 import {KeylessSteamGame,KEYLESS_GAMES} from "./steam-game.tsx";
+import {TerrariaPanel} from "./terraria.tsx";
+import {VenicePanel} from "./venice.tsx";
 import {Toaster,toast} from "./toast.tsx";
 import {RamInput} from "./ui.tsx";
 class ApiError extends Error{status:number;constructor(message:string,status:number){super(message);this.status=status;}}
@@ -46,9 +48,8 @@ export async function api(path:string,body?:object){
 }
 function App(){
   const [page,go]=useState("Start");
-  const hosting=page==="Battlefield 3";
   const keyless=KEYLESS_GAMES.find(g=>g.title===page);
-  const inCatalog=hosting||["Katalog","Minecraft","Modpacks","open.mp","GTA V","Enshrouded","Counter-Strike 2",...KEYLESS_GAMES.map(g=>g.title)].includes(page);
+  const inCatalog=page==="Battlefield 3"||page==="Terraria"||["Katalog","Minecraft","Modpacks","open.mp","GTA V","Enshrouded","Counter-Strike 2",...KEYLESS_GAMES.map(g=>g.title)].includes(page);
   const path=page==="Modpacks"?["Katalog","Minecraft","Modpacks"]:["Katalog",page];
   const [loader,change]=useState("");
   const [uploaded,mark]=useState<string[]>([]);
@@ -187,7 +188,8 @@ function App(){
          <div className="shortcuts">{[["Katalog","Spiel auswählen und Server einrichten"],["Meine Server","Alle Spiele · Status und Verwaltung"]].map(([title,text])=>
           <button key={title} onClick={()=>go(title)}>{title} ↗<em>{text}</em></button>)}</div></>}
       {page==="Katalog"&&<Games go={go} busy={busy}/>}
-      {hosting&&<Hosting page={page}/>}
+      {page==="Terraria"&&<TerrariaPanel locked={busy||!!s?.step} run={run} onNavigate={go}/>}
+      {page==="Battlefield 3"&&<VenicePanel locked={busy||!!s?.step} run={run} onNavigate={go}/>}
       {page==="GTA V"&&<FiveMPanel locked={busy||!!s?.step} error={error} run={run} onNavigate={go}/>}
       {(page==="Enshrouded"||page==="Counter-Strike 2")&&<SteamGame key={page} title={page} locked={busy||!!s?.step} run={run} onNavigate={go}/>}
       {keyless&&<KeylessSteamGame key={keyless.id} id={keyless.id} title={keyless.title} locked={busy||!!s?.step} run={run} onNavigate={go}/>}
