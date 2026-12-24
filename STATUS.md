@@ -1,6 +1,6 @@
-# Arbeitsstand, Version 0.22.7, 25.12.2026
+# Arbeitsstand, Version 0.22.8, 25.12.2026
 
-Manuellen Docker-Aufräumknopf und `/api/maintenance/docker` entfernt (Verwechslungs-/Fehlbedienungsrisiko). Automatische Bereinigung bleibt: Beim Löschen eines Servers wird das zugehörige Spiel-Image entfernt, wenn es kein anderer Container nutzt; tägliche Hintergrundbereinigung bleibt unverändert. Tests: 88 bestanden.
+„Meine Server“ nutzt jetzt passende Spiel-Icons aus `/brands/` statt Initialen: alle SteamCMD-Titel, Terraria, Battlefield 3/VU, FiveM, open.mp, Enshrouded, CS2 sowie Minecraft nach Serverart (Paper, Purpur, Vanilla, Fabric, Quilt, Forge, NeoForge); Initialen bleiben nur als Fallback für unbekannte Spiele. Tests: 88 bestanden.
 
 ## Bisher
 

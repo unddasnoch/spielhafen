@@ -31,6 +31,12 @@ import {TERRARIA_IMAGE,changeTerrariaExposure,changeTerrariaPort,createTerraria,
 import {VENICE_IMAGE,changeVeniceExposure,changeVenicePort,createVenice,discardVenice,listHostFolders,validateBf3Folder,veniceAgreements,veniceControl,veniceDisplay,veniceState,veniceStatus,veniceTemplate,type VeniceWorld} from "../../../packages/docker/venice.ts";
 import {cleanupDocker,removeImageIfUnused} from "../../../packages/docker/cleanup.ts";
 
+const gameBrands:Record<string,string>={
+  palworld:"palworld",valheim:"valheim",satisfactory:"satisfactory","project-zomboid":"project-zomboid",
+  "seven-days-to-die":"7-days-to-die",unturned:"unturned","core-keeper":"core-keeper",soulmask:"soulmask",
+  rust:"rust","ark-se":"ark-survival-evolved","conan-exiles":"conan-exiles","arma-reforger":"arma-reforger","csgo-legacy":"csgo"
+};
+const minecraftBrandKinds=new Set(["paper","purpur","vanilla","fabric","quilt","forge","neoforge"]);
 const template = parseTemplate(readFileSync("templates/paper.yaml","utf8"));
 const data = process.env.PANEL_DATA || "data";
 mkdirSync(data,{recursive:true,mode:0o700});
@@ -457,20 +463,21 @@ app.get("/api/my-servers",async()=>{
     Promise.all(servers().map(async w=>{
       const running=await inspect(w).catch(()=>null);
       const players=running?await statusPing(w.port).then(p=>({online:p.online,max:p.max})).catch(()=>null):null;
-      return {owner:w.owner,kind:"minecraft",game:"Minecraft",name:w.name,port:w.port,protocol:"TCP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
+      const brandKind=w.release.kind??"paper";
+      return {owner:w.owner,kind:"minecraft",game:"Minecraft",brand:minecraftBrandKinds.has(brandKind)?brandKind:"minecraft-java",name:w.name,port:w.port,protocol:"TCP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
         state:running===null?"unknown":running?"running":"stopped",players,resources:await resourceUsage({kind:"minecraft",server:w},running===true),
         details:[`${w.release.kind??"Paper"} ${w.release.version}`,`Java ${w.release.java}`,`${w.heap} MiB RAM` ]};
     })),
     Promise.all(fiveMList().map(async w=>{
       const current=await fivemState(w).catch(()=>({state:"unknown",running:false,ready:false,authenticated:false,configReady:false,players:null}));
-      return {owner:w.owner,kind:"fivem",game:"FiveM",name:w.name,port:w.port,protocol:"UDP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
+      return {owner:w.owner,kind:"fivem",game:"FiveM",brand:"gtav",name:w.name,port:w.port,protocol:"UDP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
         state:current.state==="unknown"?"unknown":current.running?"running":"stopped",players:current.players,resources:await resourceUsage({kind:"fivem",server:w},current.running),
         details:[`${w.edition.toUpperCase()} · FXServer Build ${w.build}`,current.ready?"FXServer bereit":"FXServer nicht bereit",current.authenticated?"Cfx-Schlüssel authentifiziert":"Cfx-Anmeldung nicht bestätigt"]};
     })),
     Promise.all((get<Omp[]>("openmp")??[]).map(async w=>{
       const running=await ompRunning(w).catch(()=>null);
       const count=running?await ompPing(w.port).catch(()=>null):null;
-      return {owner:w.owner,kind:"openmp",game:"open.mp",name:w.name,port:w.port,protocol:"UDP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
+      return {owner:w.owner,kind:"openmp",game:"open.mp",brand:"openmp-game",name:w.name,port:w.port,protocol:"UDP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
         state:running===null?"unknown":running?"running":"stopped",players:count===null?null:{online:count,max:32},resources:await resourceUsage({kind:"openmp",server:w},running===true),
         details:[`Gamemode: ${w.mode}`,`open.mp ${ompVersion}`]};
     })),
@@ -478,20 +485,20 @@ app.get("/api/my-servers",async()=>{
       const current=await gameDisplay(w).catch(()=>"unknown");
       const running=current==="running", t=templateForGame(kind);
       const protocols=[...new Set(t.ports.map(p=>p.protocol.toUpperCase()))].join("/");
-      return {owner:w.owner,kind,game:t.name,name:t.name,port:w.port,protocol:protocols,addresses:addresses(w.exposure),exposure:w.exposure??"local",
+      return {owner:w.owner,kind,game:t.name,brand:gameBrands[kind],name:t.name,port:w.port,protocol:protocols,addresses:addresses(w.exposure),exposure:w.exposure??"local",
         state:current==="unknown"?"unknown":running?"running":"stopped",players:null,resources:await resourceUsage({kind,server:w},running),
         details:[`Dockerstatus: ${current}`,`Ports: ${t.ports.map(p=>`${p.container}/${p.protocol.toUpperCase()}`).join(", ")}`]};
     })))),
     Promise.all((get<TerrariaWorld[]>("terraria")??[]).map(async w=>{
       const current=await terrariaDisplay(w).catch(()=>"unknown");
       const running=current==="running";
-      return {owner:w.owner,kind:"terraria",game:"Terraria",name:w.name,port:w.port,protocol:"TCP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
+      return {owner:w.owner,kind:"terraria",game:"Terraria",brand:"terraria",name:w.name,port:w.port,protocol:"TCP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
         state:current==="unknown"?"unknown":running?"running":"stopped",players:null,resources:await resourceUsage({kind:"terraria",server:w},running),
         details:[`Terraria ${w.version}`,`Dockerstatus: ${current}`,`Port: ${w.port}/TCP`]};
     })),
     Promise.all((get<VeniceWorld[]>("venice-unleashed")??[]).map(async w=>{
       const current=await veniceState(w);
-      return {owner:w.owner,kind:"venice-unleashed",game:"Battlefield 3 · Venice Unleashed",name:w.name,port:w.port,protocol:"UDP/TCP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
+      return {owner:w.owner,kind:"venice-unleashed",game:"Battlefield 3 · Venice Unleashed",brand:"bf3",name:w.name,port:w.port,protocol:"UDP/TCP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
         state:current.state==="unknown"?"unknown":current.running?"running":"stopped",players:null,resources:await resourceUsage({kind:"venice-unleashed",server:w},current.running),
         details:[`VU-Client: ${w.vuSource??"unbekannt"}`,current.authenticated?"VU/EA-Anmeldung bestätigt":"VU-Anmeldung nicht bestätigt",current.ready?"Server bereit":"Server nicht bereit",
           `Ports: ${veniceTemplate.ports.map(p=>`${w.port+p.hostOffset}→${p.container}/${p.protocol.toUpperCase()}`).join(", ")}`]};
@@ -501,7 +508,7 @@ app.get("/api/my-servers",async()=>{
       const running=current==="running"||current==="ready";
       const state=current==="unknown"?"unknown":running?"running":"stopped";
       const game=kind==="cs2"?"Counter-Strike 2":"Enshrouded";
-      return {owner:w.owner,kind,game,name:game,port:w.port,protocol:"UDP",addresses:addresses(w.exposure),exposure:w.exposure??"local",state,players:null,
+      return {owner:w.owner,kind,game,name:game,brand:kind==="cs2"?"cs2":"enshrouded",port:w.port,protocol:"UDP",addresses:addresses(w.exposure),exposure:w.exposure??"local",state,players:null,
         resources:await resourceUsage({kind,server:w},running),details:[`Dockerstatus: ${current}`]};
     }))))
   ]);

@@ -165,7 +165,8 @@ h3{margin:30px 0 12px}
 .cards.server-list article.server-card:hover{transform:translateY(-2px);border-color:#477a78;box-shadow:0 18px 34px #03091055}
 .server-card-content{display:flex;flex:1;flex-direction:column;width:min(100%,960px);margin:0 auto}
 .server-card-top{display:flex;align-items:center;gap:12px;min-width:0}
-.server-game-mark{display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid #3c5d68;border-radius:13px;background:linear-gradient(145deg,#24414a,#182a35);color:#c6f4e8;font-size:15px;font-weight:800;letter-spacing:.04em}
+.server-game-mark{display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid #3c5d68;border-radius:13px;background:linear-gradient(145deg,#24414a,#182a35);color:#c6f4e8;font-size:15px;font-weight:800;letter-spacing:.04em;overflow:hidden;padding:0}
+.server-game-mark img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
 .server-card-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;flex:1}
 .server-game-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#a9bdc8;font-size:13px;font-weight:650}
 .server-state{display:inline-flex;align-items:center;gap:7px;flex:none;padding:5px 9px;border:1px solid #3b4b55;border-radius:999px;background:#1a2932;color:#c1d0d7;font-size:11px;font-weight:750;letter-spacing:.04em;text-transform:uppercase}

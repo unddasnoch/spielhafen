@@ -5,7 +5,7 @@ import {BackupsTab,ConfigEditor,FilesTab,LogsTab} from "./server-tools.tsx";
 import {AddressBox,NetworkChoice,type Exposure} from "./network.tsx";
 import {ActionBar,deleteConfirmName,EmptyState,InfoTile,SettingCard,TabHeader} from "./ui.tsx";
 
-type Item={owner:string;kind:string;game:string;name:string;port:number;
+type Item={owner:string;kind:string;game:string;brand?:string;name:string;port:number;
   protocol:"TCP"|"UDP";exposure?:"local"|"network";addresses?:string[];state:"running"|"stopped"|"unknown";players:{online:number;max:number}|null;
   resources?:{cpuPercent:number;memoryUsage:string;memoryLimit:string;memoryPercent:number}|null;details?:string[];maxClients?:number};
 type Inventory={list:Item[]};
@@ -73,7 +73,7 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
         return <article className={`server-card ${running?"is-running":unknown?"is-unknown":"is-stopped"}`} key={`${item.kind}:${item.owner}`}>
           <div className="server-card-content">
             <div className="server-card-top">
-              <div className="server-game-mark" aria-hidden="true">{item.game.split(/\s+/).map(part=>part[0]).join("").slice(0,2).toUpperCase()}</div>
+              <div className="server-game-mark" aria-hidden="true">{item.brand?<img src={`/brands/${item.brand}`} alt="" loading="lazy" draggable={false}/>:item.game.split(/\s+/).map(part=>part[0]).join("").slice(0,2).toUpperCase()}</div>
               <div className="server-card-meta"><span className="server-game-name">{item.game}</span>
                 <span className={`server-state ${running?"online":unknown?"unknown":"offline"}`}><i/>{unknown?"Unbekannt":running?"Online":"Gestoppt"}</span>
               </div>

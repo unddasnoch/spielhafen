@@ -2,6 +2,11 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.22.8] – 2026-12-25
+
+### Changed
+- „Meine Server“ zeigt jetzt passende Spiel-Icons statt Anfangsbuchstaben: Spielcover/Brand-Bilder für alle integrierten Spiele, Minecraft-Serverarten mit ihrem jeweiligen Loader-/Serverlogo (Paper, Purpur, Vanilla, Fabric, Quilt, Forge, NeoForge), SteamCMD-Titel, Terraria, Battlefield 3/VU, FiveM, open.mp, Enshrouded und CS2. Fallback auf Initialen nur noch bei unbekannten künftigen Spielen.
+
 ## [0.22.7] – 2026-12-25
 
 ### Changed
