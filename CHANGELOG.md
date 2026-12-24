@@ -2,6 +2,12 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.15.0] – 2026-12-24
+
+### Added
+- Wiederverwendbare `RamInput`-Komponente mit nativer Combobox/Datalist für RAM-Presets von 1024 bis 16384 MiB (1 bis 16 GiB) und weiterhin freier Zahleneingabe.
+- RAM-Eingabe in Minecraft-Einrichtung und Minecraft-Servereinstellungen vereinheitlicht.
+
 ## [0.14.0] – 2026-12-24
 
 ### Fixed

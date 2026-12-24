@@ -1,6 +1,6 @@
-# Arbeitsstand, Version 0.14.0, 24.12.2026
+# Arbeitsstand, Version 0.15.0, 24.12.2026
 
-Katalogkarten-Klicks repariert: Statt eines überlagernden Pseudo-Elements ist der obere Karteninhalt (Bild, Titel, Beschreibung) ein eigener fokussierbarer Klickbereich; der Footer mit Aktionen bleibt separat. Gilt für Spielekatalog und Minecraft-Profilkarten.
+RAM-Eingabe vereinheitlicht: Neue `RamInput`-Komponente in `ui.tsx` kombiniert freie MiB-Eingabe mit Datalist-Presets (1024, 2048, 3072, 4096, 6144, 8192, 10240, 12288, 14336, 16384) und Hinweis 1–16 GiB. Eingesetzt in Minecraft-Einrichtung und Minecraft-Servereinstellungen.
 
 Minecraft-Einrichtung ist eine vollwertige Seite (kein Dialog): Setup-Guide, Meta-Chips, EULA-Schritt, Konfigurationskarte und optionaler Modpack-Overlay-Bereich; nach Installation automatische Navigation zu „Meine Server“. Forge/NeoForge-Overlay heißt jetzt klar „Optional: Modpack-Auswahl“ und ist auch nachträglich im Mods-Tab bestehender Server verfügbar (Upload bis 512 MiB, automatisches Backup, Ersetzen/Entfernen). Overlay-Apply auf Erstinstallation setzt bei fehlendem Pack-Baseline auch vorhandene Configs korrekt. Live-Docker-Test steht aus.
 

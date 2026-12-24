@@ -14,6 +14,7 @@ import {FiveMPanel} from "./fivem.tsx";
 import {MyServers} from "./my-servers.tsx";
 import {KeylessSteamGame,KEYLESS_GAMES} from "./steam-game.tsx";
 import {Toaster,toast} from "./toast.tsx";
+import {RamInput} from "./ui.tsx";
 class ApiError extends Error{status:number;constructor(message:string,status:number){super(message);this.status=status;}}
 const requestLabel=(path:string)=>`/api/${path.split("?")[0]}`;
 
@@ -247,7 +248,7 @@ function App(){
                 run(async()=>{await api("action",{action:"save",version:next});await load();choose(next);});
               }}>
                 {[...new Set([d.release.version,...versions])].map(v=><option key={v}>{v}</option>)}</select></label>
-              <label>{s.heap.label}<input type="number" value={ram||""} min={s.heap.min} max={s.heap.max} onChange={e=>edit(Number(e.target.value))}/></label>
+              <RamInput label={s.heap.label} value={ram} min={s.heap.min} max={s.heap.max} onChange={edit}/>
               <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
             </div>
             {exposure==="network"&&<p className="setting-note">Der Spielport ist aus dem lokalen Netzwerk erreichbar. Host-Firewall prüfen; keine Router-Portweiterleitung einrichten.</p>}

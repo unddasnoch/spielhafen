@@ -8,6 +8,7 @@ import {GameConsole} from "./console.tsx";
 import {Versions,type StartPack} from "./catalog.tsx";
 import {NetworkAddress,NetworkChoice,type Exposure} from "./network.tsx";
 import {toast} from "./toast.tsx";
+import {RamInput} from "./ui.tsx";
 
 export type Server=Instance&{status:string};
 type Files={fields:typeof fields;hash:string;values:Record<string,string>;ops:string[];whitelist:string[];bans:string[]};
@@ -184,7 +185,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
       <fieldset className="settings" disabled={!stopped||busy||!data}>
         <div className="grid">
           <label>Name<input value={form.name} maxLength={48} onChange={e=>set({...form,name:e.target.value})}/></label>
-          <label>RAM (MiB)<input type="number" min={1024} max={65536} value={form.heap||""} onChange={e=>set({...form,heap:+e.target.value})}/></label>
+          <RamInput label="RAM (MiB)" value={form.heap} min={1024} max={65536} disabled={!stopped||busy||!data} onChange={heap=>set({...form,heap})}/>
           <label>Port<input type="number" min={1024} max={65535} value={form.port||""} onChange={e=>set({...form,port:+e.target.value})}/></label>
           <label>Minecraft-Version<select disabled={!paper} value={form.version} onChange={e=>set({...form,version:e.target.value})}>
             {[...new Set([i.release.version,...versions.filter(v=>v.localeCompare(i.release.version,"en",{numeric:true})>0)])].map(v=><option key={v}>{v}</option>)}</select></label>

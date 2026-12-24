@@ -1,4 +1,17 @@
-import type {ReactNode} from "react";
+import {useId,type ReactNode} from "react";
+const RAM_PRESETS=[1024,2048,3072,4096,6144,8192,10240,12288,14336,16384];
+export function RamInput({label,value,min,max,onChange,disabled=false}:{label:ReactNode;value:number;min:number;max:number;onChange:(value:number)=>void;disabled?:boolean}){
+  const listId=useId();
+  return <label className="ram-input">{label}
+    <input type="number" inputMode="numeric" list={listId} min={min} max={max} step={1024} value={value||""} disabled={disabled}
+      placeholder="z. B. 4096" onChange={event=>onChange(Number(event.target.value))}/>
+    <datalist id={listId}>
+      {RAM_PRESETS.filter(preset=>preset>=min&&preset<=max).map(preset=>
+        <option key={preset} value={preset}>{preset} MiB · {preset/1024} GiB</option>)}
+    </datalist>
+    <small className="ram-input-hint">Presets von 1 bis 16 GiB – freie Eingabe bleibt möglich.</small>
+  </label>;
+}
 
 export function TabHeader({title,description,aside}:{title:string;description?:string;aside?:ReactNode}){
   return <header className="tab-header">
