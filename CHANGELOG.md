@@ -2,6 +2,11 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.3.2] – 2026-12-24
+
+### Changed
+- Desktop-Setupformulare zeigen den Aktionsbutton wieder rechts neben den Eingabefeldern, nun sauber bündig auf deren Unterkante. Auf schmalen Bildschirmen bleibt der Button mittig darunter.
+
 ## [0.3.1] – 2026-12-24
 
 ### Fixed

@@ -26,14 +26,16 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 dialog>.quiet{margin-top:16px;display:block}
 fieldset{border:0;padding:0;margin:28px 0 0}
 dialog fieldset button{flex:1}
-fieldset.setup-form{display:block;width:100%;margin:26px 0 0}
+fieldset.setup-form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:18px 20px;width:100%;margin:26px 0 0}
+.setup-form>.setup-fields{grid-column:1;grid-row:1}
+.setup-form>.form-actions{grid-column:2;grid-row:1;align-self:end;justify-content:center;flex-wrap:nowrap;width:auto;margin:0}
+.setup-form>.form-actions button{min-width:190px;min-height:50px}
+.setup-form>p{grid-column:1/-1;margin:0}
 .setup-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 24px;align-items:start}
 .setup-fields>label,.field-group>label{margin:0}
 .field-group{min-width:0}
 .form-actions{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;width:100%;margin:22px 0 0}
 .form-actions button{min-width:min(220px,100%)}
-.setup-form>.form-actions{margin-top:26px}
-.setup-form>p{margin:16px 0 0}
 .secret-actions{margin-top:14px}
 [role=alert]{display:flex;align-items:flex-start;gap:12px;width:100%;max-width:none;margin:16px 0;padding:14px 16px;border-radius:12px;border:1px solid #ff6078;border-left:6px solid #ff6078;background:linear-gradient(135deg,#42111b,#2b0c13);color:#ffe0e5;font-weight:700;line-height:1.45;box-shadow:0 0 0 1px #00000055,0 12px 30px #0000004d}
 [role=alert]::before{content:"!";display:grid;place-items:center;flex:0 0 26px;height:26px;margin-top:1px;border-radius:50%;background:#ff6078;color:#2a050a;font-size:17px;font-weight:900}
@@ -250,4 +252,4 @@ dialog.review{width:min(720px,94%);overflow-wrap:anywhere}
 .review section{padding:16px;margin-top:12px}
 .review fieldset{margin-top:12px}
 .review button{max-width:100%;overflow-wrap:anywhere}
-@media(max-width:780px){.layout{display:block}aside{width:100%;margin-bottom:20px}.grid,.setup-fields{grid-template-columns:1fr}nav button,nav .quiet{font-size:14px;padding:8px}.option{flex-wrap:wrap}.option input:not([type=checkbox]),.option select{width:100%}.server-page-heading{align-items:flex-start;padding:18px;flex-wrap:wrap}.server-page-heading>button{width:100%}.cards.server-list{grid-template-columns:1fr}.server-card-title-row{align-items:flex-start;flex-wrap:wrap}.server-address-block{max-width:100%;margin-left:auto}.server-addresses{justify-content:flex-end}.form-actions{flex-direction:column}.form-actions button{width:100%}}
+@media(max-width:780px){.layout{display:block}aside{width:100%;margin-bottom:20px}.grid,.setup-fields{grid-template-columns:1fr}nav button,nav .quiet{font-size:14px;padding:8px}.option{flex-wrap:wrap}.option input:not([type=checkbox]),.option select{width:100%}.server-page-heading{align-items:flex-start;padding:18px;flex-wrap:wrap}.server-page-heading>button{width:100%}.cards.server-list{grid-template-columns:1fr}.server-card-title-row{align-items:flex-start;flex-wrap:wrap}.server-address-block{max-width:100%;margin-left:auto}.server-addresses{justify-content:flex-end}fieldset.setup-form{grid-template-columns:1fr}.setup-form>.setup-fields,.setup-form>.form-actions{grid-column:1;grid-row:auto}.setup-form>.form-actions{justify-content:center;flex-wrap:wrap}.form-actions{flex-direction:column}.form-actions button{width:100%}}

@@ -6,7 +6,7 @@ Verbindliche Gestaltungsregeln für Oberfläche und Formulare. Ziel: alle Seiten
 
 - **Eine zentrale Inhaltsspalte:** `main` nutzt maximal `1180px` bzw. `94%` Breite und ist horizontal zentriert.
 - **Ein klares Raster:** Abstände verwenden das 4-/8-Raster (`4, 8, 12, 16, 24, 32, 40px`). Keine zufälligen Einzelwerte.
-- **Alles auf einer Linie:** Überschriften, Karten, Formulare und Aktionszeilen starten links auf derselben Kante. Buttons stehen in eigenen Aktionszeilen mittig, niemals versetzt auf Höhe unterschiedlich hoher Eingabefelder.
+- **Alles auf einer Linie:** Überschriften, Karten, Formulare und Aktionszeilen starten links auf derselben Kante. In Desktop-Setupformularen steht der Button rechts neben den Eingabefeldern und schließt bündig mit deren Unterkante ab; auf schmalen Bildschirmen rutscht er mittig darunter. Buttons stehen niemals versetzt auf halber Höhe unterschiedlich hoher Eingabefelder.
 - **Ruhige Hierarchie:** Pro Abschnitt höchstens eine primäre Aktion. Sekundäre Aktionen sind `.quiet`, zerstörende Aktionen `.danger`.
 - **Konsistente Zustände:** Fokus, Disabled, Running, Stopped und Fehler werden über unterschiedliche Farben, Formen bzw. Symbole klar getrennt.
 
@@ -33,7 +33,7 @@ Verbindliche Gestaltungsregeln für Oberfläche und Formulare. Ziel: alle Seiten
 ## Buttons
 
 - Immer zentrierter Inhalt, Mindesthöhe `44px`, Innenabstand `12px 18px`, Radius `10px`.
-- Buttons stehen in eigenen Aktionscontainern (`.form-actions`) mittig unter dem Formular.
+- Buttons stehen in eigenen Aktionscontainern (`.form-actions`): in Setup-Formularen rechts neben dem Eingaberaster, in Dialogen und auf schmalen Bildschirmen mittig darunter.
 - Primäre Aktion zuerst, optional sekundäre Aktion daneben, destruktive Aktion räumlich getrennt.
 - Auf mobilen Viewports werden Aktionszeilen untereinander angeordnet und Buttons nutzen volle Breite.
 
@@ -56,7 +56,7 @@ Standardstruktur für neue Spieleseiten und Dialoge:
 - `.setup-form`: blockartiger Fieldset-Container, `26px` Abstand nach oben.
 - `.setup-fields`: zweispaltiges Grid auf Desktop, einspaltig bis `780px`.
 - `.field-group`: umschließt zusammengehörige Auswahlfelder inklusive dynamischer Hinweise.
-- `.form-actions`: mittig ausgerichtete Aktionszeile, `22px` Abstand nach oben.
+- `.form-actions`: Aktionszeile; in `.setup-form` rechts neben `.setup-fields` und bündig mit der Unterkante, ansonsten mittig bzw. auf Mobil unter dem Inhalt.
 - Labels innerhalb von `.setup-fields` haben keinen zusätzlichen oberen Außenabstand.
 - Formularhinweise stehen als eigener Absatz zwischen Eingaben und Aktion.
 - Dialoge behalten ihre eigene Breite (`max. 490px` bzw. breite Review-Dialoge), Buttons nutzen dort eine gleichmäßige Zeile.
@@ -99,7 +99,7 @@ Standardstruktur für neue Spieleseiten und Dialoge:
 
 1. Seite beginnt mit Eyebrow, `h1`, optional Setup-Guide.
 2. Formulare nutzen `.setup-form`, `.setup-fields`, `.form-actions`.
-3. Aktionsbuttons sind horizontal zentriert und nicht auf Eingabehöhe ausgerichtet.
+3. Aktionsbuttons stehen desktop rechts neben den Feldern, bündig zur Unterkante; mobil mittig unter den Feldern.
 4. Karten/Listen füllen die zentrale Spalte ohne horizontales Überlaufen.
 5. Fehler erscheinen als `role="alert"`, Status als `role="status"`.
 6. Mobile Ansicht unter `780px` prüfen.
