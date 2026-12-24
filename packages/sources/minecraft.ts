@@ -26,6 +26,28 @@ const purpur="https://api.purpurmc.org/v2/purpur";
 const neo="https://maven.neoforged.net/releases/net/neoforged/neoforge";
 const meta={quilt:"https://meta.quiltmc.org/v3/versions",fabric:"https://meta.fabricmc.net/v2/versions"};
 const promos="https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json";
+const forgeMeta="https://maven.minecraftforge.net/net/minecraftforge/forge/maven-metadata.xml";
+const forgeMin="1.7.10";
+const forgeLoader=/^\d+(?:\.\d+){1,3}(?:-\d+(?:\.\d+){1,3})?$/;
+const forgeLoaderSchema=z.string().regex(forgeLoader);
+export function parseForgeVersions(promo:any,xml:string){
+  const recommended=new Map<string,string>();
+  for(const [key,value] of Object.entries(promo?.promos??{}))
+    if(key.endsWith("-recommended")&&typeof value==="string"&&simple.safeParse(value).success)
+      recommended.set(key.slice(0,-"-recommended".length),value);
+  const latest=new Map<string,string>();
+  for(const match of xml.matchAll(/<version>([^<]+)<\/version>/g)){
+    const parts=/^(\d+\.\d+(?:\.\d+)?)-(.+)$/.exec(match[1]);
+    if(!parts||!numeric.test(parts[1])||newest(parts[1],forgeMin)>0||!forgeLoader.test(parts[2]))continue;
+    const current=latest.get(parts[1]);
+    if(!current||newest(current,parts[2])>0)latest.set(parts[1],parts[2]);
+  }
+  return new Map([...latest].map(([mc,loader])=>[mc,recommended.get(mc)??loader]));
+}
+async function forgeChoices(){
+  const [promo,xml]=await Promise.all([json(promos),get(forgeMeta).then(r=>r.text())]);
+  return parseForgeVersions(promo,xml);
+}
 type Game={id:string;type:string;url:string;sha1:string};
 async function games(min="1.20"):Promise<Game[]>{
   return (await json(manifest)).versions.filter((v:Game)=>v.type==="release"&&numeric.test(v.id)&&newest(v.id,min)<=0);
@@ -46,8 +68,7 @@ async function choices(kind:Exclude<Kind,"paper">,all:Game[]){
     for(const v of await json(`${meta[kind]}/game`))if(v.stable)put(v.version);
   }
   if(kind==="forge"){
-    for(const [key,val] of Object.entries((await json(promos)).promos))
-      if(key.endsWith("-recommended")&&typeof val==="string"&&numeric.test(val))put(key.split("-")[0],val);
+    for(const [mc,loader] of await forgeChoices())put(mc,loader);
   }
   if(kind==="neoforge"){
     const xml=await (await get(`${neo}/maven-metadata.xml`)).text();
@@ -57,14 +78,15 @@ async function choices(kind:Exclude<Kind,"paper">,all:Game[]){
   return all.filter(g=>options.has(g.id)).map(g=>({...g,loader:options.get(g.id)!}));
 }
 export async function versionList(kind:Kind){
-  if(kind!=="paper")return (await choices(kind,await games())).map(x=>x.id);
+  if(kind!=="paper")return (await choices(kind,await games(kind==="forge"?forgeMin:"1.20"))).map(x=>x.id);
   const [groups,stable]=await Promise.all([releases(),latest()]);
   return [...new Set(Object.values(groups).flat())].filter(v=>numeric.test(v)&&newest(v,"1.20")<=0&&newest(v,stable.version)>=0).sort(newest);
 }
 export async function resolveRelease(kind:Kind,requested?:string,pin?:string):Promise<Release>{
-  if(pin)simple.parse(pin);
+  if(pin)(kind==="forge"?forgeLoaderSchema:simple).parse(pin);
   if(kind==="paper")return {...await latest(requested),kind};
-  const all=await games(pin?"1.12.2":"1.20");
+  const minimum=kind==="forge"?forgeMin:(pin?"1.12.2":"1.20");
+  const all=await games(minimum);
   const game=pin&&(kind==="forge"||kind==="neoforge")?all.map(g=>({...g,loader:pin})).find(g=>g.id===requested):
     (await choices(kind,all)).find(g=>!requested||g.id===requested);
   if(!game)return noVersion();
@@ -99,7 +121,7 @@ export async function resolveRelease(kind:Kind,requested?:string,pin?:string):Pr
       r.checksums.sha256=z.hash("sha256").parse(installer.hashes.sha256);
     }
   }else{
-    r.loader=simple.parse(game.loader);
+    r.loader=(kind==="forge"?forgeLoaderSchema:simple).parse(game.loader);
     const forge=kind==="forge";
     if(!forge&&neoGame(r.loader)!==version)return noVersion();
     const id=forge?`${version}-${r.loader}`:r.loader;

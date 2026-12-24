@@ -1,6 +1,6 @@
-# Arbeitsstand, Version 0.15.0, 24.12.2026
+# Arbeitsstand, Version 0.16.0, 24.12.2026
 
-RAM-Eingabe vereinheitlicht: Neue `RamInput`-Komponente in `ui.tsx` kombiniert freie MiB-Eingabe mit Datalist-Presets (1024, 2048, 3072, 4096, 6144, 8192, 10240, 12288, 14336, 16384) und Hinweis 1–16 GiB. Eingesetzt in Minecraft-Einrichtung und Minecraft-Servereinstellungen.
+Forge-Versionsauswahl korrigiert: Maven-Metadaten liefern 58 Minecraft-Versionen ab 1.7.10; Recommended-Promotions werden bevorzugt, sonst neuester stabiler Forge-Loader. Legacy-Loader mit Suffix (1.7.10/1.8.9) validiert. Live geprüft: 1.12.2 → 14.23.5.2864, 1.7.10 → 10.13.4.1614-1.7.10. Installation älterer Forge-Server steht als Docker-Live-Test aus.
 
 Minecraft-Einrichtung ist eine vollwertige Seite (kein Dialog): Setup-Guide, Meta-Chips, EULA-Schritt, Konfigurationskarte und optionaler Modpack-Overlay-Bereich; nach Installation automatische Navigation zu „Meine Server“. Forge/NeoForge-Overlay heißt jetzt klar „Optional: Modpack-Auswahl“ und ist auch nachträglich im Mods-Tab bestehender Server verfügbar (Upload bis 512 MiB, automatisches Backup, Ersetzen/Entfernen). Overlay-Apply auf Erstinstallation setzt bei fehlendem Pack-Baseline auch vorhandene Configs korrekt. Live-Docker-Test steht aus.
 

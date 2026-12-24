@@ -2,6 +2,13 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.16.0] – 2026-12-24
+
+### Fixed
+- Forge-Versionsliste nutzt jetzt die vollständigen offiziellen Maven-Metadaten statt nur aktueller Recommended-Promotions.
+- Unterstützt wieder ältere, viel gespielte Versionen ab 1.7.10 (u. a. 1.7.10, 1.8.9, 1.12.2, 1.16.5, 1.18.2, 1.19.2) sowie aktuelle Versionen.
+- Legacy-Forge-Loader mit Versionssuffix (z. B. `10.13.4.1614-1.7.10`) werden korrekt erkannt und validiert.
+
 ## [0.15.0] – 2026-12-24
 
 ### Added
