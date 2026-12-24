@@ -2,6 +2,12 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.3.3] – 2026-12-24
+
+### Fixed
+- Öffentliche Asset-Pfade werden ohne Query-String geprüft. `/app.css?v=…` und `/app.js?v=…` liefern wieder `200` statt `401`; die weiße Seite nach dem Cache-Busting ist behoben.
+- Favicon-Anfrage liefert sauber `204` statt einer fehlgeschlagenen geschützten Anfrage.
+
 ## [0.3.2] – 2026-12-24
 
 ### Changed

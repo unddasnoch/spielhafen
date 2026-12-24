@@ -56,7 +56,7 @@ const port = Number(process.env.PANEL_PORT || 3000);
 const listenHost = process.env.PANEL_HOST || "127.0.0.1";
 const host = process.env.PANEL_PUBLIC_HOST || `127.0.0.1:${port}`;
 const origin = `http://${host}`;
-const publicPaths = ["/","/app.js","/app.css","/api/auth","/api/login"];
+const publicPaths = ["/","/app.js","/app.css","/favicon.ico","/api/auth","/api/login"];
 function authenticated(session?:string) {
   const saved = get<{hash:string;expires:number}>("session");
   return Boolean(session && saved && saved.expires>Date.now() && saved.hash===sha(session));
@@ -66,7 +66,8 @@ app.addHook("onRequest",async(req,reply)=>{
     "default-src 'self'; img-src 'self' https://cdn.modrinth.com https://media.forgecdn.net; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
   if(req.headers.host!==host || (req.method==="POST" && req.headers.origin!==origin))
     return reply.code(403).send({error:"Ungültige Herkunft."});
-  if(!publicPaths.includes(req.url) && !authenticated(req.cookies.sid))
+  const pathname=req.url.split("?")[0];
+  if(!publicPaths.includes(pathname) && !authenticated(req.cookies.sid))
     return reply.code(401).send({error:"Bitte erneut anmelden."});
 });
 app.setErrorHandler((e:Error,req,reply)=>{
@@ -81,6 +82,7 @@ const assetVersion=String((JSON.parse(readFileSync("package.json","utf8")) as {v
 app.get("/",async(_,reply)=>reply.type("text/html").send(`<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Spielhafen</title><link rel="stylesheet" href="/app.css?v=${encodeURIComponent(assetVersion)}"><div id="root"></div><script src="/app.js?v=${encodeURIComponent(assetVersion)}"></script></html>`));
 for(const ext of ["js","css"]) app.get(`/app.${ext}`,async(_,reply)=>
   reply.type(ext==="js"?"application/javascript":"text/css").send(readFileSync(`dist/app.${ext}`)));
+app.get("/favicon.ico",async(_,reply)=>reply.code(204).send());
 app.get("/api/auth",async req=>({setup:!get("admin"),authenticated:authenticated(req.cookies.sid)}));
 app.post("/api/login",async(req,reply)=>{
   attempts=attempts.filter(x=>Date.now()-x<60000);
