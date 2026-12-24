@@ -1,6 +1,10 @@
 import {useId,type ReactNode} from "react";
-export function deleteConfirmName(kind:string,port:number){
-  return `${kind.toLowerCase().replace(/[^a-z0-9-]+/g,"-")}-${port}`;
+export function deleteConfirmName(name:string){
+  const slug=name.trim().toLowerCase()
+    .replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue").replace(/ß/g,"ss")
+    .normalize("NFKD").replace(/[\u0300-\u036f]/g,"")
+    .replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,64).replace(/-+$/g,"");
+  return slug||"server";
 }
 const RAM_PRESETS=[1024,2048,3072,4096,6144,8192,10240,12288,14336,16384];
 export function RamInput({label,value,min,max,onChange,disabled=false}:{label:ReactNode;value:number;min:number;max:number;onChange:(value:number)=>void;disabled?:boolean}){

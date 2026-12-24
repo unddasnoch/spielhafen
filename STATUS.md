@@ -1,6 +1,6 @@
-# Arbeitsstand, Version 0.19.0, 24.12.2026
+# Arbeitsstand, Version 0.20.0, 24.12.2026
 
-Löschcode-Regel umgesetzt: Jeder Server hat im Löschfenster einen generierten Code `<typ>-<port>` (z. B. `valheim-2456`, Minecraft `minecraft-25565`). Er wird nur dort angezeigt und muss exakt eingegeben werden. Backend-Bestätigungen bleiben intern kompatibel; keine Browser-Prompts. Regel in AGENTS.md und STYLEGUIDE.md dokumentiert.
+Löschcode-Regel verfeinert: Code ist der normalisierte Slug des Servernamens (`Mein FiveM-Server` → `mein-fivem-server`, `Valheim` → `valheim`), niemals Typ oder Port. Ports werden nicht mehr automatisch an Servernamen in „Meine Server“ angehängt; Port bleibt separat in Adresse/Fakten. Regel in AGENTS.md und STYLEGUIDE.md aktualisiert.
 
 Minecraft-Einrichtung ist eine vollwertige Seite (kein Dialog): Setup-Guide, Meta-Chips, EULA-Schritt, Konfigurationskarte und optionaler Modpack-Overlay-Bereich; nach Installation automatische Navigation zu „Meine Server“. Forge/NeoForge-Overlay heißt jetzt klar „Optional: Modpack-Auswahl“ und ist auch nachträglich im Mods-Tab bestehender Server verfügbar (Upload bis 512 MiB, automatisches Backup, Ersetzen/Entfernen). Overlay-Apply auf Erstinstallation setzt bei fehlendem Pack-Baseline auch vorhandene Configs korrekt. Live-Docker-Test steht aus.
 

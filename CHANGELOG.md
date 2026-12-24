@@ -2,6 +2,12 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.20.0] – 2026-12-24
+
+### Changed
+- Löschcode wird aus dem Servernamen als Slug gebildet (`Mein FiveM-Server` → `mein-fivem-server`, `Valheim` → `valheim`) – ohne Ports oder Typ-Präfixe.
+- Automatisch angehängte Ports aus Servernamen in „Meine Server“ entfernt (z. B. `Valheim · 2456` → `Valheim`); Port bleibt separat in Adresse und Fakten sichtbar.
+
 ## [0.19.0] – 2026-12-24
 
 ### Changed

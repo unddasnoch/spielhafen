@@ -278,12 +278,12 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
       <div className="confirm-icon" aria-hidden="true">!</div>
       <h2>Server löschen?</h2>
       <p>Du bist dabei, den Server <strong>{i.name}</strong> dauerhaft zu löschen. Alle Serverdaten und das Server-Volume werden entfernt. Dieser Vorgang kann nicht rückgängig gemacht werden.</p>
-      <p className="delete-code-box">Löschcode: <code>{deleteConfirmName("minecraft",i.port)}</code></p>
+      <p className="delete-code-box">Löschcode: <code>{deleteConfirmName(i.name)}</code></p>
       <label>Zur Bestätigung den Löschcode eingeben<input autoFocus value={confirm} onChange={e=>confirmName(e.target.value)} placeholder="Löschcode eingeben" autoComplete="off" spellCheck={false}/></label>
-      <p className="confirm-hint">{confirm&&confirm!==deleteConfirmName("minecraft",i.port)?"Der Löschcode stimmt noch nicht überein.":"Der Code wird nur in diesem Löschfenster angezeigt."}</p>
+      <p className="confirm-hint">{confirm&&confirm!==deleteConfirmName(i.name)?"Der Löschcode stimmt noch nicht überein.":"Der Code wird nur in diesem Löschfenster angezeigt."}</p>
       <div className="confirm-actions">
         <button type="button" className="quiet" onClick={()=>removal.current?.close()}>Abbrechen</button>
-        <button type="button" className="danger" disabled={confirm!==deleteConfirmName("minecraft",i.port)||busy}
+        <button type="button" className="danger" disabled={confirm!==deleteConfirmName(i.name)||busy}
           onClick={()=>run(async()=>{removal.current?.close();await manage({action:"delete",confirm:i.name});await reload();})}>Löschen</button>
       </div>
     </dialog>

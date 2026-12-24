@@ -456,7 +456,7 @@ app.get("/api/my-servers",async()=>{
       const current=await gameDisplay(w).catch(()=>"unknown");
       const running=current==="running", t=templateForGame(kind);
       const protocols=[...new Set(t.ports.map(p=>p.protocol.toUpperCase()))].join("/");
-      return {owner:w.owner,kind,game:t.name,name:`${t.name} · ${w.port}`,port:w.port,protocol:protocols,addresses:addresses(w.exposure),exposure:w.exposure??"local",
+      return {owner:w.owner,kind,game:t.name,name:t.name,port:w.port,protocol:protocols,addresses:addresses(w.exposure),exposure:w.exposure??"local",
         state:current==="unknown"?"unknown":running?"running":"stopped",players:null,resources:await resourceUsage({kind,server:w},running),
         details:[`Dockerstatus: ${current}`,`Ports: ${t.ports.map(p=>`${p.container}/${p.protocol.toUpperCase()}`).join(", ")}`]};
     }))),
@@ -465,7 +465,7 @@ app.get("/api/my-servers",async()=>{
       const running=current==="running"||current==="ready";
       const state=current==="unknown"?"unknown":running?"running":"stopped";
       const game=kind==="cs2"?"Counter-Strike 2":"Enshrouded";
-      return {owner:w.owner,kind,game,name:`${game} · ${w.port}`,port:w.port,protocol:"UDP",addresses:addresses(w.exposure),exposure:w.exposure??"local",state,players:null,
+      return {owner:w.owner,kind,game,name:game,port:w.port,protocol:"UDP",addresses:addresses(w.exposure),exposure:w.exposure??"local",state,players:null,
         resources:await resourceUsage({kind,server:w},running),details:[`Dockerstatus: ${current}`]};
     })))
   ]);
