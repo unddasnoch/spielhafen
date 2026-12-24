@@ -2,10 +2,7 @@ import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
 import {toast} from "./toast.tsx";
 export type Exposure="local"|"network";
-async function copyText(text:string){
-  if(navigator.clipboard&&window.isSecureContext){
-    try{await navigator.clipboard.writeText(text);return true;}catch{}
-  }
+function copyTextFallback(text:string){
   const area=document.createElement("textarea");
   area.value=text;area.setAttribute("readonly","");
   area.style.position="fixed";area.style.left="-9999px";area.style.top="0";area.style.opacity="0";
@@ -15,6 +12,14 @@ async function copyText(text:string){
     return document.execCommand("copy");
   }catch{return false;}
   finally{area.remove();}
+}
+async function copyText(text:string){
+  // Zuerst synchron im Klick-Kontext kopieren: dadurch bleibt die User-Geste erhalten.
+  if(copyTextFallback(text))return true;
+  if(navigator.clipboard?.writeText){
+    try{await navigator.clipboard.writeText(text);return true;}catch{}
+  }
+  return false;
 }
 export function AddressBox({address,compact=false}:{address:string;compact?:boolean}){
   const [copied,setCopied]=useState(false);

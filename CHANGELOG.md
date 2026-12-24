@@ -2,6 +2,11 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.4.2] – 2026-12-24
+
+### Fixed
+- Kopieren versucht zuerst den synchronen Clipboard-Fallback innerhalb der Benutzeraktion und danach die moderne Clipboard-API. Dadurch bleibt die Browser-Freigabe erhalten und Kopieren funktioniert auch bei restriktiver Clipboard-Policy zuverlässig.
+
 ## [0.4.1] – 2026-12-24
 
 ### Added

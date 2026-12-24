@@ -1,4 +1,6 @@
-# Arbeitsstand, Version 0.4.1, 24.12.2026
+# Arbeitsstand, Version 0.4.2, 24.12.2026
+
+Kopieren robuster: Zuerst synchroner Clipboard-Fallback direkt im Klick (User-Geste bleibt erhalten), erst danach asynchrone Clipboard-API. Fehler-Toast erscheint nur noch, wenn der Browser beide Wege blockiert (z. B. unsicherer HTTP-Kontext oder verweigerte Berechtigung).
 
 Serversteuerung für alle neuen Steam-Titel korrigiert: Start/Stopp/Löschen laufen über `/api/game/:id`. Fehlerberichte enthalten nun Detail, Anfragepfad und HTTP-Status. Adress-Kopieren zeigt einen Haken und bestätigt per Toast unten rechts; Clipboard-Fallback für nicht sichere Kontexte ergänzt. Typprüfung, 69 Tests, Bundle-Build und Browser-Ladeprüfung bestanden; Panel neu gestartet.
 
