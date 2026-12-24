@@ -2,6 +2,13 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.16.1] – 2026-12-24
+
+### Fixed
+- Java-Auswahl normalisiert Mojang-Anforderungen auf verfügbare Eclipse-Temurin-LTS-Images: Java 8, 17, 21 und 25.
+- Minecraft/Forge 1.17.1 mit offizieller Java-16-Anforderung nutzt automatisch Temurin 17, da kein `16-jre`-Image existiert.
+- Unbekannte/alte Java-Anforderungen unter 8 werden klar abgelehnt statt mit falschem Image gestartet.
+
 ## [0.16.0] – 2026-12-24
 
 ### Fixed

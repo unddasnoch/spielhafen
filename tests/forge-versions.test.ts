@@ -1,6 +1,17 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {parseForgeVersions} from "../packages/sources/minecraft.ts";
+import {parseForgeVersions,runtimeJava} from "../packages/sources/minecraft.ts";
+
+test("Java-Auswahl: verfügbare Temurin-LTS-Images für alle Minecraft-Versionen",()=>{
+  assert.equal(runtimeJava(8),8);
+  assert.equal(runtimeJava(16),17);
+  assert.equal(runtimeJava(17),17);
+  assert.equal(runtimeJava(18),21);
+  assert.equal(runtimeJava(21),21);
+  assert.equal(runtimeJava(22),25);
+  assert.equal(runtimeJava(25),25);
+  for(const major of [7,NaN,0,8.5])assert.throws(()=>runtimeJava(major));
+});
 
 test("Forge: alte und neue Minecraft-Versionen aus Maven-Metadaten",()=>{
   const xml=`<metadata><versioning><versions>

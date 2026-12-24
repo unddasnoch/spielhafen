@@ -1,6 +1,6 @@
-# Arbeitsstand, Version 0.16.0, 24.12.2026
+# Arbeitsstand, Version 0.16.1, 24.12.2026
 
-Forge-Versionsauswahl korrigiert: Maven-Metadaten liefern 58 Minecraft-Versionen ab 1.7.10; Recommended-Promotions werden bevorzugt, sonst neuester stabiler Forge-Loader. Legacy-Loader mit Suffix (1.7.10/1.8.9) validiert. Live geprüft: 1.12.2 → 14.23.5.2864, 1.7.10 → 10.13.4.1614-1.7.10. Installation älterer Forge-Server steht als Docker-Live-Test aus.
+Java-Laufzeit automatisch: Mojang-Java-Anforderungen werden auf verfügbare Temurin-LTS-Images normalisiert (≤8→8, 9–17→17, 18–21→21, >21→25). Damit läuft 1.17.1/Forge trotz Java-16-Anforderung auf Temurin 17; 1.7.10/1.12.2/1.16.5 auf Java 8, 1.18–1.20 auf Java 17, 1.20.5–1.21 auf Java 21, 26.x auf Java 25. Tests ergänzt.
 
 Minecraft-Einrichtung ist eine vollwertige Seite (kein Dialog): Setup-Guide, Meta-Chips, EULA-Schritt, Konfigurationskarte und optionaler Modpack-Overlay-Bereich; nach Installation automatische Navigation zu „Meine Server“. Forge/NeoForge-Overlay heißt jetzt klar „Optional: Modpack-Auswahl“ und ist auch nachträglich im Mods-Tab bestehender Server verfügbar (Upload bis 512 MiB, automatisches Backup, Ersetzen/Entfernen). Overlay-Apply auf Erstinstallation setzt bei fehlendem Pack-Baseline auch vorhandene Configs korrekt. Live-Docker-Test steht aus.
 

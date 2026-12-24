@@ -52,6 +52,13 @@ type Game={id:string;type:string;url:string;sha1:string};
 async function games(min="1.20"):Promise<Game[]>{
   return (await json(manifest)).versions.filter((v:Game)=>v.type==="release"&&numeric.test(v.id)&&newest(v.id,min)<=0);
 }
+export function runtimeJava(major:number){
+  if(!Number.isInteger(major)||major<8)throw Error("Keine unterstützte Java-Laufzeit für diese Minecraft-Version.");
+  if(major<=8)return 8;
+  if(major<=17)return 17;
+  if(major<=21)return 21;
+  return 25;
+}
 export function neoGame(loader:string){
   const [major,minor,patch]=loader.split(".").map(Number);
   return major>=26?`${major}.${minor}${patch?"."+patch:""}`:`1.${major}${minor?"."+minor:""}`;
@@ -94,7 +101,7 @@ export async function resolveRelease(kind:Kind,requested?:string,pin?:string):Pr
   const metadata=await (await get(game.url)).text();
   if(createHash("sha1").update(metadata).digest("hex")!==game.sha1)throw Error("Versionsdaten beschädigt.");
   const data=JSON.parse(metadata),version=game.id;
-  const r:Release={version,kind,java:z.union([z.literal(8),z.literal(17),z.literal(21),z.literal(25)]).parse(data.javaVersion.majorVersion),
+  const r:Release={version,kind,java:runtimeJava(z.number().int().parse(data.javaVersion.majorVersion)),
     build:0,url:"",size:0,checksums:{sha256:""}};
   if(kind==="vanilla"){
     const server=data.downloads.server;
