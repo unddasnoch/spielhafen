@@ -1,0 +1,19 @@
+/* Temporäres Weihnachtstheme. Zum Entfernen: Import in main.tsx und diese Datei löschen. */
+html.christmas body{background:radial-gradient(ellipse at 70% 0,#2c1d24,transparent 58%),radial-gradient(ellipse at 0 100%,#123025,transparent 48%),#0d1219}
+html.christmas body::before{content:"";position:fixed;inset:0;z-index:50;pointer-events:none;opacity:.28;background-image:radial-gradient(#fff 1.4px,transparent 1.7px),radial-gradient(#fff9 1.8px,transparent 2.2px),radial-gradient(#ffd76a 1.3px,transparent 1.6px);background-size:150px 150px,230px 230px,290px 290px;background-position:0 0,70px 100px,150px 40px;animation:christmas-snow 18s linear infinite}
+html.christmas body::after{content:"";position:fixed;top:0;left:0;right:0;height:5px;z-index:51;pointer-events:none;background:repeating-linear-gradient(90deg,#d63b3b 0 18px,#f3c969 18px 36px,#2e8b57 36px 54px)}
+@keyframes christmas-snow{to{background-position:0 150px,70px 330px,150px 330px}}
+html.christmas header{border-bottom-color:#6b3d3d}
+html.christmas header strong{color:#ffe2b8}
+html.christmas header strong span{color:#ff6b6b}
+html.christmas header strong::after{content:" 🎄";font-size:.9em}
+html.christmas .top button[aria-current],html.christmas .top button:hover{background:#3c2a2b;color:#ffd7a3}
+html.christmas a{color:#ffd58a}
+html.christmas small{color:#f3c969}
+html.christmas section,html.christmas dialog{border-color:#5c3a3a}
+html.christmas .harbor{border-color:#6d3c3c}
+html.christmas .setup-guide{border-color:#5c3a3a}
+html.christmas .setup-current{border-color:#f3c969!important;background:#2d2120}
+html.christmas .form-actions button:not(.quiet):not(.danger),html.christmas .login>form button,html.christmas .secret-actions button:not(.quiet):not(.danger),html.christmas .server-card-actions button:not(.quiet):not(.danger){background:linear-gradient(135deg,#e05a4f,#c93737);color:#fff7ed;border-color:#f0a35e}
+html.christmas .form-actions button:not(.quiet):not(.danger):hover,html.christmas .login>form button:hover,html.christmas .server-card-actions button:not(.quiet):not(.danger):hover{filter:brightness(1.08)}
+@media(prefers-reduced-motion:reduce){html.christmas body::before{animation:none}}

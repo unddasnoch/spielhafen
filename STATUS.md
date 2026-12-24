@@ -1,4 +1,6 @@
-# Arbeitsstand, Version 0.22.0, 24.12.2026
+# Arbeitsstand, Version 0.22.1, 24.12.2026
+
+Temporäres Weihnachtstheme ergänzt (`christmas.css`, Aktivierung in `main.tsx` bis 31.12.2026 23:59:59). Entfernen: CSS-Import/Datei und die markierten Zeilen in `main.tsx` löschen; danach läuft es automatisch aus. Tests: 88 bestanden.
 
 Docker-Wartung ergänzt: Auf der Startseite entfernt „Docker aufräumen“ ungenutzte eigene Spiel-Images (`spielhafen-*` außer Panel) und Build-Cache; Basis-Images, Container und Volumes bleiben unangetastet. Beim Löschen eines Servers wird das zugehörige Spiel-Image entfernt, wenn kein Container es mehr nutzt; täglich laufen zusätzlich dangling-Prune, Build-Cache-Prune (älter als 7 Tage) und das Entfernen verwaister eigener Spiel-Images (älter als 7 Tage). Einmalig aufgeräumt: 4 ungenutzte Spiel-Images (VU, Terraria, Valheim, FiveM Legacy) und Build-Cache entfernt, zusammen über 9 GB freigegeben; vorhandene Server-Container und Volumes unverändert. Tests: 88 bestanden.
 

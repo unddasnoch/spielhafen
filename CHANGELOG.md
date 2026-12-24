@@ -2,6 +2,11 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.22.1] – 2026-12-24
+
+### Added
+- Kleines temporäres Weihnachtstheme (warme Farben, Lichterkette oben, dezenter Schnee, Weihnachtsbaum im Kopfbereich). Läuft automatisch am 31.12.2026 ab und ist über `apps/panel/web/christmas.css` sowie die markierten Zeilen in `apps/panel/web/main.tsx` schnell entfernbar.
+
 ## [0.22.0] – 2026-12-24
 
 ### Added
