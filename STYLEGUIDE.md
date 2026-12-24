@@ -64,6 +64,18 @@ Standardstruktur für neue Spieleseiten und Dialoge:
 - Formularhinweise stehen als eigener Absatz zwischen Eingaben und Aktion.
 - Dialoge behalten ihre eigene Breite (`max. 490px` bzw. breite Review-Dialoge), Buttons nutzen dort eine gleichmäßige Zeile.
 
+## Wiederverwendbare Server-Bausteine
+
+Alle Serververwaltungs-Tabs verwenden dieselben Komponenten aus `apps/panel/web/ui.tsx`:
+
+- `TabHeader`: Titel, Erklärung und optionale Hauptaktion rechts.
+- `InfoTile`: Kennzahl/Status in gleichmäßigen Kacheln (`.info-grid`).
+- `SettingCard`: abgegrenzte Einstellungsgruppe mit Titel, Beschreibung und Body.
+- `ActionBar`: einheitliche Aktionszeile; primär, sekundär, destruktiv.
+- `EmptyState`: klarer Leerzustand statt einzelner Textzeile.
+
+Neue Tabs oder Spiele binden diese Bausteine ein, statt eigenes Markup mit abweichenden Abständen zu erzeugen.
+
 ## Karten und Listen
 
 - Karten nutzen Grid mit automatischer Spaltenanzahl, Radius `18–20px`, dunklen Verlauf und dezenten Rahmen.

@@ -2,6 +2,18 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.7.0] – 2026-12-24
+
+### Added
+- Wiederverwendbare UI-Bausteine `TabHeader`, `InfoTile`, `SettingCard`, `EmptyState` und `ActionBar` für alle Serververwaltungsseiten.
+- Einheitliches Layout für Übersicht, Einstellungen, Backups, Konfiguration, Dateien und Logs.
+
+### Changed
+- Übersicht zeigt Status, Spieler, Port und Netzwerk als gleichmäßige Info-Kacheln, Verbindungsadressen und Serverdetails in eigenen Karten.
+- Einstellungen in zwei klaren Karten für Spielport und Netzwerkzugriff mit Statuswerten und zentrierten Aktionszeilen.
+- Backups als Statistik-Kacheln plus einzelne Backup-Karten mit Chips und sauber gruppierten Aktionen.
+- Backup-Erstellung in den Tab-Header verschoben; Leerzustand statt einfachem Text.
+
 ## [0.6.0] – 2026-12-24
 
 ### Changed

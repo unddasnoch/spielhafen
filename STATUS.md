@@ -1,6 +1,6 @@
-# Arbeitsstand, Version 0.6.0, 24.12.2026
+# Arbeitsstand, Version 0.7.0, 24.12.2026
 
-Konfigurationen werden bei laufendem Server weiterhin angezeigt, aber ausgegraut und schreibgeschützt; lesen ist auch im Betrieb erlaubt, schreiben nur gestoppt. Umfang der Spielkonfigurationen deutlich erweitert (u. a. Valheim inkl. Crossplay/Weltvorlage/Backups, Palworld mehr Weltregeln, Project Zomboid viele Serverregeln, CS2/CS:GO mehr CVars, ARK/Conan/Rust/Soulmask/7DTD/Unturned/Core Keeper/Arma mehr Felder). Source-Booleans werden jetzt korrekt als true/false behandelt. AGENTS- und Styleguide-Regel ergänzt: alle sicher abbildbaren Einstellungen aufnehmen, nicht nur Beispiele.
+Serververwaltung überarbeitet: Neue wiederverwendbare Bausteine in `apps/panel/web/ui.tsx` (`TabHeader`, `InfoTile`, `SettingCard`, `EmptyState`, `ActionBar`). Übersicht zeigt Info-Kacheln, Verbindungsadressen und Details in Karten mit Start/Stopp-Aktion. Einstellungen sind in Spielport- und Netzwerk-Karten aufgeteilt. Backups nutzen Statistik-Kacheln, Leerzustand und Backup-Karten mit klar gruppierten Aktionen. Konfiguration, Dateien und Logs nutzen dieselben Tab-Header. Gilt für alle Spieltypen zentral.
 
 Serversteuerung für alle neuen Steam-Titel korrigiert: Start/Stopp/Löschen laufen über `/api/game/:id`. Fehlerberichte enthalten nun Detail, Anfragepfad und HTTP-Status. Adress-Kopieren zeigt einen Haken und bestätigt per Toast unten rechts; Clipboard-Fallback für nicht sichere Kontexte ergänzt. Typprüfung, 69 Tests, Bundle-Build und Browser-Ladeprüfung bestanden; Panel neu gestartet.
 

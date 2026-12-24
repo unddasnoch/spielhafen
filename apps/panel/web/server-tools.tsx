@@ -1,5 +1,6 @@
 import {useEffect,useState} from "react";
 import {api} from "./main.tsx";
+import {ActionBar,EmptyState,InfoTile,SettingCard,TabHeader} from "./ui.tsx";
 
 type Kind=string;
 type Props={kind:Kind;owner:string;state:"running"|"stopped"|"unknown";locked:boolean;stop:()=>Promise<void>};
@@ -25,8 +26,7 @@ export function FilesTab({kind,owner,state,locked,stop}:Props){
     finally{setLoading(false);}
   }
   const parent=path.includes("/")?path.slice(0,path.lastIndexOf("/")):"";
-  return <section><h2>Dateien</h2>
-    <p>Schreibgeschützter Dateibrowser für das Server-Volume. Der Server muss gestoppt sein. Symlinks, versteckte Dateien und Dateien mit erkennbaren Zugangsdaten werden nicht geöffnet.</p>
+  return <section className="server-tab-panel"><TabHeader title="Dateien" description="Schreibgeschützter Dateibrowser für das Server-Volume. Der Server muss gestoppt sein. Symlinks, versteckte Dateien und Dateien mit erkennbaren Zugangsdaten werden nicht geöffnet."/>
     {state!=="stopped"?<><p>{state==="unknown"?"Serverstatus unbekannt; Dateizugriff bleibt gesperrt.":"Bitte den Server stoppen, bevor Dateien gelesen werden."}</p>
       {state==="running"&&<button className="danger" disabled={locked} onClick={()=>void stop()}>Server stoppen</button>}</>:
       <>
@@ -59,8 +59,7 @@ export function LogsTab({kind,owner}:Pick<Props,"kind"|"owner">){
     void refresh();const timer=setInterval(()=>void refresh(),3000);
     return()=>{active=false;clearInterval(timer);};
   },[kind,owner]);
-  return <section><h2>Terminal · Serverprotokoll</h2>
-    <p>{running?"Laufender Server · letzte Ausgabe wird alle 3 Sekunden aktualisiert.":"Server gestoppt · zuletzt gespeicherte Docker-Ausgabe."} Nur echte Serverlogs; es werden keine freien Shell-Befehle ausgeführt.</p>
+  return <section className="server-tab-panel"><TabHeader title="Terminal · Serverprotokoll" description={`${running?"Laufender Server · letzte Ausgabe wird alle 3 Sekunden aktualisiert.":"Server gestoppt · zuletzt gespeicherte Docker-Ausgabe."} Nur echte Serverlogs; es werden keine freien Shell-Befehle ausgeführt.`}/>
     {error&&<p role="alert">{error}</p>}<pre className="terminal-output" role="log" aria-label="Serverprotokoll">{log}</pre>
   </section>;
 }
@@ -91,22 +90,36 @@ export function BackupsTab({kind,owner,state,locked,run,stop}:Props&{run:(fn:()=
     await run(async()=>{await api(route(kind,owner,"backups"),{action:"restore",id:backup.id});await refresh();success=true;});
     if(success)setNote("Sicherung wiederhergestellt und mit der Quelle verglichen. Server danach neu starten.");
   }
-  return <section><h2>Backups</h2>
-    <p>Erstellt eine vollständige Docker-Volume-Kopie und vergleicht sie nach dem Kopieren. Damit die Daten konsistent sind, muss der Server gestoppt sein. Sicherungen liegen auf demselben Rechner, nicht außerhalb des Hosts; für eine Kopie außerhalb des Rechners steht der Export als Archiv zum Herunterladen bereit.</p>
-    {state==="running"&&<button className="danger" disabled={locked} onClick={()=>void stop()}>Server stoppen, um zu sichern</button>}
-    {state==="unknown"&&<p role="status">Status unbekannt; neue Sicherungen sind gesperrt.</p>}
-    <button disabled={locked||loading||state!=="stopped"} onClick={()=>void create()}>Jetzt vollständiges Backup erstellen</button>
+  const canCreate=state==="stopped"&&!locked&&!loading;
+  return <section className="server-tab-panel">
+    <TabHeader title="Backups" description="Vollständige Docker-Volume-Kopien mit anschließendem Dateivergleich. Für konsistente Daten muss der Server gestoppt sein." aside={
+      <button disabled={!canCreate} onClick={()=>void create()}>{loading?"Backups werden geladen …":"Backup erstellen"}</button>
+    }/>
+    {state==="running"&&<div className="inline-notice">
+      <div><strong>Server läuft</strong><p>Zum Erstellen einer Sicherung muss der Server gestoppt werden. Bestehende Sicherungen können weiterhin exportiert oder gelöscht werden.</p></div>
+      <button className="danger" disabled={locked} onClick={()=>void stop()}>Server stoppen</button>
+    </div>}
+    {state==="unknown"&&<p role="status">Status unbekannt; neue Sicherungen und Wiederherstellungen sind gesperrt.</p>}
     {loading&&<p role="status">Backup-Liste wird geladen …</p>}{error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-    <h3>Vorhandene Sicherungen · {backups.length}</h3>
-    {!loading&&!backups.length?<p>Noch keine Sicherungen für diesen Server.</p>:backups.map(backup=><div className="backup" key={backup.id}>
-      <strong>{new Date(backup.at).toLocaleString("de-DE")}</strong>
-      <p>Vollständige, lokal gespeicherte Volume-Kopie · Dateivergleich bestanden</p>
-      <div className="row">
-        <button disabled={locked||state!=="stopped"} onClick={()=>void restore(backup)}>Wiederherstellen</button>
-        <a href={`/api/${route(kind,owner,`backups/${backup.id}/export`)}`} download>Exportieren (.tar.gz)</a>
-        <button className="danger" disabled={locked} onClick={()=>void remove(backup)}>Sicherung löschen</button>
-      </div>
-    </div>)}
+    <div className="info-grid">
+      <InfoTile label="Sicherungen" value={String(backups.length)} hint="Maximal 10 pro Server" tone={backups.length?"ok":"muted"}/>
+      <InfoTile label="Speicherort" value="Lokales Docker-Volume" hint="Nicht außerhalb des Hosts"/>
+      <InfoTile label="Letzte Sicherung" value={backups[0]?new Date(backups[0].at).toLocaleDateString("de-DE"):"Keine"} hint={backups[0]?new Date(backups[0].at).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})+" Uhr":"Noch kein Backup erstellt"}/>
+    </div>
+    <h3 className="section-title">Vorhandene Sicherungen <span className="count-badge">{backups.length}</span></h3>
+    {!loading&&!backups.length?<EmptyState icon="🗂" title="Noch keine Sicherungen" text="Erstelle ein vollständiges Backup, sobald der Server gestoppt ist. Die Sicherung wird nach dem Kopieren automatisch mit dem Original verglichen."/>:
+      <div className="backup-list">{backups.map(backup=><article className="backup-card" key={backup.id}>
+        <div className="backup-card-main">
+          <div className="backup-card-date"><span className="backup-icon" aria-hidden="true">▣</span><div><strong>{new Date(backup.at).toLocaleDateString("de-DE",{day:"2-digit",month:"long",year:"numeric"})}</strong><span>{new Date(backup.at).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})} Uhr</span></div></div>
+          <div className="meta-chips"><span>Vollständige Volume-Kopie</span><span>Dateivergleich bestanden</span></div>
+        </div>
+        <ActionBar align="start">
+          <button disabled={locked||state!=="stopped"} onClick={()=>void restore(backup)}>Wiederherstellen</button>
+          <a className="button-link quiet" href={`/api/${route(kind,owner,`backups/${backup.id}/export`)}`} download>Exportieren (.tar.gz)</a>
+          <button className="danger" disabled={locked} onClick={()=>void remove(backup)}>Löschen</button>
+        </ActionBar>
+      </article>)}</div>}
+    <p className="setting-note">Backups liegen auf demselben Rechner und schützen nicht vor einem Ausfall des Hosts. Exportiere wichtige Sicherungen zusätzlich als <code>.tar.gz</code> außerhalb des Servers.</p>
   </section>;
 }
 
@@ -144,29 +157,27 @@ export function ConfigEditor({kind,owner,state,locked,run}:{kind:Kind;owner:stri
     });
     if(success)setNote(`${file.path} gespeichert. Wirksam nach dem nächsten Serverstart.`);
   }
-  return <section><h2>Konfiguration</h2>
-    <p>Nur freigegebene Einstellungen werden bearbeitet; andere Felder, Kommentare und Passwörter bleiben unverändert. Änderungen sind nur bei gestopptem Server möglich.</p>
+  return <section className="server-tab-panel">
+    <TabHeader title="Konfiguration" description="Nur freigegebene Einstellungen werden bearbeitet; andere Felder, Kommentare und Passwörter bleiben unverändert. Änderungen sind nur bei gestopptem Server möglich."/>
     {state==="unknown"&&<p role="status">Serverstatus unbekannt. Konfiguration wird vorsorglich nicht geladen.</p>}
     {state==="running"&&<p role="status"><strong>Server läuft:</strong> Die vorhandenen Einstellungen werden schreibgeschützt und ausgegraut angezeigt. Zum Bearbeiten zuerst stoppen.</p>}
     {state!=="unknown"&&(loading&&!configs.length?<p role="status">Konfiguration wird geladen …</p>:
       <>{error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
-        {configs.map(file=><div key={file.path}>
-          <h3>{file.path}</h3>
-          {!file.exists?<p>Die Datei entsteht beim ersten Serverstart. Bitte den Server einmal starten und wieder stoppen.</p>:
-            <fieldset className={`settings config-editor${state==="running"?" is-locked":""}`} disabled={locked||loading||state!=="stopped"}>
-              {file.options.map(o=>{
-                const v=value(file,o);
-                return <label className="option" key={optionId(o)}><div>{o.label.de}<p>{optionId(o)}</p></div>
-                  {o.type==="boolean"?<input type="checkbox" role="switch" checked={v==="true"} onChange={e=>change(file,o,String(e.target.checked))}/>:
-                    o.type==="choice"?<select value={v} onChange={e=>change(file,o,e.target.value)}>{(o.values??[]).map(x=><option key={x} value={x}>{x}</option>)}</select>:
-                    o.type==="integer"?<input type="number" min={o.min} max={o.max} value={v} onChange={e=>change(file,o,e.target.value)}/>:
-                    o.type==="password"?<input type="password" maxLength={o.maxLength} value={v} onChange={e=>change(file,o,e.target.value)}/>:
-                    <input type="text" maxLength={o.maxLength} value={v} onChange={e=>change(file,o,e.target.value)}/>}
-                </label>;
-              })}
-              <div className="save"><button disabled={locked||loading||state!=="stopped"||!Object.keys(drafts[file.path]??{}).length} onClick={()=>void save(file)}>Speichern</button></div>
-            </fieldset>}
-        </div>)}
+        <div className="config-list">{configs.map(file=><SettingCard key={file.path} title={file.path} description={!file.exists?"Die Datei entsteht beim ersten Serverstart. Bitte den Server einmal starten und wieder stoppen.":"Freigegebene Felder; unbekannte Schlüssel bleiben erhalten."} disabled={state==="running"}>
+          {file.exists&&<fieldset className={`settings config-editor${state==="running"?" is-locked":""}`} disabled={locked||loading||state!=="stopped"}>
+            {file.options.map(o=>{
+              const v=value(file,o);
+              return <label className="option" key={optionId(o)}><div>{o.label.de}<p>{optionId(o)}</p></div>
+                {o.type==="boolean"?<input type="checkbox" role="switch" checked={v==="true"} onChange={e=>change(file,o,String(e.target.checked))}/>:
+                  o.type==="choice"?<select value={v} onChange={e=>change(file,o,e.target.value)}>{(o.values??[]).map(x=><option key={x} value={x}>{x}</option>)}</select>:
+                  o.type==="integer"?<input type="number" min={o.min} max={o.max} value={v} onChange={e=>change(file,o,e.target.value)}/>:
+                  o.type==="password"?<input type="password" maxLength={o.maxLength} value={v} onChange={e=>change(file,o,e.target.value)}/>:
+                  <input type="text" maxLength={o.maxLength} value={v} onChange={e=>change(file,o,e.target.value)}/>}
+              </label>;
+            })}
+            <ActionBar align="center"><button disabled={locked||loading||state!=="stopped"||!Object.keys(drafts[file.path]??{}).length} onClick={()=>void save(file)}>Änderungen speichern</button></ActionBar>
+          </fieldset>}
+        </SettingCard>)}</div>
       </>)}
   </section>;
 }

@@ -3,6 +3,7 @@ import {api} from "./main.tsx";
 import type {Server} from "./server.tsx";
 import {BackupsTab,ConfigEditor,FilesTab,LogsTab} from "./server-tools.tsx";
 import {AddressBox,NetworkChoice,type Exposure} from "./network.tsx";
+import {ActionBar,EmptyState,InfoTile,SettingCard,TabHeader} from "./ui.tsx";
 
 type Item={owner:string;kind:string;game:string;name:string;port:number;
   protocol:"TCP"|"UDP";exposure?:"local"|"network";addresses?:string[];state:"running"|"stopped"|"unknown";players:{online:number;max:number}|null;
@@ -52,7 +53,7 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
     const mc=selected.kind==="minecraft"?minecraft.find(server=>server.owner===selected.owner):undefined;
     return <><button className="quiet" onClick={()=>setDetailKey("")}>← Zurück zu Meine Server</button>
       {mc?minecraftDetails(mc):selected.kind==="minecraft"?<p role="status">Minecraft-Details werden geladen …</p>:<ServerSettings item={selected} locked={locked} error={error} run={run} refresh={refresh}
-        stop={()=>control(selected,"stop")} navigate={navigate} onBack={()=>setDetailKey("")}/>}
+        toggle={()=>control(selected,selected.state==="running"?"stop":"start")} stop={()=>control(selected,"stop")} onBack={()=>setDetailKey("")}/>}
     </>;
   }
   return <>{error&&<p role="alert">{error}</p>}
@@ -102,8 +103,8 @@ function ResourceMetric({label,value,percent}:{label:string;value:string;percent
   </div>;
 }
 
-function ServerSettings({item,locked,error,run,refresh,stop,navigate,onBack}:{item:Item;locked:boolean;error:string;run:(fn:()=>Promise<void>)=>Promise<void>;
-  refresh:()=>Promise<void>;stop:()=>Promise<void>;navigate:(page:string)=>void;onBack:()=>void}){
+function ServerSettings({item,locked,error,run,refresh,toggle,stop,onBack}:{item:Item;locked:boolean;error:string;run:(fn:()=>Promise<void>)=>Promise<void>;
+  refresh:()=>Promise<void>;toggle:()=>Promise<void>;stop:()=>Promise<void>;onBack:()=>void}){
   const [port,setPort]=useState(item.port),[checked,setChecked]=useState(false),[checkedPort,setCheckedPort]=useState<number>(),[protocols,setProtocols]=useState<string[]>([]);
   const [name,setName]=useState(item.name),[maxClients,setMaxClients]=useState(item.maxClients??8);
   const [tab,setTab]=useState<"Übersicht"|"Einstellungen"|"Konfiguration"|"Dateien"|"Terminal"|"Backups">("Übersicht");
@@ -144,34 +145,56 @@ function ServerSettings({item,locked,error,run,refresh,stop,navigate,onBack}:{it
   async function uploadOmp(file:File){
     await run(async()=>{await api("openmp?id="+item.owner,file);await refresh();});
   }
-  const gamePage=item.kind==="openmp"?"open.mp":item.kind==="fivem"?"GTA V":item.kind==="cs2"?"Counter-Strike 2":item.kind==="enshrouded"?"Enshrouded":item.game.split(" · ")[0];
-  return <><small>{item.game} · SERVERDETAILS</small><h1>{item.name}</h1>{error&&<p role="alert">{error}</p>}
+  const statusLabel=unknown?"Unbekannt":isRunning?"Online":"Gestoppt";
+  const exposedLabel=item.exposure==="network"?"LAN / Netzwerk":"Nur dieser PC";
+  return <><div className="server-detail-heading"><div><small>{item.game} · SERVERDETAILS</small><h1>{item.name}</h1></div>
+      <span className={`server-state ${isRunning?"online":unknown?"unknown":"offline"}`}><i/>{statusLabel}</span></div>
+    {error&&<p role="alert">{error}</p>}
     <nav className="server-tabs" aria-label="Serverdetails">
       {(["Übersicht","Einstellungen","Konfiguration","Dateien","Terminal","Backups"] as const).map(value=><button key={value} className={tab===value?"current":"quiet"} aria-pressed={tab===value} onClick={()=>setTab(value)}>{value}</button>)}
     </nav>
-    {tab==="Übersicht"&&<section><h2>Übersicht</h2>
-      <p>Status: {unknown?"unbekannt":isRunning?"läuft":"gestoppt"}</p>
-      <p>IP und Port: {addressList.length?addressList.map(address=><AddressBox key={address} address={address}/>):"LAN-IP nicht gefunden"} · {item.protocol}</p>
-      <p>Netzwerkzugriff: {item.exposure==="network"?"LAN / Netzwerk":"nur dieser PC"}</p>
-      <p>Spieler: {item.players?`${item.players.online} / ${item.players.max}`:"Nicht verfügbar"}</p>
-      {(item.details??[]).map(value=><p key={value}>{value}</p>)}
-      {isRunning&&<button className="danger" disabled={locked} onClick={()=>void stop()}>Server stoppen, um Einstellungen zu ändern</button>}
+    {tab==="Übersicht"&&<section className="server-tab-panel">
+      <TabHeader title="Übersicht" description="Status, Erreichbarkeit und zentrale Serverdaten auf einen Blick."/>
       {unknown&&<p role="status">Serverstatus ist unbekannt. Änderungen sind vorsorglich gesperrt.</p>}
+      <div className="info-grid">
+        <InfoTile label="Status" value={statusLabel} hint={item.details?.[0]} tone={isRunning?"ok":unknown?"warn":"muted"}/>
+        <InfoTile label="Spieler" value={item.players?`${item.players.online} / ${item.players.max}`:"Nicht verfügbar"} hint={item.players?"Aktuell verbunden":"Keine Live-Spielerzahl"}/>
+        <InfoTile label="Spielport" value={`${item.port}`} hint={item.protocol}/>
+        <InfoTile label="Netzwerk" value={exposedLabel} hint={item.exposure==="network"?"Alle privaten IPv4-Schnittstellen":"Standardmäßig geschützt"}/>
+      </div>
+      <SettingCard title="Verbindungsadressen" description="Diese Adressen im Spielclient verwenden. Der Kopierknopf bestätigt den Vorgang per Toast.">
+        {addressList.length?<div className="address-list">{addressList.map(address=><AddressBox key={address} address={address}/>)}</div>:<p role="status">LAN-IP nicht gefunden. Prüfe die Netzwerkkonfiguration des Hosts.</p>}
+      </SettingCard>
+      {(item.details??[]).length>0&&<SettingCard title="Serverdetails" description="Version, Laufzeit und technische Zusatzinformationen.">
+        <ul className="detail-list">{item.details!.map(value=><li key={value}>{value}</li>)}</ul>
+      </SettingCard>}
+      <ActionBar align="between">
+        <span className="action-hint">{isRunning?"Zum Bearbeiten von Einstellungen muss der Server gestoppt werden.":"Server kann jederzeit gestartet werden."}</span>
+        <button className={isRunning?"danger":""} disabled={locked||unknown} onClick={()=>void toggle()}>{isRunning?"Server stoppen":"Server starten"}</button>
+      </ActionBar>
     </section>}
-    {tab==="Einstellungen"&&<section><h2>Spielport ändern</h2>
-      <p>Der Server muss vollständig gestoppt sein. Die Prüfung kontrolliert bestehende Panel-Portreservierungen und die lokale TCP/UDP-Belegung. Direkt vor dem Ändern wird erneut geprüft; die Spielerdaten bleiben im vorhandenen Volume.</p>
-      <label>Neuer Port<input type="number" min={1024} max={65535} value={port} disabled={locked||unknown||isRunning}
-        onChange={event=>{setPort(Number(event.target.value));setChecked(false);}}/></label>
-      <div className="row"><button disabled={locked||unknown||isRunning||port===item.port||!Number.isInteger(port)||port<1024||port>65535} onClick={()=>void checkPort()}>Port prüfen</button>
-        <button disabled={locked||unknown||isRunning||!checked||checkedPort!==port||port===item.port} onClick={()=>void applyPort()}>Port übernehmen</button></div>
-      {isRunning&&<p role="status">Server zuerst stoppen. Nutze die Schaltfläche in „Übersicht“ und warte, bis der Status „gestoppt“ lautet.</p>}
-      {checked&&checkedPort===port&&<p role="status">Port {port} ist für {protocols.join(" und ")} frei. Vor dem Übernehmen erfolgt die Prüfung erneut.</p>}
-      {item.kind!=="fivem"&&<>
-        <h3>Netzwerkzugriff</h3>
-        <p>Standardmäßig ist der Server nur auf diesem PC erreichbar. Für andere Geräte im lokalen Netzwerk auf „Netzwerkgeräte zulassen“ umstellen. Der Server muss dafür gestoppt sein.</p>
-        <NetworkChoice value={item.exposure??"local"} disabled={locked||unknown||isRunning} onChange={next=>void applyExposure(next)}/>
-        {isRunning&&<p role="status">Server zuerst stoppen, um den Netzwerkzugriff zu ändern.</p>}
-      </>}
+    {tab==="Einstellungen"&&<section className="server-tab-panel">
+      <TabHeader title="Einstellungen" description="Spielport und Netzwerkzugriff. Änderungen sind nur bei gestopptem Server möglich."/>
+      {isRunning&&<p role="status"><strong>Server läuft:</strong> Einstellungen sind gesperrt. Stoppe den Server in der Übersicht, um Änderungen vorzunehmen.</p>}
+      <div className="settings-grid">
+        <SettingCard title="Spielport" description="Die Prüfung kontrolliert Panel-Portreservierungen und die lokale TCP/UDP-Belegung. Das Datenvolume bleibt erhalten." disabled={isRunning||unknown}>
+          <div className="current-value"><span>Aktueller Port</span><code>{item.port}</code></div>
+          <label>Neuer Port<input type="number" min={1024} max={65535} value={port} disabled={locked||unknown||isRunning}
+            onChange={event=>{setPort(Number(event.target.value));setChecked(false);}}/></label>
+          <ActionBar align="center">
+            <button disabled={locked||unknown||isRunning||port===item.port||!Number.isInteger(port)||port<1024||port>65535} onClick={()=>void checkPort()}>Port prüfen</button>
+            <button disabled={locked||unknown||isRunning||!checked||checkedPort!==port||port===item.port} onClick={()=>void applyPort()}>Port übernehmen</button>
+          </ActionBar>
+          {checked&&checkedPort===port&&<p className="inline-success" role="status">Port {port} ist für {protocols.join(" und ")} frei. Vor dem Übernehmen wird erneut geprüft.</p>}
+        </SettingCard>
+        {item.kind!=="fivem"?<SettingCard title="Netzwerkzugriff" description="Standardmäßig ist der Server nur auf diesem PC erreichbar. Für andere Geräte im lokalen Netzwerk kannst du Netzwerkzugriff erlauben." disabled={isRunning||unknown}>
+          <div className="current-value"><span>Aktueller Modus</span><code>{exposedLabel}</code></div>
+          <NetworkChoice value={item.exposure??"local"} disabled={locked||unknown||isRunning} onChange={next=>void applyExposure(next)}/>
+          <p className="setting-note">Firewall des Hosts prüfen. Keine Router-Portweiterleitung einrichten.</p>
+        </SettingCard>:<SettingCard title="Netzwerkzugriff" description="FiveM nutzt TCP und UDP auf demselben Port. Die Netzwerkbindung wird beim Anlegen des Servers festgelegt." disabled={isRunning||unknown}>
+          <div className="current-value"><span>Aktueller Modus</span><code>{exposedLabel}</code></div>
+        </SettingCard>}
+      </div>
     </section>}
     {tab==="Konfiguration"&&(!["minecraft","fivem","openmp"].includes(item.kind)?
       <ConfigEditor kind={item.kind} owner={item.owner} state={item.state} locked={locked} run={run}/>:
