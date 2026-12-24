@@ -1,6 +1,6 @@
-# Arbeitsstand, Etappe 12 erweitert, 24.12.2026
+# Arbeitsstand, Version 0.3.2, 24.12.2026
 
-UI-Politur: Alle Einrichtungsassistenten (CS2, Enshrouded, Steam-Keyless-Titel, FiveM, open.mp) nutzen nun zentrierte Aktionszeilen unter dem Formular und ein einheitliches Zwei-Spalten-Eingaberaster. Der Tresor hat dieselbe Aktionszeile. Die Regeln stehen verbindlich in `STYLEGUIDE.md`; CSS-Overrides wurden aufgeräumt und Fokus-Stile ergänzt.
+UI-Politur abgeschlossen: Einrichtungsassistenten nutzen ein gemeinsames Zwei-Spalten-Eingaberaster. Auf Desktop steht der Aktionsbutton rechts neben den zwei Feldern und bündig auf deren Unterkante; auf schmalen Bildschirmen rutscht er zentriert darunter. Der Tresor nutzt dieselbe Aktionszeile. Regeln stehen in `STYLEGUIDE.md`. CSS/JS werden mit der Panel-Version als Cache-Buster geladen; der Panel-Server wurde neu gestartet. Letzter Commit: `2d3fb13`.
 
 CS:GO Legacy ist als dreizehnter gemeinsamer SteamCMD-Titel experimentell hinzugekommen. App 740, UDP 27015, eigener Konfigurationseditor und Steam-GSLT im Tresor; der Token wird nur über temporäre, geschützte Containerdateien beim Start an den Server übergeben. Das freigegebene Profil richtet sich auf die Legacy-Clientvariante; der eingefrorene Server und die Client-/Token-Kombination müssen noch live getestet werden.
 
@@ -12,4 +12,4 @@ Wichtig: Die zwölf neuen Integrationen sind statisch, durch Typprüfung, Vorlag
 
 Noch nicht integriert: Minecraft Bedrock, Factorio, Terraria, V Rising, Sons of the Forest, ARK: Survival Ascended, Windrose, Space Engineers, Hytale, Garry’s Mod, Don’t Starve Together, DayZ, Arma 3 und Battlefield 3/Venice Unleashed. Davon benötigen einige persönliche Tokens/Konten oder Steam-Login; die übrigen wurden wegen abweichendem Betriebssystem (Wine/Windows), eigenem Downloadweg oder fehlender abschließender Prüfung bewusst zurückgestellt.
 
-Bestanden: `npm run check`, `npm run templates`, `npm test` (68), Webbundle-Build.
+Bestanden: `npm run check`, `npm run templates`, `npm test` (69), Webbundle-Build.
