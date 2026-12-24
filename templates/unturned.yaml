@@ -16,4 +16,11 @@ requirements:
     url: https://store.steampowered.com/subscriber_agreement/?l=german
     revision: content-sha256
 protected: [Modules, Unturned_Data, steamapps]
-configs: []
+configs:
+  - path: Servers/Panel/Server/Commands.dat
+    format: lines
+    options:
+      - {key: [Name], type: text, maxLength: 64, label: {de: Servername}}
+      - {key: [Map], type: text, maxLength: 64, label: {de: Karte}}
+      - {key: [MaxPlayers], type: integer, min: 1, max: 64, label: {de: Maximale Spielerzahl}}
+      - {key: [Perspective], type: choice, values: [Both, FirstPerson, ThirdPerson], label: {de: Perspektive}}

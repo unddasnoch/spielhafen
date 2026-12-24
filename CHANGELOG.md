@@ -2,6 +2,16 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.5.0] – 2026-12-24
+
+### Added
+- Konfigurationseditoren für alle SteamCMD-Spiele: Satisfactory, 7 Days to Die, Unturned, Core Keeper, Soulmask, Rust, ARK: Survival Evolved, Conan Exiles und Arma Reforger ergänzt.
+- Neue Konfigurationsformate für XML-Properties (7 Days to Die), Zeilenbefehle (Unturned), Properties und INI.
+- Tests stellen sicher, dass jeder SteamCMD-Titel mindestens eine freigegebene Konfigurationsdatei mit Optionen besitzt.
+
+### Changed
+- Rust-, Soulmask-, Conan- und ARK-Startskripte lesen ihre Basiswerte aus den panelverwalteten Konfigurationsdateien.
+
 ## [0.4.2] – 2026-12-24
 
 ### Fixed

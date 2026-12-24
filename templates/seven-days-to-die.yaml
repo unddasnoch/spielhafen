@@ -19,4 +19,12 @@ requirements:
     url: https://store.steampowered.com/subscriber_agreement/?l=german
     revision: content-sha256
 protected: [7DaysToDieServer_Data, steamapps]
-configs: []
+configs:
+  - path: panel/serverconfig.xml
+    format: propertyxml
+    options:
+      - {key: [ServerName], type: text, maxLength: 64, label: {de: Servername}}
+      - {key: [ServerMaxPlayerCount], type: integer, min: 1, max: 64, label: {de: Maximale Spielerzahl}}
+      - {key: [ServerVisibility], type: integer, min: 0, max: 2, label: {de: "Sichtbarkeit (0 privat, 1 Freunde, 2 öffentlich)"}}
+      - {key: [GameWorld], type: choice, values: [Navezgane, RWG], label: {de: Spielwelt}}
+      - {key: [EACEnabled], type: boolean, label: {de: Easy Anti-Cheat aktiv}}

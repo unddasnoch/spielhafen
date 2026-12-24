@@ -16,5 +16,16 @@ requirements:
     purpose: SteamCMD und Serverdateien
     url: https://store.steampowered.com/subscriber_agreement/?l=german
     revision: content-sha256
-protected: [ConanSandbox/Saved, steamapps]
-configs: []
+protected: [ConanSandbox/Saved/Gameplay, ConanSandbox/Saved/SaveGames, steamapps]
+configs:
+  - path: panel/conan.cfg
+    format: properties
+    options:
+      - {key: [name], type: text, maxLength: 64, label: {de: Servername}}
+      - {key: [maxPlayers], type: integer, min: 1, max: 70, label: {de: Maximale Spielerzahl}}
+  - path: ConanSandbox/Saved/Config/LinuxServer/ServerSettings.ini
+    format: ini
+    options:
+      - {key: [ServerSettings, PVPEnabled], type: boolean, label: {de: PvP aktivieren}}
+      - {key: [ServerSettings, HarvestAmountMultiplier], type: text, maxLength: 8, label: {de: Erntemultiplikator}}
+      - {key: [ServerSettings, PlayerXPRateMultiplier], type: text, maxLength: 8, label: {de: XP-Multiplikator}}

@@ -7,6 +7,10 @@ install)
   test -s /data/FactoryServer.sh || exit 41
   chmod +x /data/FactoryServer.sh
   test -s /data/FactoryServer-Linux-Shipping || exit 42
+  mkdir -p /data/FactoryGame/Saved/Config/LinuxServer
+  if ! test -s /data/FactoryGame/Saved/Config/LinuxServer/Game.ini; then
+    printf '[/Script/Engine.GameSession]\nMaxPlayers=8\n' > /data/FactoryGame/Saved/Config/LinuxServer/Game.ini
+  fi
   ;;
 start)
   cd /data

@@ -119,6 +119,123 @@ function applySource(raw: string, options: ConfigOption[], changes: Record<strin
   return out.join("\n") + "\n";
 }
 
+function readKeyValues(raw: string, options: ConfigOption[], ini: boolean) {
+  const values = new Map<string, string>();
+  let section = "";
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || /^[#;!]/.test(trimmed)) continue;
+    const header = ini && /^\[([^\]]+)\]/.exec(trimmed);
+    if (header) { section = header[1].trim(); continue; }
+    const m = /^([\w.-]+)\s*[=:]\s*(.*?)\s*$/.exec(trimmed);
+    if (!m) continue;
+    const key = ini && section ? `${section}.${m[1]}` : m[1];
+    let value = m[2];
+    if (value.startsWith('"') && value.endsWith('"')) value = value.slice(1, -1).replace(/\\(["\\])/g, "$1");
+    values.set(key, value);
+  }
+  const result: Record<string, string> = {};
+  for (const o of options) {
+    const key = o.key.join(".");
+    const value = values.get(key);
+    if (value === undefined) continue;
+    result[optionId(o)] = o.type === "boolean" ? (value.toLowerCase() === "true" || value === "1" ? "true" : "false") : value;
+  }
+  return result;
+}
+function applyKeyValues(raw: string, options: ConfigOption[], changes: Record<string, string>, ini: boolean) {
+  const byId = new Map(options.map(o => [optionId(o), o]));
+  const seen = new Set<string>();
+  let section = "";
+  const lines = raw ? raw.split(/\r?\n/) : [];
+  if (lines.length && lines.at(-1) === "") lines.pop();
+  const encode = (o: ConfigOption, value: string) => o.type === "boolean" ? (value === "true" ? "true" : "false") : value;
+  const out = lines.map(line => {
+    const trimmed = line.trim();
+    if (!trimmed || /^[#;!]/.test(trimmed)) return line;
+    const header = ini && /^\[([^\]]+)\]/.exec(trimmed);
+    if (header) { section = header[1].trim(); return line; }
+    const m = /^(\s*)([\w.-]+)(\s*[=:]\s*)(.*?)(\s*)$/.exec(line);
+    if (!m) return line;
+    const id = ini && section ? `${section}.${m[2]}` : m[2];
+    if (!byId.has(id) || !Object.hasOwn(changes, id)) return line;
+    seen.add(id);
+    return `${m[1]}${m[2]}${m[3]}${encode(byId.get(id)!, changes[id])}${m[5]}`;
+  });
+  const extra: {section:string;lines:string[]}[] = [];
+  for (const [id, value] of Object.entries(changes)) {
+    if (seen.has(id)) continue;
+    const o = byId.get(id)!, targetSection = ini && o.key.length === 2 ? o.key[0] : "";
+    const key = ini && o.key.length === 2 ? o.key[1] : o.key[0];
+    let bucket = extra.find(item => item.section === targetSection);
+    if (!bucket) { bucket = {section: targetSection, lines: []}; extra.push(bucket); }
+    bucket.lines.push(`${key}=${encode(o, value)}`);
+  }
+  for (const bucket of extra) {
+    if (ini && bucket.section && !out.some(line => new RegExp(`^\\s*\\[${bucket.section.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\]\\s*$`).test(line))) out.push(`[${bucket.section}]`);
+    out.push(...bucket.lines);
+  }
+  return out.join("\n") + "\n";
+}
+const xmlDecode=(value:string)=>value.replaceAll("&quot;",'"').replaceAll("&apos;","'").replaceAll("&lt;","<").replaceAll("&gt;",">").replaceAll("&amp;","&");
+const xmlEncode=(value:string)=>value.replaceAll("&","&amp;").replaceAll('"',"&quot;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+function xmlValue(o: ConfigOption, value: string) {
+  return o.type === "boolean" ? (value === "true" ? "true" : "false") : value;
+}
+function readPropertyXml(raw: string, options: ConfigOption[]) {
+  const values = new Map<string, string>();
+  const tag = /<property\s+name="([^"]+)"\s+value="([^"]*)"\s*\/?\s*>/g;
+  let match: RegExpExecArray | null;
+  while ((match = tag.exec(raw))) values.set(xmlDecode(match[1]), xmlDecode(match[2]));
+  const result: Record<string, string> = {};
+  for (const o of options) {
+    const value = values.get(o.key[0]);
+    if (value === undefined) continue;
+    result[optionId(o)] = o.type === "boolean" ? (value.toLowerCase() === "true" ? "true" : "false") : value;
+  }
+  return result;
+}
+function applyPropertyXml(raw: string, options: ConfigOption[], changes: Record<string, string>) {
+  let out = raw;
+  for (const [id, value] of Object.entries(changes)) {
+    const o = options.find(x => optionId(x) === id)!;
+    const encoded = xmlEncode(xmlValue(o, value));
+    const pattern = new RegExp(`(<property\\s+name="${o.key[0]}"\\s+value=")[^"]*("\\s*\\/?\\s*>)`);
+    if (!pattern.test(out)) throw Error(`Eigenschaft ${o.key[0]} fehlt in der XML-Datei und wird nicht automatisch erfunden.`);
+    out = out.replace(pattern, `$1${encoded}$2`);
+  }
+  return out;
+}
+function readLines(raw: string, options: ConfigOption[]) {
+  const byKey = new Map(options.map(o => [o.key[0], o]));
+  const result: Record<string, string> = {};
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || /^(\/\/|#)/.test(trimmed)) continue;
+    const m = /^([^\s]+)(?:\s+(.*))?$/.exec(trimmed);
+    if (!m || !byKey.has(m[1])) continue;
+    const o = byKey.get(m[1])!;
+    result[optionId(o)] = o.type === "boolean" ? String((m[2] ?? "").trim().toLowerCase() === "true") : (m[2] ?? "").trim();
+  }
+  return result;
+}
+function applyLines(raw: string, options: ConfigOption[], changes: Record<string, string>) {
+  const byKey = new Map(options.map(o => [o.key[0], o]));
+  const seen = new Set<string>();
+  const lines = raw ? raw.split(/\r?\n/) : [];
+  if (lines.length && lines.at(-1) === "") lines.pop();
+  const out = lines.map(line => {
+    const trimmed = line.trim();
+    if (!trimmed || /^(\/\/|#)/.test(trimmed)) return line;
+    const m = /^([^\s]+)\s*(.*)$/.exec(trimmed);
+    if (!m || !byKey.has(m[1]) || !Object.hasOwn(changes, m[1])) return line;
+    seen.add(m[1]);
+    return `${m[1]} ${changes[m[1]]}`;
+  });
+  for (const [key, value] of Object.entries(changes)) if (!seen.has(key)) out.push(`${key} ${value}`);
+  return out.join("\n") + "\n";
+}
+
 function palworldOption(raw: string) {
   const match = /^\s*OptionSettings=\((.*)\)\s*$/m.exec(raw);
   if (!match) throw Error("PalWorldSettings.ini enthält keine lesbare OptionSettings-Zeile.");
@@ -160,6 +277,10 @@ function applyPalworld(raw: string, options: ConfigOption[], changes: Record<str
 
 export function configValues(format: ConfigSpec["format"], raw: string, options: ConfigOption[]) {
   if (format === "palworld") return readPalworld(raw, options);
+  if (format === "properties") return readKeyValues(raw, options, false);
+  if (format === "ini") return readKeyValues(raw, options, true);
+  if (format === "propertyxml") return readPropertyXml(raw, options);
+  if (format === "lines") return readLines(raw, options);
   if (format === "json") {
     let doc: unknown;
     try { doc = JSON.parse(raw); } catch { throw Error("Konfigurationsdatei ist kein gültiges JSON."); }
@@ -183,6 +304,10 @@ export function applyConfigChanges(format: ConfigSpec["format"], raw: string, op
     validateOptionValue(o, value);
   }
   if (format === "palworld") return applyPalworld(raw, options, changes);
+  if (format === "properties") return applyKeyValues(raw, options, changes, false);
+  if (format === "ini") return applyKeyValues(raw, options, changes, true);
+  if (format === "propertyxml") return applyPropertyXml(raw, options, changes);
+  if (format === "lines") return applyLines(raw, options, changes);
   if (format === "json") {
     let doc: unknown;
     try { doc = JSON.parse(raw); } catch { throw Error("Konfigurationsdatei ist kein gültiges JSON."); }

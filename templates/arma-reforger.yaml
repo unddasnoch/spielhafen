@@ -16,4 +16,11 @@ requirements:
     url: https://store.steampowered.com/subscriber_agreement/?l=german
     revision: content-sha256
 protected: [addons, steamapps]
-configs: []
+configs:
+  - path: panel/config.json
+    format: json
+    options:
+      - {key: [game, name], type: text, maxLength: 80, label: {de: Servername}}
+      - {key: [game, maxPlayers], type: integer, min: 1, max: 128, label: {de: Maximale Spielerzahl}}
+      - {key: [game, visible], type: boolean, label: {de: Öffentlich sichtbar}}
+      - {key: [game, crossPlatform], type: boolean, label: {de: Konsolen-Crossplay}}

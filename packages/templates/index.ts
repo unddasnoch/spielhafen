@@ -19,11 +19,11 @@ const option = z.discriminatedUnion("type", [
 
 const config = z.strictObject({
   path,
-  format: z.enum(["properties", "ini", "json", "yaml", "source", "palworld", "unknown"]),
+  format: z.enum(["properties", "ini", "json", "yaml", "source", "palworld", "propertyxml", "lines", "unknown"]),
   options: z.array(option).default([])
 }).refine(c => unique(c.options.map(o => JSON.stringify(o.key))) &&
   c.options.every(o => c.format !== "unknown" &&
-    (c.format !== "properties" && c.format !== "source" || o.key.length === 1) &&
+    (!["properties", "source", "propertyxml", "lines"].includes(c.format) || o.key.length === 1) &&
     (c.format !== "ini" || o.key.length <= 2)), "Ungültige oder doppelte Optionsschlüssel");
 
 const prompt = { id, label: text, purpose: text, url: z.url({ protocol: /^https$/ }) };

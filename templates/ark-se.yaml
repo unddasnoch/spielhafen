@@ -16,5 +16,12 @@ requirements:
     purpose: SteamCMD und Serverdateien
     url: https://store.steampowered.com/subscriber_agreement/?l=german
     revision: content-sha256
-protected: [ShooterGame/Saved, ShooterGame/Binaries, steamapps]
-configs: []
+protected: [ShooterGame/Saved/SaveGames, ShooterGame/Binaries, steamapps]
+configs:
+  - path: ShooterGame/Saved/Config/LinuxServer/GameUserSettings.ini
+    format: ini
+    options:
+      - {key: [ServerSettings, ServerName], type: text, maxLength: 64, label: {de: Servername}}
+      - {key: [ServerSettings, MaxPlayers], type: integer, min: 1, max: 100, label: {de: Maximale Spielerzahl}}
+      - {key: [ServerSettings, DifficultyOffset], type: text, maxLength: 8, label: {de: Schwierigkeit (0.0 bis 1.0)}}
+      - {key: [ServerSettings, TamingSpeedMultiplier], type: text, maxLength: 8, label: {de: Zähmgeschwindigkeit}}

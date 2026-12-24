@@ -1,6 +1,6 @@
-# Arbeitsstand, Version 0.4.2, 24.12.2026
+# Arbeitsstand, Version 0.5.0, 24.12.2026
 
-Kopieren robuster: Zuerst synchroner Clipboard-Fallback direkt im Klick (User-Geste bleibt erhalten), erst danach asynchrone Clipboard-API. Fehler-Toast erscheint nur noch, wenn der Browser beide Wege blockiert (z. B. unsicherer HTTP-Kontext oder verweigerte Berechtigung).
+Konfigurationsabdeckung vollständig: Jeder SteamCMD-Titel besitzt mindestens eine freigegebene Konfigurationsdatei mit Optionen. Neu ergänzt für Satisfactory, 7 Days to Die, Unturned, Core Keeper, Soulmask, Rust, ARK, Conan Exiles und Arma Reforger. Neue Parser für XML-Properties, Zeilenbefehle, Properties und INI; Startskripte für Rust, Soulmask, Conan und ARK nutzen die Panelwerte. Automatischer Test prüft, dass kein SteamCMD-Titel ohne Konfiguration bleibt.
 
 Serversteuerung für alle neuen Steam-Titel korrigiert: Start/Stopp/Löschen laufen über `/api/game/:id`. Fehlerberichte enthalten nun Detail, Anfragepfad und HTTP-Status. Adress-Kopieren zeigt einen Haken und bestätigt per Toast unten rechts; Clipboard-Fallback für nicht sichere Kontexte ergänzt. Typprüfung, 69 Tests, Bundle-Build und Browser-Ladeprüfung bestanden; Panel neu gestartet.
 

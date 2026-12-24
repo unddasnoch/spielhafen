@@ -16,5 +16,9 @@ requirements:
     purpose: SteamCMD und Serverdateien
     url: https://store.steampowered.com/subscriber_agreement/?l=german
     revision: content-sha256
-protected: [FactoryGame, steamapps]
-configs: []
+protected: [FactoryGame/Saved/SaveGames, steamapps]
+configs:
+  - path: FactoryGame/Saved/Config/LinuxServer/Game.ini
+    format: ini
+    options:
+      - {key: ["/Script/Engine.GameSession", MaxPlayers], type: integer, min: 1, max: 64, label: {de: Maximale Spielerzahl}}
