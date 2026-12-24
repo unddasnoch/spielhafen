@@ -11,6 +11,7 @@ import {parseTerrariaPackage} from "../packages/docker/terraria.ts";
 import {listHostFolders,validateBf3Folder} from "../packages/docker/venice.ts";
 import {Vault} from "../packages/secrets/vault.ts";
 import {MANAGED_KINDS,managedConfigSpecs} from "../packages/docker/management.ts";
+import {isOwnGameImage} from "../packages/docker/cleanup.ts";
 
 const terraria=parseTemplate(readFileSync("templates/terraria.yaml","utf8"));
 const vu=parseTemplate(readFileSync("templates/venice-unleashed.yaml","utf8"));
@@ -98,6 +99,15 @@ test("Verwaltung: Terraria und VU sind für Konfiguration, Dateien und Backups r
   }
   assert.deepEqual(managedConfigSpecs("terraria").map(c=>c.path),["serverconfig.txt"]);
   assert.deepEqual(managedConfigSpecs("venice-unleashed").map(c=>c.path),["panel/vu.conf","Admin/Startup.txt"]);
+});
+
+test("Docker-Aufräumen entfernt nur eigene Spiel-Images, nie Panel- oder Basis-Images",()=>{
+  for(const name of ["spielhafen-terraria","spielhafen-venice","spielhafen-valheim","spielhafen-fivem","spielhafen-csgo-legacy"])
+    assert.equal(isOwnGameImage(name,"1"),true,name);
+  assert.equal(isOwnGameImage("spielhafen-panel","local"),false);
+  assert.equal(isOwnGameImage("spielhafen-openmp","<none>"),false);
+  assert.equal(isOwnGameImage("node","24-alpine"),false);
+  assert.equal(isOwnGameImage("eclipse-temurin","8-jre"),false);
 });
 
 test("Tresor: EA-Token und binäre server.key-Datei verschlüsselt",async t=>{

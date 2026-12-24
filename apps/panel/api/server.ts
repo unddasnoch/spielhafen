@@ -27,8 +27,9 @@ import {cancellableInstall,cancelInstall,installCancelable,installCancelling,Ins
 import {changeFivemPort,fivemAgreements,fivemControl,fivemInspect,fivemPreflight,fivemState,installFivem,type Edition,type FiveM} from "../../../packages/docker/fivem.ts";
 import {createManagedBackup,deleteManagedBackup,exportManagedBackup,MANAGED_KINDS,managedConfigSpecs,managedFile,managedFiles,managedLogs,managedResourceUsage,readManagedConfig,restoreManagedBackup,writeManagedConfig,writeManagedFile,type ManagedBackup,type ManagedKind,type ManagedServer} from "../../../packages/docker/management.ts";
 import {changeGameExposure,changeGamePort,createGame,discardGame,GAME_IDS,gameAgreements,gameControl,gameDisplay,gameStatus,isGameId,templateForGame,type GameId,type GameWorld} from "../../../packages/docker/steam-games.ts";
-import {changeTerrariaExposure,changeTerrariaPort,createTerraria,discardTerraria,terrariaControl,terrariaDisplay,terrariaStatus,terrariaTemplate,type TerrariaWorld} from "../../../packages/docker/terraria.ts";
-import {changeVeniceExposure,changeVenicePort,createVenice,discardVenice,listHostFolders,validateBf3Folder,veniceAgreements,veniceControl,veniceDisplay,veniceState,veniceStatus,veniceTemplate,type VeniceWorld} from "../../../packages/docker/venice.ts";
+import {TERRARIA_IMAGE,changeTerrariaExposure,changeTerrariaPort,createTerraria,discardTerraria,terrariaControl,terrariaDisplay,terrariaStatus,terrariaTemplate,type TerrariaWorld} from "../../../packages/docker/terraria.ts";
+import {VENICE_IMAGE,changeVeniceExposure,changeVenicePort,createVenice,discardVenice,listHostFolders,validateBf3Folder,veniceAgreements,veniceControl,veniceDisplay,veniceState,veniceStatus,veniceTemplate,type VeniceWorld} from "../../../packages/docker/venice.ts";
+import {cleanupDocker,removeImageIfUnused} from "../../../packages/docker/cleanup.ts";
 
 const template = parseTemplate(readFileSync("templates/paper.yaml","utf8"));
 const data = process.env.PANEL_DATA || "data";
@@ -439,6 +440,7 @@ app.post("/api/fivem",async req=>{
     if(body.action==="delete"){
       if(body.confirm!==String(server.port))throw Error("Port stimmt nicht überein.");
       await fivemControl(server,"delete");set("fivem",existing.filter(w=>w.owner!==server.owner));vault.forget(server.owner);
+      await removeImageIfUnused(`spielhafen-fivem:${server.edition}-${server.build}`);
     }else await fivemControl(server,body.action,body.action==="start"?vault.read("cfx-registration-key","global"):null);
     return {ok:true};
   }finally{step="";}
@@ -504,6 +506,13 @@ app.get("/api/my-servers",async()=>{
     }))))
   ]);
   return {list:[...minecraft,...fivem,...openmp,...steamGroups.flat(),...terraria,...venice,...worldGroups.flat()]};
+});
+app.post("/api/maintenance/docker",async req=>{
+  z.strictObject({action:z.literal("cleanup")}).parse(req.body);
+  if(step)throw Error("Ein Vorgang läuft bereits. Bitte warten.");
+  step="Docker aufräumen";
+  try{return {ok:true,...await cleanupDocker({forceUnusedImages:true,pruneAllBuildCache:true})};}
+  finally{step="";}
 });
 function managedServer(kind:ManagedKind,owner:string):ManagedServer{
   if(kind==="minecraft"){
@@ -758,7 +767,11 @@ app.post("/api/"+key,async req=>{
         return {ok:true};
       }
       await worldControl(w,body.action,game&&body.action==="start"?vault.read("steam-token",w.owner):null);
-      if(body.action==="delete"){set(key,list.filter(i=>i!==w));if(game)vault.forget(w.owner);}
+      if(body.action==="delete"){
+        set(key,list.filter(i=>i!==w));
+        if(game)vault.forget(w.owner);
+        await removeImageIfUnused(`spielhafen-${key}:1`);
+      }
     }
     return {ok:true};
   }finally{step=lastStep="";started=changed=0;transfer=undefined;installAborting=false;}
@@ -838,6 +851,7 @@ app.post("/api/game/:id",async req=>{
     if(body.action==="delete"){
       set(id,list().filter(v=>v.owner!==w.owner));
       if(id==="csgo-legacy")vault.forget(w.owner);
+      await removeImageIfUnused(`spielhafen-${id}:1`);
     }
     return {ok:true};
   }finally{step=lastStep="";started=changed=0;transfer=undefined;installAborting=false;}
@@ -887,7 +901,10 @@ app.post("/api/terraria",async req=>{
       set("terraria",list().map(v=>v.owner===w.owner?next:v));return {ok:true};
     }
     await terrariaControl(w,body.action);
-    if(body.action==="delete")set("terraria",list().filter(v=>v.owner!==w.owner));
+    if(body.action==="delete"){
+      set("terraria",list().filter(v=>v.owner!==w.owner));
+      await removeImageIfUnused(TERRARIA_IMAGE);
+    }
     return {ok:true};
   }finally{step=lastStep="";started=changed=0;transfer=undefined;installAborting=false;}
 });
@@ -988,6 +1005,7 @@ app.post("/api/venice",async req=>{
     if(body.action==="delete"){
       set("venice-unleashed",list().filter(v=>v.owner!==w.owner));
       vault.forget(w.owner);
+      await removeImageIfUnused(VENICE_IMAGE);
     }
     return {ok:true};
   }finally{step=lastStep="";started=changed=0;transfer=undefined;installAborting=false;}
@@ -1063,7 +1081,10 @@ app.post("/api/openmp",{bodyLimit:134217728},async req=>{
     }else{
       if(body.action==="delete"&&body.confirm!==i.name)throw Error("Servername stimmt nicht überein.");
       await ompControl(i,body.action);
-      if(body.action==="delete")set("openmp",list.filter(v=>v!==i));
+      if(body.action==="delete"){
+        set("openmp",list.filter(v=>v!==i));
+        await removeImageIfUnused(`spielhafen-openmp:${ompVersion}`);
+      }
     }
     return {ok:true};
   }finally{step="";installAborting=false;}
@@ -1170,6 +1191,12 @@ async function runDue(){
   }
 }
 setInterval(()=>void runDue(),30000).unref();
+async function scheduledDockerCleanup(){
+  if(step)return;
+  try{await cleanupDocker({maxImageAgeHours:24*7,buildCacheUntil:"168h"});}catch{}
+}
+setTimeout(()=>void scheduledDockerCleanup(),60000).unref();
+setInterval(()=>void scheduledDockerCleanup(),24*60*60*1000).unref();
 app.get("/api/status",async()=>{
   const list=await Promise.all(servers().map(async i=>({...i,status:await state(i).catch(()=>"Docker nicht erreichbar")})));
   const d=draft();

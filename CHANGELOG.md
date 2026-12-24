@@ -2,6 +2,16 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.22.0] – 2026-12-24
+
+### Added
+- Docker-Wartung auf der Startseite: „Docker aufräumen“ entfernt nicht verwendete eigene Spiel-Images und nicht mehr benötigten Build-Cache. Laufende und gestoppte Server, Container, Daten-Volumes sowie Basis- und Panel-Images bleiben unangetastet.
+- Automatisches Aufräumen: Beim Löschen eines Servers wird das zugehörige Spiel-Image entfernt, sofern es kein anderer Container mehr nutzt. Täglich werden außerdem verwaiste eigene Spiel-Images (älter als 7 Tage), dangling Images und Build-Cache älter als 7 Tage bereinigt.
+- Neues Modul `packages/docker/cleanup.ts` mit Tests für die sichere Image-Auswahl.
+
+### Changed
+- Projektversion auf 0.22.0 erhöht.
+
 ## [0.21.0] – 2026-12-24
 
 ### Added
