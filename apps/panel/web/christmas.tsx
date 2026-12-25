@@ -8,7 +8,9 @@ type SnowEffect={
   destroy?:()=>void;
   show?:()=>void;
   hide?:()=>void;
-  _getStats?:()=>Record<string,unknown>;
+  _reduced?:boolean;
+  _mq?:MediaQueryList|null;
+  _onMotion?:()=>void;
 };
 type SnowEffectCtor=new (options:Record<string,unknown>)=>SnowEffect;
 
@@ -31,6 +33,15 @@ export const ChristmasDecor=memo(function ChristmasDecor(){
         // (Hund, Familie, Bierdosen … aus dem data-load.me-Forum) – Schneefall, Schneedecke und Schneemann bleiben.
         platforms:false,covers:false,clip:false,ceiling:false,overlays:false,story:false
       });
+      // Das Skript schaltet bei "prefers-reduced-motion: reduce" (z. B. Windows-Animationseffekte aus) auf ein
+      // statisches Standbild um. Gewünscht ist hier aber der laufende Comic-Schneemann (Schaufeln, Werfen,
+      // Hüpfen), deshalb den Reduced-Motion-Schalter des Skripts nach dem Start gezielt übergehen.
+      if(effect?._reduced){
+        const mq=effect._mq,handler=effect._onMotion;
+        if(mq&&handler){if(mq.removeEventListener)mq.removeEventListener("change",handler);else mq.removeListener?.(handler);}
+        effect._mq=null;
+        effect._onMotion?.();
+      }
     }catch(error){console.warn("Schnee-Effekt konnte nicht gestartet werden.",error);}
     return ()=>{try{effect?.destroy?.();}catch{}};
   },[]);

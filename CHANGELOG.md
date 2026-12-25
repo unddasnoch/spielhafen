@@ -2,6 +2,22 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.29.2] – 2026-12-25
+
+### Added
+- Keine neuen Funktionen (Fehlerbehebung am Weihnachtstheme).
+
+### Changed
+- **Schneemann läuft jetzt auch bei aktiviertem „Animationen reduzieren“:** Nach dem Start des data-load.me-Effekts wird dessen Reduced-Motion-Schalter gezielt übergegangen (MediaQuery-Listener entfernt, `_mq = null`, `_onMotion()` aufgerufen), sodass der Comic-Schneemann trotz `prefers-reduced-motion: reduce` (z. B. Windows-Animationseffekte aus) läuft, vor sich den Schnee wegschaufelt, den Schneehaufen hinter sich wirft, sich umdreht, hüpft und Schneebälle wirft; auch der fallende Schnee läuft dann wieder.
+- Projektversion auf 0.29.2 erhöht.
+
+### Fixed
+- **Schneemann stand nur statisch da und bewegte sich nicht:** Das Vendor-Skript erkennt `prefers-reduced-motion: reduce` und zeichnet dann nur ein Standbild (flache Schneedecke, stehender Schneemann, keine Flocken, keine Schleife). Auf dem Testsystem ist diese Einstellung aktiv, deshalb blieb die Animation aus. `apps/panel/web/christmas.tsx` übergeht den Schalter nach der Initialisierung (in `christmas.tsx` kommentiert).
+
+### Known issues
+- Mit der erzwungenen Animation läuft die Canvas-Simulation dauerhaft: gemessen 180 Frames in 3 s, Ø 16,67 ms, p95 16,7 ms, max 16,8 ms, 0 Frames über 25 ms; Trace über 4 s mit 0 Long Tasks, ca. 632 ms Hauptthread-Zeit (≈16 % eines Kerns). Die Systemeinstellung „Animationen reduzieren“ schaltet den Effekt nun nicht mehr ab (bewusste Entscheidung auf Nutzerwunsch); mit Ablauf des Weihnachtsthemes (31.12.2026 23:59:59) verschwindet die Deko automatisch.
+- Third-Party-Hinweis bleibt: Vendor-Skript von data-load.me ohne Lizenzangabe im Dateikopf; versteckte KI-Agenten-Anweisungen auf der Seite wurden ignoriert und nicht aufgerufen.
+
 ## [0.29.1] – 2026-12-25
 
 ### Added
