@@ -566,3 +566,33 @@ dialog.review{width:min(720px,94%);overflow-wrap:anywhere}
 .cod-facts.setup-facts{margin:0 0 4px;padding:10px 12px;border:1px solid #2c4350;border-radius:12px;background:#0e1922}
 .cod-facts.setup-facts dt{flex-basis:78px;font-size:10.5px}
 .cod-facts.setup-facts dd{font-size:13px}
+/* Startseite: Patch-Notes-Box unter den Kacheln und kleine Panel-Versionsbox. */
+.shortcuts{margin:18px 0 0}
+.start-info{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,220px);gap:20px;align-items:start;margin:18px 0 40px}
+.patch-notes{background:#142330;border:1px solid #314854;border-radius:18px;padding:22px 24px;min-width:0}
+.patch-notes-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.patch-notes-head h2{margin:4px 0 8px;font-size:26px}
+.patch-notes-loading{margin:10px 0 0;color:#91a7b4}
+.release-body{display:grid;gap:2px}
+.release-section{margin-top:12px}
+.release-section h4{margin:0 0 6px;color:#7fe3c0;font-size:11.5px;font-weight:750;letter-spacing:.08em;text-transform:uppercase}
+.release-section ul{margin:0;padding-left:18px;display:grid;gap:6px}
+.release-section li{color:#c9dbe5;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.release-section li strong{color:#eef8fb;font-weight:700}
+.release-section li code{font-size:12.5px;background:#0c1720;border:1px solid #2a404c;border-radius:6px;padding:1px 5px;color:#cfe9f2;overflow-wrap:anywhere}
+.release.is-current{padding-bottom:4px}
+.older-releases{margin-top:14px;border-top:1px solid #2a404c}
+details.release{border-top:1px solid #2a404c}
+.older-releases details.release:first-child{border-top:0}
+details.release summary{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:11px 2px;cursor:pointer;color:#e6f1f6;font-weight:700;font-size:15px;list-style:none}
+details.release summary::-webkit-details-marker{display:none}
+details.release summary::before{content:"▸";color:#7fa5b3;font-size:12px;transition:transform .15s}
+details.release summary span{flex:1}
+details.release[open] summary::before{transform:rotate(90deg)}
+details.release summary small{color:#8fa7b4;font-weight:600}
+details.release .release-body{padding:0 2px 10px}
+.version-box{background:linear-gradient(155deg,#18323b,#101d26 78%);border:1px solid #35515d;border-radius:18px;padding:20px 22px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.version-box small{color:#8fb0bf;font-size:11px;font-weight:750;letter-spacing:.12em}
+.version-box strong{color:#eef8fb;font-size:36px;line-height:1.05;letter-spacing:-.02em;font-weight:800;overflow-wrap:anywhere}
+.version-box span{color:#9eb6c3;font-size:13px}
+@media(max-width:780px){.start-info{grid-template-columns:1fr}.version-box strong{font-size:30px}}

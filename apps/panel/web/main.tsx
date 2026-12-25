@@ -18,6 +18,7 @@ import {KeylessSteamGame,KEYLESS_GAMES} from "./steam-game.tsx";
 import {TerrariaPanel} from "./terraria.tsx";
 import {VenicePanel} from "./venice.tsx";
 import {DirectGamePanel} from "./direct-game.tsx";
+import {StartInfo} from "./start-info.tsx";
 import {CallOfDutyPanel} from "./cod.tsx";
 import {Toaster,toast} from "./toast.tsx";
 import {RamInput} from "./ui.tsx";
@@ -194,7 +195,7 @@ function App(){
         <p>{s?.servers.length??0} Minecraft-Server · {s?.servers.filter(v=>v.status.startsWith("Online")).length??0} online</p>
          <button onClick={()=>go("Meine Server")}>Serverübersicht →</button></div></div>
          <div className="shortcuts">{[["Katalog","Spiel auswählen und Server einrichten"],["Meine Server","Alle Spiele · Status und Verwaltung"]].map(([title,text])=>
-          <button key={title} onClick={()=>go(title)}>{title} ↗<em>{text}</em></button>)}</div></>}
+          <button key={title} onClick={()=>go(title)}>{title} ↗<em>{text}</em></button>)}</div><StartInfo/></>}
       {page==="Katalog"&&<Games go={go} busy={busy}/>}
       {page==="Terraria"&&<TerrariaPanel locked={busy||!!s?.step} run={run} onNavigate={go}/>}
       {page==="Call of Duty"&&<CallOfDutyPanel locked={busy||!!s?.step} run={run} onNavigate={go}/>}

@@ -38,6 +38,7 @@ import {consoleSupport,sendManagedCommand} from "../../../packages/docker/consol
 import {MAX_TASK_LABEL,MAX_TASK_STEPS,MAX_STEP_WAIT_SECONDS,isTaskDue,nextOccurrence,normalizeTaskSteps,validateTaskSchedule,validateTaskShape,type ScheduledTask,type TaskSchedule,type TaskStep} from "../../../packages/docker/schedule.ts";
 import {checkTerrariaUpdate,fetchSteamBuilds,formatSteamCheck,planMinecraftUpdate,readSteamBuilds,steamInfo,unsupportedUpdate} from "../../../packages/docker/updates.ts";
 import type {StoredUpdateCheck,UpdateCheck} from "../../../packages/docker/versions.ts";
+import {parseChangelog} from "../../../packages/changelog.ts";
 
 const gameBrands:Record<string,string>={
   palworld:"palworld",valheim:"valheim",satisfactory:"satisfactory","project-zomboid":"project-zomboid",
@@ -1815,6 +1816,11 @@ async function scheduledDockerCleanup(){
 }
 setTimeout(()=>void scheduledDockerCleanup(),60000).unref();
 setInterval(()=>void scheduledDockerCleanup(),24*60*60*1000).unref();
+app.get("/api/changelog",async()=>{
+  let releases:ReturnType<typeof parseChangelog>=[];
+  try{releases=parseChangelog(readFileSync("CHANGELOG.md","utf8"),6);}catch{}
+  return {version:assetVersion,releases};
+});
 app.get("/api/status",async()=>{
   const list=await Promise.all(servers().map(async i=>({...i,status:await state(i).catch(()=>"Docker nicht erreichbar")})));
   const d=draft();

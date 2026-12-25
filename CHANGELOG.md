@@ -2,6 +2,23 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.29.0] – 2026-12-25
+
+### Added
+- **Patch-Notes-Box auf der Startseite:** Unter den Schnellzugriffen zeigt die Startseite jetzt die Patch Notes aus `CHANGELOG.md` – die neueste Version aufgeklappt mit den Abschnitten Neu, Geändert, Behoben und Bekannt / offen, ältere Versionen (bis zu sechs Releases) als aufklappbare Liste.
+- **Kleine Versionsbox:** Daneben steht eine kompakte Box mit der aktuellen Panel-Version (z. B. `v0.29.0`) und dem Stand des letzten Releases.
+- Neuer API-Endpunkt `GET /api/changelog` (Panel-Version + geparste Releases aus `CHANGELOG.md`), Parser `packages/changelog.ts`, Frontend-Komponente `apps/panel/web/start-info.tsx`; `deploy/Dockerfile` kopiert `CHANGELOG.md` mit ins Panel-Image.
+- Tests `tests/changelog.test.ts`: Parser (Versionen, Abschnitte, Unterpunkte, Limit) sowie Abgleich der Panelversion in `package.json` mit dem obersten Changelog-Eintrag inklusive der Pflichtabschnitte.
+
+### Changed
+- Projektversion auf 0.29.0 erhöht.
+
+### Fixed
+- Keine Fehlerbehebungen an bestehenden Funktionen.
+
+### Known issues
+- Die Startseite zeigt die letzten sechs Releases; ältere Versionen bleiben in `CHANGELOG.md` einsehbar. Die Darstellung unterstützt einfache Auszeichnungen (`**fett**`, `` `Code` ``) und Listenpunkte, keine Tabellen oder Links. Browser-Sichtprüfung der Startseite (Patch Notes, aufgeklappte ältere Version, Versionsbox) ohne Fehler.
+
 ## [0.28.1] – 2026-12-25
 
 ### Added
