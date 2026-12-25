@@ -1,4 +1,8 @@
-# Arbeitsstand, Version 0.23.0, 25.12.2026
+# Arbeitsstand, Version 0.23.1, 25.12.2026
+
+Katalogkarten heißen einheitlich „Weiter →“ (statt „Öffnen →“ / „FiveM verwalten →“). Tests: 94 bestanden.
+
+## Bisher
 
 Fünf tokenfreie Spiele integriert: **Minecraft Bedrock** (Release/Preview über offizielle Mojang-API, Ubuntu-Image, 53 Properties-Optionen), **Factorio** (Stable/Experimental, Headless-Download, 3 JSON-Editoren, Welt-Erstellung), **Windrose** (offizielles Linux-Image, TCP+UDP 7777, Direct-Connection-Konfiguration), **V Rising** (SteamCMD 1829350, Wine, Host-/Game-Settings, UDP 9876/9877, optional RCON) und **Sons of the Forest** (SteamCMD 2465200, Wine, `dedicatedserver.cfg` inkl. Custom-Settings, UDP 8766–8768). Neue generische Direct-Adapter (`bedrock`, `factorio`, `windrose`) mit gemeinsamen API-Routen und Setup-Seiten; `number`-Konfigurationstyp ergänzt; V Rising/Sons über bestehenden SteamCMD-/Wine-Unterbau.
 

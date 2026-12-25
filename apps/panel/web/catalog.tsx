@@ -53,7 +53,7 @@ export function Games({go,busy}:{go:(page:string)=>void;busy:boolean}){
         </div>
         <h3>{title}</h3><p>{description}</p>
       </CardMain>
-       <footer>{target?<button disabled={busy} onClick={()=>go(target)}>{target==="GTA V"?"FiveM verwalten":"Öffnen"} →</button>:
+       <footer>{target?<button disabled={busy} onClick={()=>go(target)}>Weiter →</button>:
          planned?<small className="planned-label">Vorgemerkt · keine Installation</small>:<small>Noch nicht verfügbar</small>}</footer>
     </article>)}
   </div></>;

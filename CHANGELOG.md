@@ -2,6 +2,11 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.23.1] – 2026-12-25
+
+### Changed
+- Katalogkarten: Die Aktionsbuttons heißen jetzt einheitlich „Weiter →“ statt „Öffnen →“ bzw. „FiveM verwalten →“.
+
 ## [0.23.0] – 2026-12-25
 
 ### Added
