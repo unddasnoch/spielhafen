@@ -20,7 +20,9 @@ import {consoleLine,consoleOutput,sendConsole} from "../../../packages/docker/pa
 import {Vault,keyPath,kinds} from "../../../packages/secrets/vault.ts";
 import {choice,packVersions,plan,ManualArchive} from "../../../packages/sources/packs.ts";
 import {localPlan} from "../../../packages/sources/local-pack.ts";
-import {applyOverlayZip,applyPack,mods,packContainer,packSpace,removeOverlay} from "../../../packages/docker/paper.ts";
+import {applyOverlayZip,applyPack,minecraftModContext,mods,packContainer,packSpace,removeMod,removeOverlay,toggleMod} from "../../../packages/docker/paper.ts";
+import {modsAdd,modsOverview,modsRemove,modsSupported,modsToggle} from "../../../packages/docker/mods.ts";
+import {downloadModrinthFile,planModrinthInstall,searchModrinthMods} from "../../../packages/sources/modrinth-mods.ts";
 import {changeOmpExposure,changeOmpPort,configureOmp,configureOmpPackage,discardOmp,installOmp,ompControl,ompPing,ompRunning,ompVersion,type Omp,type OmpStart} from "../../../packages/docker/openmp.ts";
 import {exposureSchema,portFree,privateIp,type Exposure} from "../../../packages/docker/network.ts";
 import {cancellableInstall,cancelInstall,installCancelable,installCancelling,InstallCancelled} from "../../../packages/docker/cancellation.ts";
@@ -272,16 +274,54 @@ app.post("/api/upload",{bodyLimit:134217728},async req=>{
   uploads.set(hash,req.body);
   return {ok:true};
 });
-app.get("/api/:id/mods",async req=>mods(selected(req)));
+app.get("/api/:id/mods",async req=>{
+  const i=selected(req),context=minecraftModContext(i);
+  return {...context,entries:await mods(i)};
+});
 app.post("/api/:id/mods",{bodyLimit:134217728},async req=>{
   const i=selected(req);
-  const {name,action}=z.object({name:z.string().min(1),action:z.enum(["add","remove"])}).parse(req.query);
-  if(step)throw Error("Vorgang läuft.");
+  const {name,action,enabled}=z.object({name:z.string().min(1).max(240),action:z.enum(["add","remove","toggle"]),enabled:z.enum(["true","false"]).optional()}).parse(req.query);
+  if(step)throw Error("Ein Vorgang läuft bereits. Bitte warten.");
   step="Mod-Liste ändern";
   try{
-    if(action==="add"&&!Buffer.isBuffer(req.body))throw Error("JAR-Datei auswählen.");
-    await mods(i,name,action==="add"?req.body as Buffer:undefined);
-    return {ok:true};
+    if(action==="add"){
+      if(!Buffer.isBuffer(req.body))throw Error("JAR-Datei auswählen.");
+      await mods(i,name,req.body as Buffer);
+    }else if(action==="toggle"){
+      await toggleMod(i,name,enabled==="true");
+    }else await removeMod(i,name);
+    return {ok:true,entries:await mods(i)};
+  }finally{step="";}
+});
+app.get("/api/:id/mods/search",async req=>{
+  const i=selected(req),{q}=z.object({q:z.string().max(80).default("")}).parse(req.query);
+  const context=minecraftModContext(i);
+  return {hits:await searchModrinthMods({query:q,projectType:context.projectType,loaders:context.loaders,gameVersion:context.gameVersion})};
+});
+app.post("/api/:id/mods/install",async req=>{
+  const i=selected(req),body=z.strictObject({projectId:z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),versionId:z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional()}).parse(req.body);
+  if(step)throw Error("Ein Vorgang läuft bereits. Bitte warten.");
+  step="Mod installieren";
+  try{
+    if(await inspect(i))throw Error("Server zuerst stoppen, bevor Mods installiert werden.");
+    const context=minecraftModContext(i);
+    const plan=await planModrinthInstall({projectId:body.projectId,versionId:body.versionId,loaders:context.loaders,gameVersion:context.gameVersion,projectType:context.projectType});
+    const existing=new Set((await mods(i)).map(entry=>entry.name.toLowerCase()));
+    const warnings=[...plan.warnings],written:string[]=[],skipped:string[]=[];
+    try{
+      for(const [index,file] of plan.files.entries()){
+        if(existing.has(file.filename.toLowerCase())){skipped.push(file.filename);continue;}
+        step=`Mod herunterladen und prüfen (${index+1}/${plan.files.length})`;
+        const bytes=await downloadModrinthFile(file);
+        await mods(i,file.filename,bytes);written.push(file.filename);
+      }
+    }catch(error){
+      for(const name of written)await removeMod(i,name).catch(()=>{});
+      throw error;
+    }
+    if(skipped.length)warnings.push(`Bereits vorhanden und nicht ersetzt: ${skipped.join(", ")}`);
+    return {ok:true,installed:plan.files.filter(file=>written.includes(file.filename)).map(file=>({filename:file.filename,title:file.title,version:file.versionNumber})),
+      warnings,entries:await mods(i)};
   }finally{step="";}
 });
 app.post("/api/:id/overlay",{bodyLimit:536870912},async req=>{
@@ -452,7 +492,7 @@ app.post("/api/fivem",async req=>{
   try{
     if(body.action==="delete"){
       if(body.confirm!==String(server.port))throw Error("Port stimmt nicht überein.");
-      await fivemControl(server,"delete");set("fivem",existing.filter(w=>w.owner!==server.owner));vault.forget(server.owner);removeAutomation("fivem",server.owner);
+      await fivemControl(server,"delete");set("fivem",existing.filter(w=>w.owner!==server.owner));vault.forget(server.owner);removeAutomation("fivem",server.owner);await purgeManagedBackups("fivem",server.owner);
       await removeImageIfUnused(`spielhafen-fivem:${server.edition}-${server.build}`);
     }else await fivemControl(server,body.action,body.action==="start"?vault.read("cfx-registration-key","global"):null);
     return {ok:true};
@@ -792,8 +832,11 @@ app.get("/api/my-servers",async()=>{
   const checks=updateChecks(),lastCheck=get<number>(UPDATE_LAST_KEY)??0;
   if(!updateCheckPromise&&step===""&&(Date.now()-lastCheck>30*60*1000||list.some(item=>!checks[updateCheckKey(item.kind,item.owner)])))
     void checkAllUpdates().catch(()=>{});
-  return {list:list.map(item=>({...item,update:checks[updateCheckKey(item.kind,item.owner)]??null,autoUpdate:autoUpdateEnabled(item.kind,item.owner)})),
-    updatesChecking:!!updateCheckPromise,lastCheck};
+  const modsKeys=new Set(allManagedTargets().filter(target=>modsSupported(target.kind,target.server)).map(target=>updateCheckKey(target.kind,target.server.owner)));
+  return {list:list.map(item=>{
+    const key=updateCheckKey(item.kind,item.owner);
+    return {...item,update:checks[key]??null,autoUpdate:autoUpdateEnabled(item.kind,item.owner),modsSupported:modsKeys.has(key)};
+  }),updatesChecking:!!updateCheckPromise,lastCheck};
 });
 function managedServer(kind:ManagedKind,owner:string):ManagedServer{
   if(kind==="minecraft"){
@@ -876,6 +919,11 @@ function tasksFor(kind:string,owner:string){return allTasks().filter(task=>task.
 function removeAutomation(kind:string,owner:string){
   const all=allTasks(),next=all.filter(task=>!(task.kind===kind&&task.owner===owner));
   if(next.length!==all.length)saveTasks(next);
+}
+async function purgeManagedBackups(kind:ManagedKind,owner:string){
+  const key=`managed-backups:${kind}:${owner}`,list=get<ManagedBackup[]>(key)??[];
+  for(const backup of list){try{await deleteManagedBackup({kind,server:{owner}} as ManagedServer,backup);}catch{}}
+  if(list.length)set(key,null);
 }
 const taskStepSchema=z.strictObject({action:z.enum(["start","stop","restart","command"]),command:z.string().max(2048).optional(),waitSeconds:z.int().min(0).max(MAX_STEP_WAIT_SECONDS).optional()});
 const taskScheduleSchema=z.discriminatedUnion("type",[
@@ -980,6 +1028,30 @@ app.post("/api/my-servers/:kind/:owner/automation",async req=>{
     if(!result.ok)throw Error(`Aktion fehlgeschlagen: ${result.error??"Unbekannter Fehler"}`);
     return {ok:true,tasks:tasksFor(kind,owner)};
   }finally{step="";automationBusy=false;}
+});
+app.get("/api/my-servers/:kind/:owner/mods",async req=>{
+  const {kind,owner}=managedParams(req);
+  const target=managedServer(kind as ManagedKind,owner);
+  if(target.kind==="minecraft")throw Error("Minecraft-Mods werden im Minecraft-Serverbereich verwaltet.");
+  return modsOverview(target);
+});
+app.post("/api/my-servers/:kind/:owner/mods",{bodyLimit:134217728},async req=>{
+  const {kind,owner}=managedParams(req);const target=managedServer(kind as ManagedKind,owner);
+  if(step)throw Error("Ein Vorgang läuft bereits. Bitte warten.");
+  const query=z.object({action:z.enum(["add","remove","toggle"]),filename:z.string().max(220).optional(),name:z.string().min(1).max(220).optional(),enabled:z.enum(["true","false"]).optional()}).parse(req.query);
+  step=query.action==="add"?"Mod hinzufügen":query.action==="toggle"?"Mod umschalten":"Mod entfernen";
+  try{
+    if(query.action==="add"){
+      if(!Buffer.isBuffer(req.body))throw Error("Bitte eine Mod-Datei auswählen.");
+      if(!query.filename)throw Error("Dateiname fehlt.");
+      const result=await modsAdd(target,query.filename,req.body as Buffer);
+      return {ok:true,...result,overview:await modsOverview(target)};
+    }
+    if(!query.name)throw Error("Name der Mod fehlt.");
+    if(query.action==="toggle")await modsToggle(target,query.name,query.enabled==="true");
+    else await modsRemove(target,query.name);
+    return {ok:true,overview:await modsOverview(target)};
+  }finally{step="";}
 });
 app.get("/api/my-servers/:kind/:owner/files",async req=>{
   const {kind,owner}=managedParams(req),query=z.object({path:z.string().optional()}).parse(req.query);
@@ -1236,7 +1308,7 @@ app.post("/api/"+key,async req=>{
       if(body.action==="delete"){
         set(key,list.filter(i=>i!==w));
         if(game)vault.forget(w.owner);
-        removeAutomation(key,w.owner);
+        removeAutomation(key,w.owner);await purgeManagedBackups(key,w.owner);
         await removeImageIfUnused(`spielhafen-${key}:1`);
       }
     }
@@ -1318,7 +1390,7 @@ app.post("/api/game/:id",async req=>{
     if(body.action==="delete"){
       set(id,list().filter(v=>v.owner!==w.owner));
       if(id==="csgo-legacy")vault.forget(w.owner);
-      removeAutomation(id,w.owner);
+      removeAutomation(id,w.owner);await purgeManagedBackups(id,w.owner);
       await removeImageIfUnused(`spielhafen-${id}:1`);
     }
     return {ok:true};
@@ -1371,7 +1443,7 @@ app.post("/api/terraria",async req=>{
     await terrariaControl(w,body.action);
     if(body.action==="delete"){
       set("terraria",list().filter(v=>v.owner!==w.owner));
-      removeAutomation("terraria",w.owner);
+      removeAutomation("terraria",w.owner);await purgeManagedBackups("terraria",w.owner);
       await removeImageIfUnused(TERRARIA_IMAGE);
     }
     return {ok:true};
@@ -1474,7 +1546,7 @@ app.post("/api/venice",async req=>{
     if(body.action==="delete"){
       set("venice-unleashed",list().filter(v=>v.owner!==w.owner));
       vault.forget(w.owner);
-      removeAutomation("venice-unleashed",w.owner);
+      removeAutomation("venice-unleashed",w.owner);await purgeManagedBackups("venice-unleashed",w.owner);
       await removeImageIfUnused(VENICE_IMAGE);
     }
     return {ok:true};
@@ -1546,7 +1618,7 @@ for(const adapter of DIRECT_GAMES){
       await adapter.control(w,body.action);
       if(body.action==="delete"){
         set(listKey,list().filter(v=>v.owner!==w.owner));
-        removeAutomation(adapter.id,w.owner);
+        removeAutomation(adapter.id,w.owner);await purgeManagedBackups(adapter.id as ManagedKind,w.owner);
         await removeImageIfUnused(adapter.image);
         for(const image of adapter.extraImages??[])await removeImageIfUnused(image);
       }
@@ -1627,7 +1699,7 @@ app.post("/api/openmp",{bodyLimit:134217728},async req=>{
       await ompControl(i,body.action);
       if(body.action==="delete"){
         set("openmp",list.filter(v=>v!==i));
-        removeAutomation("openmp",i.owner);
+        removeAutomation("openmp",i.owner);await purgeManagedBackups("openmp",i.owner);
         await removeImageIfUnused(`spielhafen-openmp:${ompVersion}`);
       }
     }

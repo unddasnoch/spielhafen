@@ -496,3 +496,36 @@ dialog.review{width:min(720px,94%);overflow-wrap:anywhere}
 .update-auto small{display:block;margin-top:4px;color:#9eb4c0;font-size:13px;font-weight:400;line-height:1.45;max-width:62ch}
 .update-auto input{margin-top:4px}
 @media(max-width:780px){.updates-toolbar{align-items:stretch}.updates-toolbar-actions{flex-direction:column}.updates-toolbar-actions button{width:100%}.update-facts{grid-template-columns:1fr}.update-pill{order:3}}
+
+/* Mod-Verwaltung */
+.mod-upload{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.mod-upload span{font-weight:600}
+.mod-list{display:grid;gap:10px;margin-top:12px}
+.mod-item{display:grid;gap:10px;padding:14px 16px;border:1px solid #304451;border-radius:14px;background:#101b25}
+.mod-item-main{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.mod-item-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.mod-item-title h4{margin:0;font-size:16px;overflow-wrap:anywhere}
+.mod-state{padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase}
+.mod-state.on{border:1px solid #2f6b59;background:#13312b;color:#a9f0dd}
+.mod-state.off{border:1px solid #5b6670;background:#1c2830;color:#c1cdd5}
+.meta-chip{padding:4px 8px;border:1px solid #314b58;border-radius:999px;background:#14252f;color:#a9c2cd;font-size:11px;font-weight:650}
+.mod-item .section-actions{margin-top:0;padding-top:10px;border-top:1px solid #293e49;justify-content:flex-start}
+.mod-manager{margin-top:18px;padding:18px;border:1px solid #304451;border-radius:16px;background:#101b25}
+.mod-manager h3{margin:0 0 4px;font-size:19px}
+.modrinth-box{margin-top:18px;padding:18px;border:1px solid #304451;border-radius:16px;background:#101b25;display:grid;gap:12px}
+.modrinth-head h3{margin:0 0 4px;font-size:19px}
+.modrinth-search{display:flex;gap:10px;flex-wrap:wrap}
+.modrinth-search input{flex:1 1 240px;min-width:0}
+.modrinth-search button{flex:none}
+.modrinth-warnings{padding:10px 12px;border:1px solid #8a6a35;border-radius:12px;background:#2a2519;color:#ffe4ae;font-size:14px}
+.modrinth-warnings ul{margin:6px 0 0;padding-left:20px}
+.modrinth-hits{display:grid;gap:10px}
+.modrinth-hit{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px;border:1px solid #2c4350;border-radius:14px;background:#0e1922}
+.modrinth-icon{width:52px;height:52px;border-radius:12px;overflow:hidden;display:grid;place-items:center;background:#172a34;border:1px solid #35515d;font-size:22px}
+.modrinth-icon img{width:100%;height:100%;object-fit:cover}
+.modrinth-hit-body{min-width:0;display:grid;gap:3px}
+.modrinth-hit-body strong{font-size:16px}
+.modrinth-hit-body p{margin:0;color:#b6c8d4;font-size:13px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.modrinth-meta{color:#8fa7b4;font-size:12px}
+.modrinth-hit>button{flex:none}
+@media(max-width:780px){.modrinth-hit{grid-template-columns:44px minmax(0,1fr)}.modrinth-hit>button{grid-column:1/-1;width:100%}.modrinth-search button{width:100%}.modrinth-icon{width:44px;height:44px}}

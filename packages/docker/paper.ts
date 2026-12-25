@@ -253,25 +253,88 @@ export async function packSpace(bytes:number){
   if(!(Math.min(info.bavail*info.bsize,free)>=bytes))throw Error("Zu wenig Speicher für Pack, Entpacken und Laufzeit.");
 }
 const modScript=`
-const fs=require("fs"),dir="/game/mods";
-if(fs.existsSync(dir)&&!fs.lstatSync(dir).isDirectory())throw Error();
-if(process.argv[1]){
- const file=dir+"/"+process.argv[2];
- if(process.argv[1]==="add"){
+const fs=require("fs"),crypto=require("crypto");
+const folder=process.argv[1],cmd=process.argv[2]||"list",dir="/game/"+folder;
+if(folder!=="mods"&&folder!=="plugins")throw Error("Ungueltiger Mod-Ordner.");
+if(fs.existsSync(dir)&&(!fs.lstatSync(dir).isDirectory()||fs.lstatSync(dir).isSymbolicLink()))throw Error("Mod-Ordner ist ungueltig.");
+const validName=name=>typeof name==="string"&&name.length>=5&&name.length<=224&&name.toLowerCase().endsWith(".jar")&&!name.startsWith(".")&&![...name].some(ch=>ch==="/"||ch==="\\\\"||ch===":"||ch<" ");
+const baseName=name=>name.toLowerCase().endsWith(".disabled")?name.slice(0,-9):name;
+if(cmd==="list"){
+  const entries=fs.existsSync(dir)?fs.readdirSync(dir,{withFileTypes:true}).filter(f=>f.isFile()&&!f.isSymbolicLink()).map(f=>{
+    const logical=baseName(f.name);if(!validName(logical))return null;
+    const stat=fs.lstatSync(dir+"/"+f.name);
+    return {name:logical,size:stat.size,enabled:!f.name.toLowerCase().endsWith(".disabled")};
+  }).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name)):[];
+  console.log(JSON.stringify(entries));
+}else if(cmd==="add"){
+  const name=process.argv[3],expected=process.argv[4];
+  if(!validName(name))throw Error("Ungueltiger Dateiname.");
   fs.mkdirSync(dir,{recursive:true});
+  if(fs.existsSync(dir+"/"+name)||fs.existsSync(dir+"/"+name+".disabled"))throw Error("Eine Datei mit diesem Namen ist bereits vorhanden.");
   const data=fs.readFileSync(0);
-  if(require("crypto").createHash("sha256").update(data).digest("hex")!==process.argv[3])throw Error();
-  fs.writeFileSync(file,data,{flag:"wx"});
- }else if(fs.lstatSync(file).isFile())fs.unlinkSync(file);
-}else console.log(JSON.stringify(fs.existsSync(dir)?fs.readdirSync(dir,{withFileTypes:true}).filter(f=>f.isFile()&&/\\.jar$/i.test(f.name)).map(f=>f.name).sort():[]));`;
-export async function mods(i:Instance,name?:string,data?:Buffer){
-  if(!i.release.loader)throw Error("Dieser Server hat keinen Mod-Loader.");
+  if(crypto.createHash("sha256").update(data).digest("hex")!==expected)throw Error("Dateiuebertragung beschaedigt.");
+  fs.writeFileSync(dir+"/"+name,data,{flag:"wx"});
+}else if(cmd==="remove"){
+  const name=process.argv[3];if(!validName(name))throw Error("Ungueltiger Dateiname.");
+  let removed=false;
+  for(const candidate of [name,name+".disabled"]){const file=dir+"/"+candidate;if(fs.existsSync(file)&&fs.lstatSync(file).isFile()&&!fs.lstatSync(file).isSymbolicLink()){fs.unlinkSync(file);removed=true;}}
+  if(!removed)throw Error("Datei nicht gefunden. Bitte Liste neu laden.");
+}else if(cmd==="toggle"){
+  const name=process.argv[3],enable=process.argv[4]==="true";if(!validName(name))throw Error("Ungueltiger Dateiname.");
+  const from=dir+"/"+name+(enable?".disabled":""),to=dir+"/"+name+(enable?"":".disabled");
+  if(!fs.existsSync(from))throw Error(enable?"Datei ist bereits aktiv oder nicht vorhanden.":"Datei ist bereits deaktiviert oder nicht vorhanden.");
+  if(fs.existsSync(to))throw Error("Eine Datei mit dem Zielnamen existiert bereits.");
+  fs.renameSync(from,to);
+}else throw Error("Unbekannte Aktion.");
+`;
+export type ModEntry={name:string;size:number;enabled:boolean};
+export type MinecraftModContext={folder:"mods"|"plugins";projectType:"mod"|"plugin";loaders:string[];gameVersion:string};
+export function minecraftModContext(i:Instance):MinecraftModContext{
+  const kind=i.release.kind??"paper";
+  if(kind==="vanilla")throw Error("Vanilla unterstützt weder Mods noch Plugins.");
+  if(kind==="paper"||kind==="purpur")return {folder:"plugins",projectType:"plugin",loaders:["paper","purpur","spigot","bukkit"],gameVersion:i.release.version};
+  return {folder:"mods",projectType:"mod",loaders:kind==="quilt"?["quilt","fabric"]:[kind],gameVersion:i.release.version};
+}
+function dockerInputDetailed(args:string[],data:string|Buffer){
+  return new Promise<string>((resolve,reject)=>{
+    const p=spawn("docker",args,{stdio:["pipe","pipe","pipe"],timeout:120000,windowsHide:true,signal:installSignal()});
+    let stdout="",stderr="";
+    p.stdout.on("data",chunk=>{if(stdout.length<65536)stdout+=chunk.toString();});
+    p.stderr.on("data",chunk=>{if(stderr.length<8192)stderr+=chunk.toString();});
+    p.on("error",reject);
+    p.stdin.on("error",()=>{});
+    p.on("close",code=>{
+      if(code===0)return resolve(stdout);
+      const match=/Error: ([^\n]+)/.exec(stderr.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g,""));
+      reject(Error(match?match[1].trim():"Docker konnte den Vorgang nicht ausführen. Speicher und Serverstatus prüfen."));
+    });
+    p.stdin.end(data);
+  });
+}
+function validModName(name:string){
+  return /^[^/\\:\x00-\x1f]{1,220}\.jar$/i.test(name)&&!name.startsWith(".");
+}
+export async function mods(i:Instance,name?:string,data?:Buffer):Promise<ModEntry[]>{
+  const {folder}=minecraftModContext(i);
   const running=await inspect(i);
-  if(!name)return JSON.parse(await docker(...helper(i),modScript)) as string[];
+  if(!name)return JSON.parse(await docker(...helper(i),modScript,folder,"list")) as ModEntry[];
   if(running)throw Error("Server zuerst stoppen.");
-  if(data&&await clientJar(data))throw Error("Diese Mod ist nur für Clients vorgesehen.");
-  if(!/^[^/\\:\x00-\x1f]{1,220}\.jar$/i.test(name)||name.startsWith(".")||data&&data.readUInt32LE(0)!==0x04034b50)throw Error("Ungültige Mod-Datei.");
-  await input([...helper(i,true),modScript,data?"add":"remove",name,data?sha(data):""],data??"");
+  if(data&&folder==="mods"&&await clientJar(data))throw Error("Diese Mod ist nur für Clients vorgesehen.");
+  if(!validModName(name)||data&&(data.length<4||data.readUInt32LE(0)!==0x04034b50))throw Error("Ungültige Mod-Datei.");
+  await dockerInputDetailed([...helper(i,true),modScript,folder,"add",name,data?sha(data):""],data??"");
+  return JSON.parse(await docker(...helper(i),modScript,folder,"list")) as ModEntry[];
+}
+export async function removeMod(i:Instance,name:string){
+  const {folder}=minecraftModContext(i);
+  if(await inspect(i))throw Error("Server zuerst stoppen.");
+  if(!validModName(name))throw Error("Ungültiger Mod-Dateiname.");
+  await dockerInputDetailed([...helper(i,true),modScript,folder,"remove",name],"");
+}
+export async function toggleMod(i:Instance,name:string,enabled:boolean){
+  const {folder}=minecraftModContext(i);
+  if(await inspect(i))throw Error("Server zuerst stoppen.");
+  if(!validModName(name))throw Error("Ungültiger Mod-Dateiname.");
+  await dockerInputDetailed([...helper(i,true),modScript,folder,"toggle",name,enabled?"true":"false"],"");
 }
 export function mergePackText(path:string,old:string,mine:string,next:string){
   if(mine===old)return next;

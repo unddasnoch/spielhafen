@@ -2,6 +2,29 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.26.0] – 2026-12-25
+
+### Added
+- **Einheitliche Mod-Verwaltung** mit eigenem „Mods“-Tab in den Serverdetails für alle Spiele mit sicher unterstütztem Modding:
+  - **Minecraft Java (alle Arten außer Vanilla):** Mods (Fabric/Quilt/Forge/NeoForge) bzw. Plugins (Paper/Purpur) auflisten, hochladen, einzeln aktivieren/deaktivieren (`.jar` ↔ `.jar.disabled`) und entfernen. Der Tab erscheint jetzt auch für Paper/Purpur als Plugin-Verwaltung.
+  - **Modrinth-Katalog für Minecraft:** Suche nach passenden Mods/Plugins für Loader und Minecraft-Version des Servers, Ein-Klick-Installation inklusive automatischer Auflösung benötigter Abhängigkeiten (z. B. KubeJS → Rhino, Fabric API, Architectury API), Download nur von `cdn.modrinth.com` mit Größen- und SHA-512-Prüfung; bereits vorhandene Dateien werden nicht überschrieben, Fehler rollen bereits installierte Dateien zurück.
+  - **Minecraft Bedrock:** Add-ons (`.mcpack`, `.mcaddon`, `.zip`) werden anhand ihrer `manifest.json` in Behavior- und Resource-Packs zerlegt, installiert, für die Welt (`level-name`) aktiviert/deaktiviert und entfernt; Welt-Pack-Listen (`world_behavior_packs.json`/`world_resource_packs.json`) werden automatisch gepflegt.
+  - **Factorio:** Mod-ZIPs (mit `info.json`) werden geprüft, als `<name>_<version>.zip` abgelegt, in `mod-list.json` aktiviert, einzeln umgeschaltet und entfernt; Mod-Updates ersetzen die alte Version; fehlende Abhängigkeiten und Factorio-Versionsabweichungen werden gemeldet.
+  - **7 Days to Die:** Modlet-ZIPs (mit `ModInfo.xml`) werden nach `Mods/<Name>/` entpackt, mit Name/Version/Autor gelistet und entfernt.
+  - **Project Zomboid:** Mod-ZIPs (mit `mod.info`) werden nach `Zomboid/mods/<Name>/` entpackt, mit Mod-ID gelistet und entfernt; die Serverkonfiguration `panel.ini` hat neue Felder `Mods`, `WorkshopItems` und `Map` zur Aktivierung.
+- Neue sichere Volume-Schreibfunktion (validiertes tar.gz in Hilfscontainer) für Mod-Archive; Uploads auf 128 MiB begrenzt, ZIP-Prüfung auf Pfadtraversal, Symlinks, Verschlüsselung, Dateizahl und entpackte Größe.
+- Beim Löschen eines Servers werden jetzt auch die zugehörigen verwalteten Backup-Volumes und Backup-Einträge entfernt (betrifft die Sicherungen, die u. a. durch Updates entstehen) – keine verwaisten Sicherungs-Volumes mehr.
+- „Mod-Portal öffnen“-Link je Spiel (Factorio-Mod-Portal, 7DTD-Mods, Steam Workshop für PZ); Erklärtexte zu Aktivierung und Grenzen direkt im Mods-Tab.
+
+### Changed
+- Minecraft-Modliste liefert jetzt Einträge mit Größe und Aktivstatus statt reiner Dateinamen; bestehende Upload-/Entfernen-Routen bleiben kompatibel.
+- Projektversion auf 0.26.0 erhöht.
+
+### Known issues
+- Kein Mod-Management für Spiele ohne sicheren automatischen Weg (u. a. Valheim/BepInEx, Palworld, Satisfactory, Rust/Oxide, ARK/Conan-Workshop-IDs, Enshrouded, V Rising, Sons of the Forest, Windrose, Terraria, CS2, FiveM, open.mp, VU) – dort erscheint bewusst kein Mods-Tab.
+- Factorio-Mods werden nicht automatisch vom Portal heruntergeladen (erfordert Factorio-Konto); Upload aus `mods.factorio.com` ist der vorgesehene Weg. 7DTD/PZ-Mods müssen einzeln hochgeladen werden und werden nicht automatisch in der Serverkonfiguration aktiviert (PZ: Felder `Mods`/`WorkshopItems`/`Map`).
+- Live geprüft mit synthetischen Docker-Volumes: Minecraft-Mod-Helfer (hochladen, deaktivieren/aktivieren, entfernen, Client-only-Ablehnung), echter Modrinth-Download (Fabric API inkl. SHA-512) und Abhängigkeitsplan (4 Dateien), Factorio-Helfer (hinzufügen, Abhängigkeitswarnung, mod-list.json, Update, entfernen), Bedrock-Add-on (2 Packs, Welt-Aktivierung, Entfernen), 7DTD-Modlet und PZ-Mod; Panel-API-Test für PZ (my-servers modsSupported, GET, Upload, abgelehntes Toggle, Entfernen, ungültiges ZIP). Echte Serverstarts/Clienttests mit Mods (Minecraft, Bedrock, Factorio, 7DTD, PZ) stehen aus.
+
 ## [0.25.0] – 2026-12-25
 
 ### Added

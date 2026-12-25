@@ -11,6 +11,7 @@ import {toast} from "./toast.tsx";
 import {deleteConfirmName,RamInput} from "./ui.tsx";
 import {AutomationTab} from "./automation.tsx";
 import {UpdateCard} from "./updates.tsx";
+import {ModrinthBrowser} from "./mods.tsx";
 
 export type Server=Instance&{status:string};
 type Files={fields:typeof fields;hash:string;values:Record<string,string>;ops:string[];whitelist:string[];bans:string[]};
@@ -18,9 +19,17 @@ type Live={running:boolean;cpu?:string;memory?:string;log:string;ping?:{online:n
 type Props={i:Server;startPack:StartPack;action:(action:string)=>void;busy:boolean;run:(fn:()=>Promise<void>)=>Promise<void>;
   reload:()=>Promise<unknown>;contact:string;terms:string};
 
+type McModEntry={name:string;size:number;enabled:boolean};
+type McModInfo={folder:"mods"|"plugins";projectType:"mod"|"plugin";loaders:string[];gameVersion:string};
 export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:Props){
   const pack=i.release.pack;
-  const [mods,listMods]=useState<string[]>([]);
+  const [mods,listMods]=useState<McModEntry[]>([]);
+  const [modInfo,setModInfo]=useState<McModInfo|null>(null);
+  async function readMods(){
+    const result=await api(i.owner+"/mods");
+    listMods(result.entries);setModInfo({folder:result.folder,projectType:result.projectType,loaders:result.loaders,gameVersion:result.gameVersion});
+    return result;
+  }
   const [tab,open]=useState("Übersicht");
   const [live,update]=useState<Live>();
   const [data,config]=useState<Files>();
@@ -134,11 +143,11 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
     {pack&&<><strong>{pack.title} · {pack.version}</strong>
       {!ready&&!stopped&&live?.running&&<><p>Große Packs benötigen beim ersten Start mehrere Minuten. Aktueller Stand im Serverlog:</p><progress/><pre>{live?.log.split("\n").slice(-3).join("\n")}</pre></>}
       {pack.skipped.length>0&&<details><summary>{pack.skipped.length} Client-Dateien und optionale Mods übersprungen</summary>{pack.skipped.map(f=><p key={f}>{f}</p>)}</details>}</>}
-    <nav>{["Übersicht","Einstellungen","Spieler","Konsole",...i.release.loader?["Mods"]:[],"Backups","Automation"].map(t=><button key={t} className={tab===t?"current":"quiet"} onClick={()=>{
-      open(t);if(t==="Mods")run(async()=>listMods(await api(i.owner+"/mods")));
+    <nav>{["Übersicht","Einstellungen","Spieler","Konsole",...kind!=="vanilla"?["Mods"]:[],"Backups","Automation"].map(t=><button key={t} className={tab===t?"current":"quiet"} onClick={()=>{
+      open(t);if(t==="Mods")run(async()=>{await readMods();});
     }}>{t}</button>)}</nav>
     {tab==="Mods"&&<>
-      {!stopped&&<p>Zum Ändern der Mods oder Aktualisieren des Packs zuerst den Server stoppen.</p>}
+      {!stopped&&<p>Zum Ändern der {modInfo?.folder==="plugins"?"Plugins":"Mods"} oder Aktualisieren des Packs zuerst den Server stoppen.</p>}
       {pack&&pack.source!=="Import"&&<Versions source={pack.source} project={pack.project} current={pack.file} start={startPack} update={i.owner} locked={busy||!stopped}/>}
       {(i.release.kind==="forge"||i.release.kind==="neoforge")&&(!pack||pack.source==="Import")&&<div className="overlay-box">
         <div className="overlay-head"><div><h3>Optional: Modpack-Auswahl</h3>
@@ -159,16 +168,42 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
         {pack?.source==="Import"&&<p className="overlay-ready"><strong>{pack.title}</strong><span>{pack.count} relevante Dateien{pack.skipped.length?` · ${pack.skipped.length} übersprungen`:""}</span></p>}
         {!stopped&&<p className="setting-note">Server läuft – zum Anwenden oder Entfernen zuerst oben über den Pause-Button stoppen.</p>}
       </div>}
-      <label>Server-Mod hinzufügen · nur vertrauenswürdige JARs bis 128 MiB
-        <input type="file" accept=".jar" disabled={!stopped||busy} onChange={e=>{
-          const file=e.target.files?.[0];e.target.value="";
-          if(file)run(async()=>{await api(i.owner+"/mods?action=add&name="+encodeURIComponent(file.name),file);listMods(await api(i.owner+"/mods"));});
-        }}/>
-      </label>
-      <h3>Installierte Mods ({mods.length})</h3>
-      {mods.map(name=><div className="row modrow" key={name}>{name}<button className="danger" disabled={!stopped||busy} onClick={()=>{
-        if(window.confirm(`${name} entfernen?`))run(async()=>{await api(i.owner+"/mods?action=remove&name="+encodeURIComponent(name),{});listMods(await api(i.owner+"/mods"));});
-      }}>Entfernen</button></div>)}
+      <div className="mod-manager">
+        <h3>{modInfo?.folder==="plugins"?"Installierte Plugins":"Installierte Mods"} ({mods.length})</h3>
+        <p className="setting-note">{modInfo?.folder==="plugins"?"Plugins liegen im Ordner plugins/ (Paper/Purpur). Deaktivierte Plugins werden mit der Endung .disabled aufbewahrt und beim Start nicht geladen.":"Mods liegen im Ordner mods/. Deaktivierte Mods werden mit der Endung .disabled aufbewahrt und beim Start nicht geladen."}</p>
+        <label>{modInfo?.folder==="plugins"?"Server-Plugin hinzufügen · nur vertrauenswürdige JARs bis 128 MiB":"Server-Mod hinzufügen · nur vertrauenswürdige JARs bis 128 MiB"}
+          <input type="file" accept=".jar" disabled={!stopped||busy} onChange={e=>{
+            const file=e.target.files?.[0];e.target.value="";
+            if(file)run(async()=>{
+              if(file.size>134217728)throw Error("Datei zu groß. Maximal 128 MiB hochladen.");
+              const result=await api(i.owner+"/mods?action=add&name="+encodeURIComponent(file.name),file);
+              listMods(result.entries);toast(`${file.name} hinzugefügt`);
+            });
+          }}/>
+        </label>
+        {!mods.length?<p className="setting-note">Noch keine Dateien installiert. Nutze den Modrinth-Katalog oder lade eine JAR-Datei hoch.</p>:
+          <div className="mod-list">{mods.map(entry=><article className="mod-item" key={entry.name}>
+            <div className="mod-item-main">
+              <div className="mod-item-title"><h4>{entry.name}</h4>
+                {entry.enabled?<span className="mod-state on">Aktiv</span>:<span className="mod-state off">Deaktiviert</span>}
+                <span className="meta-chip">{entry.size<1048576?`${(entry.size/1024).toFixed(1)} KiB`:`${(entry.size/1048576).toFixed(1)} MiB`}</span>
+              </div>
+            </div>
+            <div className="section-actions align-start">
+              <button className="quiet" disabled={!stopped||busy} onClick={()=>run(async()=>{
+                const result=await api(i.owner+"/mods?action=toggle&name="+encodeURIComponent(entry.name)+"&enabled="+(!entry.enabled),{});
+                listMods(result.entries);toast(`${entry.name}: ${entry.enabled?"deaktiviert":"aktiviert"}`);
+              })}>{entry.enabled?"Deaktivieren":"Aktivieren"}</button>
+              <button className="danger" disabled={!stopped||busy} onClick={()=>{
+                if(window.confirm(`${entry.name} entfernen?`))run(async()=>{
+                  const result=await api(i.owner+"/mods?action=remove&name="+encodeURIComponent(entry.name),{});
+                  listMods(result.entries);toast(`${entry.name} entfernt`);
+                });
+              }}>Entfernen</button>
+            </div>
+          </article>)}</div>}
+      </div>
+      <ModrinthBrowser owner={i.owner} locked={busy||!stopped} run={run} context={modInfo} onInstalled={entries=>listMods(entries)}/>
     </>}
     <GameConsole owner={i.owner} enabled={!!i.console&&!stopped&&i.status!=="Docker nicht erreichbar"} visible={tab==="Konsole"}/>
     {tab==="Backups"&&<Backups {...{i,run,busy,reload}}/>}

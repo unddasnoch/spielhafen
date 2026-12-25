@@ -1,0 +1,104 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {gunzipSync,crc32} from "node:zlib";
+import {buildTarGz} from "../packages/docker/tar.ts";
+import {extractBedrockPacks,normalizeSingleModArchive,parseFactorioModZip,parseModletXml,parsePzModInfo,slugifyModName} from "../packages/docker/mods.ts";
+
+export function makeZip(files:{name:string;data:Buffer}[]){
+  const local:Buffer[]=[],central:Buffer[]=[];let offset=0;
+  for(const file of files){
+    const name=Buffer.from(file.name,"utf8"),data=file.data,crc=crc32(data);
+    const localHeader=Buffer.alloc(30);
+    localHeader.writeUInt32LE(0x04034b50,0);localHeader.writeUInt16LE(20,4);localHeader.writeUInt32LE(crc,14);
+    localHeader.writeUInt32LE(data.length,18);localHeader.writeUInt32LE(data.length,22);localHeader.writeUInt16LE(name.length,26);
+    local.push(localHeader,name,data);
+    const centralHeader=Buffer.alloc(46);
+    centralHeader.writeUInt32LE(0x02014b50,0);centralHeader.writeUInt16LE(20,4);centralHeader.writeUInt16LE(20,6);centralHeader.writeUInt32LE(crc,16);
+    centralHeader.writeUInt32LE(data.length,20);centralHeader.writeUInt32LE(data.length,24);centralHeader.writeUInt16LE(name.length,28);centralHeader.writeUInt32LE(offset,42);
+    central.push(centralHeader,name);
+    offset+=localHeader.length+name.length+data.length;
+  }
+  const centralSize=central.reduce((sum,part)=>sum+part.length,0),end=Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50,0);end.writeUInt16LE(files.length,8);end.writeUInt16LE(files.length,10);end.writeUInt32LE(centralSize,12);end.writeUInt32LE(offset,16);
+  return Buffer.concat([...local,...central,end]);
+}
+
+function readTarGz(archive:Buffer){
+  const tar=gunzipSync(archive),files:Record<string,Buffer>={};
+  let offset=0;
+  while(offset+512<=tar.length){
+    const block=tar.subarray(offset,offset+512);
+    if(block.every(byte=>byte===0))break;
+    const text=(start:number,end:number)=>block.subarray(start,end).toString("utf8").replace(/\0.*$/,"");
+    const name=text(0,100),prefix=text(345,500),size=Number.parseInt(text(124,136),8),stored=(Number.parseInt(text(148,156).trim(),8));
+    let sum=0;for(let i=0;i<512;i++)sum+=(i>=148&&i<156?32:block[i]);
+    assert.equal(stored,sum,"Header-Prüfsumme muss stimmen");
+    const data=tar.subarray(offset+512,offset+512+size);
+    files[prefix?prefix+"/"+name:name]=Buffer.from(data);
+    offset+=512+Math.ceil(size/512)*512;
+  }
+  return files;
+}
+
+test("tar.gz: Dateien, Padding und lange Pfade (ustar-Präfix)",()=>{
+  const longPath="media/"+Array.from({length:6},(_,i)=>`ordner-${i}-${"x".repeat(14)}`).join("/")+"/datei.txt";
+  assert.ok(Buffer.byteLength(longPath)>100);
+  const archive=buildTarGz([{path:"mod.info",data:Buffer.from("id=Test\n")},{path:longPath,data:Buffer.alloc(700,65)},{path:"leer.txt",data:Buffer.alloc(0)}],1700000000);
+  const files=readTarGz(archive);
+  assert.equal(files["mod.info"].toString(),"id=Test\n");
+  assert.equal(files[longPath].length,700);assert.equal(files["leer.txt"].length,0);
+  assert.throws(()=>buildTarGz([{path:"../böse.txt",data:Buffer.alloc(1)}]),/Ungültiger Pfad/);
+  assert.throws(()=>buildTarGz([{path:"/absolut.txt",data:Buffer.alloc(1)}]),/Ungültiger Pfad/);
+  assert.throws(()=>buildTarGz([{path:"a.txt",data:Buffer.alloc(1)},{path:"A.TXT",data:Buffer.alloc(1)}]),/Doppelter Pfad/);
+});
+
+test("Bedrock: .mcaddon mit Behavior- und Resource-Pack zerlegen",()=>{
+  const manifest=(name:string,uuid:string,type:string)=>({format_version:2,header:{name,description:name+" desc",uuid,version:[1,2,3]},modules:[{type}]});
+  const files=[
+    {path:"MyAddon/BP/manifest.json",data:Buffer.from(JSON.stringify(manifest("Mein BP","11111111-2222-3333-4444-555555555555","data")))},
+    {path:"MyAddon/BP/entities/test.json",data:Buffer.from("{}")},
+    {path:"MyAddon/RP/manifest.json",data:Buffer.from(JSON.stringify(manifest("Mein RP","aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee","resources")))},
+    {path:"MyAddon/RP/textures/x.png",data:Buffer.from([1,2,3])},
+    {path:"__MACOSX/MyAddon/BP/._manifest.json",data:Buffer.from("junk")},
+    {path:"ohne/manifest.json",data:Buffer.from(JSON.stringify({header:{name:"x",uuid:"zz"},modules:[{type:"data"}]}))},
+  ];
+  const {packs}=extractBedrockPacks(files);
+  assert.equal(packs.length,2);
+  const bp=packs.find(pack=>pack.kind==="behavior")!,rp=packs.find(pack=>pack.kind==="resource")!;
+  assert.equal(bp.title,"Mein BP");assert.equal(rp.title,"Mein RP");assert.deepEqual(bp.version,[1,2,3]);assert.equal(bp.uuid,"11111111-2222-3333-4444-555555555555");
+  assert.equal(bp.folder,"mein-bp-11111111");assert.equal(rp.folder,"mein-rp-aaaaaaaa");
+  assert.deepEqual(bp.files.map(file=>file.path).sort(),["entities/test.json","manifest.json"]);
+  assert.deepEqual(rp.files.map(file=>file.path).sort(),["manifest.json","textures/x.png"]);
+  assert.equal(slugifyModName("Mein BP!"),"mein-bp");
+});
+
+test("Modlet-/PZ-Archive: Wurzel oder einzelner Oberordner, mehrere Mods abgelehnt",()=>{
+  const rootFiles=[{path:"ModInfo.xml",data:Buffer.from("<x/>")},{path:"Config/a.xml",data:Buffer.from("a")}];
+  assert.deepEqual(normalizeSingleModArchive(rootFiles,"ModInfo.xml").map(file=>file.path),["ModInfo.xml","Config/a.xml"]);
+  const nested=[{path:"MeinMod/ModInfo.xml",data:Buffer.from("<x/>")},{path:"MeinMod/Config/a.xml",data:Buffer.from("a")},{path:"__MACOSX/MeinMod/._x",data:Buffer.from("j")}];
+  assert.deepEqual(normalizeSingleModArchive(nested,"modinfo.xml").map(file=>file.path),["ModInfo.xml","Config/a.xml"]);
+  assert.throws(()=>normalizeSingleModArchive([{path:"A/ModInfo.xml",data:Buffer.from("")},{path:"B/ModInfo.xml",data:Buffer.from("")}],"ModInfo.xml"),/genau eine Mod/);
+  assert.throws(()=>normalizeSingleModArchive([{path:"Ordner/Datei.txt",data:Buffer.from("")}],"ModInfo.xml"),/genau eine Mod/);
+  assert.throws(()=>normalizeSingleModArchive([{path:"Ordner/Unter/ModInfo.xml",data:Buffer.from("")}],"ModInfo.xml"),/genau eine Mod/);
+});
+
+test("7 Days to Die- und Project-Zomboid-Metadaten lesen",()=>{
+  const attributeStyle=`<?xml version="1.0"?><xml><ModInfo><Name value="MeinMod"/><DisplayName value="Mein Modlet"/><Version value="1.2.0"/><Author value="Test"/></ModInfo></xml>`;
+  assert.deepEqual(parseModletXml(attributeStyle),{name:"MeinMod",displayName:"Mein Modlet",version:"1.2.0",author:"Test"});
+  const elementStyle=`<ModInfo><Name>AndereMod</Name><DisplayName>Anderes Modlet</DisplayName><Version>2.0</Version><Author>Jemand</Author></ModInfo>`;
+  assert.deepEqual(parseModletXml(elementStyle),{name:"AndereMod",displayName:"Anderes Modlet",version:"2.0",author:"Jemand"});
+  const pz=parsePzModInfo('id=MeinPZMod\nname=Meine PZ Mod\nversion=1.0.0\ndescription="Tolle Mod"\n');
+  assert.deepEqual(pz,{id:"MeinPZMod",name:"Meine PZ Mod",version:"1.0.0",description:"Tolle Mod"});
+});
+
+test("Factorio: info.json im ZIP prüfen und Abhängigkeiten extrahieren",async()=>{
+  const zip=makeZip([
+    {name:"info.json",data:Buffer.from(JSON.stringify({name:"mein-mod",version:"1.2.3",title:"Mein Mod",dependencies:["base >= 2.0","? optionale-mod","benoetigt-mod >= 1.0","!verboten"],factorio_version:"2.1"}))},
+    {name:"data.lua",data:Buffer.from("return {}")},
+  ]);
+  const info=await parseFactorioModZip(zip);
+  assert.equal(info.name,"mein-mod");assert.equal(info.version,"1.2.3");assert.equal(info.title,"Mein Mod");assert.deepEqual(info.required,["benoetigt-mod"]);assert.equal(info.factorioVersion,"2.1");
+  await assert.rejects(()=>parseFactorioModZip(makeZip([{name:"data.lua",data:Buffer.from("")}])),/info.json fehlt/);
+  await assert.rejects(()=>parseFactorioModZip(makeZip([{name:"info.json",data:Buffer.from(JSON.stringify({name:"../böse",version:"1.0"}))}])),/Mod-Name/);
+  await assert.rejects(()=>parseFactorioModZip(makeZip([{name:"info.json",data:Buffer.from(JSON.stringify({name:"ok",version:"eins"}))}])),/Mod-Version/);
+});

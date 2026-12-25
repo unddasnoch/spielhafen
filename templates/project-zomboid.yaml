@@ -39,3 +39,6 @@ configs:
       - {key: [SaveWorldEveryMinutes], type: integer, min: 1, max: 240, label: {de: Speichern alle X Minuten}}
       - {key: [BackupCount], type: integer, min: 1, max: 30, label: {de: Anzahl automatischer Backups}}
       - {key: [BackupPeriod], type: integer, min: 1, max: 1440, label: {de: Backup-Intervall in Minuten}}
+      - {key: [Mods], type: text, maxLength: 256, label: {de: "Aktivierte Mod-IDs (mit Semikolon getrennt, z. B. ModA;ModB)"}}
+      - {key: [WorkshopItems], type: text, maxLength: 256, label: {de: "Steam-Workshop-IDs (mit Semikolon getrennt)"}}
+      - {key: [Map], type: text, maxLength: 256, label: {de: "Zusätzliche Karten (Map=...)"}}
