@@ -1,5 +1,6 @@
 import {useEffect,useState} from "react";
 import {api} from "./main.tsx";
+import {FilePicker} from "./file-picker.tsx";
 export type Entry={kind:string;scope:string;server?:string;title:string;description:string;purpose:string;url:string;status:string;verified:string|null};
 export function SecretField({entry:e,refresh}:{entry:Entry;refresh:()=>Promise<unknown>}){
   const [value,set]=useState("");
@@ -60,10 +61,7 @@ export function KeyFileField({entry:e,refresh}:{entry:Entry;refresh:()=>Promise<
     <small>{e.server??"Panelweit"}</small>
     <p>{e.description} {e.purpose}</p>
     <a target="_blank" rel="noreferrer" href={e.url}>Beim Anbieter erstellen ↗</a>
-    <label>Server-Key-Datei (server.key, maximal 8 KiB)
-      <input type="file" accept=".key,application/octet-stream,text/plain" disabled={busy} onChange={event=>{setFile(event.target.files?.[0]);warn("");}}/>
-    </label>
-    {file&&<p className="upload-file"><strong>{file.name}</strong><span>{file.size} Bytes</span></p>}
+    <FilePicker accept=".key,application/octet-stream,text/plain" disabled={busy} title="Server-Key-Datei (server.key, maximal 8 KiB)" hint="server.key hier ablegen oder auswählen" file={file??null} onSelect={next=>{setFile(next??undefined);warn("");}}/>
     <fieldset className="form-actions secret-actions" disabled={busy}>
       <button disabled={!file} onClick={()=>void upload()}>{saved?"Ersetzen":"Speichern"}</button>
       <button className="danger" disabled={!saved} onClick={()=>void remove()}>Löschen</button>

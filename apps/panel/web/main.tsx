@@ -20,6 +20,7 @@ import {VenicePanel} from "./venice.tsx";
 import {DirectGamePanel} from "./direct-game.tsx";
 import {Toaster,toast} from "./toast.tsx";
 import {RamInput} from "./ui.tsx";
+import {FilePicker} from "./file-picker.tsx";
 // Temporäres Weihnachtstheme: läuft automatisch am 31.12.2026 ab.
 // Sofort entfernen: Datum in die Vergangenheit setzen oder CSS-Import und christmas.css löschen.
 const CHRISTMAS_THEME_UNTIL="2026-12-31T23:59:59";
@@ -159,13 +160,10 @@ function App(){
       <h2>Manueller Download</h2>
       {missing&&<><p>CurseForge gibt dieses Archiv nicht automatisch frei. Lade die Originaldatei beim Anbieter herunter und wähle sie hier aus.</p>
         <a target="_blank" rel="noreferrer" href={missing.manual}>{missing.path} ↗</a>
-        <input type="file" accept=".zip" disabled={busy} onChange={e=>{
-          const file=e.target.files?.[0];e.target.value="";
-          if(file)run(async()=>{
-            await api("upload?hash="+missing.hash,file);
-            uploadDialog.current?.close();need(undefined);missing.resume();
-          });
-        }}/></>}
+        <FilePicker accept=".zip" disabled={busy} title="Archivdatei auswählen" hint="Heruntergeladene ZIP-Datei hier ablegen oder auswählen" onSelect={file=>run(async()=>{
+          await api("upload?hash="+missing.hash,file);
+          uploadDialog.current?.close();need(undefined);missing.resume();
+        })}/></>}
       {message}<button className="quiet" onClick={()=>uploadDialog.current?.close()}>Schließen</button>
     </dialog>
     <header><strong><span>◈</span> Spielhafen</strong>
@@ -251,10 +249,10 @@ function App(){
             {pack.skipped.length>0&&<details><summary>Übersprungene Dateien ({pack.skipped.length})</summary>{pack.skipped.map(f=><p key={f}>{f}</p>)}</details>}
             {d.update&&<p>Vor dem Update wird eine vollständige Sicherung erstellt. Eigene Einstellungen haben bei Konflikten Vorrang. Der Server bleibt gestoppt.</p>}
             <p>Mods führen Code im Spielcontainer aus. Installiere nur vertrauenswürdige Packs.</p>
-            {pack.missing.map(m=><label key={m.path}>Manueller Download: <a href={m.manual} target="_blank" rel="noreferrer">{m.path} ↗</a>
-              {uploaded.includes(m.hash)?" ✓ geprüft":<input type="file" accept=".jar" disabled={busy} onChange={e=>{
-                const file=e.target.files?.[0];if(file)run(async()=>{await api("upload?hash="+m.hash,file);mark(old=>[...old,m.hash]);});
-              }}/>}</label>)}
+            {pack.missing.map(m=><div key={m.path} className="missing-download">
+              <p>Manueller Download: <a href={m.manual} target="_blank" rel="noreferrer">{m.path} ↗</a></p>
+              {uploaded.includes(m.hash)?<p className="inline-success">Datei geprüft und hochgeladen.</p>:<FilePicker compact accept=".jar" disabled={busy} title="JAR-Datei auswählen" hint="Heruntergeladene Datei hier ablegen oder auswählen" onSelect={file=>run(async()=>{await api("upload?hash="+m.hash,file);mark(old=>[...old,m.hash]);})}/>}
+            </div>)}
           </section>}
           {!d.accepted?<section className="minecraft-setup-card">
             <small>SCHRITT 1 VON 2</small><h2>Minecraft-Lizenz</h2>
@@ -280,17 +278,12 @@ function App(){
                 <p>Das Panel installiert einen vollständigen Standard-{d.release.kind==="forge"?"Forge":"NeoForge"}-Server für Minecraft {d.release.version} und verschmilzt ihn mit deinem Modpack. Du musst keinen kompletten Server hochladen: Es werden nur <code>mods/</code>, <code>config/</code>, <code>defaultconfigs/</code>, <code>kubejs/</code>, <code>scripts/</code>, <code>serverconfig/</code>, <code>global_packs/</code>, <code>openloader/</code> und <code>datapacks/</code> übernommen. Alles andere wird verworfen. ZIP bis 512 MiB.</p></div>
                 {pack?.source==="Import"&&<button className="quiet" disabled={busy} onClick={()=>run(async()=>{await api("overlay/remove",{});await load();toast("Modpack-Overlay entfernt");})}>Overlay entfernen</button>}
               </div>
-              <label>{pack?.source==="Import"?"Anderes Modpack-ZIP wählen":"Modpack-ZIP auswählen (.zip)"}
-                <input type="file" accept=".zip,application/zip" disabled={busy} onChange={e=>{
-                  const file=e.target.files?.[0];e.target.value="";
-                  if(file)run(async()=>{
-                    if(file.size>536870912)throw Error("Modpack-ZIP zu groß. Maximal 512 MiB hochladen. Tipp: Nur die Ordner mods, config, defaultconfigs, kubejs, scripts, serverconfig, global_packs, openloader und datapacks in das ZIP packen.");
-                    const result=await api("overlay",file);
-                    toast(`Modpack-ZIP geprüft: ${result.pack.count} Dateien werden übernommen, ${result.pack.skippedCount} übersprungen.`);
-                    await load();
-                  });
-                }}/>
-              </label>
+              <FilePicker accept=".zip,application/zip" disabled={busy} title={pack?.source==="Import"?"Anderes Modpack-ZIP anwenden":"Modpack-ZIP auswählen"} hint="ZIP hier ablegen oder auswählen · nur serverrelevante Ordner, bis 512 MiB" onSelect={file=>run(async()=>{
+                if(file.size>536870912)throw Error("Modpack-ZIP zu groß. Maximal 512 MiB hochladen. Tipp: Nur die Ordner mods, config, defaultconfigs, kubejs, scripts, serverconfig, global_packs, openloader und datapacks in das ZIP packen.");
+                const result=await api("overlay",file);
+                toast(`Modpack-ZIP geprüft: ${result.pack.count} Dateien werden übernommen, ${result.pack.skippedCount} übersprungen.`);
+                await load();
+              })}/>
               {pack?.source==="Import"&&<p className="overlay-ready"><strong>{pack.title}</strong><span>{pack.count} relevante Dateien{pack.skipped.length?` · ${pack.skipped.length} übersprungen`:""}</span></p>}
             </div>}
             <p className="setting-note">{invalid?`Bitte ${s.heap.min} bis ${s.heap.max} ganze MiB eingeben.`:"Docker benötigt zusätzlich 1024 MiB für die Laufzeit."}</p>

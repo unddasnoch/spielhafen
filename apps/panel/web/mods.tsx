@@ -1,7 +1,8 @@
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useState} from "react";
 import {api} from "./main.tsx";
 import {ActionBar,EmptyState,SettingCard,TabHeader} from "./ui.tsx";
 import {toast} from "./toast.tsx";
+import {FilePicker} from "./file-picker.tsx";
 
 type Run=(fn:()=>Promise<void>)=>Promise<void>;
 type Entry={name:string;title:string;version?:string;size?:number;enabled?:boolean|null;kind?:string;description?:string;detail?:string};
@@ -12,7 +13,6 @@ export function ModsTab({kind,owner,state,locked,run}:{kind:string;owner:string;
   const [overview,setOverview]=useState<Overview>();
   const [error,setError]=useState("");
   const [uploading,setUploading]=useState(false);
-  const input=useRef<HTMLInputElement>(null);
   const route=`my-servers/${kind}/${owner}/mods`;
   async function refresh(){
     try{setOverview(await api(route));setError("");}
@@ -34,7 +34,7 @@ export function ModsTab({kind,owner,state,locked,run}:{kind:string;owner:string;
         toast(`${title}: ${parts}${warnings.length?` · ${warnings.length} Hinweis${warnings.length===1?"":"e"}`:""}`);
         for(const warning of warnings)toast(warning);
       });
-    }finally{setUploading(false);if(input.current)input.current.value="";}
+    }finally{setUploading(false);}
   }
   async function toggle(entry:Entry){
     if(!editable||entry.enabled===null||entry.enabled===undefined)return;
@@ -62,10 +62,7 @@ export function ModsTab({kind,owner,state,locked,run}:{kind:string;owner:string;
     {state==="running"&&<div className="inline-notice"><div><strong>Server läuft</strong><p>Mods können nur bei gestopptem Server hinzugefügt, entfernt oder umgeschaltet werden. Zum Verwalten den Server oben stoppen – die Liste bleibt sichtbar.</p></div></div>}
     {overview&&<>
       {overview.canUpload&&<SettingCard title="Mod hinzufügen" description={`${overview.uploadLabel} · maximal 128 MiB pro Datei. Nur vertrauenswürdige Dateien aus offiziellen Quellen verwenden.`}>
-        <label className="mod-upload">
-          <span>{uploading?"Wird hochgeladen und geprüft …":"Datei auswählen"}</span>
-          <input ref={input} type="file" accept={overview.accept} disabled={!editable||uploading} onChange={event=>{const file=event.target.files?.[0];if(file)void upload(file);}}/>
-        </label>
+        <FilePicker accept={overview.accept} disabled={!editable||uploading} title={uploading?"Wird hochgeladen und geprüft …":"Mod-Datei auswählen"} hint={`${overview.uploadLabel} · hier ablegen oder auswählen`} onSelect={file=>void upload(file)}/>
         {overview.directory&&<p className="setting-note">Ablage im Servervolume: <code>{overview.directory}</code></p>}
       </SettingCard>}
       {overview.mode==="pz"&&<p className="setting-note">Aktivierung: Nach dem Ablegen die Mod-ID unter <strong>Konfiguration → Zomboid/Server/panel.ini → Mods</strong> eintragen (mehrere mit <code>;</code> trennen) und den Server neu starten.</p>}
@@ -146,7 +143,7 @@ export function ModrinthBrowser({owner,locked,run,context,onInstalled}:{owner:st
         <p>{hit.description}</p>
         <span className="modrinth-meta">{hit.downloads.toLocaleString("de-DE")} Downloads{hit.categories.length?` · ${hit.categories.slice(0,4).join(", ")}`:""}</span>
       </div>
-      <button className="quiet" disabled={locked||!!installing} onClick={()=>void install(hit)}>{installing===hit.projectId?"Wird installiert …":"Installieren"}</button>
+      <button disabled={locked||!!installing} onClick={()=>void install(hit)}>{installing===hit.projectId?"Wird installiert …":"Installieren"}</button>
     </article>)}</div>}
   </div>;
 }

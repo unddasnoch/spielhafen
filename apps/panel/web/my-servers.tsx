@@ -7,6 +7,7 @@ import {ActionBar,deleteConfirmName,EmptyState,InfoTile,SettingCard,TabHeader} f
 import {AutomationTab} from "./automation.tsx";
 import {UpdateCard} from "./updates.tsx";
 import {ModsTab} from "./mods.tsx";
+import {FilePicker} from "./file-picker.tsx";
 import {toast} from "./toast.tsx";
 
 type UpdateInfo={at:number;available:boolean|null;current:string;latest?:string;canUpdate?:boolean;detail?:string;error?:string};
@@ -295,10 +296,7 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
             <div className="form-actions">
               {["gungame","derby","simpletdm"].map(mode=><button className="quiet" key={mode} onClick={()=>void changeOmpMode(mode)}>{mode}</button>)}
             </div>
-            <label>Eigene .amx · bis 16 MiB<input type="file" accept=".amx" onChange={e=>{
-              const file=e.target.files?.[0];e.target.value="";
-              if(file)void uploadOmp(file);
-            }}/></label>
+            <FilePicker compact accept=".amx" disabled={locked||unknown||isRunning} title="Eigene AMX-Datei auswählen" hint="Kompilierte .amx bis 16 MiB · hier ablegen oder auswählen" onSelect={file=>void uploadOmp(file)}/>
           </fieldset>
           {isRunning&&<p role="status">open.mp zuerst stoppen, um Gamemode oder Dateien zu ändern.</p>}
         </>}

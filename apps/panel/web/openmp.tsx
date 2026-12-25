@@ -4,6 +4,7 @@ import type {Omp} from "../../../packages/docker/openmp.ts";
 import {NetworkChoice,type Exposure} from "./network.tsx";
 import {SetupGuide} from "./setup-guide.tsx";
 import {toast} from "./toast.tsx";
+import {FilePicker} from "./file-picker.tsx";
 type Status={list:(Omp&{running:boolean|null;players:number|null})[];version:string};
 type StartMode="gungame"|"amx"|"package";
 const mib=(bytes:number)=>(bytes/1048576).toFixed(1)+" MiB";
@@ -86,10 +87,9 @@ export function OpenMP({busy,step,run,onNavigate}:{busy:boolean;step?:string;run
           </div>
         </div>
         {startMode!=="gungame"&&<div className="upload-box">
-          <label>{startMode==="amx"?"Kompilierte AMX-Datei":"open.mp-Serverpaket (.zip)"}
-            <input key={startMode} type="file" accept={startMode==="amx"?".amx":".zip,application/zip"} onChange={e=>chooseUpload(e.target.files?.[0])}/>
-          </label>
-          {upload&&<p className="upload-file"><strong>{upload.name}</strong><span>{mib(upload.size)}</span></p>}
+          <FilePicker compact key={startMode} accept={startMode==="amx"?".amx":".zip,application/zip"} title={startMode==="amx"?"Kompilierte AMX-Datei auswählen":"open.mp-Serverpaket auswählen"}
+            hint={startMode==="amx"?"Kompilierte .amx bis 16 MiB · hier ablegen oder auswählen":"Serverpaket als ZIP bis 128 MiB · hier ablegen oder auswählen"}
+            file={upload??null} onSelect={file=>chooseUpload(file)}/>
           {startMode==="amx"
             ?<p className="setting-note">Die Datei wird als eigener Gamemode unter <code>gamemodes/custom-…amx</code> eingebunden.</p>
             :<p className="setting-note">Übernommen werden nur Laufzeitdateien: <code>gamemodes/*.amx</code>, <code>filterscripts/*.amx</code>, <code>npcmodes/*.amx</code>, Linux-<code>plugins/*.so</code> und <code>components/*.so</code> sowie Daten unter <code>scriptfiles/</code>. Quellcode (<code>.pwn</code>, <code>.inc</code>), Compiler und Tooling (<code>qawno</code>, <code>pawno</code>), Windows-DLLs, versteckte Dateien und sonstiger Ballast werden gar nicht erst entpackt. Eine enthaltene <code>config.json</code> wird nur zur Ermittlung der Startskripte gelesen; Netzwerk und Ports setzt das Panel selbst.</p>}

@@ -14,8 +14,7 @@ html.christmas section,html.christmas dialog{border-color:#5c3a3a}
 html.christmas .harbor{border-color:#6d3c3c}
 html.christmas .setup-guide{border-color:#5c3a3a}
 html.christmas .setup-current{border-color:#f3c969!important;background:#2d2120}
-html.christmas .form-actions button:not(.quiet):not(.danger),html.christmas .login>form button,html.christmas .secret-actions button:not(.quiet):not(.danger){background:linear-gradient(135deg,#e05a4f,#c93737);color:#fff7ed;border-color:#f0a35e}
-html.christmas .form-actions button:not(.quiet):not(.danger):hover,html.christmas .login>form button:hover,html.christmas .secret-actions button:not(.quiet):not(.danger):hover{filter:brightness(1.08)}
+/* Aktionsbuttons (Installieren, Starten, Speichern) behalten ihre semantischen Farben: Grün = positiv, Rot = Gefahr/Stopp. */
 html.christmas .christmas-decor{position:fixed;inset:0;z-index:13;pointer-events:none;overflow:hidden}
 html.christmas .christmas-ground{position:absolute;left:0;right:0;bottom:0;height:20px;background:radial-gradient(circle at 24px 20px,#f8fcff 0 17px,transparent 18px) 0 0/72px 24px repeat-x,radial-gradient(circle at 60px 22px,#dcebf5 0 13px,transparent 14px) 18px 0/120px 26px repeat-x,linear-gradient(to top,#eef6fc 0 13px,transparent 13px);filter:drop-shadow(0 -2px 5px #9cc7e633)}
 html.christmas .christmas-snowman{position:absolute;left:clamp(10px,3vw,38px);bottom:7px;width:138px;height:126px;overflow:visible;--walk-distance:max(0px,calc(100vw - 200px));transform-origin:50% 100%;animation:christmas-walk 65s ease-in-out infinite}

@@ -2,6 +2,18 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.26.1] – 2026-12-25
+
+### Changed
+- **Aktionsbuttons einheitlich grün:** Primäre positive Aktionen („Installieren und starten“, „Annehmen und installieren“, „Starten“, „Speichern“, „Jetzt aktualisieren“, „Installieren“ im Modrinth-Katalog, „+ Server anlegen“, „+ Neue Aktion“, „Alle aktualisieren“, „Weiter →“ usw.) nutzen jetzt dasselbe kräftige Grün wie „Server starten“ (`#2fb97d`). Sekundäre Aktionen bleiben neutral (`.quiet`), Stopp-/Lösch-/Gefahrenaktionen rot (`.danger`).
+- **Weihnachtstheme:** Die rote Überschreibung für Primärbuttons in `.form-actions`, Login und Tresor wurde entfernt; das Theme ändert nur noch Flächen, Rahmen und Deko, nicht die semantischen Buttonfarben (Grün = positiv, Rot = Gefahr/Stopp).
+- **Serverdetails:** Die runden Start-/Stopp-Schalter sind jetzt ebenfalls eindeutig grün (Start) bzw. rot (Stopp); „Ablehnen“-Buttons in Lizenzdialogen sind als sekundär (`.quiet`) gestaltet.
+- **Neue moderne Dateiauswahl (`FilePicker`) für alle sichtbaren Datei-Uploads** (Modpack-ZIP, manueller Download, Mod-/Plugin-JAR, Add-ons, Modlets, PZ-Mods, AMX, open.mp-Paket, server.key): klar erkennbare Drop-Zone mit Upload-Icon, Titel, Hinweis, Dateityp-Chips, Drag-&-Drop-Unterstützung, sichtbarem grünem „Datei auswählen“-Knopf sowie Dateiname und Größe nach der Auswahl; gesperrte Zustände (laufender Server) werden deutlich ausgegraut. Die versteckte Import-Schaltfläche „ZIP / .mrpack importieren“ bleibt unverändert.
+- Projektversion auf 0.26.1 erhöht.
+
+### Known issues
+- Sichtprüfung im Browser (angemeldetes Panel): Katalog, open.mp-Seite mit Paket-Dateiauswahl, „Meine Server“ und Minecraft-Mods-Tab inkl. Modrinth-Ergebnissen und deaktivierten Dateiauswahlen bei laufendem Server. Drag-&-Drop und Tastaturbedienung der Dateiauswahl wurden nicht automatisiert getestet.
+
 ## [0.26.0] – 2026-12-25
 
 ### Added

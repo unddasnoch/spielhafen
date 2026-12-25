@@ -12,6 +12,7 @@ import {deleteConfirmName,RamInput} from "./ui.tsx";
 import {AutomationTab} from "./automation.tsx";
 import {UpdateCard} from "./updates.tsx";
 import {ModrinthBrowser} from "./mods.tsx";
+import {FilePicker} from "./file-picker.tsx";
 
 export type Server=Instance&{status:string};
 type Files={fields:typeof fields;hash:string;values:Record<string,string>;ops:string[];whitelist:string[];bans:string[]};
@@ -154,33 +155,23 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
           <p>Wende ein Modpack-ZIP bis 512 MiB nachträglich auf diesen {i.release.kind==="forge"?"Forge":"NeoForge"}-Server an. Übernommen werden nur <code>mods/</code>, <code>config/</code>, <code>defaultconfigs/</code>, <code>kubejs/</code>, <code>scripts/</code>, <code>serverconfig/</code>, <code>global_packs/</code>, <code>openloader/</code> und <code>datapacks/</code>. Vorher wird automatisch ein Backup erstellt; der Server muss gestoppt sein.</p></div>
           {pack?.source==="Import"&&<button className="quiet" disabled={busy||!stopped} onClick={()=>run(async()=>{await api(`${i.owner}/overlay/remove`,{});await reload();toast("Modpack-Overlay entfernt");})}>Overlay entfernen</button>}
         </div>
-        <label>{pack?.source==="Import"?"Anderes Modpack-ZIP anwenden":"Modpack-ZIP auswählen (.zip)"}
-          <input type="file" accept=".zip,application/zip" disabled={busy||!stopped} onChange={e=>{
-            const file=e.target.files?.[0];e.target.value="";
-            if(file)run(async()=>{
-              if(file.size>536870912)throw Error("Modpack-ZIP zu groß. Maximal 512 MiB hochladen.");
-              const result=await api(`${i.owner}/overlay`,file);
-              toast(`Modpack-Overlay angewendet: ${result.pack.count} Dateien übernommen, ${result.pack.skippedCount} übersprungen. Backup wurde erstellt.`);
-              await reload();
-            });
-          }}/>
-        </label>
+        <FilePicker accept=".zip,application/zip" disabled={busy||!stopped} title={pack?.source==="Import"?"Anderes Modpack-ZIP anwenden":"Modpack-ZIP auswählen"} hint="ZIP hier ablegen oder auswählen · bis 512 MiB" onSelect={file=>run(async()=>{
+          if(file.size>536870912)throw Error("Modpack-ZIP zu groß. Maximal 512 MiB hochladen.");
+          const result=await api(`${i.owner}/overlay`,file);
+          toast(`Modpack-Overlay angewendet: ${result.pack.count} Dateien übernommen, ${result.pack.skippedCount} übersprungen. Backup wurde erstellt.`);
+          await reload();
+        })}/>
         {pack?.source==="Import"&&<p className="overlay-ready"><strong>{pack.title}</strong><span>{pack.count} relevante Dateien{pack.skipped.length?` · ${pack.skipped.length} übersprungen`:""}</span></p>}
         {!stopped&&<p className="setting-note">Server läuft – zum Anwenden oder Entfernen zuerst oben über den Pause-Button stoppen.</p>}
       </div>}
       <div className="mod-manager">
         <h3>{modInfo?.folder==="plugins"?"Installierte Plugins":"Installierte Mods"} ({mods.length})</h3>
         <p className="setting-note">{modInfo?.folder==="plugins"?"Plugins liegen im Ordner plugins/ (Paper/Purpur). Deaktivierte Plugins werden mit der Endung .disabled aufbewahrt und beim Start nicht geladen.":"Mods liegen im Ordner mods/. Deaktivierte Mods werden mit der Endung .disabled aufbewahrt und beim Start nicht geladen."}</p>
-        <label>{modInfo?.folder==="plugins"?"Server-Plugin hinzufügen · nur vertrauenswürdige JARs bis 128 MiB":"Server-Mod hinzufügen · nur vertrauenswürdige JARs bis 128 MiB"}
-          <input type="file" accept=".jar" disabled={!stopped||busy} onChange={e=>{
-            const file=e.target.files?.[0];e.target.value="";
-            if(file)run(async()=>{
-              if(file.size>134217728)throw Error("Datei zu groß. Maximal 128 MiB hochladen.");
-              const result=await api(i.owner+"/mods?action=add&name="+encodeURIComponent(file.name),file);
-              listMods(result.entries);toast(`${file.name} hinzugefügt`);
-            });
-          }}/>
-        </label>
+        <FilePicker compact accept=".jar" disabled={!stopped||busy} title={modInfo?.folder==="plugins"?"Server-Plugin hinzufügen":"Server-Mod hinzufügen"} hint="Nur vertrauenswürdige JARs bis 128 MiB · ablegen oder auswählen" onSelect={file=>run(async()=>{
+          if(file.size>134217728)throw Error("Datei zu groß. Maximal 128 MiB hochladen.");
+          const result=await api(i.owner+"/mods?action=add&name="+encodeURIComponent(file.name),file);
+          listMods(result.entries);toast(`${file.name} hinzugefügt`);
+        })}/>
         {!mods.length?<p className="setting-note">Noch keine Dateien installiert. Nutze den Modrinth-Katalog oder lade eine JAR-Datei hoch.</p>:
           <div className="mod-list">{mods.map(entry=><article className="mod-item" key={entry.name}>
             <div className="mod-item-main">
@@ -327,6 +318,6 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
       </div>
     </dialog>
     <dialog ref={eula}><h2>Lizenz geändert</h2><a href={terms} target="_blank" rel="noreferrer">Vollständige EULA lesen ↗</a>
-      <fieldset><button onClick={()=>eula.current?.close()}>Ablehnen</button><button onClick={()=>{eula.current?.close();save(request!.start,request!.revision);}}>Annehmen</button></fieldset></dialog>
+      <fieldset><button className="quiet" onClick={()=>eula.current?.close()}>Ablehnen</button><button onClick={()=>{eula.current?.close();save(request!.start,request!.revision);}}>Annehmen</button></fieldset></dialog>
   </section>;
 }

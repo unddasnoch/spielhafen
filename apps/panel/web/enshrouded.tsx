@@ -58,7 +58,7 @@ export function SteamGame({title,locked,run,onNavigate}:{title:string;locked:boo
       <p>Bitte lies die Bedingungen. Mit deiner Zustimmung startet der Download über SteamCMD.</p>
       {terms.map(t=><p key={t.url}><a href={t.url} target="_blank" rel="noreferrer">{t.label} ↗</a></p>)}
       <fieldset disabled={locked}>
-        <button onClick={()=>{dialog.current?.close();send({action:"decline"});}}>Ablehnen</button>
+        <button className="quiet" onClick={()=>{dialog.current?.close();send({action:"decline"});}}>Ablehnen</button>
         <button disabled={!status?.pending||(cs&&(!entry||entry.status==="fehlt"))} onClick={()=>{dialog.current?.close();send({action:"install",port,owner:status?.pending?.owner,exposure:status?.pending?.exposure??"local",revisions:terms.map(t=>t.revision)});}}>{cs?"Annehmen":"Beide annehmen"}</button>
       </fieldset>
     </dialog>

@@ -86,7 +86,7 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate}:{id:string;tit
       <p>Bitte lies die Bedingungen. Mit deiner Zustimmung startet der Download über SteamCMD.</p>
       {terms.map(t=><p key={t.url}><a href={t.url} target="_blank" rel="noreferrer">{t.label} ↗</a></p>)}
       <fieldset disabled={locked}>
-        <button onClick={()=>{dialog.current?.close();send({action:"decline"});}}>Ablehnen</button>
+        <button className="quiet" onClick={()=>{dialog.current?.close();send({action:"decline"});}}>Ablehnen</button>
         <button disabled={!status?.pending||tokenMissing} onClick={()=>{dialog.current?.close();send({action:"install",owner:status?.pending?.owner,revisions:terms.map(t=>t.revision)});}}>{requiresToken&&tokenMissing?"Token speichern, dann installieren":"Annehmen und installieren"}</button>
       </fieldset>
     </dialog>
