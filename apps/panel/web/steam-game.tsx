@@ -21,7 +21,9 @@ export const KEYLESS_GAMES=[
   {id:"ark-se",title:"ARK: Survival Evolved",port:7777},
   {id:"conan-exiles",title:"Conan Exiles",port:7777},
   {id:"arma-reforger",title:"Arma Reforger",port:2001},
-  {id:"csgo-legacy",title:"Counter-Strike: Global Offensive (Legacy)",port:27015}
+  {id:"csgo-legacy",title:"Counter-Strike: Global Offensive (Legacy)",port:27015},
+  {id:"v-rising",title:"V Rising",port:9876},
+  {id:"sons-of-the-forest",title:"Sons of the Forest",port:8766}
 ] as const;
 
 export function KeylessSteamGame({id,title,locked,run,onNavigate}:{id:string;title:string;locked:boolean;run:(fn:()=>Promise<void>)=>Promise<void>;onNavigate?:(page:string)=>void}){
@@ -52,10 +54,14 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate}:{id:string;tit
   const disk=status?.template.diskMiB;
   const gamePort=status?.template.ports[0].container??8211;
   const csgo=id==="csgo-legacy";
+  const wine=id==="v-rising"||id==="sons-of-the-forest";
+  const wineNote=id==="v-rising"
+    ?"Der Windows-Server läuft über Wine. Ports: UDP 9876 Spiel, UDP 9877 Query und optional TCP 25575 RCON (Startport + 1/+2)."
+    :"Der Windows-Server läuft über Wine. Ports: UDP 8766 Spiel, UDP 8767 Query und UDP 8768 BlobSync (Startport + 1/+2).";
   const requiresToken=!!status?.template.requiresToken;
   const tokenEntry=status?.token;
   const tokenMissing=requiresToken&&(!tokenEntry||tokenEntry.status==="fehlt");
-  return <><small>EXPERIMENTELL AUF DOCKER DESKTOP · LINUX · STEAMCMD · {csgo?"STEAM-TOKEN ERFORDERLICH":"OHNE EXTERNEN API-KEY"}</small><h1>{title}</h1>
+  return <><small>{wine?"EXPERIMENTELL · WINE · STEAMCMD · OHNE API-KEY":"EXPERIMENTELL AUF DOCKER DESKTOP · LINUX · STEAMCMD · "+(csgo?"STEAM-TOKEN ERFORDERLICH":"OHNE EXTERNEN API-KEY")}</small><h1>{title}</h1>
     <SetupGuide steps={[
       {title:"Voraussetzungen und Verbindung",details:`Freien Speicher und UDP-Port ${gamePort} prüfen. Netzwerkzugriff bleibt standardmäßig lokal.`,state:status?.pending||status?.list.length?"done":"current"},
       {title:csgo?"Token und Verträge":"Verträge bestätigen",details:csgo?"Steam-GSLT für die Legacy-Clientvariante im Tresor speichern und den Steam-Nutzungsvertrag vor dem Download lesen.":"Steam-Nutzungsvertrag vor dem Download lesen. Es ist kein API-Key und kein Server-Token nötig.",state:status?.list.length||installing?"done":status?.pending?"current":"waiting"},
@@ -63,7 +69,7 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate}:{id:string;tit
       {title:"Verbinden und testen",details:"Nach dem Start die angezeigte Adresse im Spiel verwenden. Ein echter Beitritt ist durch den Status allein nicht bestätigt.",state:status?.list.length?"current":"waiting"}
     ]}/>
     <section><h2>Server einrichten</h2>
-      <p>{typeof disk!=="number"?"Speicherbedarf wird vom Anbieter ermittelt.":`${disk/1024} GiB freier Docker-Speicher und mindestens 8 GiB Docker-RAM erforderlich.`} Standardmäßig nur lokal erreichbar.{csgo?" CS:GO Legacy ist eingefroren und benötigt zur öffentlichen Anmeldung einen Steam-GSLT. Für direkte Verbindungen muss die passende Legacy-Clientvariante verwendet werden; der Stand wird ausdrücklich als experimentell behandelt.":" Palworld empfiehlt Docker Desktop wegen möglicher Schreib-/Leseprobleme mit Spielständen nicht; vor dem Spielen Backups sichern."}</p>
+      <p>{typeof disk!=="number"?"Speicherbedarf wird vom Anbieter ermittelt.":`${disk/1024} GiB freier Docker-Speicher und mindestens 8 GiB Docker-RAM erforderlich.`} Standardmäßig nur lokal erreichbar.{csgo?" CS:GO Legacy ist eingefroren und benötigt zur öffentlichen Anmeldung einen Steam-GSLT. Für direkte Verbindungen muss die passende Legacy-Clientvariante verwendet werden; der Stand wird ausdrücklich als experimentell behandelt.":wine?" "+wineNote:" Palworld empfiehlt Docker Desktop wegen möglicher Schreib-/Leseprobleme mit Spielständen nicht; vor dem Spielen Backups sichern."}</p>
       <fieldset className="setup-form" disabled={locked||!status}>
         <div className="setup-fields">
           <label>UDP-Port<input type="number" min={1024} max={65535} value={port} onChange={e=>edit(+e.target.value)}/></label>

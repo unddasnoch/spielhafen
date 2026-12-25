@@ -15,6 +15,12 @@ export function validateOptionValue(o: ConfigOption, value: string) {
       throw Error(`${o.label.de}: Zahl zwischen ${o.min} und ${o.max} erforderlich.`);
     return;
   }
+  if (o.type === "number") {
+    if (!/^-?\d+(?:\.\d+)?$/.test(value) || !Number.isFinite(Number(value)) ||
+      (o.min !== undefined && Number(value) < o.min) || (o.max !== undefined && Number(value) > o.max))
+      throw Error(`${o.label.de}: Ungültige Zahl.`);
+    return;
+  }
   if (o.type === "choice") {
     if (!o.values.includes(value)) throw Error(`${o.label.de}: Ungültige Auswahl.`);
     return;
@@ -48,7 +54,7 @@ function displayValue(value: unknown) {
 }
 function jsonValue(o: ConfigOption, value: string): unknown {
   if (o.type === "boolean") return value === "true";
-  if (o.type === "integer") return Number(value);
+  if (o.type === "integer" || o.type === "number") return Number(value);
   return value;
 }
 

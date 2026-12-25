@@ -102,8 +102,9 @@ test("Verwaltung: Terraria und VU sind für Konfiguration, Dateien und Backups r
 });
 
 test("Docker-Aufräumen entfernt nur eigene Spiel-Images, nie Panel- oder Basis-Images",()=>{
-  for(const name of ["spielhafen-terraria","spielhafen-venice","spielhafen-valheim","spielhafen-fivem","spielhafen-csgo-legacy"])
+  for(const name of ["spielhafen-terraria","spielhafen-venice","spielhafen-valheim","spielhafen-fivem","spielhafen-csgo-legacy","spielhafen-bedrock","spielhafen-factorio","spielhafen-windrose","spielhafen-v-rising","spielhafen-sons-of-the-forest"])
     assert.equal(isOwnGameImage(name,"1"),true,name);
+  assert.equal(isOwnGameImage("windroseserver/windroseserver","latest"),true);
   assert.equal(isOwnGameImage("spielhafen-panel","local"),false);
   assert.equal(isOwnGameImage("spielhafen-openmp","<none>"),false);
   assert.equal(isOwnGameImage("node","24-alpine"),false);

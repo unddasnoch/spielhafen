@@ -2,6 +2,24 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.23.0] – 2026-12-25
+
+### Added
+- **Minecraft Bedrock** als vollständige Integration: offizielles Mojang-Bedrock-Paket für Ubuntu Linux, Auswahl zwischen Release und Preview über die offizielle Download-API, EULA-Prüfung, `server.properties`-Editor mit allen dokumentierten Optionen, UDP 19132, Dateien, Backups und Logs.
+- **Factorio** als vollständige Integration: offizieller Headless-Server über die offizielle Versions-API, Auswahl zwischen Stable und Experimental, Faktorio-Lizenzprüfung, automatische Welt-Erstellung, Editoren für `server-settings.json`, `map-gen-settings.json` und `map-settings.json`, UDP 34197, Dateien, Backups und Logs.
+- **Windrose** über das offizielle Linux-Docker-Image: Direktverbindung über TCP und UDP, `ServerDescription.json`-Editor, automatische Einrichtung von Volume, Welt und Direct-Connection-Port 7777, Lizenzprüfung, Backups und Logs.
+- **V Rising** (experimentell): SteamCMD-App 1829350 für Windows über Wine, Editoren für `ServerHostSettings.json` und `ServerGameSettings.json`, UDP 9876/9877, optionales RCON, Backups und Logs.
+- **Sons of the Forest** (experimentell): SteamCMD-App 2465200 für Windows über Wine, `dedicatedserver.cfg`-Editor inklusive Custom-Game-Mode-Einstellungen, drei UDP-Ports für Spiel, Query und BlobSync, Backups und Logs.
+- Neuer Konfigurationstyp `number` für Fließkommazahlen in JSON-Editoren (Factorio, V Rising, Sons of the Forest).
+- Gemeinsame Adapter-Schnittstelle `packages/docker/direct.ts` für direkte Spiele sowie automatische Spiel-Icons und Katalogkarten für die neuen Titel.
+
+### Changed
+- Projektversion auf 0.23.0 erhöht.
+
+### Known issues
+- Minecraft Bedrock, Factorio, V Rising und Sons of the Forest: Docker-Images bauen und Konfigurationen/API-Flows sind geprüft; echte Installation, Serverstart und Clientbeitritt stehen als Live-Test aus (bei V Rising/Sons zusätzlich Wine-Test).
+- Windrose: Modul-Livetest mit offiziellem Image, Weltstart, Direct-Connection-Konfiguration, Stopp und Löschen bestanden; echter Clientbeitritt bleibt offen.
+
 ## [0.22.9] – 2026-12-25
 
 ### Fixed

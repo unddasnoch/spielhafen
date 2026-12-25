@@ -1,0 +1,96 @@
+schema: 2
+id: v-rising
+name: V Rising
+source: {kind: steamcmd, appId: 1829350}
+runtime: wine
+start: v-rising
+diskMiB: 20480
+ports:
+  - {id: game, container: 9876, protocol: udp}
+  - {id: query, container: 9877, protocol: udp, hostOffset: 1}
+  - {id: rcon, container: 25575, protocol: tcp, hostOffset: 2}
+requirements:
+  - type: eula
+    id: steam
+    label: Steam-Nutzungsvertrag
+    purpose: SteamCMD und Serverdateien
+    url: https://store.steampowered.com/subscriber_agreement/?l=german
+    revision: content-sha256
+protected: [VRisingServer_Data, VRisingServer.exe, steamapps]
+configs:
+  - path: save-data/Settings/ServerHostSettings.json
+    format: json
+    options:
+      - {key: [Name], type: text, maxLength: 64, label: {de: "Servername"}}
+      - {key: [Description], type: text, maxLength: 256, label: {de: "Serverbeschreibung"}}
+      - {key: [Address], type: text, maxLength: 64, label: {de: "Bind-Adresse"}}
+      - {key: [HideIPAddress], type: boolean, label: {de: "IP-Adresse in der Serverliste verbergen"}}
+      - {key: [MaxConnectedUsers], type: integer, min: 1, max: 128, label: {de: "Maximale Spieler"}}
+      - {key: [MaxConnectedAdmins], type: integer, min: 0, max: 128, label: {de: "Maximale Admins bei vollem Server"}}
+      - {key: [ServerFps], type: integer, min: 10, max: 120, label: {de: "Server-FPS"}}
+      - {key: [LowerFPSWhenEmpty], type: boolean, label: {de: "FPS senken, wenn niemand online ist"}}
+      - {key: [LowerFPSWhenEmptyValue], type: integer, min: 1, max: 60, label: {de: "FPS-Ziel bei leerem Server"}}
+      - {key: [Password], type: password, maxLength: 64, label: {de: "Serverpasswort"}}
+      - {key: [Secure], type: boolean, label: {de: "VAC-Schutz aktivieren"}}
+      - {key: [ListOnEOS], type: boolean, label: {de: "In EOS-Serverliste eintragen"}}
+      - {key: [ListOnSteam], type: boolean, label: {de: "In Steam-Serverliste eintragen"}}
+      - {key: [GameSettingsPreset], type: text, maxLength: 64, label: {de: "GameSettings-Preset (z. B. StandardPvP)"}}
+      - {key: [GameDifficultyPreset], type: choice, values: [Difficulty_Easy, Difficulty_Normal, Difficulty_Brutal], label: {de: "Schwierigkeits-Preset"}}
+      - {key: [SaveName], type: text, maxLength: 64, label: {de: "Speicherstand-Name"}}
+      - {key: [AutoSaveCount], type: integer, min: 1, max: 100, label: {de: "Anzahl Autosaves"}}
+      - {key: [AutoSaveInterval], type: integer, min: 30, max: 3600, label: {de: "Autosave-Intervall in Sekunden"}}
+      - {key: [AutoSaveSmartKeep], type: text, maxLength: 256, label: {de: "Autosave-Aufbewahrungsregeln"}}
+      - {key: [LanMode], type: boolean, label: {de: "LAN-Modus"}}
+      - {key: [ResetDaysInterval], type: integer, min: 0, max: 365, label: {de: "Automatischer Reset nach Tagen (0 = aus)"}}
+      - {key: [DayOfReset], type: choice, values: [Any, Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday], label: {de: "Reset-Wochentag"}}
+      - {key: [SafeReconnectTime], type: integer, min: 0, max: 3600, label: {de: "Reconnect-Zeitfenster in Sekunden"}}
+      - {key: [SafeReconnectSlots], type: integer, min: 0, max: 100, label: {de: "Reconnect-Plätze"}}
+      - {key: [RCON, Enabled], type: boolean, label: {de: "RCON aktivieren"}}
+      - {key: [RCON, Password], type: password, maxLength: 64, label: {de: "RCON-Passwort"}}
+      - {key: [RCON, BindAddress], type: text, maxLength: 64, label: {de: "RCON-Bind-Adresse"}}
+  - path: save-data/Settings/ServerGameSettings.json
+    format: json
+    options:
+      - {key: [GameModeType], type: integer, min: 0, max: 1, label: {de: "Spielmodus (0 = PvE, 1 = PvP)"}}
+      - {key: [GameDifficulty], type: integer, min: 0, max: 2, label: {de: "Schwierigkeit (0 = Relaxed, 1 = Normal, 2 = Brutal)"}}
+      - {key: [CastleDamageMode], type: integer, min: 0, max: 2, label: {de: "Burgschaden (0 = nie, 1 = immer, 2 = zeitlich)"}}
+      - {key: [PlayerDamageMode], type: integer, min: 0, max: 1, label: {de: "Spielerschaden (0 = immer, 1 = zeitlich)"}}
+      - {key: [CastleHeartDamageMode], type: integer, min: 0, max: 2, label: {de: "Schlossherz-Schaden (0 = nur bei Verfall, 1 = durch Spieler, 2 = erobern/zerstören)"}}
+      - {key: [PvPProtectionMode], type: integer, min: 0, max: 4, label: {de: "PvP-Schutz nach dem Spawn"}}
+      - {key: [DeathContainerPermission], type: integer, min: 0, max: 2, label: {de: "Zugriff auf Todeskiste"}}
+      - {key: [SiegeWeaponHealth], type: integer, min: 0, max: 8, label: {de: "Lebenspunkte von Belagerungswaffen"}}
+      - {key: [RelicSpawnType], type: integer, min: 0, max: 1, label: {de: "Relikt-Vorkommen (0 = einzigartig, 1 = zahlreich)"}}
+      - {key: [CanLootEnemyContainers], type: boolean, label: {de: "Feindliche Behälter plündern"}}
+      - {key: [BloodBoundEquipment], type: boolean, label: {de: "Ausrüstung beim Tod behalten"}}
+      - {key: [TeleportBoundItems], type: boolean, label: {de: "Teleport durch Ressourcen blockieren"}}
+      - {key: [BatBoundItems], type: boolean, label: {de: "Fledermausform durch Ressourcen blockieren"}}
+      - {key: [BatBoundShards], type: boolean, label: {de: "Fledermausform durch Seelensplitter blockieren"}}
+      - {key: [AllowGlobalChat], type: boolean, label: {de: "Globaler Chat"}}
+      - {key: [AllWaypointsUnlocked], type: boolean, label: {de: "Alle Wegpunkte freigeschaltet"}}
+      - {key: [FreeCastleRaid], type: boolean, label: {de: "Kostenloser Burgraub"}}
+      - {key: [FreeCastleClaim], type: boolean, label: {de: "Kostenlose Burgbeanspruchung"}}
+      - {key: [FreeCastleDestroy], type: boolean, label: {de: "Kostenlose Burgzerstörung"}}
+      - {key: [CastleRelocationEnabled], type: boolean, label: {de: "Burgverschiebung erlauben"}}
+      - {key: [ClanSize], type: integer, min: 1, max: 50, label: {de: "Maximale Clan-Größe"}}
+      - {key: [InventoryStacksModifier], type: number, min: 0.25, max: 3, label: {de: "Inventar-Stapelgröße (Faktor)"}}
+      - {key: [MaterialYieldModifier_Global], type: number, min: 0.25, max: 3, label: {de: "Rohstoffausbeute (Faktor)"}}
+      - {key: [BloodEssenceYieldModifier], type: number, min: 0.25, max: 3, label: {de: "Blutessenz-Ausbeute (Faktor)"}}
+      - {key: [BloodDrainModifier], type: number, min: 0, max: 3, label: {de: "Blutverlust (Faktor)"}}
+      - {key: [DurabilityDrainModifier], type: number, min: 0, max: 3, label: {de: "Haltbarkeitsverlust (Faktor)"}}
+      - {key: [CastleDecayRateModifier], type: number, min: 0, max: 3, label: {de: "Burgverfall (Faktor)"}}
+      - {key: [CastleBloodEssenceDrainModifier], type: number, min: 0, max: 3, label: {de: "Blutessenzverbrauch der Burg (Faktor)"}}
+      - {key: [BuildCostModifier], type: number, min: 0, max: 3, label: {de: "Baukosten (Faktor)"}}
+      - {key: [RecipeCostModifier], type: number, min: 0, max: 3, label: {de: "Rezeptkosten (Faktor)"}}
+      - {key: [CraftRateModifier], type: number, min: 0.25, max: 6, label: {de: "Herstellungsgeschwindigkeit (Faktor)"}}
+      - {key: [RefinementCostModifier], type: number, min: 0, max: 3, label: {de: "Veredelungskosten (Faktor)"}}
+      - {key: [RefinementRateModifier], type: number, min: 0.25, max: 6, label: {de: "Veredelungsgeschwindigkeit (Faktor)"}}
+      - {key: [ResearchCostModifier], type: number, min: 0, max: 3, label: {de: "Forschungskosten (Faktor)"}}
+      - {key: [DismantleResourceModifier], type: number, min: 0, max: 1, label: {de: "Rückerstattung beim Abbauen (Faktor)"}}
+      - {key: [ServantConvertRateModifier], type: number, min: 0.25, max: 6, label: {de: "Diener-Bekehrungsgeschwindigkeit (Faktor)"}}
+      - {key: [RepairCostModifier], type: number, min: 0, max: 3, label: {de: "Reparaturkosten (Faktor)"}}
+      - {key: [GameTimeModifiers, DayDurationInSeconds], type: integer, min: 60, max: 86400, label: {de: "Tageslänge in Sekunden"}}
+      - {key: [GameTimeModifiers, DayStartHour], type: integer, min: 0, max: 23, label: {de: "Sonnenaufgang Stunde"}}
+      - {key: [GameTimeModifiers, DayEndHour], type: integer, min: 0, max: 23, label: {de: "Sonnenuntergang Stunde"}}
+      - {key: [GameTimeModifiers, BloodMoonFrequency_Min], type: integer, min: 1, max: 255, label: {de: "Blutmond mindestens alle X Tage"}}
+      - {key: [GameTimeModifiers, BloodMoonFrequency_Max], type: integer, min: 1, max: 255, label: {de: "Blutmond spätestens alle X Tage"}}
+      - {key: [PlayerInteractionSettings, TimeZone], type: choice, values: [Local, UTC, PST, EST, CET, CST], label: {de: "Zeitzone für PvP-Zeitfenster"}}

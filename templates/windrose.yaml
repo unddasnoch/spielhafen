@@ -1,0 +1,33 @@
+schema: 2
+id: windrose
+name: Windrose
+source: {kind: windrose}
+runtime: linux
+start: windrose
+diskMiB: 36864
+ports:
+  - {id: game-tcp, container: 7777, protocol: tcp}
+  - {id: game-udp, container: 7777, protocol: udp}
+requirements:
+  - type: eula
+    id: windrose
+    label: Windrose End User License Agreement
+    purpose: Betrieb des offiziellen Windrose-Dedicated-Servers
+    url: https://playwindrose.com/eula
+    revision: content-sha256
+protected: [R5, WindroseServer.sh]
+configs:
+  - path: ServerDescription.json
+    format: json
+    options:
+      - {key: [ServerDescription_Persistent, ServerName], type: text, maxLength: 128, label: {de: "Servername"}}
+      - {key: [ServerDescription_Persistent, InviteCode], type: text, maxLength: 32, label: {de: "Einladungscode (mindestens 6 Zeichen, nur Buchstaben und Zahlen)"}}
+      - {key: [ServerDescription_Persistent, IsPasswordProtected], type: boolean, label: {de: "Passwortschutz aktiviert"}}
+      - {key: [ServerDescription_Persistent, Password], type: password, maxLength: 64, label: {de: "Serverpasswort"}}
+      - {key: [ServerDescription_Persistent, MaxPlayerCount], type: integer, min: 1, max: 64, label: {de: "Maximale Spielerzahl"}}
+      - {key: [ServerDescription_Persistent, UserSelectedRegion], type: choice, values: [EU, SEA, CIS], label: {de: "Verbindungsregion"}}
+      - {key: [ServerDescription_Persistent, P2pProxyAddress], type: text, maxLength: 64, label: {de: "P2P-/Listen-Adresse"}}
+      - {key: [ServerDescription_Persistent, UseDirectConnection], type: boolean, label: {de: "Direktverbindung aktivieren (TCP und UDP)"}}
+      - {key: [ServerDescription_Persistent, DirectConnectionServerAddress], type: text, maxLength: 128, label: {de: "Direktverbindungs-Adresse (derzeit ungenutzt)"}}
+      - {key: [ServerDescription_Persistent, DirectConnectionProxyAddress], type: text, maxLength: 64, label: {de: "Direktverbindungs-Netzwerkschnittstelle"}}
+      - {key: [ServerDescription_Persistent, AutoLoadLatestBackupIfHasBroken], type: boolean, label: {de: "Neuestes Backup bei beschädigten Speicherdaten laden"}}

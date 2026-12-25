@@ -163,10 +163,10 @@ export function BackupsTab({kind,owner,state,locked,run}:Props&{run:(fn:()=>Prom
   </section>;
 }
 
-type ConfigOption={key:string[];label:{de:string;[language:string]:string};type:"boolean"|"integer"|"choice"|"text"|"password";min?:number;max?:number;values?:string[];maxLength?:number};
+type ConfigOption={key:string[];label:{de:string;[language:string]:string};type:"boolean"|"integer"|"number"|"choice"|"text"|"password";min?:number;max?:number;values?:string[];maxLength?:number};
 type ConfigFile={path:string;format:string;options:ConfigOption[];values:Record<string,string>;hash:string;exists:boolean};
 const optionId=(o:ConfigOption)=>o.key.join(".");
-const fallbackValue=(o:ConfigOption)=>o.type==="boolean"?"false":o.type==="integer"?String(o.min??0):o.type==="choice"?o.values?.[0]??"":"";
+const fallbackValue=(o:ConfigOption)=>o.type==="boolean"?"false":o.type==="integer"||o.type==="number"?String(o.min??0):o.type==="choice"?o.values?.[0]??"":"";
 export function ConfigEditor({kind,owner,state,locked,run}:{kind:Kind;owner:string;state:"running"|"stopped"|"unknown";locked:boolean;run:(fn:()=>Promise<void>)=>Promise<void>}){
   const [configs,setConfigs]=useState<ConfigFile[]>([]),[drafts,setDrafts]=useState<Record<string,Record<string,string>>>({});
   const [loading,setLoading]=useState(false),[error,setError]=useState(""),[note,setNote]=useState("");
@@ -211,6 +211,7 @@ export function ConfigEditor({kind,owner,state,locked,run}:{kind:Kind;owner:stri
                 {o.type==="boolean"?<input type="checkbox" role="switch" checked={v==="true"} onChange={e=>change(file,o,String(e.target.checked))}/>:
                   o.type==="choice"?<select value={v} onChange={e=>change(file,o,e.target.value)}>{(o.values??[]).map(x=><option key={x} value={x}>{x}</option>)}</select>:
                   o.type==="integer"?<input type="number" min={o.min} max={o.max} value={v} onChange={e=>change(file,o,e.target.value)}/>:
+                  o.type==="number"?<input type="number" step="any" min={o.min} max={o.max} value={v} onChange={e=>change(file,o,e.target.value)}/>:
                   o.type==="password"?<input type="password" maxLength={o.maxLength} value={v} onChange={e=>change(file,o,e.target.value)}/>:
                   <input type="text" maxLength={o.maxLength} value={v} onChange={e=>change(file,o,e.target.value)}/>}
               </label>;

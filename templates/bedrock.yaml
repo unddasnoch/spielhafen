@@ -1,0 +1,74 @@
+schema: 2
+id: bedrock
+name: Minecraft Bedrock
+source: {kind: bedrock}
+runtime: linux
+start: bedrock
+diskMiB: 4096
+ports:
+  - {id: game, container: 19132, protocol: udp}
+requirements:
+  - type: eula
+    id: minecraft
+    label: Minecraft-Endbenutzerlizenzvertrag
+    purpose: Für den Betrieb eines Minecraft-Bedrock-Servers erforderlich
+    url: https://www.minecraft.net/en-us/eula
+    revision: content-sha256
+protected: [bedrock_server, worlds, behavior_packs, resource_packs, definitions]
+configs:
+  - path: server.properties
+    format: properties
+    options:
+      - {key: [server-name], type: text, maxLength: 128, label: {de: "Servername"}}
+      - {key: [gamemode], type: choice, values: [survival, creative, adventure], label: {de: "Spielmodus"}}
+      - {key: [force-gamemode], type: boolean, label: {de: "Spielmodus erzwingen"}}
+      - {key: [difficulty], type: choice, values: [peaceful, easy, normal, hard], label: {de: "Schwierigkeit"}}
+      - {key: [allow-cheats], type: boolean, label: {de: "Cheats erlauben"}}
+      - {key: [max-players], type: integer, min: 1, max: 1000, label: {de: "Maximale Spielerzahl"}}
+      - {key: [online-mode], type: boolean, label: {de: "Xbox-Live-Authentifizierung"}}
+      - {key: [allow-list], type: boolean, label: {de: "Nur erlaubte Spieler (allowlist.json)"}}
+      - {key: [enable-lan-visibility], type: boolean, label: {de: "Im LAN sichtbar"}}
+      - {key: [view-distance], type: integer, min: 5, max: 128, label: {de: "Sichtweite in Chunks"}}
+      - {key: [tick-distance], type: integer, min: 4, max: 12, label: {de: "Tick-Distanz in Chunks"}}
+      - {key: [player-idle-timeout], type: integer, min: 0, max: 1440, label: {de: "Inaktivitäts-Timeout in Minuten (0 = aus)"}}
+      - {key: [max-threads], type: integer, min: 0, max: 64, label: {de: "Maximale Threads (0 = automatisch)"}}
+      - {key: [level-name], type: text, maxLength: 64, label: {de: "Weltname"}}
+      - {key: [level-seed], type: text, maxLength: 64, label: {de: "Weltseed"}}
+      - {key: [default-player-permission-level], type: choice, values: [visitor, member, operator], label: {de: "Standard-Berechtigung neuer Spieler"}}
+      - {key: [texturepack-required], type: boolean, label: {de: "Texturpaket erzwingen"}}
+      - {key: [content-log-file-enabled], type: boolean, label: {de: "Content-Fehler protokollieren"}}
+      - {key: [compression-threshold], type: integer, min: 0, max: 65535, label: {de: "Komprimierungsschwelle"}}
+      - {key: [compression-algorithm], type: choice, values: [zlib, snappy], label: {de: "Komprimierungsverfahren"}}
+      - {key: [server-authoritative-movement-strict], type: boolean, label: {de: "Strenge serverseitige Bewegung"}}
+      - {key: [server-authoritative-dismount-strict], type: boolean, label: {de: "Strenge serverseitige Absteigposition"}}
+      - {key: [server-authoritative-entity-interactions-strict], type: boolean, label: {de: "Strenge serverseitige Entity-Interaktionen"}}
+      - {key: [player-position-acceptance-threshold], type: text, maxLength: 12, label: {de: "Toleranz der Spielerposition"}}
+      - {key: [player-movement-action-direction-threshold], type: text, maxLength: 12, label: {de: "Toleranz der Angriffsrichtung"}}
+      - {key: [server-authoritative-block-breaking], type: boolean, label: {de: "Serverseitiges Blockabbauen"}}
+      - {key: [server-authoritative-block-breaking-range-scalar], type: text, maxLength: 12, label: {de: "Reichweitenfaktor für Blockabbauen"}}
+      - {key: [chat-restriction], type: choice, values: [None, Dropped, Disabled], label: {de: "Chat-Einschränkung"}}
+      - {key: [disable-player-interaction], type: boolean, label: {de: "Spielerinteraktion deaktivieren"}}
+      - {key: [client-side-chunk-generation-enabled], type: boolean, label: {de: "Clientseitige Chunk-Generierung"}}
+      - {key: [block-network-ids-are-hashes], type: boolean, label: {de: "Gehashte Block-IDs im Netzwerk"}}
+      - {key: [disable-custom-skins], type: boolean, label: {de: "Eigene Skins deaktivieren"}}
+      - {key: [server-build-radius-ratio], type: text, maxLength: 12, label: {de: "Server-Bauradius-Verhältnis (Disabled oder 0.0 bis 1.0)"}}
+      - {key: [allow-outbound-script-debugging], type: boolean, label: {de: "Ausgehendes Script-Debugging"}}
+      - {key: [allow-inbound-script-debugging], type: boolean, label: {de: "Eingehendes Script-Debugging"}}
+      - {key: [force-inbound-debug-port], type: integer, min: 1, max: 65535, label: {de: "Fester Debug-Port"}}
+      - {key: [script-debugger-auto-attach], type: choice, values: [disabled, connect, listen], label: {de: "Script-Debugger automatisch verbinden"}}
+      - {key: [script-debugger-auto-attach-connect-address], type: text, maxLength: 128, label: {de: "Debugger-Verbindungsadresse"}}
+      - {key: [script-debugger-auto-attach-timeout], type: integer, min: 0, max: 3600, label: {de: "Debugger-Verbindungs-Timeout in Sekunden"}}
+      - {key: [script-debugger-passcode], type: text, maxLength: 128, label: {de: "Debugger-Passcode"}}
+      - {key: [script-watchdog-enable], type: boolean, label: {de: "Script-Watchdog aktivieren"}}
+      - {key: [script-watchdog-enable-exception-handling], type: boolean, label: {de: "Watchdog-Ausnahmebehandlung"}}
+      - {key: [script-watchdog-enable-shutdown], type: boolean, label: {de: "Herunterfahren bei Watchdog-Fehler"}}
+      - {key: [script-watchdog-hang-exception], type: boolean, label: {de: "Watchdog-Ausnahme bei Hänger"}}
+      - {key: [script-watchdog-hang-threshold], type: integer, min: 1, max: 600000, label: {de: "Watchdog-Hänger-Schwelle"}}
+      - {key: [script-watchdog-spike-threshold], type: integer, min: 1, max: 100000, label: {de: "Watchdog-Spitzen-Schwelle"}}
+      - {key: [script-watchdog-slow-threshold], type: integer, min: 1, max: 100000, label: {de: "Watchdog-Langsam-Schwelle"}}
+      - {key: [script-watchdog-memory-warning], type: integer, min: 0, max: 2000, label: {de: "Watchdog-Speicherwarnung in MiB"}}
+      - {key: [script-watchdog-memory-limit], type: integer, min: 0, max: 2000, label: {de: "Watchdog-Speicherlimit in MiB"}}
+      - {key: [diagnostics-capture-auto-start], type: boolean, label: {de: "Diagnoseaufzeichnung automatisch starten"}}
+      - {key: [diagnostics-capture-max-files], type: integer, min: 0, max: 100, label: {de: "Maximale Diagnosedateien"}}
+      - {key: [diagnostics-capture-max-file-size], type: integer, min: 1, max: 100000000, label: {de: "Maximale Diagnosedateigröße in Bytes"}}
+      - {key: [disable-client-vibrant-visuals], type: boolean, label: {de: "Vibrant Visuals deaktivieren"}}

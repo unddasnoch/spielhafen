@@ -12,10 +12,12 @@ const field = {
 const option = z.discriminatedUnion("type", [
   z.strictObject({ ...field, type: z.literal("boolean") }),
   z.strictObject({ ...field, type: z.literal("integer"), min: z.int(), max: z.int() }),
+  z.strictObject({ ...field, type: z.literal("number"), min: z.number().optional(), max: z.number().optional() }),
   z.strictObject({ ...field, type: z.literal("choice"), values: z.array(text).min(2).refine(unique) }),
   z.strictObject({ ...field, type: z.literal("text"), maxLength: z.int().min(1).max(256) }),
   z.strictObject({ ...field, type: z.literal("password"), maxLength: z.int().min(1).max(256) })
-]).refine(o => o.type !== "integer" || o.min <= o.max, "Ungültiger Zahlenbereich");
+]).refine(o => o.type === "number" ? (o.min === undefined || o.max === undefined || o.min <= o.max)
+  : o.type !== "integer" || o.min <= o.max, "Ungültiger Zahlenbereich");
 
 const config = z.strictObject({
   path,
@@ -49,6 +51,9 @@ const template = z.strictObject({
     z.strictObject({ kind: z.literal("venice-unleashed") }),
     z.strictObject({ kind: z.literal("fivem"), edition: z.enum(["legacy", "enhanced"]) }),
     z.strictObject({ kind: z.literal("terraria") }),
+    z.strictObject({ kind: z.literal("bedrock") }),
+    z.strictObject({ kind: z.literal("factorio") }),
+    z.strictObject({ kind: z.literal("windrose") }),
     z.strictObject({ kind: z.literal("steamcmd"), appId: z.int().positive().max(4294967295),
       branch: id.optional() })
   ]),
@@ -59,6 +64,7 @@ const template = z.strictObject({
   start: z.union([z.tuple([z.literal("java"), z.literal("-Xmx{heapMiB}M"),
     z.literal("-jar"), z.literal("server.jar"), z.literal("--nogui")]),
      z.enum(["modpack", "openmp", "enshrouded", "cs2", "csgo-legacy", "venice-unleashed", "fivem", "terraria",
+       "bedrock", "factorio", "windrose", "v-rising", "sons-of-the-forest",
        "palworld", "valheim", "satisfactory", "project-zomboid", "seven-days-to-die",
        "unturned", "core-keeper", "soulmask", "rust", "ark-se", "conan-exiles", "arma-reforger", "csgo-legacy"])]),
   ports: z.array(z.strictObject({ id, container: z.int().min(1).max(65535),
@@ -95,6 +101,13 @@ const template = z.strictObject({
     fail("Terraria-Profil benötigt Linux, Speicherprüfung und keine Geheimnisse");
   if (kind === "terraria" && t.configs.some(c => !["properties", "terraria"].includes(c.format)))
     fail("Terraria-Konfiguration muss das Terraria-Format nutzen");
+  if (["bedrock", "factorio", "windrose"].includes(kind) &&
+    (t.start !== kind || t.runtime !== "linux" || !t.diskMiB || req.some(r => r.type === "secret")))
+    fail("Direktes Spielprofil benötigt Linux, Speicherprüfung und keine Geheimnisse");
+  if (kind === "bedrock" && t.configs.some(c => c.format !== "properties"))
+    fail("Bedrock-Konfiguration muss das Properties-Format nutzen");
+  if ((kind === "factorio" || kind === "windrose") && t.configs.some(c => c.format !== "json"))
+    fail("Direkte JSON-Konfiguration erwartet das JSON-Format");
   if (kind === "fivem" && (t.start !== kind || t.runtime !== "linux" || !t.experimental ||
     !secret("cfx-registration-key") || t.ports.length !== 2 ||
     !t.ports.some(p => p.container === 30120 && p.protocol === "tcp") ||
@@ -109,6 +122,8 @@ const template = z.strictObject({
       "unturned", "core-keeper", "soulmask", "rust", "ark-se", "conan-exiles", "arma-reforger"].includes(t.start)) {
       if (!t.diskMiB || t.runtime !== "linux" || t.configs.some(c => c.format === "palworld" && t.start !== "palworld"))
         fail("Steam-Linux-Profil benötigt Linux, Speicherprüfung und passendes Konfigurationsformat");
+    } else if (typeof t.start === "string" && ["v-rising", "sons-of-the-forest"].includes(t.start)) {
+      if (!t.diskMiB || !windows) fail("Steam-Wine-Profil benötigt Wine und Speicherprüfung");
     } else if (t.start !== "enshrouded" || !windows) fail("Steam-Profil ungültig");
   }
   if (kind === "venice-unleashed" && (t.start !== kind || t.runtime !== "wine" || !t.experimental || !t.diskMiB ||

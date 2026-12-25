@@ -1,6 +1,8 @@
-# Arbeitsstand, Version 0.22.9, 25.12.2026
+# Arbeitsstand, Version 0.23.0, 25.12.2026
 
-„Meine Server“: Startbuttons grün (`server-start`), Stopbuttons rot (`server-stop`); Weihnachtstheme überschreibt die Serversteuerung nicht mehr. Tests: 88 bestanden.
+Fünf tokenfreie Spiele integriert: **Minecraft Bedrock** (Release/Preview über offizielle Mojang-API, Ubuntu-Image, 53 Properties-Optionen), **Factorio** (Stable/Experimental, Headless-Download, 3 JSON-Editoren, Welt-Erstellung), **Windrose** (offizielles Linux-Image, TCP+UDP 7777, Direct-Connection-Konfiguration), **V Rising** (SteamCMD 1829350, Wine, Host-/Game-Settings, UDP 9876/9877, optional RCON) und **Sons of the Forest** (SteamCMD 2465200, Wine, `dedicatedserver.cfg` inkl. Custom-Settings, UDP 8766–8768). Neue generische Direct-Adapter (`bedrock`, `factorio`, `windrose`) mit gemeinsamen API-Routen und Setup-Seiten; `number`-Konfigurationstyp ergänzt; V Rising/Sons über bestehenden SteamCMD-/Wine-Unterbau.
+
+Geprüft: 94 Tests, `npm run templates`, Typprüfung, Webbundle; Docker-Images aller fünf neuen Spiele gebaut; Windrose im Modul-Livetest gestartet (Welt geladen, Config mit Direct-Connection 7777 erzeugt, gestoppt, gelöscht); temporärer Panel-API-Test für GET/prepare/decline aller fünf Spiele bestanden. Offen: echte Downloads/Starts/Clienttests für Bedrock, Factorio, V Rising und Sons of the Forest (EULA-/Großdownload-Tests). Space Engineers und ARK: Survival Ascended bleiben trotz fehlendem Token wegen Wine+.NET-4.8 bzw. fehlendem offiziellen Linux/Proton und extremem Ressourcenbedarf zurückgestellt.
 
 ## Bisher
 

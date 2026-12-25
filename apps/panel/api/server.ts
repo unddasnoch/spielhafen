@@ -30,11 +30,14 @@ import {changeGameExposure,changeGamePort,createGame,discardGame,GAME_IDS,gameAg
 import {TERRARIA_IMAGE,changeTerrariaExposure,changeTerrariaPort,createTerraria,discardTerraria,terrariaControl,terrariaDisplay,terrariaStatus,terrariaTemplate,type TerrariaWorld} from "../../../packages/docker/terraria.ts";
 import {VENICE_IMAGE,changeVeniceExposure,changeVenicePort,createVenice,discardVenice,listHostFolders,validateBf3Folder,veniceAgreements,veniceControl,veniceDisplay,veniceState,veniceStatus,veniceTemplate,type VeniceWorld} from "../../../packages/docker/venice.ts";
 import {cleanupDocker,removeImageIfUnused} from "../../../packages/docker/cleanup.ts";
+import {DIRECT_GAMES,DIRECT_IDS,directAdapter,isDirectGameId,type DirectGameId} from "../../../packages/docker/direct-games.ts";
+import type {DirectTerm,DirectVersion,DirectWorld} from "../../../packages/docker/direct.ts";
 
 const gameBrands:Record<string,string>={
   palworld:"palworld",valheim:"valheim",satisfactory:"satisfactory","project-zomboid":"project-zomboid",
   "seven-days-to-die":"7-days-to-die",unturned:"unturned","core-keeper":"core-keeper",soulmask:"soulmask",
-  rust:"rust","ark-se":"ark-survival-evolved","conan-exiles":"conan-exiles","arma-reforger":"arma-reforger","csgo-legacy":"csgo"
+  rust:"rust","ark-se":"ark-survival-evolved","conan-exiles":"conan-exiles","arma-reforger":"arma-reforger","csgo-legacy":"csgo",
+  "v-rising":"v-rising","sons-of-the-forest":"sons-of-the-forest"
 };
 const minecraftBrandKinds=new Set(["paper","purpur","vanilla","fabric","quilt","forge","neoforge"]);
 const template = parseTemplate(readFileSync("templates/paper.yaml","utf8"));
@@ -459,7 +462,7 @@ app.get("/api/network",async()=>({addresses:lanAddresses(),warning:"Docker binde
 const resourceUsage=(target:ManagedServer,running:boolean)=>running?managedResourceUsage(target).catch(()=>null):Promise.resolve(null);
 app.get("/api/my-servers",async()=>{
   const addresses=(exposure?:Exposure)=>exposure==="network"?lanAddresses():["127.0.0.1"];
-  const [minecraft,fivem,openmp,steamGroups,terraria,venice,worldGroups]=await Promise.all([
+  const [minecraft,fivem,openmp,steamGroups,terraria,venice,directGroups,worldGroups]=await Promise.all([
     Promise.all(servers().map(async w=>{
       const running=await inspect(w).catch(()=>null);
       const players=running?await statusPing(w.port).then(p=>({online:p.online,max:p.max})).catch(()=>null):null;
@@ -503,6 +506,15 @@ app.get("/api/my-servers",async()=>{
         details:[`VU-Client: ${w.vuSource??"unbekannt"}`,current.authenticated?"VU/EA-Anmeldung bestätigt":"VU-Anmeldung nicht bestätigt",current.ready?"Server bereit":"Server nicht bereit",
           `Ports: ${veniceTemplate.ports.map(p=>`${w.port+p.hostOffset}→${p.container}/${p.protocol.toUpperCase()}`).join(", ")}`]};
     })),
+    Promise.all(DIRECT_GAMES.map(adapter=>Promise.all((get<DirectWorld[]>(adapter.id)??[]).map(async w=>{
+      const current=await adapter.status(w).catch(()=>"unknown");
+      const running=current==="running";
+      const protocols=[...new Set(adapter.template.ports.map(p=>p.protocol.toUpperCase()))].join("/");
+      return {owner:w.owner,kind:adapter.id,game:adapter.label,brand:adapter.brand,name:w.name,port:w.port,protocol:protocols,addresses:addresses(w.exposure),exposure:w.exposure??"local",
+        state:current==="unknown"?"unknown":running?"running":"stopped",players:null,resources:await resourceUsage({kind:adapter.id as DirectGameId,server:w},running),
+        details:[`${adapter.label} ${w.version}${w.versionId?` · ${w.versionId}`:""}`,`Dockerstatus: ${current}`,
+          `Ports: ${adapter.template.ports.map(p=>`${w.port+p.hostOffset}→${p.container}/${p.protocol.toUpperCase()}`).join(", ")}`]};
+    })))),
     Promise.all((["enshrouded","cs2"] as const).map(kind=>Promise.all((get<World[]>(kind)??[]).map(async w=>{
       const current=await worldDisplay(w).catch(()=>"unknown");
       const running=current==="running"||current==="ready";
@@ -512,7 +524,7 @@ app.get("/api/my-servers",async()=>{
         resources:await resourceUsage({kind,server:w},running),details:[`Dockerstatus: ${current}`]};
     }))))
   ]);
-  return {list:[...minecraft,...fivem,...openmp,...steamGroups.flat(),...terraria,...venice,...worldGroups.flat()]};
+  return {list:[...minecraft,...fivem,...openmp,...steamGroups.flat(),...terraria,...venice,...directGroups.flat(),...worldGroups.flat()]};
 });
 function managedServer(kind:ManagedKind,owner:string):ManagedServer{
   if(kind==="minecraft"){
@@ -527,6 +539,8 @@ function managedServer(kind:ManagedKind,owner:string):ManagedServer{
     const server=(get<TerrariaWorld[]>("terraria")??[]).find(w=>w.owner===owner);if(server)return {kind,server};
   }else if(kind==="venice-unleashed"){
     const server=(get<VeniceWorld[]>("venice-unleashed")??[]).find(w=>w.owner===owner);if(server)return {kind,server};
+  }else if(isDirectGameId(kind)){
+    const server=(get<DirectWorld[]>(kind)??[]).find(w=>w.owner===owner);if(server)return {kind,server};
   }else{
     const server=(get<World[]>(kind)??[]).find(w=>w.owner===owner);if(server)return {kind,server};
   }
@@ -634,6 +648,7 @@ app.post("/api/my-servers",async req=>{
       ...(get<Omp[]>("openmp")??[]).map(w=>({owner:w.owner,port:w.port})),
       ...(get<TerrariaWorld[]>("terraria")??[]).map(w=>({owner:w.owner,port:w.port})),
       ...(get<VeniceWorld[]>("venice-unleashed")??[]).map(w=>({owner:w.owner,port:w.port})),
+      ...DIRECT_IDS.flatMap(id=>(get<DirectWorld[]>(id)??[]).map(w=>({owner:w.owner,port:w.port}))),
       ...(get<World[]>("enshrouded")??[]).map(w=>({owner:w.owner,port:w.port})),
       ...(get<World[]>("cs2")??[]).map(w=>({owner:w.owner,port:w.port})),
       ...GAME_IDS.flatMap(id=>(get<GameWorld[]>(id)??[]).map(w=>({owner:w.owner,port:w.port})))
@@ -643,12 +658,14 @@ app.post("/api/my-servers",async req=>{
       isGameId(body.kind)?(get<GameWorld[]>(body.kind)??[]).find(w=>w.owner===body.owner):
       body.kind==="terraria"?(get<TerrariaWorld[]>("terraria")??[]).find(w=>w.owner===body.owner):
       body.kind==="venice-unleashed"?(get<VeniceWorld[]>("venice-unleashed")??[]).find(w=>w.owner===body.owner):
+      isDirectGameId(body.kind)?(get<DirectWorld[]>(body.kind)??[]).find(w=>w.owner===body.owner):
       (get<World[]>(body.kind)??[]).find(w=>w.owner===body.owner);
     if(!target)throw Error("Server nicht gefunden.");
     const gamePorts=body.kind==="fivem"?undefined:
       isGameId(body.kind)?templateForGame(body.kind).ports:
       body.kind==="terraria"?terrariaTemplate.ports:
-      body.kind==="venice-unleashed"?veniceTemplate.ports:undefined;
+      body.kind==="venice-unleashed"?veniceTemplate.ports:
+      isDirectGameId(body.kind)?directAdapter(body.kind)!.template.ports:undefined;
     const protocols=body.kind==="fivem"?["tcp","udp"] as const:
       gamePorts?[...new Set(gamePorts.map(p=>p.protocol))] as ("tcp"|"udp")[]:["udp"] as const;
     if(target.port===body.port)return {ok:true,unchanged:true,port:body.port,protocols};
@@ -662,6 +679,9 @@ app.post("/api/my-servers",async req=>{
         throw Error("Server zuerst stoppen und warten, bis der Container gestoppt ist.");
     }else if(body.kind==="venice-unleashed"){
       if(!["exited","created"].includes(await veniceStatus(target as VeniceWorld)))
+        throw Error("Server zuerst stoppen und warten, bis der Container gestoppt ist.");
+    }else if(isDirectGameId(body.kind)){
+      if(!["exited","created"].includes(await directAdapter(body.kind)!.status(target as DirectWorld)))
         throw Error("Server zuerst stoppen und warten, bis der Container gestoppt ist.");
     }else if(!["exited","created"].includes(await worldStatus(target as World)))
       throw Error("Server zuerst stoppen und warten, bis der Container gestoppt ist.");
@@ -688,6 +708,9 @@ app.post("/api/my-servers",async req=>{
     }else if(body.kind==="venice-unleashed"){
       const updated=await changeVenicePort(target as VeniceWorld,body.port);
       set("venice-unleashed",(get<VeniceWorld[]>("venice-unleashed")??[]).map(w=>w.owner===updated.owner?updated:w));
+    }else if(isDirectGameId(body.kind)){
+      const updated=await directAdapter(body.kind)!.changePort(target as DirectWorld,body.port);
+      set(body.kind,(get<DirectWorld[]>(body.kind)??[]).map(w=>w.owner===updated.owner?updated:w));
     }else{
       const updated=await changeWorldPort(target as World,body.port);
       set(body.kind,(get<World[]>(body.kind)??[]).map(w=>w.owner===updated.owner?updated:w));
@@ -1010,6 +1033,79 @@ app.post("/api/venice",async req=>{
     return {ok:true};
   }finally{step=lastStep="";started=changed=0;transfer=undefined;installAborting=false;}
 });
+type DirectDraft={name:string;owner:string;port:number;exposure?:Exposure;versionId?:string};
+for(const adapter of DIRECT_GAMES){
+  const draftKey=`directDraft:${adapter.id}`,listKey=adapter.id,t=adapter.template,route="/api/"+adapter.id;
+  app.get(route,async()=>{
+    const pending=get<DirectDraft>(draftKey)??null;
+    const [versions,terms]=await Promise.all([adapter.versions(),adapter.terms()]);
+    return {pending,versions,terms,template:{id:adapter.id,name:t.name,diskMiB:t.diskMiB,ports:t.ports}};
+  });
+  app.post(route,async req=>{
+    if(step)throw Error("Ein Vorgang läuft bereits.");
+    const body=z.discriminatedUnion("action",[
+      z.strictObject({action:z.literal("prepare"),name:serverName,port:z.int().min(1024).max(65535),exposure:exposureSchema,versionId:z.string().min(1).max(64).optional()}),
+      z.strictObject({action:z.literal("decline")}),
+      z.strictObject({action:z.literal("install"),owner:z.uuid(),revisions:z.array(z.hash("sha256")).length(1)}),
+      z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
+      z.strictObject({action:z.literal("exposure"),id:z.uuid(),exposure:exposureSchema}),
+      z.strictObject({action:z.literal("delete"),id:z.uuid(),confirm:z.string()})
+    ]).parse(req.body);
+    started=Date.now();
+    reportStep(adapter.label+" · "+({prepare:"Lizenz abrufen",install:"Voraussetzungen prüfen",decline:"Entwurf verwerfen",exposure:"Netzwerkzugriff umstellen",start:"Server starten",stop:"Server stoppen",delete:"Server löschen"})[body.action]);
+    try{
+      const list=()=>get<DirectWorld[]>(listKey)??[],pending=get<DirectDraft>(draftKey);
+      if(body.action==="decline"){set(draftKey,null);return {ok:true};}
+      if(body.action==="prepare"){
+        const versions=await adapter.versions();
+        const versionId=body.versionId??versions[0]?.id;
+        if(!versionId||!versions.some(v=>v.id===versionId))throw Error("Gewählte Version ist nicht verfügbar.");
+        if(list().some(w=>w.port===body.port))throw Error("Port bereits vergeben.");
+        if(t.ports.some(p=>body.port+p.hostOffset>65535))throw Error("Der gewählte Grundport überschreitet mit den Folgenden Ports den gültigen Bereich.");
+        const terms=await cancellableInstall(()=>adapter.terms());
+        set(draftKey,{name:body.name,owner:pending?.owner??randomUUID(),port:body.port,exposure:body.exposure,versionId});
+        return {terms};
+      }
+      if(body.action==="install"){
+        if(!pending||pending.owner!==body.owner)throw Error("Entwurf fehlt oder wurde geändert. Bitte Bedingungen erneut laden.");
+        if(list().some(w=>w.port===pending.port))throw Error("Port bereits vergeben.");
+        const terms=await cancellableInstall(()=>adapter.terms());
+        if(terms.length!==body.revisions.length||terms.some((term,index)=>term.revision!==body.revisions[index]))throw Error("Lizenztext hat sich geändert. Bitte erneut lesen.");
+        for(const term of terms)db.prepare("INSERT INTO consents VALUES(?,?,?,?)").run("admin",term.url,term.revision,new Date().toISOString());
+        let created:DirectWorld|undefined;
+        try{
+          await cancellableInstall(async()=>{
+            created=await adapter.create({name:pending.name,port:pending.port,versionId:pending.versionId},reportStep,pending.owner,pending.exposure);
+            set(listKey,[...list(),created]);set(draftKey,null);
+            reportStep(adapter.label+" · Server starten");
+            await adapter.control(created,"start");
+          });
+        }catch(error){
+          if(error instanceof InstallCancelled&&created){
+            set(listKey,list().filter(v=>v.owner!==created!.owner));set(draftKey,pending);
+            await adapter.discard(created);
+          }
+          throw error;
+        }
+        return {ok:true,id:created?.owner};
+      }
+      const w=list().find(v=>v.owner===body.id);
+      if(!w)throw Error("Server fehlt.");
+      if(body.action==="delete"&&body.confirm!==String(w.port))throw Error("Port stimmt nicht überein.");
+      if(body.action==="exposure"){
+        const next=await adapter.changeExposure(w,body.exposure);
+        set(listKey,list().map(v=>v.owner===w.owner?next:v));return {ok:true};
+      }
+      await adapter.control(w,body.action);
+      if(body.action==="delete"){
+        set(listKey,list().filter(v=>v.owner!==w.owner));
+        await removeImageIfUnused(adapter.image);
+        for(const image of adapter.extraImages??[])await removeImageIfUnused(image);
+      }
+      return {ok:true};
+    }finally{step=lastStep="";started=changed=0;transfer=undefined;installAborting=false;}
+  });
+}
 const ompList=()=>get<Omp[]>("openmp")??[];
 app.get("/api/openmp",async()=>{
   const list=await Promise.all(ompList().map(async i=>{

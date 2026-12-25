@@ -9,7 +9,8 @@ import {portFree, portMapping, type Exposure} from "./network.ts";
 import {installSignal, nextInstallContainerName, registerInstallCleanup, timeoutSignal, withoutInstallCancellation} from "./cancellation.ts";
 
 export const GAME_IDS = ["palworld","valheim","satisfactory","project-zomboid","seven-days-to-die",
-  "unturned","core-keeper","soulmask","rust","ark-se","conan-exiles","arma-reforger","csgo-legacy"] as const;
+  "unturned","core-keeper","soulmask","rust","ark-se","conan-exiles","arma-reforger","csgo-legacy",
+  "v-rising","sons-of-the-forest"] as const;
 export type GameId = typeof GAME_IDS[number];
 const profiles = Object.fromEntries(GAME_IDS.map(id =>
   [id, parseTemplate(readFileSync(`templates/${id}.yaml`, "utf8"))])) as Record<GameId, Template>;

@@ -9,11 +9,13 @@ import {worldStatus,type World} from "./enshrouded.ts";
 import {GAME_IDS,gameStatus,gameLabel,type GameId,type GameWorld} from "./steam-games.ts";
 import {TERRARIA_LABEL,terrariaStatus,type TerrariaWorld} from "./terraria.ts";
 import {VENICE_LABEL,veniceStatus,type VeniceWorld} from "./venice.ts";
+import {DIRECT_IDS,directAdapter,directLabel,isDirectGameId,type DirectGameId} from "./direct-games.ts";
+import type {DirectWorld} from "./direct.ts";
 import {parseTemplate,type Template} from "../templates/index.ts";
 import {applyConfigChanges,configValues,type ConfigSpec} from "../config/managed.ts";
 
 const exec=promisify(execFile);
-export const MANAGED_KINDS=["minecraft","fivem","openmp","enshrouded","cs2","terraria","venice-unleashed",...GAME_IDS] as const;
+export const MANAGED_KINDS=["minecraft","fivem","openmp","enshrouded","cs2","terraria","venice-unleashed",...DIRECT_IDS,...GAME_IDS] as const;
 export type ManagedKind=typeof MANAGED_KINDS[number];
 export type ManagedServer=
   |{kind:"minecraft";server:Instance}
@@ -23,6 +25,7 @@ export type ManagedServer=
   |{kind:"cs2";server:World}
   |{kind:"terraria";server:TerrariaWorld}
   |{kind:"venice-unleashed";server:VeniceWorld}
+  |{kind:DirectGameId;server:DirectWorld}
   |{kind:GameId;server:GameWorld};
 export type ManagedBackup={id:string;at:number;volume:string};
 export type ManagedResourceUsage={cpuPercent:number;memoryUsage:string;memoryLimit:string;memoryPercent:number};
@@ -37,7 +40,9 @@ function storage(target:ManagedServer){
     case "cs2":return {owner,volume:`cs2-${owner}`,root:"/data",label:"local.gameserverpanel.cs2"};
     case "terraria":return {owner,volume:`terraria-${owner}`,root:"/data",label:TERRARIA_LABEL};
     case "venice-unleashed":return {owner,volume:`venice-${owner}`,root:"/data",label:VENICE_LABEL};
-    default:return {owner,volume:`${target.kind}-${owner}`,root:"/data",label:gameLabel(target.kind)};
+    default:
+      if(isDirectGameId(target.kind))return {owner,volume:`${target.kind}-${owner}`,root:"/data",label:directLabel(target.kind)};
+      return {owner,volume:`${target.kind}-${owner}`,root:"/data",label:gameLabel(target.kind)};
   }
 }
 async function docker(...args:string[]){
@@ -69,7 +74,9 @@ async function stopped(target:ManagedServer){
     case "enshrouded":case "cs2":return ["exited","created"].includes(await worldStatus(target.server));
     case "terraria":return ["exited","created"].includes(await terrariaStatus(target.server));
     case "venice-unleashed":return ["exited","created"].includes(await veniceStatus(target.server));
-    default:return ["exited","created"].includes(await gameStatus(target.server as GameWorld));
+    default:
+      if(isDirectGameId(target.kind))return ["exited","created"].includes(await directAdapter(target.kind)!.status(target.server as DirectWorld));
+      return ["exited","created"].includes(await gameStatus(target.server as GameWorld));
   }
 }
 async function verifyVolume(target:ManagedServer){
@@ -225,7 +232,10 @@ export async function managedLogs(target:ManagedServer){
     case "enshrouded":case "cs2":await worldStatus(target.server);break;
     case "terraria":await terrariaStatus(target.server);break;
     case "venice-unleashed":await veniceStatus(target.server);break;
-    default:await gameStatus(target.server as GameWorld);break;
+    default:
+      if(isDirectGameId(target.kind))await directAdapter(target.kind)!.status(target.server as DirectWorld);
+      else await gameStatus(target.server as GameWorld);
+      break;
   }
   const output=await docker("logs","--tail","200",target.server.container);
   const log=output.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g,"").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g,"").slice(-24000).split(/\r?\n/).map(line=>
@@ -293,6 +303,7 @@ const configTemplates:Partial<Record<ManagedKind,Template>>={
   cs2:parseTemplate(readFileSync("templates/cs2.yaml","utf8")),
   terraria:parseTemplate(readFileSync("templates/terraria.yaml","utf8")),
   "venice-unleashed":parseTemplate(readFileSync("templates/venice-unleashed.yaml","utf8")),
+  ...Object.fromEntries(DIRECT_IDS.map(id=>[id,parseTemplate(readFileSync(`templates/${id}.yaml`,"utf8"))])),
   ...Object.fromEntries(GAME_IDS.map(id=>[id,parseTemplate(readFileSync(`templates/${id}.yaml`,"utf8"))]))
 };
 const sha256=(text:string)=>createHash("sha256").update(text).digest("hex");

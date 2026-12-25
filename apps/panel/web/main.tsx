@@ -17,6 +17,7 @@ import {MyServers} from "./my-servers.tsx";
 import {KeylessSteamGame,KEYLESS_GAMES} from "./steam-game.tsx";
 import {TerrariaPanel} from "./terraria.tsx";
 import {VenicePanel} from "./venice.tsx";
+import {DirectGamePanel} from "./direct-game.tsx";
 import {Toaster,toast} from "./toast.tsx";
 import {RamInput} from "./ui.tsx";
 // Temporäres Weihnachtstheme: läuft automatisch am 31.12.2026 ab.
@@ -56,7 +57,7 @@ export async function api(path:string,body?:object){
 function App(){
   const [page,go]=useState("Start");
   const keyless=KEYLESS_GAMES.find(g=>g.title===page);
-  const inCatalog=page==="Battlefield 3"||page==="Terraria"||["Katalog","Minecraft","Modpacks","open.mp","GTA V","Enshrouded","Counter-Strike 2",...KEYLESS_GAMES.map(g=>g.title)].includes(page);
+  const inCatalog=page==="Battlefield 3"||page==="Terraria"||page==="Minecraft Bedrock"||page==="Factorio"||page==="Windrose"||["Katalog","Minecraft","Modpacks","open.mp","GTA V","Enshrouded","Counter-Strike 2",...KEYLESS_GAMES.map(g=>g.title)].includes(page);
   const path=page==="Modpacks"?["Katalog","Minecraft","Modpacks"]:["Katalog",page];
   const [loader,change]=useState("");
   const [uploaded,mark]=useState<string[]>([]);
@@ -198,6 +199,18 @@ function App(){
       {page==="Katalog"&&<Games go={go} busy={busy}/>}
       {page==="Terraria"&&<TerrariaPanel locked={busy||!!s?.step} run={run} onNavigate={go}/>}
       {page==="Battlefield 3"&&<VenicePanel locked={busy||!!s?.step} run={run} onNavigate={go}/>}
+      {page==="Minecraft Bedrock"&&<DirectGamePanel id="bedrock" title="Minecraft Bedrock" kicker="OFFIZIELLER BEDROCK DEDICATED SERVER · UBUNTU LINUX · RELEASE ODER PREVIEW"
+        intro="Der offizielle Minecraft-Bedrock-Server von Mojang als eigenes Linux-Paket. Kein API-Key und kein Token nötig." defaultName="Mein Bedrock-Server"
+        notes={["Benötigt mindestens 4 GiB Docker-RAM. Der Server nutzt UDP 19132; die Konsole wird über den Container gesteuert.","Die Welten, Allowlist und Permissions liegen im Server-Volume. Eigene Behavior-/Resource-Packs können im Dateimanager abgelegt werden."]}
+        locked={busy||!!s?.step} run={run} onNavigate={go}/>}
+      {page==="Factorio"&&<DirectGamePanel id="factorio" title="Factorio" kicker="OFFIZIELLER HEADLESS-SERVER · LINUX · STABLE ODER EXPERIMENTAL"
+        intro="Der offizielle Factorio-Headless-Server von Wube. Für private, LAN- und Direktverbindungen ist kein Factorio-Konto und kein Token nötig." defaultName="Mein Factorio-Server"
+        notes={["Benötigt mindestens 2 GiB Docker-RAM und etwas Geduld beim ersten Erzeugen der Welt.","Die öffentliche Serverliste ist standardmäßig deaktiviert, da sie Factorio-Konto und Token verlangt. Konfiguration, Karte und Autosaves liegen im Server-Volume."]}
+        locked={busy||!!s?.step} run={run} onNavigate={go}/>}
+      {page==="Windrose"&&<DirectGamePanel id="windrose" title="Windrose" kicker="OFFIZIELLES LINUX-IMAGE · DIREKTVERBINDUNG · OHNE API-KEY"
+        intro="Der offizielle Windrose-Dedicated-Server läuft als Linux-Container mit TCP und UDP auf demselben Port. Kein API-Key und kein Token nötig." defaultName="Mein Windrose-Server"
+        notes={["Benötigt mindestens 8 GiB Docker-RAM (12 GiB für 4 Spieler, 16 GiB für 10 Spieler) und 35 GiB freien Speicher.","Das Panel aktiviert die Direktverbindung auf Port 7777 im Container und bildet den gewählten Startport für TCP und UDP darauf ab. Serverbeschreibung und Saves liegen im Volume."]}
+        locked={busy||!!s?.step} run={run} onNavigate={go}/>}
       {page==="GTA V"&&<FiveMPanel locked={busy||!!s?.step} error={error} run={run} onNavigate={go}/>}
       {(page==="Enshrouded"||page==="Counter-Strike 2")&&<SteamGame key={page} title={page} locked={busy||!!s?.step} run={run} onNavigate={go}/>}
       {keyless&&<KeylessSteamGame key={keyless.id} id={keyless.id} title={keyless.title} locked={busy||!!s?.step} run={run} onNavigate={go}/>}

@@ -7,7 +7,9 @@ async function docker(...args:string[]){
   return stdout.trim();
 }
 export function isOwnGameImage(repository:string,tag:string){
-  return /^spielhafen-[a-z0-9-]+$/.test(repository)&&repository!=="spielhafen-panel"&&!!tag&&tag!=="<none>";
+  if(!tag||tag==="<none>")return false;
+  if(repository==="windroseserver/windroseserver")return true;
+  return /^spielhafen-[a-z0-9-]+$/.test(repository)&&repository!=="spielhafen-panel";
 }
 export type DockerCleanupResult={removedImages:string[];dangling:string;buildCache:string};
 export type DockerCleanupOptions={maxImageAgeHours?:number;buildCacheUntil?:string};

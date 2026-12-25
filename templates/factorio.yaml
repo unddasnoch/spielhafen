@@ -1,0 +1,76 @@
+schema: 2
+id: factorio
+name: Factorio
+source: {kind: factorio}
+runtime: linux
+start: factorio
+diskMiB: 8192
+ports:
+  - {id: game, container: 34197, protocol: udp}
+requirements:
+  - type: eula
+    id: factorio
+    label: Factorio-Nutzungsbedingungen
+    purpose: Betrieb des offiziellen Factorio-Headless-Servers
+    url: https://factorio.com/terms-of-service
+    revision: content-sha256
+protected: [factorio, saves]
+configs:
+  - path: config/server-settings.json
+    format: json
+    options:
+      - {key: [name], type: text, maxLength: 128, label: {de: "Servername"}}
+      - {key: [description], type: text, maxLength: 256, label: {de: "Serverbeschreibung"}}
+      - {key: [max_players], type: integer, min: 0, max: 1000, label: {de: "Maximale Spieler (0 = unbegrenzt)"}}
+      - {key: [visibility, public], type: boolean, label: {de: "In öffentlicher Serverliste veröffentlichen (benötigt Factorio-Konto)"}}
+      - {key: [visibility, lan], type: boolean, label: {de: "Im LAN sichtbar"}}
+      - {key: [game_password], type: password, maxLength: 64, label: {de: "Serverpasswort"}}
+      - {key: [require_user_verification], type: boolean, label: {de: "Nur verifizierte Factorio-Konten zulassen"}}
+      - {key: [max_upload_in_kilobytes_per_second], type: integer, min: 0, max: 10000000, label: {de: "Maximale Uploadrate in KiB/s (0 = unbegrenzt)"}}
+      - {key: [max_upload_slots], type: integer, min: 0, max: 1000, label: {de: "Maximale Upload-Slots (0 = unbegrenzt)"}}
+      - {key: [minimum_latency_in_ticks], type: integer, min: 0, max: 1000, label: {de: "Minimale Latenz in Ticks"}}
+      - {key: [max_heartbeats_per_second], type: integer, min: 6, max: 240, label: {de: "Maximale Heartbeats pro Sekunde"}}
+      - {key: [ignore_player_limit_for_returning_players], type: boolean, label: {de: "Spielergrenze für wiederkehrende Spieler ignorieren"}}
+      - {key: [allow_commands], type: text, maxLength: 16, label: {de: "Befehle erlauben (true, false oder admins-only)"}}
+      - {key: [autosave_interval], type: integer, min: 0, max: 1440, label: {de: "Autosave-Intervall in Minuten"}}
+      - {key: [autosave_slots], type: integer, min: 0, max: 100, label: {de: "Anzahl Autosave-Slots"}}
+      - {key: [afk_autokick_interval], type: integer, min: 0, max: 1440, label: {de: "AFK-Autokick nach Minuten (0 = aus)"}}
+      - {key: [auto_pause], type: boolean, label: {de: "Pausieren, wenn niemand online ist"}}
+      - {key: [auto_pause_when_players_connect], type: boolean, label: {de: "Beim Verbinden pausieren"}}
+      - {key: [only_admins_can_pause_the_game], type: boolean, label: {de: "Nur Admins dürfen pausieren"}}
+      - {key: [autosave_only_on_server], type: boolean, label: {de: "Autosaves nur auf dem Server"}}
+      - {key: [non_blocking_saving], type: boolean, label: {de: "Experimentelles nicht blockierendes Speichern"}}
+      - {key: [minimum_segment_size], type: integer, min: 1, max: 1000, label: {de: "Minimale Segmentgröße"}}
+      - {key: [minimum_segment_size_peer_count], type: integer, min: 1, max: 1000, label: {de: "Minimale Segmentgröße ab Spielerzahl"}}
+      - {key: [maximum_segment_size], type: integer, min: 1, max: 10000, label: {de: "Maximale Segmentgröße"}}
+      - {key: [maximum_segment_size_peer_count], type: integer, min: 1, max: 1000, label: {de: "Maximale Segmentgröße ab Spielerzahl"}}
+  - path: config/map-gen-settings.json
+    format: json
+    options:
+      - {key: [width], type: integer, min: 0, max: 100000, label: {de: "Kartenbreite in Tiles (0 = unendlich)"}}
+      - {key: [height], type: integer, min: 0, max: 100000, label: {de: "Kartenhöhe in Tiles (0 = unendlich)"}}
+      - {key: [starting_area], type: number, min: 0.1, max: 20, label: {de: "Startbereichsgröße"}}
+      - {key: [peaceful_mode], type: boolean, label: {de: "Friedlicher Modus beim Erstellen"}}
+      - {key: [seed], type: integer, min: 0, max: 2147483647, label: {de: "Kartenseed"}}
+      - {key: [cliff_settings, cliff_elevation_0], type: number, min: 0, max: 1000, label: {de: "Erste Klippenreihe (Höhe)"}}
+      - {key: [cliff_settings, cliff_elevation_interval], type: number, min: 1, max: 1000, label: {de: "Abstand der Klippenreihen"}}
+      - {key: [cliff_settings, richness], type: number, min: 0, max: 10, label: {de: "Klippendichte"}}
+  - path: config/map-settings.json
+    format: json
+    options:
+      - {key: [difficulty_settings, technology_price_multiplier], type: number, min: 0.01, max: 10000, label: {de: "Forschungskosten-Multiplikator"}}
+      - {key: [difficulty_settings, spoil_time_modifier], type: number, min: 0, max: 1000, label: {de: "Verderb-Multiplikator"}}
+      - {key: [pollution, enabled], type: boolean, label: {de: "Verschmutzung aktiviert"}}
+      - {key: [pollution, diffusion_ratio], type: number, min: 0, max: 1, label: {de: "Verschmutzungs-Diffusion"}}
+      - {key: [pollution, min_to_diffuse], type: number, min: 0, max: 10000, label: {de: "Mindestverschmutzung zur Ausbreitung"}}
+      - {key: [pollution, ageing], type: number, min: 0, max: 1000, label: {de: "Verschmutzungsabbau"}}
+      - {key: [enemy_evolution, enabled], type: boolean, label: {de: "Feind-Evolution aktiviert"}}
+      - {key: [enemy_evolution, time_factor], type: number, min: 0, max: 1, label: {de: "Evolution durch Zeit"}}
+      - {key: [enemy_evolution, destroy_factor], type: number, min: 0, max: 1, label: {de: "Evolution durch Zerstörung"}}
+      - {key: [enemy_evolution, pollution_factor], type: number, min: 0, max: 1, label: {de: "Evolution durch Verschmutzung"}}
+      - {key: [enemy_expansion, enabled], type: boolean, label: {de: "Feind-Ausbreitung aktiviert"}}
+      - {key: [enemy_expansion, max_expansion_distance], type: integer, min: 1, max: 100, label: {de: "Maximale Ausbreitungsdistanz"}}
+      - {key: [enemy_expansion, min_expansion_distance], type: integer, min: 0, max: 100, label: {de: "Minimale Ausbreitungsdistanz"}}
+      - {key: [unit_group, max_unit_group_size], type: integer, min: 1, max: 1000, label: {de: "Maximale Gruppengröße"}}
+      - {key: [path_finder, use_path_cache], type: boolean, label: {de: "Pfad-Cache verwenden"}}
+      - {key: [max_failed_behavior_count], type: integer, min: 1, max: 100, label: {de: "Maximale fehlgeschlagene Verhaltensweisen"}}

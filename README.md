@@ -14,6 +14,11 @@ Selbstgehostetes, deutschsprachiges Ein-Klick-Panel für eigene Spielserver. Ein
 - Counter-Strike: Global Offensive (Legacy) (SteamCMD App 740, Steam-GSLT erforderlich, experimentell; eingefrorener Legacy-Client)
 - FiveM / GTA V Legacy & Enhanced (Cfx-Registrierungsschlüssel erforderlich, experimentell)
 - Terraria (offizieller Dedicated Server von terraria.org, Linux, ohne API-Key oder Token)
+- Minecraft Bedrock (offizieller Bedrock Dedicated Server, Release oder Preview, ohne API-Key oder Token)
+- Factorio (offizieller Headless-Server, Stable oder Experimental, ohne API-Key oder Token)
+- Windrose (offizielles Linux-Image, Direct Connection über TCP/UDP, ohne API-Key oder Token)
+- V Rising (experimentell; SteamCMD Windows über Wine, ohne API-Key oder Token)
+- Sons of the Forest (experimentell; SteamCMD Windows über Wine, ohne API-Key oder Token)
 - Battlefield 3 · Venice Unleashed (experimentell; Host-Ordner mit BF3-Dateien, VU-Server-Key und EA-Token erforderlich)
 
 **Keyless über SteamCMD/Linux ohne persönlichen API-Key oder Token:**
@@ -31,7 +36,7 @@ Selbstgehostetes, deutschsprachiges Ein-Klick-Panel für eigene Spielserver. Ein
 - Arma Reforger
 
 **Geplant / noch nicht installierbar:**
-- Minecraft Bedrock, Factorio, Hytale, V Rising, Sons of the Forest, ARK: Survival Ascended, Windrose, Space Engineers, DayZ, Arma 3, Garry’s Mod und Don’t Starve Together
+- Hytale, ARK: Survival Ascended, Space Engineers, DayZ, Arma 3, Garry’s Mod und Don’t Starve Together
 
 ## Funktionen
 

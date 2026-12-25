@@ -1,0 +1,61 @@
+schema: 2
+id: sons-of-the-forest
+name: Sons of the Forest
+source: {kind: steamcmd, appId: 2465200}
+runtime: wine
+start: sons-of-the-forest
+diskMiB: 20480
+ports:
+  - {id: game, container: 8766, protocol: udp}
+  - {id: query, container: 8767, protocol: udp, hostOffset: 1}
+  - {id: blob, container: 8768, protocol: udp, hostOffset: 2}
+requirements:
+  - type: eula
+    id: steam
+    label: Steam-Nutzungsvertrag
+    purpose: SteamCMD und Serverdateien
+    url: https://store.steampowered.com/subscriber_agreement/?l=german
+    revision: content-sha256
+protected: [SonsOfTheForestDS_Data, SonsOfTheForestDS.exe, steamapps]
+configs:
+  - path: dedicatedserver.cfg
+    format: json
+    options:
+      - {key: [ServerName], type: text, maxLength: 128, label: {de: "Servername"}}
+      - {key: [MaxPlayers], type: integer, min: 1, max: 8, label: {de: "Maximale Spieler"}}
+      - {key: [Password], type: password, maxLength: 40, label: {de: "Serverpasswort"}}
+      - {key: [LanOnly], type: boolean, label: {de: "Nur im lokalen Netzwerk sichtbar"}}
+      - {key: [SaveSlot], type: integer, min: 1, max: 100, label: {de: "Speicherplatz-Nummer"}}
+      - {key: [SaveMode], type: choice, values: [Continue, New], label: {de: "Speichermodus (New überschreibt den Slot)"}}
+      - {key: [GameMode], type: choice, values: [Normal, Hard, HardSurvival, Peaceful, Creative, Custom], label: {de: "Spielmodus"}}
+      - {key: [SaveInterval], type: integer, min: 30, max: 3600, label: {de: "Autosave-Intervall in Sekunden"}}
+      - {key: [IdleDayCycleSpeed], type: number, min: 0, max: 1, label: {de: "Tagesgeschwindigkeit ohne Spieler"}}
+      - {key: [IdleTargetFramerate], type: integer, min: 1, max: 60, label: {de: "Framerate ohne Spieler"}}
+      - {key: [ActiveTargetFramerate], type: integer, min: 10, max: 240, label: {de: "Framerate mit Spielern"}}
+      - {key: [LogFilesEnabled], type: boolean, label: {de: "Logdateien schreiben"}}
+      - {key: [TimestampLogFilenames], type: boolean, label: {de: "Zeitstempel in Logdateinamen"}}
+      - {key: [TimestampLogEntries], type: boolean, label: {de: "Zeitstempel in Logzeilen"}}
+      - {key: [SkipNetworkAccessibilityTest], type: boolean, label: {de: "Netzwerk-Erreichbarkeitstest beim Start überspringen"}}
+      - {key: [GameSettings, "Gameplay.TreeRegrowth"], type: boolean, label: {de: "Baumwachstum nach dem Schlafen"}}
+      - {key: [GameSettings, "Structure.Damage"], type: boolean, label: {de: "Strukturschaden erlauben"}}
+      - {key: [CustomGameModeSettings, "GameSetting.Vail.EnemySpawn"], type: boolean, label: {de: "Benutzerdefiniert: Gegner spawnen"}}
+      - {key: [CustomGameModeSettings, "GameSetting.Vail.EnemyHealth"], type: choice, values: [Low, Normal, High], label: {de: "Benutzerdefiniert: Gegner-Lebenspunkte"}}
+      - {key: [CustomGameModeSettings, "GameSetting.Vail.EnemyDamage"], type: choice, values: [Low, Normal, High], label: {de: "Benutzerdefiniert: Gegnerschaden"}}
+      - {key: [CustomGameModeSettings, "GameSetting.Vail.EnemyArmour"], type: choice, values: [Low, Normal, High], label: {de: "Benutzerdefiniert: Gegner-Rüstung"}}
+      - {key: [CustomGameModeSettings, "GameSetting.Vail.EnemyAggression"], type: choice, values: [Low, Normal, High], label: {de: "Benutzerdefiniert: Gegner-Aggression"}}
+      - {key: [CustomGameModeSettings, "GameSetting.Vail.AnimalSpawnRate"], type: choice, values: [Low, Normal, High], label: {de: "Benutzerdefiniert: Tier-Spawnrate"}}
+      - {key: [CustomGameModeSettings, "GameSetting.Vail.EnemySearchParties"], type: choice, values: [Low, Normal, High], label: {de: "Benutzerdefiniert: Gegner-Suchgruppen"}}
+      - {key: [CustomGameModeSettings, "GameSetting.Environment.StartingSeason"], type: choice, values: [Spring, Summer, Autumn, Winter], label: {de: "Benutzerdefiniert: Startjahreszeit"}}
+      - {key: [CustomGameModeSettings, "GameSetting.Environment.SeasonLength"], type: choice, values: [Short, Default, Long, Realistic], label: {de: "Benutzerdefiniert: Jahreszeitlänge"}}
+      - {key: [CustomGameModeSettings, "GameSetting.Environment.DayLength"], type: choice, values: [Short, Default, Long, Realistic], label: {de: "Benutzerdefiniert: Tageslänge"}}
+      - {key: [CustomGameModeSettings, "GameSetting.Environment.PrecipitationFrequency"], type: choice, values: [Low, Default, High], label: {de: "Benutzerdefiniert: Niederschlagshäufigkeit"}}
+      - {key: [CustomGameModeSettings, "GameSetting.Survival.ConsumableEffects"], type: choice, values: [Normal, Hard], label: {de: "Benutzerdefiniert: Verbrauchsgüter-Effekte"}}
+      - {key: [CustomGameModeSettings, "GameSetting.Survival.PlayerStatsDamage"], type: choice, values: [Off, Normal, Hard], label: {de: "Benutzerdefiniert: Spielerschaden"}}
+      - {key: [CustomGameModeSettings, "GameSetting.Survival.ColdPenalties"], type: choice, values: [Off, Normal, Hard], label: {de: "Benutzerdefiniert: Kältestrafen"}}
+      - {key: [CustomGameModeSettings, "GameSetting.Survival.StatRegenerationPenalty"], type: choice, values: [Off, Normal, Hard], label: {de: "Benutzerdefiniert: Regenerationsstrafe"}}
+      - {key: [CustomGameModeSettings, "GameSetting.Survival.ReducedFoodInContainers"], type: boolean, label: {de: "Benutzerdefiniert: weniger Essen in Behältern"}}
+      - {key: [CustomGameModeSettings, "GameSetting.Survival.SingleUseContainers"], type: boolean, label: {de: "Benutzerdefiniert: Einweg-Behälter"}}
+      - {key: [CustomGameModeSettings, "GameSetting.Survival.CreativeMode"], type: boolean, label: {de: "Benutzerdefiniert: Kreativmodus"}}
+      - {key: [CustomGameModeSettings, "GameSetting.Survival.PlayersImmortalMode"], type: boolean, label: {de: "Benutzerdefiniert: unsterbliche Spieler"}}
+      - {key: [CustomGameModeSettings, "GameSetting.Multiplayer.Cheats"], type: boolean, label: {de: "Benutzerdefiniert: Cheats"}}
+      - {key: [CustomGameModeSettings, "GameSetting.Multiplayer.PvpDamage"], type: choice, values: [Low, Normal, High], label: {de: "Benutzerdefiniert: PvP-Schaden"}}

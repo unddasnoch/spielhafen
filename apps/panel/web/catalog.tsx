@@ -22,20 +22,18 @@ const games:GameCard[]=[
   {id:"rust",title:"Rust",description:"SteamCMD · Linux · ohne externen API-Key",target:"Rust"},
   {id:"ark-survival-evolved",title:"ARK: Survival Evolved",description:"SteamCMD · Linux · sehr großer Speicherbedarf",target:"ARK: Survival Evolved"},
   {id:"conan-exiles",title:"Conan Exiles",description:"SteamCMD · Linux · ohne externen API-Key",target:"Conan Exiles"},
-  {id:"arma-reforger",title:"Arma Reforger",description:"SteamCMD · Linux · ohne externen API-Key",target:"Arma Reforger"}
+  {id:"arma-reforger",title:"Arma Reforger",description:"SteamCMD · Linux · ohne externen API-Key",target:"Arma Reforger"},
+  {id:"minecraft-bedrock",title:"Minecraft Bedrock",description:"Offizieller Bedrock Dedicated Server · Linux · Release oder Preview",target:"Minecraft Bedrock",image:"minecraft-bedrock"},
+  {id:"factorio",title:"Factorio",description:"Offizieller Headless-Server · Linux · Stable oder Experimental",target:"Factorio"},
+  {id:"windrose",title:"Windrose",description:"Offizielles Linux-Image · ohne API-Key",target:"Windrose"},
+  {id:"v-rising",title:"V Rising",description:"Experimentell · SteamCMD Windows · Wine · ohne API-Key",target:"V Rising"},
+  {id:"sons-of-the-forest",title:"Sons of the Forest",description:"Experimentell · SteamCMD Windows · Wine · ohne API-Key",target:"Sons of the Forest"}
 ];
 const plannedGames:GameCard[]=[
-  {id:"factorio",title:"Factorio",description:"Welle 1 · Linux-Server",planned:true},
-
   {id:"garrys-mod",title:"Garry's Mod",description:"Welle 2 · SteamCMD, Linux · Token erforderlich",planned:true},
   {id:"dont-starve-together",title:"Don't Starve Together",description:"Welle 2 · SteamCMD, Linux · Token erforderlich",planned:true},
-  {id:"minecraft-bedrock",title:"Minecraft Bedrock",description:"Welle 2 · Linux · eigener Server-Ping nötig",planned:true},
   {id:"hytale",title:"Hytale",description:"Welle 2 · Java · Konto-Anmeldung prüfen",planned:true},
-  {id:"v-rising",title:"V Rising",description:"Welle 3 · SteamCMD, Wine",planned:true},
-  {id:"sons-of-the-forest",title:"Sons of the Forest",description:"Welle 3 · SteamCMD, Wine",planned:true},
   {id:"ark-survival-ascended",title:"ARK: Survival Ascended",description:"Welle 3 · SteamCMD, Wine/Proton · sehr groß",planned:true},
-
-  {id:"windrose",title:"Windrose",description:"Welle 3 · offizielles Docker-Image für Linux prüfen",planned:true},
   {id:"space-engineers",title:"Space Engineers",description:"Welle 3 · Wine · aufwendiger Sonderweg",planned:true},
   {id:"dayz",title:"DayZ",description:"Welle 4 · SteamCMD · Steam-Konto und Linux-Stand prüfen",planned:true},
   {id:"arma-3",title:"Arma 3",description:"Welle 4 · SteamCMD · Konto und Mods prüfen",planned:true}
