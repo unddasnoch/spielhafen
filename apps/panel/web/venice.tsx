@@ -3,9 +3,10 @@ import {api} from "./main.tsx";
 import {NetworkChoice,type Exposure} from "./network.tsx";
 import {KeyFileField,SecretField,type Entry} from "./secrets.tsx";
 import {SetupGuide,type SetupStage} from "./setup-guide.tsx";
+import {ResourceFields,useResourceDefaults,validResourceChoice,type ResourceChoice} from "./resources.tsx";
 
 type Term={label:string;url:string;revision:string};
-type Pending={name:string;owner:string;port:number;exposure?:Exposure;bf3Path:string};
+type Pending={name:string;owner:string;port:number;exposure?:Exposure;bf3Path:string;cpuCores?:number|null;memoryMiB?:number|null};
 type State={pending:Pending|null;host:{path:string|null;valid:boolean};key:Entry|null;token:Entry|null;
   template:{id:string;name:string;diskMiB:number|"auto";ports:{id:string;container:number;protocol:string;hostOffset?:number}[]}};
 type Folder={path:string;parent:string|null;bf3:boolean;entries:{name:string;path:string;bf3:boolean}[]};
@@ -15,6 +16,14 @@ export function VenicePanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()=>
   const [exposure,setExposure]=useState<Exposure>("local"),[terms,showTerms]=useState<Term[]>([]);
   const [folder,setFolder]=useState<Folder>(),[browsing,setBrowsing]=useState(false);
   const [installing,setInstalling]=useState(false),[error,warn]=useState("");
+  const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults("venice-unleashed");
+  const [resources,setResources]=useState<ResourceChoice>();
+  useEffect(()=>{
+    if(resourceDefaults&&!resources){
+      const p=status?.pending;
+      setResources(p?{cpuCores:p.cpuCores===undefined?resourceDefaults.cpuCores:p.cpuCores,memoryMiB:p.memoryMiB===undefined?resourceDefaults.memoryMiB:p.memoryMiB}:resourceDefaults);
+    }
+  },[resourceDefaults,status]);
   const loaded=useRef(false);
   async function refresh(){
     const next:State=await api("venice");
@@ -45,7 +54,8 @@ export function VenicePanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()=>
     if(!name.trim()||port<1024||port>65535)return;
     await run(async()=>{
       try{
-        const result=await api("venice",{action:"prepare",name:name.trim(),port,exposure});
+        const result=await api("venice",{action:"prepare",name:name.trim(),port,exposure,
+          ...(resources?{cpuCores:resources.cpuCores,memoryMiB:resources.memoryMiB}:{})});
         showTerms(result.terms);await refresh();
       }catch(e){warn(e instanceof Error?e.message:"Bedingungen konnten nicht geladen werden.");throw e;}
     });
@@ -123,8 +133,10 @@ export function VenicePanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()=>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
         </div>
         {exposure==="network"&&<p className="setting-note">Der Server ist im lokalen Netzwerk erreichbar. Für die VU-Serverliste und Beitritte von außen müssen Ports und Join-Adresse passen; die echte Erreichbarkeit wird erst beim Clienttest bestätigt.</p>}
+        {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={locked||installing}/>
+          :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
         <div className="form-actions">
-          <button disabled={locked||!hostReady||!name.trim()||port<1024||port>65535} onClick={()=>void prepare()}>{pending?"Einstellungen und Bedingungen aktualisieren":"Bedingungen laden und Entwurf anlegen"}</button>
+          <button disabled={locked||!hostReady||!name.trim()||port<1024||port>65535||!validResourceChoice(resources)} onClick={()=>void prepare()}>{pending?"Einstellungen und Bedingungen aktualisieren":"Bedingungen laden und Entwurf anlegen"}</button>
           {pending&&<button className="quiet" disabled={locked||installing} onClick={()=>void decline()}>Entwurf und Zugangsdaten verwerfen</button>}
         </div>
       </fieldset>

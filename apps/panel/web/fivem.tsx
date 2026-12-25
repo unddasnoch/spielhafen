@@ -3,15 +3,24 @@ import {api} from "./main.tsx";
 import {SecretField,type Entry} from "./secrets.tsx";
 import {NetworkChoice,type Exposure} from "./network.tsx";
 import {SetupGuide} from "./setup-guide.tsx";
+import {ResourceFields,useResourceDefaults,validResourceChoice,type ResourceChoice} from "./resources.tsx";
 type Edition="legacy"|"enhanced";
 type Terms={url:string;revision:string};
-type Draft={owner:string;name:string;port:number;edition:Edition;exposure:Exposure};
+type Draft={owner:string;name:string;port:number;edition:Edition;exposure:Exposure;cpuCores?:number|null;memoryMiB?:number|null};
 type Status={pending:Draft|null;entry:Entry|null;list:unknown[]};
 type Preflight={os:string;arch:string;port:number;artifactBytes:number;dataBytes:number;availableBytes:number;requiredBytes:number};
 export function FiveMPanel({locked,error,run,onNavigate=()=>{}}:{locked:boolean;error:string;run:(fn:()=>Promise<void>)=>Promise<void>;onNavigate?:(page:string)=>void}){
   const [status,setStatus]=useState<Status>(),[name,setName]=useState("Mein FiveM-Server"),[port,setPort]=useState(30120);
   const [edition,setEdition]=useState<Edition>("legacy"),[exposure,setExposure]=useState<Exposure>("local"),[terms,setTerms]=useState<Terms>(),[preflight,setPreflight]=useState<Preflight>();
   const [installing,setInstalling]=useState(false),dialog=useRef<HTMLDialogElement>(null),reopened=useRef(false);
+  const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults("fivem");
+  const [resources,setResources]=useState<ResourceChoice>();
+  useEffect(()=>{
+    if(resourceDefaults&&!resources){
+      const p=status?.pending;
+      setResources(p?{cpuCores:p.cpuCores===undefined?resourceDefaults.cpuCores:p.cpuCores,memoryMiB:p.memoryMiB===undefined?resourceDefaults.memoryMiB:p.memoryMiB}:resourceDefaults);
+    }
+  },[resourceDefaults,status]);
   const refresh=async()=>{const value:Status=await api("fivem");setStatus(value);return value;};
   useEffect(()=>{
     let alive=true;
@@ -19,7 +28,8 @@ export function FiveMPanel({locked,error,run,onNavigate=()=>{}}:{locked:boolean;
       if(!alive||!value.pending||reopened.current)return;
       reopened.current=true;
       setName(value.pending.name);setPort(value.pending.port);setEdition(value.pending.edition);setExposure(value.pending.exposure??"local");
-      void api("fivem",{action:"prepare",name:value.pending.name,port:value.pending.port,edition:value.pending.edition,exposure:value.pending.exposure??"local"})
+      void api("fivem",{action:"prepare",name:value.pending.name,port:value.pending.port,edition:value.pending.edition,exposure:value.pending.exposure??"local",
+        ...(value.pending.cpuCores!==undefined?{cpuCores:value.pending.cpuCores}:{}),...(value.pending.memoryMiB!==undefined?{memoryMiB:value.pending.memoryMiB}:{})})
         .then((prepared:{pending:Draft;entry:Entry;terms:Terms;preflight:Preflight})=>{if(alive){setStatus(s=>s?{...s,pending:prepared.pending,entry:prepared.entry}:s);setTerms(prepared.terms);setPreflight(prepared.preflight);dialog.current?.showModal();}})
         .catch(()=>{});
     }).catch(()=>{});
@@ -29,7 +39,8 @@ export function FiveMPanel({locked,error,run,onNavigate=()=>{}}:{locked:boolean;
   const pending=status?.pending;
   async function prepare(){
     await run(async()=>{
-      const result=await api("fivem",{action:"prepare",name:name.trim(),port,edition,exposure});
+      const result=await api("fivem",{action:"prepare",name:name.trim(),port,edition,exposure,
+        ...(resources?{cpuCores:resources.cpuCores,memoryMiB:resources.memoryMiB}:{})});
       setStatus(await api("fivem"));setTerms(result.terms);setPreflight(result.preflight);dialog.current?.showModal();
     });
   }
@@ -68,8 +79,10 @@ export function FiveMPanel({locked,error,run,onNavigate=()=>{}}:{locked:boolean;
         </div>
         <p>Legacy und Enhanced verwenden verschiedene FXServer-Artefakte. Enhanced hat zusätzliche Änderungen und ist laut Cfx noch Early Access. Linux wird von Cfx als Courtesy-Port bereitgestellt.</p>
         {exposure==="network"&&<p>Der Server wird im lokalen Netzwerk erreichbar. Firewall prüfen; keine Router-Portweiterleitung einrichten.</p>}
+        {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={busy||!status}/>
+          :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
         <div className="form-actions">
-          <button disabled={busy||!status||!name.trim()||port<1024||port>65535} onClick={()=>void prepare()}>{pending?"Einrichtung fortsetzen":"FiveM installieren →"}</button>
+          <button disabled={busy||!status||!name.trim()||port<1024||port>65535||!validResourceChoice(resources)} onClick={()=>void prepare()}>{pending?"Einrichtung fortsetzen":"FiveM installieren →"}</button>
         </div>
       </fieldset>
     </section>

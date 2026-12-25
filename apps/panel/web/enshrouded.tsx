@@ -3,13 +3,22 @@ import {api} from "./main.tsx";
 import {SecretField,type Entry} from "./secrets.tsx";
 import {NetworkChoice,type Exposure} from "./network.tsx";
 import {SetupGuide} from "./setup-guide.tsx";
+import {ResourceFields,useResourceDefaults,validResourceChoice,type ResourceChoice} from "./resources.tsx";
 type Term={label:string;url:string;revision:string};
-type State={pending:{port:number;owner:string;exposure?:Exposure}|null;tokens:Entry[];list:{owner:string;port:number;state:string;exposure?:Exposure}[]};
+type State={pending:{port:number;owner:string;exposure?:Exposure;cpuCores?:number|null;memoryMiB?:number|null}|null;tokens:Entry[];list:{owner:string;port:number;state:string;exposure?:Exposure}[]};
 export function SteamGame({title,locked,run,onNavigate}:{title:string;locked:boolean;run:(fn:()=>Promise<void>)=>Promise<void>;onNavigate?:(page:string)=>void}){
   const cs=title==="Counter-Strike 2",path=cs?"cs2":"enshrouded",initialPort=cs?27015:15637;
   const [status,set]=useState<State>(),[port,edit]=useState(initialPort),[terms,show]=useState<Term[]>([]);
   const [exposure,setExposure]=useState<Exposure>("local");
   const [installing,setInstalling]=useState(false);
+  const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults(path);
+  const [resources,setResources]=useState<ResourceChoice>();
+  useEffect(()=>{
+    if(resourceDefaults&&!resources){
+      const p=status?.pending;
+      setResources(p?{cpuCores:p.cpuCores===undefined?resourceDefaults.cpuCores:p.cpuCores,memoryMiB:p.memoryMiB===undefined?resourceDefaults.memoryMiB:p.memoryMiB}:resourceDefaults);
+    }
+  },[resourceDefaults,status]);
   const entry=status?.tokens.find(e=>e.scope===status.pending?.owner);
   const dialog=useRef<HTMLDialogElement>(null);
   const refresh=async()=>set(await api(path));
@@ -47,8 +56,11 @@ export function SteamGame({title,locked,run,onNavigate}:{title:string;locked:boo
           <label>UDP-Port<input type="number" min={1024} max={65535} value={port} onChange={e=>edit(+e.target.value)}/></label>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
         </div>
+        {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={locked||!status}/>
+          :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
         <div className="form-actions">
-          <button onClick={()=>send({action:"prepare",port,exposure})}>{status?.pending?"Installation fortsetzen":"Lizenzen prüfen"}</button>
+          <button disabled={!validResourceChoice(resources)} onClick={()=>send({action:"prepare",port,exposure,
+            ...(resources?{cpuCores:resources.cpuCores,memoryMiB:resources.memoryMiB}:{})})}>{status?.pending?"Installation fortsetzen":"Lizenzen prüfen"}</button>
           {status?.pending&&<button className="quiet" onClick={()=>send({action:"decline"})}>Entwurf verwerfen</button>}
         </div>
       </fieldset>

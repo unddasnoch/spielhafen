@@ -39,6 +39,7 @@ import {MAX_TASK_LABEL,MAX_TASK_STEPS,MAX_STEP_WAIT_SECONDS,isTaskDue,nextOccurr
 import {checkTerrariaUpdate,fetchSteamBuilds,formatSteamCheck,planMinecraftUpdate,readSteamBuilds,steamInfo,unsupportedUpdate} from "../../../packages/docker/updates.ts";
 import type {StoredUpdateCheck,UpdateCheck} from "../../../packages/docker/versions.ts";
 import {parseChangelog} from "../../../packages/changelog.ts";
+import {parseResourceLimits,recommendedResources,recreateContainerWithLimits,setContainerRestartPolicy,type ResourceLimits,type ResourceSettings} from "../../../packages/docker/resources.ts";
 
 const gameBrands:Record<string,string>={
   palworld:"palworld",valheim:"valheim",satisfactory:"satisfactory","project-zomboid":"project-zomboid",
@@ -136,7 +137,7 @@ app.post("/api/logout",async(_,reply)=>{
   return {ok:true};
 });
 
-type Draft={release:Release;revision:string;heap:number;accepted:boolean;name:string;scope:string;exposure?:Exposure;update?:string};
+type Draft={release:Release;revision:string;heap:number;accepted:boolean;name:string;scope:string;exposure?:Exposure;update?:string;cpuCores?:number|null};
 const draft=()=>get<Draft>("draft");
 const legacy=get<Instance>("instance");
 if(!get("servers"))set("servers",legacy?[{...legacy,port:25565,name:"Paper"}]:[]);
@@ -425,7 +426,7 @@ app.post("/api/install/cancel",async()=>{
   cancelInstall();
   return {ok:true};
 });
-type FiveMDraft={owner:string;name:string;port:number;edition:Edition;exposure:Exposure};
+type FiveMDraft={owner:string;name:string;port:number;edition:Edition;exposure:Exposure;cpuCores?:number|null;memoryMiB?:number|null};
 const fiveMList=()=>get<FiveM[]>("fivem")??[];
 app.get("/api/fivem",async()=>{
   const pending=get<FiveMDraft>("fivemDraft");
@@ -434,7 +435,7 @@ app.get("/api/fivem",async()=>{
 });
 app.post("/api/fivem",async req=>{
   const body=z.discriminatedUnion("action",[
-    z.strictObject({action:z.literal("prepare"),name:serverName,port:z.int().min(1024).max(65535),edition:z.enum(["legacy","enhanced"]),exposure:exposureSchema}),
+    z.strictObject({action:z.literal("prepare"),name:serverName,port:z.int().min(1024).max(65535),edition:z.enum(["legacy","enhanced"]),exposure:exposureSchema,cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional()}),
     z.strictObject({action:z.literal("decline")}),
     z.strictObject({action:z.literal("install"),owner:z.uuid(),revision:z.hash("sha256")}),
     z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
@@ -475,6 +476,7 @@ app.post("/api/fivem",async req=>{
     try{
       await cancellableInstall(async()=>{
         created=await installFivem(pending.name,pending.port,pending.edition,key,pending.exposure,reportStep);
+        created=await applyCreateResources("fivem",pending.owner,created,parseResourceLimits(pending.cpuCores,pending.memoryMiB,recommendedResources("fivem")));
         set("fivem",[...fiveMList(),created]);set("fivemDraft",null);
       });
       return {ok:true};
@@ -588,6 +590,26 @@ function persistManagedServer(updated:ManagedServer){
   if(updated.kind==="minecraft"){store(updated.server);return;}
   if(updated.kind==="terraria"){set("terraria",(get<TerrariaWorld[]>("terraria")??[]).map(w=>w.owner===updated.server.owner?updated.server as TerrariaWorld:w));return;}
   if(isDirectGameId(updated.kind)){set(updated.kind,(get<DirectWorld[]>(updated.kind)??[]).map(w=>w.owner===updated.server.owner?updated.server as DirectWorld:w));return;}
+}
+const resourceKey=(kind:string,owner:string)=>`resources:${kind}:${owner}`;
+function serverResourceSettings(kind:string,owner:string,heap?:number):ResourceSettings{
+  const stored=get<Partial<ResourceSettings>>(resourceKey(kind,owner));
+  const defaults=recommendedResources(kind,heap);
+  return {cpuCores:stored?.cpuCores===undefined?defaults.cpuCores:stored.cpuCores,memoryMiB:stored?.memoryMiB===undefined?defaults.memoryMiB:stored.memoryMiB,autoRestart:stored?.autoRestart===true};
+}
+function saveResourceSettings(kind:string,owner:string,settings:ResourceSettings){set(resourceKey(kind,owner),settings);}
+const containerStorageKey=(kind:string)=>kind==="minecraft"?"servers":kind;
+function persistContainerId(kind:string,owner:string,container:string){
+  const key=containerStorageKey(kind);
+  set(key,(get<{owner:string;container:string}[]>(key)??[]).map(w=>w.owner===owner?{...w,container}:w));
+}
+/** Speichert die beim Anlegen gewählten Ressourcen; weicht die Auswahl vom Empfehlungswert ab, wird der Container angepasst. */
+async function applyCreateResources<T extends {container:string}>(kind:string,owner:string,world:T,limits:ResourceLimits){
+  const defaults=recommendedResources(kind,kind==="minecraft"?(world as unknown as {heap?:number}).heap:undefined);
+  saveResourceSettings(kind,owner,{cpuCores:limits.cpuCores,memoryMiB:limits.memoryMiB,autoRestart:false});
+  if(world.container&&(limits.cpuCores!==defaults.cpuCores||limits.memoryMiB!==defaults.memoryMiB))
+    world.container=await recreateContainerWithLimits(world.container,limits,false);
+  return world;
 }
 async function createUpdateBackup(target:ManagedServer){
   if(target.kind==="minecraft"){
@@ -837,7 +859,8 @@ app.get("/api/my-servers",async()=>{
   const modsKeys=new Set(allManagedTargets().filter(target=>modsSupported(target.kind,target.server)).map(target=>updateCheckKey(target.kind,target.server.owner)));
   return {list:list.map(item=>{
     const key=updateCheckKey(item.kind,item.owner);
-    return {...item,update:checks[key]??null,autoUpdate:autoUpdateEnabled(item.kind,item.owner),modsSupported:modsKeys.has(key)};
+    const heap=item.kind==="minecraft"?servers().find(w=>w.owner===item.owner)?.heap:undefined;
+    return {...item,update:checks[key]??null,autoUpdate:autoUpdateEnabled(item.kind,item.owner),modsSupported:modsKeys.has(key),limits:serverResourceSettings(item.kind,item.owner,heap),limitDefaults:recommendedResources(item.kind,heap)};
   }),updatesChecking:!!updateCheckPromise,lastCheck};
 });
 function managedServer(kind:ManagedKind,owner:string):ManagedServer{
@@ -1235,7 +1258,7 @@ app.post("/api/my-servers",async req=>{
     return {ok:true,port:body.port};
   }finally{step="";}
 });
-type SteamDraft={port:number;owner:string;exposure?:Exposure};
+type SteamDraft={port:number;owner:string;exposure?:Exposure;cpuCores?:number|null;memoryMiB?:number|null};
 function csEntries(){
   const d=get<SteamDraft>("cs2Draft");
   return [...(get<World[]>("cs2")??[]),...(d?[d]:[])].map(w=>({...vault.status("steam-token",w.owner),
@@ -1251,7 +1274,7 @@ app.get("/api/"+key,async()=>({
 app.post("/api/"+key,async req=>{
   if(step)throw Error("Ein Vorgang läuft bereits.");
   const body=z.discriminatedUnion("action",[
-    z.strictObject({action:z.literal("prepare"),port:z.int().min(1024).max(65535),exposure:exposureSchema}),
+    z.strictObject({action:z.literal("prepare"),port:z.int().min(1024).max(65535),exposure:exposureSchema,cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional()}),
     z.strictObject({action:z.literal("decline")}),
     z.strictObject({action:z.literal("install"),port:z.int(),owner:z.uuid(),exposure:exposureSchema,revisions:z.array(z.hash("sha256")).length(game?1:2)}),
     z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
@@ -1273,7 +1296,7 @@ app.post("/api/"+key,async req=>{
     if(body.action==="prepare"||body.action==="install"){
       if(list.some(w=>w.port===body.port))throw Error("UDP-Port bereits vergeben.");
       const terms=await cancellableInstall(()=>agreements(game));
-      if(body.action==="prepare"){set(key+"Draft",{port:body.port,owner:pending?.owner??randomUUID(),exposure:body.exposure});return {terms};}
+      if(body.action==="prepare"){set(key+"Draft",{port:body.port,owner:pending?.owner??randomUUID(),exposure:body.exposure,cpuCores:body.cpuCores,memoryMiB:body.memoryMiB});return {terms};}
       if(pending?.port!==body.port||pending.owner!==body.owner||terms.some((t,n)=>t.revision!==body.revisions[n]))
         throw Error("Entwurf oder Lizenz geändert. Bitte neu prüfen.");
       if((pending.exposure??"local")!==(body.exposure??"local"))throw Error("Netzwerkeinstellung geändert. Bitte Lizenzdialog neu öffnen.");
@@ -1284,6 +1307,7 @@ app.post("/api/"+key,async req=>{
       try{
         await cancellableInstall(async()=>{
           created=await createWorld(body.port,reportStep,game,pending.owner,pending.exposure);
+          created=await applyCreateResources(key,pending.owner,created,parseResourceLimits(pending.cpuCores,pending.memoryMiB,recommendedResources(key)));
           db.exec("BEGIN");
           try{set(key,[...list,created]);set(key+"Draft",null);db.exec("COMMIT");}catch(e){db.exec("ROLLBACK");throw e;}
           reportStep((game?"Counter-Strike 2":"Enshrouded")+" · Server starten");
@@ -1321,7 +1345,7 @@ app.post("/api/"+key,async req=>{
 app.get("/api/game/:id",async req=>{
   const id=z.strictObject({id:z.string()}).parse(req.params).id;
   if(!isGameId(id))throw Error("Dieses Spiel ist noch nicht integriert.");
-  const t=templateForGame(id),pending=get<{port:number;owner:string;exposure?:Exposure}>(id+"Draft")??null;
+  const t=templateForGame(id),pending=get<SteamDraft>(id+"Draft")??null;
   return {pending,
     token:id==="csgo-legacy"&&pending?vault.status("steam-token",pending.owner):null,
     list:await Promise.all((get<GameWorld[]>(id)??[]).map(async w=>({owner:w.owner,port:w.port,exposure:w.exposure??"local",state:await gameDisplay(w).catch(()=>"unknown")}))),
@@ -1333,7 +1357,7 @@ app.post("/api/game/:id",async req=>{
   if(!isGameId(id))throw Error("Dieses Spiel ist noch nicht integriert.");
   const t=templateForGame(id),name=t.name;
   const body=z.discriminatedUnion("action",[
-    z.strictObject({action:z.literal("prepare"),port:z.int().min(1024).max(65535),exposure:exposureSchema}),
+    z.strictObject({action:z.literal("prepare"),port:z.int().min(1024).max(65535),exposure:exposureSchema,cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional()}),
     z.strictObject({action:z.literal("decline")}),
     z.strictObject({action:z.literal("install"),owner:z.uuid(),revisions:z.array(z.hash("sha256")).length(t.requirements.filter(r=>r.type==="eula").length)}),
     z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
@@ -1343,7 +1367,7 @@ app.post("/api/game/:id",async req=>{
   started=Date.now();
   reportStep(name+" · "+({prepare:"Lizenz abrufen",install:"Voraussetzungen prüfen",decline:"Entwurf verwerfen",exposure:"Netzwerkzugriff umstellen",start:"Server starten",stop:"Server stoppen",delete:"Server löschen"})[body.action]);
   try{
-    const list=()=>get<GameWorld[]>(id)??[], pending=get<{port:number;owner:string;exposure?:Exposure}>(id+"Draft");
+    const list=()=>get<GameWorld[]>(id)??[], pending=get<SteamDraft>(id+"Draft");
     if(body.action==="decline"){
       if(id==="csgo-legacy"&&pending)vault.forget(pending.owner);
       set(id+"Draft",null);return {ok:true};
@@ -1353,7 +1377,7 @@ app.post("/api/game/:id",async req=>{
         if(list().some(w=>w.port===body.port))throw Error("UDP-Port bereits vergeben.");
         if(t.ports.some(p=>body.port+p.hostOffset>65535))throw Error("Der gewählte Grundport überschreitet mit den Folgenden Ports den gültigen Bereich.");
         const terms=await cancellableInstall(()=>gameAgreements(id));
-        set(id+"Draft",{port:body.port,owner:pending?.owner??randomUUID(),exposure:body.exposure});
+        set(id+"Draft",{port:body.port,owner:pending?.owner??randomUUID(),exposure:body.exposure,cpuCores:body.cpuCores,memoryMiB:body.memoryMiB});
         return {terms};
       }
       if(!pending||pending.owner!==body.owner)throw Error("Entwurf fehlt oder wurde geändert. Bitte Lizenzdialog neu öffnen.");
@@ -1367,6 +1391,7 @@ app.post("/api/game/:id",async req=>{
       try{
         await cancellableInstall(async()=>{
           created=await createGame(id,pending.port,reportStep,pending.owner,pending.exposure);
+          created=await applyCreateResources(id,pending.owner,created,parseResourceLimits(pending.cpuCores,pending.memoryMiB,recommendedResources(id)));
           set(id,[...list(),created]);set(id+"Draft",null);
           reportStep(name+" · Server starten");
           await gameControl(created,"start",gslt);
@@ -1398,7 +1423,7 @@ app.post("/api/game/:id",async req=>{
     return {ok:true};
   }finally{step=lastStep="";started=changed=0;transfer=undefined;installAborting=false;}
 });
-type VeniceDraft={name:string;owner:string;port:number;exposure?:Exposure;bf3Path:string};
+type VeniceDraft={name:string;owner:string;port:number;exposure?:Exposure;bf3Path:string;cpuCores?:number|null;memoryMiB?:number|null};
 const veniceList=()=>get<VeniceWorld[]>("venice-unleashed")??[];
 app.get("/api/terraria",async()=>({
   list:await Promise.all((get<TerrariaWorld[]>("terraria")??[]).map(async w=>({owner:w.owner,name:w.name,port:w.port,version:w.version,exposure:w.exposure??"local",state:await terrariaDisplay(w).catch(()=>"unknown")}))),
@@ -1407,7 +1432,7 @@ app.get("/api/terraria",async()=>({
 app.post("/api/terraria",async req=>{
   if(step)throw Error("Ein Vorgang läuft bereits.");
   const body=z.discriminatedUnion("action",[
-    z.strictObject({action:z.literal("install"),name:serverName,port:z.int().min(1024).max(65535),exposure:exposureSchema}),
+    z.strictObject({action:z.literal("install"),name:serverName,port:z.int().min(1024).max(65535),exposure:exposureSchema,cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional()}),
     z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
     z.strictObject({action:z.literal("exposure"),id:z.uuid(),exposure:exposureSchema}),
     z.strictObject({action:z.literal("delete"),id:z.uuid(),confirm:z.string()})
@@ -1422,6 +1447,7 @@ app.post("/api/terraria",async req=>{
       try{
         await cancellableInstall(async()=>{
           created=await createTerraria(body.name,body.port,reportStep,undefined,body.exposure);
+          created=await applyCreateResources("terraria",created.owner,created,parseResourceLimits(body.cpuCores,body.memoryMiB,recommendedResources("terraria")));
           set("terraria",[...list(),created]);
           reportStep("Terraria · Server starten");
           await terrariaControl(created,"start");
@@ -1479,7 +1505,7 @@ app.post("/api/venice/host-folder",async req=>{
 app.post("/api/venice",async req=>{
   if(step)throw Error("Ein Vorgang läuft bereits.");
   const body=z.discriminatedUnion("action",[
-    z.strictObject({action:z.literal("prepare"),name:serverName,port:z.int().min(1024).max(65535),exposure:exposureSchema}),
+    z.strictObject({action:z.literal("prepare"),name:serverName,port:z.int().min(1024).max(65535),exposure:exposureSchema,cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional()}),
     z.strictObject({action:z.literal("decline")}),
     z.strictObject({action:z.literal("install"),owner:z.uuid(),revisions:z.array(z.hash("sha256")).length(1)}),
     z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
@@ -1501,7 +1527,7 @@ app.post("/api/venice",async req=>{
       if(list().some(w=>w.port===body.port))throw Error("UDP-Port bereits vergeben.");
       if(veniceTemplate.ports.some(p=>body.port+p.hostOffset>65535))throw Error("Der gewählte Grundport überschreitet mit den Folgenden Ports den gültigen Bereich.");
       const terms=await cancellableInstall(()=>veniceAgreements());
-      set("veniceDraft",{name:body.name,owner:pending?.owner??randomUUID(),port:body.port,exposure:body.exposure,bf3Path});
+      set("veniceDraft",{name:body.name,owner:pending?.owner??randomUUID(),port:body.port,exposure:body.exposure,bf3Path,cpuCores:body.cpuCores,memoryMiB:body.memoryMiB});
       return {terms};
     }
     if(body.action==="install"){
@@ -1518,6 +1544,7 @@ app.post("/api/venice",async req=>{
       try{
         await cancellableInstall(async()=>{
           created=await createVenice(pending.name,pending.port,bf3Path,reportStep,pending.owner,pending.exposure);
+          created=await applyCreateResources("venice-unleashed",pending.owner,created,parseResourceLimits(pending.cpuCores,pending.memoryMiB,recommendedResources("venice-unleashed")));
           set("venice-unleashed",[...list(),created]);set("veniceDraft",null);
           reportStep("Battlefield 3 · Server starten");
           await veniceControl(created,"start",{key:key!,token:token!});
@@ -1554,7 +1581,7 @@ app.post("/api/venice",async req=>{
     return {ok:true};
   }finally{step=lastStep="";started=changed=0;transfer=undefined;installAborting=false;}
 });
-type DirectDraft={name:string;owner:string;port:number;exposure?:Exposure;versionId?:string};
+type DirectDraft={name:string;owner:string;port:number;exposure?:Exposure;versionId?:string;cpuCores?:number|null;memoryMiB?:number|null};
 for(const adapter of DIRECT_GAMES){
   const draftKey=`directDraft:${adapter.id}`,listKey=adapter.id,t=adapter.template,route="/api/"+adapter.id;
   app.get(route,async()=>{
@@ -1565,7 +1592,8 @@ for(const adapter of DIRECT_GAMES){
   app.post(route,async req=>{
     if(step)throw Error("Ein Vorgang läuft bereits.");
     const body=z.discriminatedUnion("action",[
-      z.strictObject({action:z.literal("prepare"),name:serverName,port:z.int().min(1024).max(65535),exposure:exposureSchema,versionId:z.string().min(1).max(64).optional()}),
+      z.strictObject({action:z.literal("prepare"),name:serverName,port:z.int().min(1024).max(65535),exposure:exposureSchema,versionId:z.string().min(1).max(64).optional(),
+        cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional()}),
       z.strictObject({action:z.literal("decline")}),
       z.strictObject({action:z.literal("install"),owner:z.uuid(),revisions:z.array(z.hash("sha256")).length(1)}),
       z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
@@ -1584,7 +1612,7 @@ for(const adapter of DIRECT_GAMES){
         if(list().some(w=>w.port===body.port))throw Error("Port bereits vergeben.");
         if(t.ports.some(p=>body.port+p.hostOffset>65535))throw Error("Der gewählte Grundport überschreitet mit den Folgenden Ports den gültigen Bereich.");
         const terms=await cancellableInstall(()=>adapter.terms());
-        set(draftKey,{name:body.name,owner:pending?.owner??randomUUID(),port:body.port,exposure:body.exposure,versionId});
+        set(draftKey,{name:body.name,owner:pending?.owner??randomUUID(),port:body.port,exposure:body.exposure,versionId,cpuCores:body.cpuCores,memoryMiB:body.memoryMiB});
         return {terms};
       }
       if(body.action==="install"){
@@ -1597,6 +1625,7 @@ for(const adapter of DIRECT_GAMES){
         try{
           await cancellableInstall(async()=>{
             created=await adapter.create({name:pending.name,port:pending.port,versionId:pending.versionId},reportStep,pending.owner,pending.exposure);
+            created=await applyCreateResources(adapter.id,pending.owner,created,parseResourceLimits(pending.cpuCores,pending.memoryMiB,recommendedResources(adapter.id)));
             set(listKey,[...list(),created]);set(draftKey,null);
             reportStep(adapter.label+" · Server starten");
             await adapter.control(created,"start");
@@ -1643,14 +1672,15 @@ app.post("/api/openmp",{bodyLimit:134217728},async req=>{
   try{
     const list=ompList();
     const upload=Buffer.isBuffer(req.body);
-    const install=async(name:string,port:number,exposure:Exposure|undefined,start:OmpStart)=>{
+    const install=async(name:string,port:number,exposure:Exposure|undefined,start:OmpStart,resources?:{cpuCores?:number|null;memoryMiB?:number|null})=>{
       if(ompList().some(i=>i.port===port))throw Error("UDP-Port bereits vergeben.");
       step="Open.mp und Linux-Laufzeit installieren";
       let created:Omp|undefined,packageInfo:{imported:number;skipped:number;mode:string}|undefined;
       try{
         await cancellableInstall(async()=>{
           const result=await installOmp(name,port,exposure,start);
-          created=result.server;packageInfo=result.packageInfo;
+          packageInfo=result.packageInfo;
+          created=await applyCreateResources("openmp",result.server.owner,result.server,parseResourceLimits(resources?.cpuCores,resources?.memoryMiB,recommendedResources("openmp")));
           set("openmp",[...ompList(),created]);
           await ompControl(created,"start");
         });
@@ -1667,11 +1697,19 @@ app.post("/api/openmp",{bodyLimit:134217728},async req=>{
     if(upload){
       const query=z.object({
         id:z.uuid().optional(),action:z.literal("install").optional(),mode:z.enum(["amx","package"]).optional(),
-        name:z.string().optional(),port:z.coerce.number().int().optional(),exposure:exposureSchema.optional()
+        name:z.string().optional(),port:z.coerce.number().int().optional(),exposure:exposureSchema.optional(),
+        cpuCores:z.string().optional(),memoryMiB:z.string().optional()
       }).parse(req.query);
+      const limitParam=(value:string|undefined)=>{
+        if(value===undefined||value==="")return undefined;
+        if(value==="unlimited")return null;
+        const parsed=Number(value);
+        if(!Number.isFinite(parsed))throw Error("Ungültiger Ressourcenwert.");
+        return parsed;
+      };
       if(query.action==="install"){
         const name=serverName.parse(query.name),port=z.int().min(1024).max(65535).parse(query.port);
-        return await install(name,port,query.exposure,{mode:query.mode==="package"?"package":"custom",bytes:req.body as Buffer});
+        return await install(name,port,query.exposure,{mode:query.mode==="package"?"package":"custom",bytes:req.body as Buffer},{cpuCores:limitParam(query.cpuCores),memoryMiB:limitParam(query.memoryMiB)});
       }
       if(!query.id)throw Error("Server-ID für den Upload fehlt.");
       const i=list.find(v=>v.owner===query.id);
@@ -1681,13 +1719,13 @@ app.post("/api/openmp",{bodyLimit:134217728},async req=>{
       return {ok:true,...(query.mode==="package"?{packageInfo:{mode:next.mode}}:{})};
     }
     const body=z.discriminatedUnion("action",[
-      z.strictObject({action:z.literal("install"),name:serverName,port:z.int().min(1024).max(65535),exposure:exposureSchema}),
+      z.strictObject({action:z.literal("install"),name:serverName,port:z.int().min(1024).max(65535),exposure:exposureSchema,cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional()}),
       z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
       z.strictObject({action:z.literal("exposure"),id:z.uuid(),exposure:exposureSchema}),
       z.strictObject({action:z.literal("delete"),id:z.uuid(),confirm:serverName}),
       z.strictObject({action:z.literal("mode"),id:z.uuid(),mode:z.enum(["gungame","derby","simpletdm"])})
     ]).parse(req.body);
-    if(body.action==="install")return await install(body.name,body.port,body.exposure,{mode:"gungame"});
+    if(body.action==="install")return await install(body.name,body.port,body.exposure,{mode:"gungame"},{cpuCores:body.cpuCores,memoryMiB:body.memoryMiB});
     const i=list.find(v=>v.owner===body.id);
     if(!i)throw Error("Open.mp-Server fehlt.");
     if(body.action==="exposure"){
@@ -1816,6 +1854,35 @@ async function scheduledDockerCleanup(){
 }
 setTimeout(()=>void scheduledDockerCleanup(),60000).unref();
 setInterval(()=>void scheduledDockerCleanup(),24*60*60*1000).unref();
+app.get("/api/resources",async()=>({defaults:Object.fromEntries((["minecraft",...MANAGED_KINDS] as string[]).filter((k,i,a)=>a.indexOf(k)===i).map(kind=>[kind,recommendedResources(kind)]))}));
+app.post("/api/my-servers/:kind/:owner/resources",async req=>{
+  const {kind,owner}=managedParams(req);
+  const body=z.strictObject({cpuCores:z.number().nullable(),memoryMiB:z.int().nullable(),autoRestart:z.boolean()}).parse(req.body);
+  if(step)throw Error("Ein Vorgang läuft bereits. Bitte warten.");
+  step="Serverressourcen speichern";
+  try{
+    const target=managedServer(kind,owner);
+    const heap=kind==="minecraft"?(target.server as unknown as {heap?:number}).heap:undefined;
+    const current=serverResourceSettings(kind,owner,heap);
+    const limits=parseResourceLimits(body.cpuCores,body.memoryMiB,recommendedResources(kind,heap));
+    const limitsChanged=limits.cpuCores!==current.cpuCores||limits.memoryMiB!==current.memoryMiB;
+    const restartChanged=body.autoRestart!==current.autoRestart;
+    if(!limitsChanged&&!restartChanged)return {ok:true,resources:current};
+    const state=await managedRunningState(target);
+    if(state==="unknown")throw Error("Serverstatus unbekannt. Ressourcen können nicht geändert werden.");
+    const container=String(target.server.container);
+    if(limitsChanged){
+      if(state==="running")throw Error("Server zuerst stoppen, um CPU oder Arbeitsspeicher zu ändern.");
+      const next=await recreateContainerWithLimits(container,limits,body.autoRestart);
+      persistContainerId(kind,owner,next);
+    }else if(restartChanged){
+      await setContainerRestartPolicy(container,body.autoRestart);
+    }
+    const settings:ResourceSettings={...limits,autoRestart:body.autoRestart};
+    saveResourceSettings(kind,owner,settings);
+    return {ok:true,resources:settings};
+  }finally{step="";}
+});
 app.get("/api/changelog",async()=>{
   let releases:ReturnType<typeof parseChangelog>=[];
   try{releases=parseChangelog(readFileSync("CHANGELOG.md","utf8"),6);}catch{}
@@ -1899,10 +1966,10 @@ app.post("/api/:id/manage",async req=>{
   }finally{step="";}
 });
 app.post("/api/action",async req=>{
-  const {action,heap,revision:seen,id,name,version:requested,kind,exposure}=z.strictObject({
+  const {action,heap,revision:seen,id,name,version:requested,kind,exposure,cpuCores}=z.strictObject({
     action:z.enum(["prepare","save","decline","accept","install","start","restart","stop"]),
     id:z.uuid().optional(),name:serverName.optional(),version:version.optional(),kind:kindSchema.optional(),
-    heap:z.int().optional(),revision:z.string().optional(),exposure:exposureSchema.optional()
+    heap:z.int().optional(),revision:z.string().optional(),exposure:exposureSchema.optional(),cpuCores:z.number().nullable().optional()
   }).parse(req.body);
   if(step) throw Error("Ein Vorgang läuft bereits. Bitte warten.");
   step="Voraussetzungen prüfen";
@@ -1934,7 +2001,7 @@ app.post("/api/action",async req=>{
       step=`${profile.label}: kompatible Versionen ermitteln`;
       const [release,rev]=await cancellableInstall(()=>Promise.all([prev?.release ?? resolveRelease(current),revision()]));
       set("draft",{update:prev?.update,scope:prev?.scope??token(),release,revision:rev,heap:prev?.heap??(profile.content==="mods"?3072:template.heapMiB!.default),name:prev?.name??`${profile.label} ${servers().length+1}`,exposure:prev?.exposure??"local",
-        accepted:prev?.revision===rev && prev.accepted});
+        cpuCores:prev?.cpuCores===undefined?2:prev.cpuCores,accepted:prev?.revision===rev && prev.accepted});
       return {ok:true};
     }
     const d=draft();
@@ -1945,6 +2012,7 @@ app.post("/api/action",async req=>{
     if(requested&&requested!==d.release.version)d.release=await resolveRelease(d.release.kind??"paper",requested);
     set("draft",d);
     if(heap!==undefined){paperArgs(template,heap);d.heap=heap;set("draft",d);}
+    if(cpuCores!==undefined){d.cpuCores=cpuCores;set("draft",d);}
     if(action==="save") return {ok:true};
     const rev=await revision();
     if(rev!==d.revision || rev!==seen){
@@ -1998,6 +2066,7 @@ app.post("/api/action",async req=>{
           const key=standardKey(d.release);
           if(!get(key))set(key,{raw,hash:sha(raw)});
         },d.exposure);
+        created=await applyCreateResources("minecraft",created.owner,created,parseResourceLimits(d.cpuCores,undefined,recommendedResources("minecraft",d.heap)));
         if(prepared){
           await applyPack(created,prepared,uploads,s=>{step=s;});
           created.release.pack=prepared.pack;

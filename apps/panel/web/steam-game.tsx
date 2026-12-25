@@ -3,9 +3,10 @@ import {api} from "./main.tsx";
 import {NetworkChoice,type Exposure} from "./network.tsx";
 import {SetupGuide} from "./setup-guide.tsx";
 import {SecretField,type Entry} from "./secrets.tsx";
+import {ResourceFields,useResourceDefaults,validResourceChoice,type ResourceChoice} from "./resources.tsx";
 
 type Term={label:string;url:string;revision:string};
-type State={pending:{port:number;owner:string;exposure?:Exposure}|null;token?:Entry|null;
+type State={pending:{port:number;owner:string;exposure?:Exposure;cpuCores?:number|null;memoryMiB?:number|null}|null;token?:Entry|null;
   list:{owner:string;port:number;state:string;exposure?:Exposure}[];
   template:{id:string;name:string;diskMiB:number|"auto";ports:{id:string;container:number;protocol:string}[];requiresToken?:boolean}};
 export const KEYLESS_GAMES=[
@@ -29,6 +30,14 @@ export const KEYLESS_GAMES=[
 export function KeylessSteamGame({id,title,locked,run,onNavigate}:{id:string;title:string;locked:boolean;run:(fn:()=>Promise<void>)=>Promise<void>;onNavigate?:(page:string)=>void}){
   const [status,set]=useState<State>(),[port,edit]=useState(8211),[terms,show]=useState<Term[]>([]);
   const [exposure,setExposure]=useState<Exposure>("local"),[installing,setInstalling]=useState(false);
+  const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults(id);
+  const [resources,setResources]=useState<ResourceChoice>();
+  useEffect(()=>{
+    if(resourceDefaults&&!resources){
+      const p=status?.pending;
+      setResources(p?{cpuCores:p.cpuCores===undefined?resourceDefaults.cpuCores:p.cpuCores,memoryMiB:p.memoryMiB===undefined?resourceDefaults.memoryMiB:p.memoryMiB}:resourceDefaults);
+    }
+  },[resourceDefaults,status]);
   const dialog=useRef<HTMLDialogElement>(null);
   const path=`game/${id}`;
   const refresh=async()=>set(await api(path));
@@ -75,8 +84,11 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate}:{id:string;tit
           <label>UDP-Port<input type="number" min={1024} max={65535} value={port} onChange={e=>edit(+e.target.value)}/></label>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
         </div>
+        {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={locked||!status}/>
+          :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
         <div className="form-actions">
-          <button onClick={()=>send({action:"prepare",port,exposure})}>{status?.pending?"Installation fortsetzen":"Lizenz prüfen"}</button>
+          <button disabled={!validResourceChoice(resources)} onClick={()=>send({action:"prepare",port,exposure,
+            ...(resources?{cpuCores:resources.cpuCores,memoryMiB:resources.memoryMiB}:{})})}>{status?.pending?"Installation fortsetzen":"Lizenz prüfen"}</button>
           {status?.pending&&<button className="quiet" onClick={()=>send({action:"decline"})}>Entwurf verwerfen</button>}
         </div>
       </fieldset>

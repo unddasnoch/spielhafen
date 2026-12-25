@@ -2,10 +2,11 @@ import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
 import {NetworkChoice,type Exposure} from "./network.tsx";
 import {SetupGuide,type SetupStage} from "./setup-guide.tsx";
+import {ResourceFields,useResourceDefaults,validResourceChoice,type ResourceChoice} from "./resources.tsx";
 
 type Term={id:string;label:string;url:string;revision:string};
 type Version={id:string;label:string;version:string};
-type Pending={name:string;owner:string;port:number;exposure?:Exposure;versionId?:string};
+type Pending={name:string;owner:string;port:number;exposure?:Exposure;versionId?:string;cpuCores?:number|null;memoryMiB?:number|null};
 type State={pending:Pending|null;versions:Version[];terms:Term[];
   template:{id:string;name:string;diskMiB:number|"auto";ports:{id:string;container:number;protocol:string;hostOffset?:number}[]}};
 type Props={id:string;title:string;kicker:string;intro:string;notes?:string[];facts?:{label:string;value:string}[];defaultName?:string;locked:boolean;run:(fn:()=>Promise<void>)=>Promise<void>;onNavigate?:(page:string)=>void};
@@ -14,7 +15,15 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
   const [status,set]=useState<State>(),[name,rename]=useState(defaultName??`Mein ${title}-Server`),[port,edit]=useState(0);
   const [versionId,choose]=useState(""),[exposure,setExposure]=useState<Exposure>("local");
   const [installing,setInstalling]=useState(false),[error,warn]=useState("");
+  const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults(id);
+  const [resources,setResources]=useState<ResourceChoice>();
   const initialized=useRef(false);
+  useEffect(()=>{
+    if(resourceDefaults&&!resources){
+      const p=status?.pending;
+      setResources(p?{cpuCores:p.cpuCores===undefined?resourceDefaults.cpuCores:p.cpuCores,memoryMiB:p.memoryMiB===undefined?resourceDefaults.memoryMiB:p.memoryMiB}:resourceDefaults);
+    }
+  },[resourceDefaults,status]);
   async function refresh(){
     const next:State=await api(id);
     set(next);
@@ -32,7 +41,8 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
     if(!name.trim()||port<1024||port>65535)return;
     await run(async()=>{
       try{
-        await api(id,{action:"prepare",name:name.trim(),port,exposure,versionId:versionId||undefined});
+        await api(id,{action:"prepare",name:name.trim(),port,exposure,versionId:versionId||undefined,
+          ...(resources?{cpuCores:resources.cpuCores,memoryMiB:resources.memoryMiB}:{})});
         await refresh();
       }catch(e){warn(e instanceof Error?e.message:"Bedingungen konnten nicht geladen werden.");throw e;}
     });
@@ -84,8 +94,10 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
         {selectedVersion&&versions.length===1&&<p className="setting-note">Version: {selectedVersion.label}</p>}
         {status&&<p className="setting-note">Ports im Container: {[...new Set(status.template.ports.map(p=>`${p.container}/${p.protocol.toUpperCase()}`))].join(", ")}. Der gewählte Startport wird auf diese Containerports abgebildet.</p>}
         {exposure==="network"&&<p className="setting-note">Der Server ist aus dem lokalen Netzwerk erreichbar. Host-Firewall prüfen; keine Router-Portweiterleitung einrichten.</p>}
+        {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={locked||installing}/>
+          :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
         <div className="form-actions">
-          <button disabled={locked||installing||!name.trim()||port<1024||port>65535||(versions.length>0&&!versionId)} onClick={()=>void prepare()}>{pending?"Bedingungen und Einstellungen aktualisieren":"Lizenz prüfen und fortfahren"}</button>
+          <button disabled={locked||installing||!name.trim()||port<1024||port>65535||(versions.length>0&&!versionId)||!validResourceChoice(resources)} onClick={()=>void prepare()}>{pending?"Bedingungen und Einstellungen aktualisieren":"Lizenz prüfen und fortfahren"}</button>
           {pending&&<button className="quiet" disabled={locked||installing} onClick={()=>void decline()}>Entwurf verwerfen</button>}
         </div>
       </fieldset>

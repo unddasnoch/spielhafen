@@ -2,6 +2,27 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.30.0] – 2026-12-25
+
+### Added
+- **CPU- und RAM-Limits pro Server (hartes Docker-Limit):** Jeder Server kann begrenzt werden auf eine wählbare Anzahl CPU-Kerne (`--cpus`, 0,1–256, Schritt 0,25) und eine RAM-Menge (128 MiB–1 TiB) – oder jeweils **unbegrenzt** (kein Limit). Die empfohlenen Werte je Spielart sind als Startwert vorausgefüllt und bleiben so bestehen.
+- **Bei der Erstellung wählbar:** DirectGamePanel (Bedrock, Factorio, Windrose und die sechs Call-of-Duty-Profile), Keyless-Steam-Spiele, Enshrouded/CS2, Terraria, open.mp (auch AMX-/Paket-Upload), FiveM, Venice Unleashed und Minecraft (CPU-Auswahl; RAM bleibt der Java-Heap). Neue Felder „CPU-Kerne“ und „RAM in MiB“ mit „Unbegrenzt“-Schaltern und Empfehlungshinweis.
+- **Nachträglich im Einstellungen-Tab aller Server:** Neue Karte „CPU & Arbeitsspeicher“ (nur bei gestopptem Server, Container wird mit identischen Einstellungen neu erzeugt – gleiche Ports, Mounts, Labels, Sicherheitsoptionen usw.) und neue Karte „Automatischer Neustart“ mit Schalter „Bei Absturz automatisch neu starten“ (Docker-Restart-Policy `on-failure` bzw. `no`, auch bei laufendem Server umschaltbar).
+- Neue API: `GET /api/resources` (Empfehlungswerte je Spielart), `POST /api/my-servers/:kind/:owner/resources` (`{cpuCores, memoryMiB, autoRestart}`); `/api/my-servers` liefert je Server `limits` und `limitDefaults`.
+- Neues Modul `packages/docker/resources.ts` (Empfehlungstabelle, Validierung, `recreateContainerWithLimits` über `inspect` + `create`, `setContainerRestartPolicy`), Frontend `apps/panel/web/resources.tsx` (`ResourceFields`, `useResourceDefaults`), CSS für die Ressourcenfelder, Tests `tests/resources.test.ts`.
+
+### Changed
+- Empfohlene Startwerte (= bisherige feste Limits): FiveM 4 Kerne/4096 MiB; open.mp 2/768 MiB; Terraria und Venice Unleashed 2/4096 MiB; SteamCMD-Titel, Enshrouded, CS2: 8 GiB RAM ohne CPU-Limit; Windrose 2/8192 MiB; Bedrock, Factorio, alle Call-of-Duty-Profile 2/4096 MiB; Minecraft 2 Kerne und Heap + 1024 MiB (RAM-Auswahl über den bestehenden Heap-Regler).
+- Projektversion auf 0.30.0 erhöht.
+
+### Fixed
+- Netzwerkzugriff-Umschaltung im Einstellungen-Tab funktioniert jetzt auch für die Call-of-Duty-Profile (direkte Spiel-IDs wurden zuvor an die Steam-Route `game/<id>` geschickt und abgelehnt).
+
+### Known issues
+- CPU-/RAM-Änderungen erfordern einen gestoppten Server; dabei wird der Container neu erzeugt (neue Container-ID, Volume/Ports/Labels bleiben erhalten). „Unbegrenzt“ entfernt das Docker-Limit vollständig; die Obergrenze ist dann der Host. Der Schalter „Automatischer Neustart“ wirkt sofort und startet den Container nach einem Absturz (Exit-Code ≠ 0) automatisch neu – ein manuelles Stoppen bleibt ein Stopp.
+- Minecraft: Standardmäßig folgt das Container-RAM-Limit dem Java-Heap + 1024 MiB; ein im Einstellungen-Tab gesetztes eigenes RAM-Limit bleibt nur bestehen, solange der Container nicht durch andere Aktionen (z. B. spätere Heap-Änderung) neu gebaut wird.
+- Live geprüft mit temporären Panels: open.mp anlegen mit 1,5 Kernen/512 MiB, Limits in Liste und Container (NanoCpus 1,5/Memory 512 MiB), Änderung bei laufendem Server abgelehnt, ungültige CPU abgelehnt, nach Stopp Wechsel auf CPU unbegrenzt + 768 MiB + Auto-Restart an (neuer Container: NanoCpus 0, Memory 768 MiB, Restart `on-failure`; alter Container entfernt), Neustart läuft, Auto-Restart bei laufendem Server aus (Policy `no`), Löschen. Ebenso Factorio: anlegen mit 1 Kern/1536 MiB, Wechsel auf 2,5 Kerne + RAM unbegrenzt + Auto-Restart an, Neustart, Löschen. Browser-Sichtprüfung der Einstellungen-Karten (open.mp) und der Erstellungsfelder (Call of Duty) ohne Fehler. Einen echten Absturz-Neustart habe ich nicht provoziert (nur die Docker-Policy gesetzt und geprüft).
+
 ## [0.29.2] – 2026-12-25
 
 ### Added

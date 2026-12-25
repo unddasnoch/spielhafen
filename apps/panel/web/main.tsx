@@ -19,6 +19,7 @@ import {TerrariaPanel} from "./terraria.tsx";
 import {VenicePanel} from "./venice.tsx";
 import {DirectGamePanel} from "./direct-game.tsx";
 import {StartInfo} from "./start-info.tsx";
+import {ResourceFields,useResourceDefaults,validResourceChoice,type ResourceChoice} from "./resources.tsx";
 import {CallOfDutyPanel} from "./cod.tsx";
 import {Toaster,toast} from "./toast.tsx";
 import {RamInput} from "./ui.tsx";
@@ -33,7 +34,7 @@ const requestLabel=(path:string)=>`/api/${path.split("?")[0]}`;
 
 type Release={version:string;build:number;java:number;kind?:string;loader?:string;pack?:Pack};
 type Profile={id:string;label:string;content:"none"|"mods"|"plugins"};
-type Status={profiles:Profile[];servers:Server[];contact:string;draft:null|{update?:string;scope?:string;secrets:Entry[];name:string;release:Release;revision:string;heap:number;accepted:boolean;exposure?:Exposure};
+type Status={profiles:Profile[];servers:Server[];contact:string;draft:null|{update?:string;scope?:string;secrets:Entry[];name:string;release:Release;revision:string;heap:number;accepted:boolean;exposure?:Exposure;cpuCores?:number|null};
   instance:null|{release:Release;heap:number};step:string;status:string;termsUrl:string;
   heap:{label:string;min:number;max:number}};
 export async function api(path:string,body?:object){
@@ -71,6 +72,8 @@ function App(){
   const [busy,wait]=useState(false);
   const [error,warn]=useState("");
   const [ram,edit]=useState(2048);
+  const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults("minecraft",!!auth?.authenticated);
+  const [mcCpu,setMcCpu]=useState<ResourceChoice>();
   const [exposure,setExposure]=useState<Exposure>("local");
   const [name,rename]=useState("");
   const [version,choose]=useState("");
@@ -101,6 +104,9 @@ function App(){
     if(!res.ok)throw Error(result.error);
   }
   const d=s?.draft;
+  useEffect(()=>{
+    if(resourceDefaults&&!mcCpu&&d)setMcCpu({cpuCores:d.cpuCores===undefined?resourceDefaults.cpuCores:d.cpuCores,memoryMiB:resourceDefaults.memoryMiB});
+  },[resourceDefaults,d]);
   const pack=d?.release.pack;
   const secretsReady=!d?.secrets.some(e=>e.status==="fehlt");
   useEffect(()=>{
@@ -132,6 +138,7 @@ function App(){
         const result=await api("action",{action,kind,revision:d?.revision,
           name:d&&name.trim()?name:undefined,version:d&&version&&action!=="decline"?version:undefined,
           heap:["save","install","accept"].includes(action)?ram:undefined,
+          cpuCores:["save","install"].includes(action)&&mcCpu?mcCpu.cpuCores:undefined,
           exposure:d&&["save","install"].includes(action)?exposure:undefined});
         if(result.missing){
           need({...result.missing,resume:()=>go("Minecraft")});
@@ -275,6 +282,8 @@ function App(){
               <RamInput label={s.heap.label} value={ram} min={s.heap.min} max={s.heap.max} onChange={edit}/>
               <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
             </div>
+            {resourceDefaults&&mcCpu?<ResourceFields cpuOnly defaults={resourceDefaults} value={mcCpu} onChange={setMcCpu} disabled={busy}/>
+              :<p className="setting-note">{resourceError||"CPU-Auswahl wird geladen …"}</p>}
             {exposure==="network"&&<p className="setting-note">Der Spielport ist aus dem lokalen Netzwerk erreichbar. Host-Firewall prüfen; keine Router-Portweiterleitung einrichten.</p>}
             {(d.release.kind==="forge"||d.release.kind==="neoforge")&&!d.update&&(!pack||pack.source==="Import")&&<div className="overlay-box">
               <div className="overlay-head"><div><h3>Optional: Modpack-Auswahl</h3>
@@ -291,8 +300,8 @@ function App(){
             </div>}
             <p className="setting-note">{invalid?`Bitte ${s.heap.min} bis ${s.heap.max} ganze MiB eingeben.`:"Docker benötigt zusätzlich 1024 MiB für die Laufzeit."}</p>
             <div className="form-actions">
-              <button className="quiet" disabled={busy||invalid} onClick={()=>action("save")}>Fortschritt speichern</button>
-              <button disabled={busy||invalid||!name.trim()||pack?.missing.some(m=>!uploaded.includes(m.hash))||d.secrets.some(e=>e.status==="fehlt")} onClick={()=>action("install")}>{d.update?"Sichern und aktualisieren":"Installieren und starten"}</button>
+              <button className="quiet" disabled={busy||invalid||!validResourceChoice(mcCpu)} onClick={()=>action("save")}>Fortschritt speichern</button>
+              <button disabled={busy||invalid||!validResourceChoice(mcCpu)||!name.trim()||pack?.missing.some(m=>!uploaded.includes(m.hash))||d.secrets.some(e=>e.status==="fehlt")} onClick={()=>action("install")}>{d.update?"Sichern und aktualisieren":"Installieren und starten"}</button>
               <button className="danger" disabled={busy} onClick={()=>action("decline")}>Installation abbrechen</button>
             </div>
           </section>}

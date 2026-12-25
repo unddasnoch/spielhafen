@@ -2,12 +2,16 @@ import {useEffect,useState} from "react";
 import {api} from "./main.tsx";
 import {NetworkChoice,type Exposure} from "./network.tsx";
 import {SetupGuide} from "./setup-guide.tsx";
+import {ResourceFields,useResourceDefaults,validResourceChoice,type ResourceChoice} from "./resources.tsx";
 
 type State={template:{id:string;name:string;diskMiB:number|"auto";ports:{id:string;container:number;protocol:string}[]}};
 
 export function TerrariaPanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()=>Promise<void>)=>Promise<void>;onNavigate?:(page:string)=>void}){
   const [status,set]=useState<State>(),[name,rename]=useState("Mein Terraria-Server"),[port,edit]=useState(7777);
   const [exposure,setExposure]=useState<Exposure>("local"),[installing,setInstalling]=useState(false),[error,warn]=useState("");
+  const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults("terraria");
+  const [resources,setResources]=useState<ResourceChoice>();
+  useEffect(()=>{if(resourceDefaults&&!resources)setResources(resourceDefaults);},[resourceDefaults]);
   useEffect(()=>{
     api("terraria").then((value:State)=>{set(value);edit(value.template.ports[0]?.container??7777);}).catch(e=>warn(e instanceof Error?e.message:"Terraria-Status konnte nicht geladen werden."));
   },[]);
@@ -16,7 +20,8 @@ export function TerrariaPanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()
     setInstalling(true);warn("");
     await run(async()=>{
       try{
-        await api("terraria",{action:"install",name:name.trim(),port,exposure});
+        await api("terraria",{action:"install",name:name.trim(),port,exposure,
+          ...(resources?{cpuCores:resources.cpuCores,memoryMiB:resources.memoryMiB}:{})});
         onNavigate?.("Meine Server");
       }catch(e){
         warn(e instanceof Error?e.message:"Terraria konnte nicht installiert werden.");
@@ -45,8 +50,10 @@ export function TerrariaPanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
         </div>
         {exposure==="network"&&<p className="setting-note">Der Spielport ist aus dem lokalen Netzwerk erreichbar. Host-Firewall prüfen; keine Router-Portweiterleitung einrichten.</p>}
+        {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={locked||installing}/>
+          :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
         <div className="form-actions">
-          <button disabled={locked||installing||!name.trim()||port<1024||port>65535} onClick={()=>void install()}>{installing?"Wird installiert und gestartet …":"Installieren und starten"}</button>
+          <button disabled={locked||installing||!name.trim()||port<1024||port>65535||!validResourceChoice(resources)} onClick={()=>void install()}>{installing?"Wird installiert und gestartet …":"Installieren und starten"}</button>
         </div>
       </fieldset>
     </section>

@@ -9,12 +9,18 @@ import {UpdateCard} from "./updates.tsx";
 import {ModsTab} from "./mods.tsx";
 import {FilePicker} from "./file-picker.tsx";
 import {toast} from "./toast.tsx";
+import {ResourceFields,validResourceChoice,type ResourceChoice} from "./resources.tsx";
+
+const STEAM_GAME_KINDS=new Set(["palworld","valheim","satisfactory","project-zomboid","seven-days-to-die","unturned","core-keeper","soulmask","rust","ark-se","conan-exiles","arma-reforger","csgo-legacy","v-rising","sons-of-the-forest"]);
+const kindPath=(kind:string)=>kind==="venice-unleashed"?"venice":STEAM_GAME_KINDS.has(kind)?`game/${kind}`:kind;
 
 type UpdateInfo={at:number;available:boolean|null;current:string;latest?:string;canUpdate?:boolean;detail?:string;error?:string};
 type Item={owner:string;kind:string;game:string;brand?:string;name:string;port:number;
   protocol:"TCP"|"UDP";exposure?:"local"|"network";addresses?:string[];state:"running"|"stopped"|"unknown";players:{online:number;max:number}|null;
   resources?:{cpuPercent:number;memoryUsage:string;memoryLimit:string;memoryPercent:number}|null;details?:string[];maxClients?:number;
-  update?:UpdateInfo|null;autoUpdate?:boolean;modsSupported?:boolean};
+  update?:UpdateInfo|null;autoUpdate?:boolean;modsSupported?:boolean;
+  limits?:{cpuCores:number|null;memoryMiB:number|null;autoRestart:boolean};
+  limitDefaults?:{cpuCores:number|null;memoryMiB:number|null}};
 type Inventory={list:Item[];updatesChecking?:boolean;lastCheck?:number};
 type Props={locked:boolean;error:string;run:(fn:()=>Promise<void>)=>Promise<void>;minecraft:Server[];
   minecraftDetails:(server:Server)=>ReactNode;navigate:(page:string)=>void};
@@ -35,7 +41,7 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
     void read();const timer=setInterval(read,5000);
     return()=>{active=false;clearInterval(timer);};
   },[]);
-  const gamePath=(kind:string)=>kind==="terraria"?"terraria":kind==="venice-unleashed"?"venice":kind==="bedrock"||kind==="factorio"||kind==="windrose"?kind:kind==="cs2"||kind==="enshrouded"?kind:`game/${kind}`;
+  const gamePath=(kind:string)=>kindPath(kind);
   async function control(item:Item,action:"start"|"stop"){
     await run(async()=>{
       if(item.kind==="minecraft")await api("action",{action,id:item.owner});
@@ -180,8 +186,13 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
   refresh:()=>Promise<void>;toggle:()=>Promise<void>;onBack:()=>void}){
   const [port,setPort]=useState(item.port),[checked,setChecked]=useState(false),[checkedPort,setCheckedPort]=useState<number>(),[protocols,setProtocols]=useState<string[]>([]);
   const [name,setName]=useState(item.name),[maxClients,setMaxClients]=useState(item.maxClients??8);
+  const limits=item.limits??{cpuCores:item.limitDefaults?.cpuCores??null,memoryMiB:item.limitDefaults?.memoryMiB??null,autoRestart:false};
+  const [cpuLimit,setCpuLimit]=useState<number|null>(limits.cpuCores),[memoryLimit,setMemoryLimit]=useState<number|null>(limits.memoryMiB),[limitMsg,setLimitMsg]=useState("");
+  const limitChoice:ResourceChoice={cpuCores:cpuLimit,memoryMiB:memoryLimit};
+  const limitsChanged=cpuLimit!==limits.cpuCores||memoryLimit!==limits.memoryMiB;
   const [tab,setTab]=useState<"Übersicht"|"Einstellungen"|"Konfiguration"|"Mods"|"Dateien"|"Terminal"|"Backups"|"Automation">("Übersicht");
   useEffect(()=>{setPort(item.port);setChecked(false);setCheckedPort(undefined);setName(item.name);setMaxClients(item.maxClients??8);},[item.port,item.owner,item.name,item.maxClients]);
+  useEffect(()=>{setCpuLimit(limits.cpuCores);setMemoryLimit(limits.memoryMiB);setLimitMsg("");},[item.owner,limits.cpuCores,limits.memoryMiB]);
   useEffect(()=>{if(tab==="Mods"&&!item.modsSupported)setTab("Übersicht");},[item.owner,item.modsSupported,tab]);
   const isRunning=item.state==="running",unknown=item.state==="unknown";
   const addressList=(item.addresses??[]).map(address=>`${address}:${item.port}`);
@@ -207,10 +218,20 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
     if(next===(item.exposure??"local"))return;
     if(!window.confirm("Netzwerkzugriff umstellen? Der Server muss gestoppt sein. Das Datenvolume bleibt erhalten; der Container wird neu angebunden. Fortfahren?"))return;
     await run(async()=>{
-      if(item.kind==="openmp")await api("openmp",{action:"exposure",id:item.owner,exposure:next});
-      else if(["cs2","enshrouded","terraria","bedrock","factorio","windrose"].includes(item.kind))await api(item.kind,{action:"exposure",id:item.owner,exposure:next});
-      else if(item.kind==="venice-unleashed")await api("venice",{action:"exposure",id:item.owner,exposure:next});
-      else await api(`game/${item.kind}`,{action:"exposure",id:item.owner,exposure:next});
+      await api(kindPath(item.kind),{action:"exposure",id:item.owner,exposure:next});
+      await refresh();
+    });
+  }
+  async function applyLimits(){
+    setLimitMsg("");
+    await run(async()=>{
+      await api(`my-servers/${item.kind}/${item.owner}/resources`,{cpuCores:cpuLimit,memoryMiB:memoryLimit,autoRestart:limits.autoRestart});
+      await refresh();setLimitMsg("CPU- und RAM-Limit gespeichert.");
+    });
+  }
+  async function toggleAutoRestart(next:boolean){
+    await run(async()=>{
+      await api(`my-servers/${item.kind}/${item.owner}/resources`,{cpuCores:limits.cpuCores,memoryMiB:limits.memoryMiB,autoRestart:next});
       await refresh();
     });
   }
@@ -276,6 +297,19 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
         </SettingCard>:<SettingCard title="Netzwerkzugriff" description="FiveM nutzt TCP und UDP auf demselben Port. Die Netzwerkbindung wird beim Anlegen des Servers festgelegt." disabled={isRunning||unknown}>
           <div className="current-value"><span>Aktueller Modus</span><code>{exposedLabel}</code></div>
         </SettingCard>}
+        <SettingCard title="CPU & Arbeitsspeicher" description="Legt fest, wie viele CPU-Kerne und wie viel RAM der Server-Container maximal nutzen darf – als hartes Docker-Limit. Änderungen sind nur bei gestopptem Server möglich; „Unbegrenzt“ entfernt das jeweilige Limit." disabled={isRunning||unknown}>
+          {item.limitDefaults?<ResourceFields defaults={item.limitDefaults} value={limitChoice} onChange={value=>{setCpuLimit(value.cpuCores);setMemoryLimit(value.memoryMiB);setLimitMsg("");}} disabled={locked||unknown||isRunning}/>
+            :<p className="setting-note">Empfohlene Werte werden geladen …</p>}
+          <p className="setting-note">Aktuell gespeichert: {limits.cpuCores===null?"CPU unbegrenzt":`${limits.cpuCores} CPU-Kerne`} · {limits.memoryMiB===null?"RAM unbegrenzt":`${limits.memoryMiB} MiB RAM`}.</p>
+          {limitMsg&&<p className="inline-success" role="status">{limitMsg}</p>}
+          <ActionBar align="center">
+            <button disabled={locked||unknown||isRunning||!validResourceChoice(limitChoice)||!limitsChanged} onClick={()=>void applyLimits()}>CPU & RAM übernehmen</button>
+          </ActionBar>
+        </SettingCard>
+        <SettingCard title="Automatischer Neustart" description="Startet den Server-Container nach einem Absturz automatisch neu (Docker-Restart-Policy on-failure). Ein manuelles Stoppen bleibt ein Stopp.">
+          <label className="resource-check"><input type="checkbox" checked={limits.autoRestart} disabled={locked||unknown} onChange={e=>void toggleAutoRestart(e.target.checked)}/> Bei Absturz automatisch neu starten</label>
+          <p className="setting-note">{limits.autoRestart?"Aktiv: Nach einem Absturz startet Docker den Container automatisch erneut.":"Aus: Nach einem Absturz bleibt der Server gestoppt, bis du ihn manuell startest."}</p>
+        </SettingCard>
       </div>
     </section>}
     {tab==="Konfiguration"&&(!["minecraft","fivem","openmp"].includes(item.kind)?

@@ -49,6 +49,8 @@ Selbstgehostetes, deutschsprachiges Ein-Klick-Panel für eigene Spielserver. Ein
 - **Automatisierte Aktionen mit Zeitschaltuhr** pro Server: Start, Stopp, Neustart und Konsolenbefehle nach Intervall, Tageszeit/Wochentag oder einmalig, auch als Ablauf mit Wartezeiten (z. B. Ansage, warten, Neustart)
 - **Update-Prüfung und Updates:** „Update verfügbar“-Hinweis auf den Serverkarten (auch bei laufenden Servern), Ein-Klick-Update mit automatischem Backup, Stopp und Neustart, Rollback bei Fehlern sowie optional automatische Updates je Server – für Minecraft, alle SteamCMD-Titel (inkl. CS2/Enshrouded), Terraria, Bedrock, Factorio, Windrose und die Call-of-Duty-Profile (Klassiker panelweit gepinnt, Black Ops III über den Steam-Build der App 545990)
 - **Mod-Verwaltung:** Mods/Plugins auflisten, hochladen, aktivieren/deaktivieren und entfernen – für Minecraft Java (inkl. Modrinth-Katalog mit automatischen Abhängigkeiten), Minecraft Bedrock (Behavior-/Resource-Packs), Factorio (`mod-list.json`), 7 Days to Die (Modlets) und Project Zomboid
+- **Ressourcenlimits pro Server:** CPU-Kerne und Arbeitsspeicher (auch unbegrenzt) beim Anlegen und nachträglich unter „Einstellungen“ festlegen; empfohlene Startwerte sind vorausgewählt und werden als harte Docker-Limits durchgesetzt
+- **Automatischer Neustart nach Absturz:** je Server im Einstellungen-Tab aktivierbar (Docker-Restart-Policy `on-failure`), unabhängig von manuellem Stoppen
 - Live-Serverübersicht „Meine Server“ mit Containerstatus, CPU/RAM und Adressen
 - Freigegebene Konfigurationseditoren (u. a. Palworld, Valheim, Project Zomboid, Enshrouded, CS2, Terraria und Battlefield 3/VU)
 - Dateimanager mit sicherem Texteditor für freigegebene Text- und Konfigurationsdateien bei gestopptem Server
