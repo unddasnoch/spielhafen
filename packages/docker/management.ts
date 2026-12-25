@@ -79,6 +79,22 @@ async function stopped(target:ManagedServer){
       return ["exited","created"].includes(await gameStatus(target.server as GameWorld));
   }
 }
+export async function managedRunningState(target:ManagedServer):Promise<"running"|"stopped"|"unknown">{
+  const normalize=(state:string)=>(state==="running"||state==="ready")?"running":(state==="exited"||state==="created")?"stopped":"unknown";
+  try{
+    switch(target.kind){
+      case "minecraft":return await inspect(target.server)?"running":"stopped";
+      case "fivem":return (await fivemInspect(target.server)).running?"running":"stopped";
+      case "openmp":return await ompRunning(target.server)?"running":"stopped";
+      case "enshrouded":case "cs2":return normalize(await worldStatus(target.server));
+      case "terraria":return normalize(await terrariaStatus(target.server));
+      case "venice-unleashed":return normalize(await veniceStatus(target.server));
+      default:
+        if(isDirectGameId(target.kind))return normalize(await directAdapter(target.kind)!.status(target.server as DirectWorld));
+        return normalize(await gameStatus(target.server as GameWorld));
+    }
+  }catch{return "unknown";}
+}
 async function verifyVolume(target:ManagedServer){
   const s=storage(target);
   const actual=await docker("volume","inspect","--format",`{{index .Labels "${s.label}"}}`,s.volume);
@@ -274,7 +290,7 @@ export async function deleteManagedBackup(target:ManagedServer,backup:ManagedBac
   const s=await checkedBackup(target,backup);
   await docker("volume","rm",backup.volume);
 }
-async function replaceVolume(source:string,destination:string){
+export async function replaceVolume(source:string,destination:string){
   await docker("run","--rm","--network","none","--read-only","--security-opt","no-new-privileges","--pids-limit","128","--memory","512m","--cpus","2",
     "-v",`${source}:/source:ro`,"-v",`${destination}:/destination`,"node:24-alpine","sh","-ec",
     "need=$(du -sk /source | cut -f1); used=$(du -sk /destination | cut -f1); free=$(df -Pk /destination | awk 'NR==2{print $4}'); [ $((free+used)) -gt \"$need\" ] || { echo 'not enough free space'; exit 41; }; rm -rf /destination/* /destination/.[!.]* /destination/..?*; cp -a /source/. /destination/ && diff -qr /source /destination");

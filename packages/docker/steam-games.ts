@@ -167,6 +167,30 @@ export async function changeGamePort(w: GameWorld, port: number) {
   catch (error) { await docker("rm", "-f", replacement).catch(() => {}); throw error; }
   return {...next, container: replacement};
 }
+export async function updateGame(w: GameWorld, progress: (s: string, t?: Transfer) => void) {
+  const state = await gameStatus(w);
+  if (state !== "exited" && state !== "created") throw Error("Server zuerst stoppen.");
+  const t = gameTemplate(w.game), volume = volumeOf(w), tag = gameLabel(w.game), image = `spielhafen-${w.game}:1`;
+  if (await docker("volume", "inspect", "--format", `{{index .Labels "${tag}"}}`, volume) !== w.owner) throw Error("Volume-Zuordnung ungültig.");
+  try { await docker("image", "inspect", image); }
+  catch { await docker("build", "-q", "-t", image, "images/" + w.game); }
+  progress(`${t.name} · SteamCMD-Update laden und prüfen`);
+  const setup = await docker("create", "--name", `${volume}-update-${randomUUID().slice(0, 8)}`, "--label", `${tag}=${w.owner}`, ...guard, "-v", `${volume}:/data`, image, "install");
+  try {
+    await docker("start", setup);
+    const stop = followSteam(setup, x => progress(`${t.name} · ${x.phase}`, x), installSignal());
+    const code = await docker("wait", setup).finally(stop);
+    if (code !== "0") {
+      const logs = await docker("logs", "--tail", "40", setup).catch(() => "");
+      const reason = /disk full|not enough disk|no space left/i.test(logs) ? "Speicherplatz fehlt"
+        : /no subscription|no license/i.test(logs) ? "Steam verweigert den Zugriff"
+        : /timed out|no connection/i.test(logs) ? "Verbindung zu Steam unterbrochen"
+        : code === "41" ? "Startskript fehlt" : code === "42" ? "Serverdatei fehlt" : "Update fehlgeschlagen";
+      throw Error(`SteamCMD · ${t.name}: ${reason} (Exit ${code}).`);
+    }
+  } finally { await cleanup("rm", "-f", setup); }
+  return w;
+}
 export async function gameStatus(w: GameWorld) {
   const [c] = JSON.parse(await docker("inspect", "--type", "container", w.container));
   if (c.Id !== w.container || c.Config.Labels[gameLabel(w.game)] !== w.owner ||

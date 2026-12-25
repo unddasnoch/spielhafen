@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import {randomUUID} from "node:crypto";
 import {parseTemplate} from "../templates/index.ts";
 import {portFree,portMapping,type Exposure} from "./network.ts";
-import {installSignal,registerInstallCleanup,withoutInstallCancellation} from "./cancellation.ts";
+import {installSignal,registerInstallCleanup,timeoutSignal,withoutInstallCancellation} from "./cancellation.ts";
 import {pageAgreement} from "./agreements.ts";
 import type {DirectAdapter,DirectVersion,DirectWorld} from "./direct.ts";
 
@@ -48,6 +48,14 @@ async function createContainer(w:DirectWorld,name=volumeOf(w)){
     "-v",`${volumeOf(w)}:/home/ue_user/app/R5/Saved`,"--log-opt","max-size=5m","--log-opt","max-file=2",
     "-p",portMapping(w.port,7777,"tcp",w.exposure),"-p",portMapping(w.port,7777,"udp",w.exposure),
     WINDROSE_IMAGE,"start");
+}
+async function windroseRemoteDigest(){
+  const response=await fetch("https://hub.docker.com/v2/repositories/windroseserver/windroseserver/tags/latest",{redirect:"error",signal:timeoutSignal(20000),headers:{"User-Agent":"Spielhafen/0.25 (Windrose update check)"}});
+  if(!response.ok)throw Error("Docker-Hub-Versionsliste für Windrose nicht erreichbar.");
+  const data=await response.json().catch(()=>null) as {digest?:string;images?:{digest?:string}[]}|null;
+  const digest=data?.digest??data?.images?.[0]?.digest??"";
+  if(!/^sha256:[0-9a-f]{64}$/.test(digest))throw Error("Windrose-Image-Digest konnte nicht ermittelt werden.");
+  return digest;
 }
 async function checkPort(port:number){
   if(!Number.isInteger(port)||port<1024||port>65535)throw Error("Ungültiger Windrose-Port.");
@@ -161,5 +169,39 @@ export const windroseAdapter:DirectAdapter={
       await cleanup("rm","-f",w.container);
       await cleanup("volume","rm",volume);
     });
+  },
+  async checkUpdate(w){
+    const digest=await windroseRemoteDigest();
+    const latest=`Image ${digest.slice(7,19)}`;
+    const local=/^Image ([0-9a-f]{12})$/.exec(w.version)?.[1];
+    if(!local)return {available:null,current:w.version,latest,canUpdate:false,error:"Installierte Image-Version unbekannt. Server neu anlegen, um die Digest-Prüfung zu aktivieren."};
+    return {available:local!==digest.slice(7,19),current:w.version,latest,canUpdate:true,
+      detail:"Vergleich mit dem offiziellen Image-Tag latest auf Docker Hub. Konfiguration und Spielstände bleiben erhalten."};
+  },
+  async update(w,progress){
+    const state=await windroseAdapter.status(w);
+    if(state!=="exited"&&state!=="created")throw Error("Server zuerst stoppen.");
+    const volume=volumeOf(w);
+    if(await docker("volume","inspect","--format",`{{index .Labels "${LABEL}"}}`,volume)!==w.owner)throw Error("Volume-Zuordnung ungültig.");
+    progress("Windrose · Offizielles Image von Docker Hub laden");
+    await docker("pull","windroseserver/windroseserver:latest");
+    progress("Windrose · Server-Image mit neuem Basisabbild bauen");
+    await docker("build","-q","-t",WINDROSE_IMAGE,"images/windrose");
+    const digest=await docker("image","inspect","--format","{{index .RepoDigests 0}}","windroseserver/windroseserver:latest").catch(()=>"");
+    const version=digest.includes("@sha256:")?`Image ${digest.split("@sha256:")[1].slice(0,12)}`:"offiziell";
+    progress("Windrose · Servercontainer mit neuem Image ersetzen");
+    const next={...w,version};
+    const replacement=await createContainer(next,`${volume}-update-${randomUUID().slice(0,8)}`);
+    let oldRenamed=false;
+    try{
+      await docker("rename",w.container,`${volume}-old`);oldRenamed=true;
+      await docker("rename",replacement,volume);
+      await docker("rm",w.container);
+      return {...next,container:replacement};
+    }catch(e){
+      await docker("rm","-f",replacement).catch(()=>{});
+      if(oldRenamed)await docker("rename",w.container,volume).catch(()=>{});
+      throw e;
+    }
   }
 };

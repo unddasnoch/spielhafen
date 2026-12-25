@@ -123,6 +123,29 @@ export async function createWorld(port:number,progress:(s:string,t?:Transfer)=>v
     throw e;
   }
 }
+export async function updateWorld(w:World,progress:(s:string,t?:Transfer)=>void){
+  const state=await worldStatus(w);
+  if(state!=="exited"&&state!=="created")throw Error("Server zuerst stoppen.");
+  const t=w.game?cs2:profile,image=`spielhafen-${t.id}:1`,tag=w.game?csLabel:label,volume=`${w.game??"ens"}-${w.owner}`;
+  if(await docker("volume","inspect","--format",`{{index .Labels "${tag}"}}`,volume)!==w.owner)throw Error("Volume-Zuordnung ungültig.");
+  try{await docker("image","inspect",image);}catch{await docker("build","-q","-t",image,"images/"+t.id);}
+  progress(`${t.name} · SteamCMD-Update laden und prüfen`);
+  const setup=await docker("create","--name",`${volume}-update-${randomUUID().slice(0,8)}`,"--label",`${tag}=${w.owner}`,...guard,"-v",`${volume}:/data`,image,"install");
+  try{
+    await docker("start",setup);
+    const stop=followSteam(setup,x=>progress(`${t.name} · ${x.phase}`,x),installSignal());
+    const code=await docker("wait",setup).finally(stop);
+    if(code!=="0"){
+      const logs=await docker("logs","--tail","40",setup).catch(()=>"");
+      const reason=/disk full|not enough disk|no space left/i.test(logs)?"Speicherplatz fehlt":
+        /no subscription|no license/i.test(logs)?"Steam verweigert den Zugriff":
+        /timed out|no connection/i.test(logs)?"Verbindung zu Steam unterbrochen":
+        code==="41"?"Startskript fehlt":code==="42"?"Serverdatei fehlt":code==="43"?"Steam-Bibliothek fehlt":"Update fehlgeschlagen";
+      throw Error(`SteamCMD · ${t.name}: ${reason} (Exit ${code}).`);
+    }
+  }finally{await dockerCleanup("rm","-f",setup);}
+  return w;
+}
 export async function discardWorld(w:World){
   await withoutInstallCancellation(async()=>{
     const volume=`${w.game??"ens"}-${w.owner}`;

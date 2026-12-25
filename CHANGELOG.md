@@ -2,6 +2,27 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.25.0] – 2026-12-25
+
+### Added
+- **Update-Prüfung** für alle Spiele mit öffentlicher Versionsquelle:
+  - Minecraft Java (Paper, Purpur, Vanilla, Fabric, Quilt, Forge, NeoForge): neuer Build/Loader derselben Version und neue Minecraft-Versionen (Modpack-Server: nur gleiche Version, da das Pack die Version bestimmt).
+  - Alle 17 SteamCMD-Titel (Palworld, Valheim, Satisfactory, Project Zomboid, 7 Days to Die, Unturned, Core Keeper, Soulmask, Rust, ARK: SE, Conan Exiles, Arma Reforger, CS:GO Legacy, V Rising, Sons of the Forest, CS2, Enshrouded): neueste Build-ID gebündelt über SteamCMD `app_info_print` (ohne Spieldownload), installierte Build-ID aus dem SteamCMD-Appmanifest.
+  - Terraria (offizielle Paketliste), Minecraft Bedrock (Release/Preview), Factorio (Stable/Experimental), Windrose (Docker-Hub-Digest des offiziellen Images).
+- **Update-Anzeige in „Meine Server“:** Karten zeigen „Update verfügbar“ als klickbaren Button – auch bei laufenden Servern – sowie eine Leiste mit Anzahl verfügbarer Updates, „Jetzt auf Updates prüfen“ und „Alle aktualisieren“.
+- **Update-Karte in den Serverdetails** (auch bei Minecraft): installierte und verfügbare Version, letzte Prüfung, Hinweis/Fehler, „Jetzt aktualisieren“, „Jetzt auf Updates prüfen“ und Schalter „Automatisch aktualisieren“ je Server.
+- **Ein-Klick-Update:** stoppt laufende Server, erstellt vorher automatisch eine Sicherung (bei vollem Backup-Limit wird die älteste Sicherung entfernt), installiert das Update und startet den Server wieder, wenn er lief. Schlägt das Update oder der Start fehl, wird der vorherige Stand automatisch aus der Sicherung wiederhergestellt (bei Startfehler bleibt der Server gestoppt).
+- **Automatische Updates:** Hintergrundprüfung beim Start, alle 6 Stunden und bei Bedarf beim Öffnen von „Meine Server“ (Ergebnisse in SQLite zwischengespeichert). Ist „Automatisch aktualisieren“ aktiv und ein Update verfügbar, führt das Panel das Update selbstständig aus; fehlgeschlagene Versuche werden nach 6 Stunden wiederholt, derselbe Zielstand nicht in einer Schleife.
+- Update-Wege je Spiel: Minecraft tauscht JAR/Loader im vorhandenen Volume und den Container aus; Bedrock und Factorio laden das neue offizielle Paket (Konfiguration/Welten bleiben erhalten); SteamCMD-Titel, CS2 und Enshrouded führen ihr Installationsskript im Volume aus; Terraria lädt das neue Paket; Windrose zieht das offizielle Image, baut das Server-Image neu und ersetzt den Container.
+- Neue Funktionen `checkUpdate`/`update` in den Direct-Adaptern, `updateGame`, `updateWorld`, `terrariaUpdate`, `updateInstance`, `planMinecraftUpdate`, `fetchSteamBuilds`, `readSteamBuilds`; SteamCMD-Hilfsimage `images/steamcmd`.
+
+### Changed
+- Projektversion auf 0.25.0 erhöht.
+
+### Known issues
+- FiveM, open.mp und Venice Unleashed: keine automatische Update-Prüfung, da die Versionen panelweit festgelegt sind (in der Update-Karte klar erklärt).
+- Live getestet mit temporärem Panel und echtem Terraria-Server: Prüfung, „kein Update“-Ablehnung, manuelles Update bei laufendem Server (Stopp, Backup, Update, Neustart), automatisches Update durch den 60-s-Tick inkl. Zustandsanzeige. Modulgeprüft: SteamCMD-Build-IDs für alle 17 Apps, appmanifest-Leser, Minecraft-Update-Pläne für alle 7 Arten, Bedrock-/Factorio-/Windrose-/Terraria-Prüfungen. Echte Update-Installationen mit Download/Start stehen für Minecraft, SteamCMD-Spiele, Bedrock, Factorio, Windrose, Enshrouded und CS2 als Live-Test aus.
+
 ## [0.24.0] – 2026-12-25
 
 ### Added

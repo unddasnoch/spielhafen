@@ -1,6 +1,6 @@
 import Fastify from "fastify";
 import type {Transfer} from "../../../packages/docker/progress.ts";
-import {agreements,changeWorldExposure,changeWorldPort,createWorld,discardWorld,worldControl,worldDisplay,worldStatus,type World} from "../../../packages/docker/enshrouded.ts";
+import {agreements,changeWorldExposure,changeWorldPort,createWorld,discardWorld,updateWorld,worldControl,worldDisplay,worldStatus,type World} from "../../../packages/docker/enshrouded.ts";
 import cookie from "@fastify/cookie";
 import { DatabaseSync } from "node:sqlite";
 import { argon2Sync, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
@@ -11,7 +11,7 @@ import { parseTemplate } from "../../../packages/templates/index.ts";
 import { paperArgs } from "../../../packages/templates/paper.ts";
 import {revision, sha, termsUrl, type Release } from "../../../packages/sources/paper.ts";
 import {kindSchema,profiles,resolveRelease,versionList} from "../../../packages/sources/minecraft.ts";
-import { capacity,command,compare,control,discardInstance,files,inspect,install,portFor,reconfigure,retire,state,statusPing,telemetry,playerList,restoreComments,type Instance } from "../../../packages/docker/paper.ts";
+import { capacity,command,compare,control,createInstanceContainer,discardInstance,files,inspect,install,portFor,reconfigure,retire,state,statusPing,telemetry,playerList,restoreComments,updateInstance,type Instance } from "../../../packages/docker/paper.ts";
 import {fields} from "../../../packages/config/properties.ts";
 import {properties} from "../../../packages/config/properties.ts";
 import {mergeConfig} from "../../../packages/config/merge.ts";
@@ -25,15 +25,17 @@ import {changeOmpExposure,changeOmpPort,configureOmp,configureOmpPackage,discard
 import {exposureSchema,portFree,privateIp,type Exposure} from "../../../packages/docker/network.ts";
 import {cancellableInstall,cancelInstall,installCancelable,installCancelling,InstallCancelled} from "../../../packages/docker/cancellation.ts";
 import {changeFivemPort,fivemAgreements,fivemControl,fivemInspect,fivemPreflight,fivemState,installFivem,type Edition,type FiveM} from "../../../packages/docker/fivem.ts";
-import {createManagedBackup,deleteManagedBackup,exportManagedBackup,MANAGED_KINDS,managedConfigSpecs,managedFile,managedFiles,managedLogs,managedResourceUsage,readManagedConfig,restoreManagedBackup,writeManagedConfig,writeManagedFile,type ManagedBackup,type ManagedKind,type ManagedServer} from "../../../packages/docker/management.ts";
-import {changeGameExposure,changeGamePort,createGame,discardGame,GAME_IDS,gameAgreements,gameControl,gameDisplay,gameStatus,isGameId,templateForGame,type GameId,type GameWorld} from "../../../packages/docker/steam-games.ts";
-import {TERRARIA_IMAGE,changeTerrariaExposure,changeTerrariaPort,createTerraria,discardTerraria,terrariaControl,terrariaDisplay,terrariaStatus,terrariaTemplate,type TerrariaWorld} from "../../../packages/docker/terraria.ts";
+import {createManagedBackup,deleteManagedBackup,exportManagedBackup,MANAGED_KINDS,managedConfigSpecs,managedFile,managedFiles,managedLogs,managedResourceUsage,managedRunningState,managedVolume,readManagedConfig,replaceVolume,restoreManagedBackup,writeManagedConfig,writeManagedFile,type ManagedBackup,type ManagedKind,type ManagedServer} from "../../../packages/docker/management.ts";
+import {changeGameExposure,changeGamePort,createGame,discardGame,GAME_IDS,gameAgreements,gameControl,gameDisplay,gameStatus,isGameId,templateForGame,updateGame,type GameId,type GameWorld} from "../../../packages/docker/steam-games.ts";
+import {TERRARIA_IMAGE,changeTerrariaExposure,changeTerrariaPort,createTerraria,discardTerraria,terrariaControl,terrariaDisplay,terrariaStatus,terrariaTemplate,terrariaUpdate,type TerrariaWorld} from "../../../packages/docker/terraria.ts";
 import {VENICE_IMAGE,changeVeniceExposure,changeVenicePort,createVenice,discardVenice,listHostFolders,validateBf3Folder,veniceAgreements,veniceControl,veniceDisplay,veniceState,veniceStatus,veniceTemplate,type VeniceWorld} from "../../../packages/docker/venice.ts";
 import {cleanupDocker,removeImageIfUnused} from "../../../packages/docker/cleanup.ts";
 import {DIRECT_GAMES,DIRECT_IDS,directAdapter,isDirectGameId,type DirectGameId} from "../../../packages/docker/direct-games.ts";
 import type {DirectTerm,DirectVersion,DirectWorld} from "../../../packages/docker/direct.ts";
 import {consoleSupport,sendManagedCommand} from "../../../packages/docker/console.ts";
 import {MAX_TASK_LABEL,MAX_TASK_STEPS,MAX_STEP_WAIT_SECONDS,isTaskDue,nextOccurrence,normalizeTaskSteps,validateTaskSchedule,validateTaskShape,type ScheduledTask,type TaskSchedule,type TaskStep} from "../../../packages/docker/schedule.ts";
+import {checkTerrariaUpdate,fetchSteamBuilds,formatSteamCheck,planMinecraftUpdate,readSteamBuilds,steamInfo,unsupportedUpdate} from "../../../packages/docker/updates.ts";
+import type {StoredUpdateCheck,UpdateCheck} from "../../../packages/docker/versions.ts";
 
 const gameBrands:Record<string,string>={
   palworld:"palworld",valheim:"valheim",satisfactory:"satisfactory","project-zomboid":"project-zomboid",
@@ -462,6 +464,266 @@ function lanAddresses(){
 }
 app.get("/api/network",async()=>({addresses:lanAddresses(),warning:"Docker bindet an alle IPv4-Schnittstellen. Host-Firewall prüfen: je nach Netzwerk kann der Port auch außerhalb des LAN erreichbar sein. Keine Router-Portweiterleitung einrichten."}));
 const resourceUsage=(target:ManagedServer,running:boolean)=>running?managedResourceUsage(target).catch(()=>null):Promise.resolve(null);
+const UPDATE_CHECKS_KEY="updateChecks",UPDATE_LAST_KEY="updateChecksAt",UPDATE_INTERVAL=6*60*60*1000,AUTO_RETRY_COOLDOWN=6*60*60*1000;
+type AutoUpdateState={attemptAt:number;target:string;ok:boolean;error?:string};
+const updateChecks=()=>get<Record<string,StoredUpdateCheck>>(UPDATE_CHECKS_KEY)??{};
+const updateCheckKey=(kind:string,owner:string)=>`${kind}:${owner}`;
+const autoUpdateEnabled=(kind:string,owner:string)=>get<boolean>("autoUpdate:"+updateCheckKey(kind,owner))===true;
+function allManagedTargets():ManagedServer[]{
+  const list:ManagedServer[]=[];
+  for(const server of servers())list.push({kind:"minecraft",server});
+  for(const server of fiveMList())list.push({kind:"fivem",server});
+  for(const server of get<Omp[]>("openmp")??[])list.push({kind:"openmp",server});
+  for(const kind of GAME_IDS)for(const server of get<GameWorld[]>(kind)??[])list.push({kind,server} as ManagedServer);
+  for(const server of get<TerrariaWorld[]>("terraria")??[])list.push({kind:"terraria",server});
+  for(const server of get<VeniceWorld[]>("venice-unleashed")??[])list.push({kind:"venice-unleashed",server});
+  for(const adapter of DIRECT_GAMES)for(const server of get<DirectWorld[]>(adapter.id)??[])list.push({kind:adapter.id as DirectGameId,server} as ManagedServer);
+  for(const kind of ["enshrouded","cs2"] as const)for(const server of get<World[]>(kind)??[])list.push({kind,server} as ManagedServer);
+  return list;
+}
+function currentLabelFor(target:ManagedServer):string{
+  switch(target.kind){
+    case "fivem":return `${target.server.edition.toUpperCase()} Build ${target.server.build}`;
+    case "openmp":return `open.mp ${ompVersion}`;
+    case "minecraft":return `${target.server.release.kind??"paper"} ${target.server.release.version}`;
+    case "terraria":return `Terraria ${target.server.version}`;
+    default:
+      if(isDirectGameId(target.kind))return `${directAdapter(target.kind)!.label} ${(target.server as DirectWorld).version}`;
+      if(steamInfo(target.kind))return steamInfo(target.kind)!.name;
+      return target.kind==="venice-unleashed"?"Venice Unleashed":target.kind;
+  }
+}
+let updateCheckPromise:Promise<void>|null=null;
+async function checkAllUpdates(force=false){
+  while(updateCheckPromise){
+    const running=updateCheckPromise;
+    await running;
+    if(!force)return;
+    if(updateCheckPromise===running)break;
+  }
+  if(updateCheckPromise)return updateCheckPromise;
+  updateCheckPromise=(async()=>{
+    const targets=allManagedTargets(),now=Date.now(),checks:Record<string,StoredUpdateCheck>={};
+    const steamTargets=targets.map((target,index)=>({target,index})).filter(item=>steamInfo(item.target.kind)!==null);
+    const appIds=[...new Set(steamTargets.map(item=>steamInfo(item.target.kind)!.appId))];
+    let latestBuilds:Record<number,string>={},steamError="";
+    if(appIds.length){
+      try{latestBuilds=await fetchSteamBuilds(appIds);}
+      catch(error){steamError=(error instanceof Error?error.message:"SteamCMD-Abfrage fehlgeschlagen.").slice(0,240);}
+    }
+    const jobs=steamTargets.map(item=>({key:String(item.index),volume:managedVolume(item.target.kind,item.target.server.owner).volume,appId:steamInfo(item.target.kind)!.appId}));
+    let installedBuilds:Record<string,string|null>={};
+    if(jobs.length){try{installedBuilds=await readSteamBuilds(jobs);}catch{}}
+    const results=await Promise.all(targets.map(async(target,index):Promise<readonly [string,StoredUpdateCheck]>=>{
+      const key=updateCheckKey(target.kind,target.server.owner);
+      const store=(check:UpdateCheck):readonly [string,StoredUpdateCheck]=>[key,{...check,at:now}];
+      try{
+        if(target.kind==="minecraft")return store({...(await planMinecraftUpdate(target.server)).check});
+        const info=steamInfo(target.kind);
+        if(info){
+          const installed=installedBuilds[String(index)]??null,latest=latestBuilds[info.appId]??null;
+          return store(formatSteamCheck(info.name,installed,latest,steamError?`SteamCMD-Abfrage fehlgeschlagen: ${steamError}`:undefined));
+        }
+        if(target.kind==="terraria")return store(await checkTerrariaUpdate(target.server));
+        if(isDirectGameId(target.kind)){
+          const adapter=directAdapter(target.kind)!;
+          if(!adapter.checkUpdate)return store(unsupportedUpdate((target.server as DirectWorld).version));
+          return store(await adapter.checkUpdate(target.server as DirectWorld));
+        }
+        if(target.kind==="fivem")return store(unsupportedUpdate(`${target.server.edition.toUpperCase()} Build ${target.server.build}`,"Für FiveM ist keine automatische Update-Prüfung verfügbar; die Builds sind panelweit festgelegt."));
+        if(target.kind==="openmp")return store(unsupportedUpdate(`open.mp ${ompVersion}`,"Für open.mp ist keine automatische Update-Prüfung verfügbar; die Version ist panelweit festgelegt."));
+        return store(unsupportedUpdate(currentLabelFor(target)));
+      }catch(error){
+        return store({available:null,current:currentLabelFor(target),canUpdate:false,error:`Update-Prüfung fehlgeschlagen: ${error instanceof Error?error.message:String(error)}`});
+      }
+    }));
+    for(const [key,check] of results)checks[key]=check;
+    set(UPDATE_CHECKS_KEY,checks);set(UPDATE_LAST_KEY,Date.now());
+  })().finally(()=>{updateCheckPromise=null;});
+  return updateCheckPromise;
+}
+function persistManagedServer(updated:ManagedServer){
+  if(updated.kind==="minecraft"){store(updated.server);return;}
+  if(updated.kind==="terraria"){set("terraria",(get<TerrariaWorld[]>("terraria")??[]).map(w=>w.owner===updated.server.owner?updated.server as TerrariaWorld:w));return;}
+  if(isDirectGameId(updated.kind)){set(updated.kind,(get<DirectWorld[]>(updated.kind)??[]).map(w=>w.owner===updated.server.owner?updated.server as DirectWorld:w));return;}
+}
+async function createUpdateBackup(target:ManagedServer){
+  if(target.kind==="minecraft"){
+    const b=await backup(target.server,"upgrade");
+    return {at:b.at,managed:undefined as ManagedBackup|undefined};
+  }
+  const key=`managed-backups:${target.kind}:${target.server.owner}`;
+  let list=get<ManagedBackup[]>(key)??[];
+  if(list.length>=10){
+    const oldest=list[list.length-1];
+    await deleteManagedBackup(target,oldest);
+    list=list.slice(0,-1);
+  }
+  const b=await createManagedBackup(target);
+  set(key,[b,...list]);
+  return {at:b.at,managed:b};
+}
+async function performMinecraftUpdate(owner:string,progress:(s:string)=>void,wasRunning:boolean){
+  const i=find(owner);
+  const plan=await planMinecraftUpdate(i);
+  if(!plan.release||plan.check.available!==true)throw Error(plan.check.error??"Für diesen Server ist derzeit kein Update verfügbar.");
+  const from=plan.check.current,to=plan.check.latest??plan.check.current;
+  progress("Sicherung vor Update erstellen");
+  const b=await backup(i,"upgrade");
+  let updated:Instance;
+  try{updated=await updateInstance(template,i,plan.release,progress);}
+  catch(error){
+    let restored=true;
+    try{await replaceVolume(b.name,`panel-${i.owner}`);}catch{restored=false;}
+    const reason=error instanceof Error?error.message:"";
+    throw Error(restored?`Update fehlgeschlagen; vorheriger Stand wurde wiederhergestellt. ${reason}`.trim():`Update fehlgeschlagen und Wiederherstellung nicht bestätigt. Bitte Sicherung unter Backups prüfen. ${reason}`.trim());
+  }
+  store(updated);
+  if(wasRunning){
+    try{
+      progress("Server nach Update starten");
+      await remember(updated).catch(()=>{});
+      await start(updated);
+    }catch(startError){
+      try{
+        await control(updated,"stop").catch(()=>{});
+        await replaceVolume(b.name,`panel-${i.owner}`);
+        await retire(updated).catch(()=>{});
+        const container=await createInstanceContainer(template,{...i,container:""});
+        store({...i,container});
+      }catch{throw Error("Serverstart nach Update fehlgeschlagen und Wiederherstellung nicht vollständig. Bitte Sicherung unter Backups prüfen.");}
+      throw Error(`Serverstart nach Update fehlgeschlagen. Vorherige Version und Daten wurden wiederhergestellt; der Server bleibt gestoppt. ${startError instanceof Error?startError.message:""}`.trim());
+    }
+  }
+  return {from,to,restarted:wasRunning,backupAt:b.at};
+}
+async function performManagedUpdate(kind:ManagedKind,owner:string,progress:(s:string)=>void,wasRunning:boolean){
+  const target=managedServer(kind,owner);
+  const check=updateChecks()[updateCheckKey(kind,owner)];
+  const from=check?.current??currentLabelFor(target),to=check?.latest??from;
+  progress("Sicherung vor Update erstellen");
+  let saved:{at:number;managed?:ManagedBackup};
+  try{saved=await createUpdateBackup(target);}
+  catch(error){throw Error(`Sicherung vor dem Update fehlgeschlagen; Update nicht gestartet. ${error instanceof Error?error.message:""}`.trim());}
+  if(!saved.managed)throw Error("Update-Sicherung fehlt. Update abgebrochen.");
+  let updatedTarget:ManagedServer;
+  try{
+    if(isDirectGameId(kind)){
+      const adapter=directAdapter(kind)!;
+      if(!adapter.update)throw Error("Für dieses Spiel ist kein automatisches Update verfügbar.");
+      const next=await adapter.update(target.server as DirectWorld,progress);
+      updatedTarget={kind,server:next} as ManagedServer;
+    }else if(isGameId(kind)){
+      await updateGame(target.server as GameWorld,progress);updatedTarget=target;
+    }else if(kind==="enshrouded"||kind==="cs2"){
+      await updateWorld(target.server as World,progress);updatedTarget=target;
+    }else if(kind==="terraria"){
+      const next=await terrariaUpdate(target.server as TerrariaWorld,progress);
+      updatedTarget={kind:"terraria",server:next};
+    }else throw Error("Für dieses Spiel ist kein automatisches Update verfügbar.");
+  }catch(error){
+    let restored=true;
+    try{await restoreManagedBackup(target,saved.managed);}catch{restored=false;}
+    const reason=error instanceof Error?error.message:"";
+    throw Error(restored?`Update fehlgeschlagen; vorheriger Stand wurde wiederhergestellt. ${reason}`.trim():`Update fehlgeschlagen und Wiederherstellung nicht bestätigt. Bitte Sicherung unter Backups prüfen. ${reason}`.trim());
+  }
+  persistManagedServer(updatedTarget);
+  if(wasRunning){
+    try{
+      progress("Server nach Update starten");
+      await controlManaged(kind,owner,"start");
+    }catch(startError){
+      try{
+        await controlManaged(kind,owner,"stop").catch(()=>{});
+        await restoreManagedBackup(target,saved.managed);
+        persistManagedServer(target);
+      }catch{throw Error("Serverstart nach Update fehlgeschlagen und Wiederherstellung nicht vollständig. Bitte Sicherung unter Backups prüfen.");}
+      throw Error(`Serverstart nach Update fehlgeschlagen. Vorheriger Stand wurde wiederhergestellt; der Server bleibt gestoppt. ${startError instanceof Error?startError.message:""}`.trim());
+    }
+  }
+  return {from,to,restarted:wasRunning,backupAt:saved.at};
+}
+async function applyServerUpdate(target:ManagedServer,progress:(s:string)=>void){
+  const kind=target.kind,owner=target.server.owner,key=updateCheckKey(kind,owner);
+  let check=updateChecks()[key];
+  if(!check||Date.now()-check.at>30*60*1000){
+    progress("Updates prüfen");
+    await checkAllUpdates(true);
+    check=updateChecks()[key];
+  }
+  if(!check)throw Error("Update-Status nicht verfügbar.");
+  if(check.error||check.available===null)throw Error(check.error??"Update-Status nicht verfügbar.");
+  if(!check.available)throw Error("Für diesen Server ist derzeit kein Update verfügbar.");
+  if(!check.canUpdate)throw Error(check.detail??"Für diesen Server ist kein automatisches Update verfügbar.");
+  const state=await managedRunningState(target);
+  if(state==="unknown")throw Error("Serverstatus unbekannt. Update zum Schutz der Daten nicht möglich.");
+  const wasRunning=state==="running";
+  if(wasRunning){progress("Server für Update stoppen");await controlManaged(kind,owner,"stop");}
+  const result=kind==="minecraft"?await performMinecraftUpdate(owner,progress,wasRunning):await performManagedUpdate(kind,owner,progress,wasRunning);
+  const all=updateChecks();
+  all[key]={available:false,current:result.to,latest:result.to,canUpdate:check.canUpdate,detail:"Update installiert.",at:Date.now()};
+  set(UPDATE_CHECKS_KEY,all);
+  return result;
+}
+function autoUpdateReady(check:StoredUpdateCheck|undefined,state:AutoUpdateState|undefined){
+  if(!check||check.available!==true||!check.canUpdate)return false;
+  const target=check.latest??"update";
+  if(!state)return true;
+  if(state.target!==target)return true;
+  if(state.ok)return false;
+  return Date.now()-state.attemptAt>AUTO_RETRY_COOLDOWN;
+}
+let autoUpdateBusy=false;
+async function runAutoUpdates(){
+  if(autoUpdateBusy||step||automationBusy)return;
+  const checks=updateChecks();
+  for(const target of allManagedTargets()){
+    const key=updateCheckKey(target.kind,target.server.owner);
+    if(!autoUpdateEnabled(target.kind,target.server.owner))continue;
+    const check=checks[key],state=get<AutoUpdateState>("autoState:"+key)??undefined;
+    if(!autoUpdateReady(check,state))continue;
+    const targetName=check!.latest??target.kind;
+    autoUpdateBusy=true;step=`Automatisches Update · ${target.kind}`;
+    let ok=false,error="";
+    try{
+      const result=await applyServerUpdate(target,title=>{step=`Automatisches Update · ${title}`;});
+      ok=true;console.log(`Automatisches Update ${key}: ${result.from} → ${result.to}`);
+    }catch(e){error=(e instanceof Error?e.message:String(e)).slice(0,500);console.error(`Automatisches Update ${key} fehlgeschlagen: ${error.slice(0,300)}`);}
+    finally{
+      set("autoState:"+key,{attemptAt:Date.now(),target:targetName,ok,error:error||undefined} satisfies AutoUpdateState);
+      step="";autoUpdateBusy=false;
+    }
+    return;
+  }
+}
+setTimeout(()=>void checkAllUpdates().catch(()=>{}),15000).unref();
+setInterval(()=>void checkAllUpdates().catch(()=>{}),UPDATE_INTERVAL).unref();
+setInterval(()=>void runAutoUpdates(),60000).unref();
+app.post("/api/my-servers/updates",async()=>{
+  if(step)throw Error("Ein Vorgang läuft bereits.");
+  step="Updates prüfen";
+  try{await checkAllUpdates(true);return {ok:true,checks:updateChecks()};}
+  finally{step="";}
+});
+app.get("/api/my-servers/:kind/:owner/update",async req=>{
+  const {kind,owner}=managedParams(req),key=updateCheckKey(kind,owner);
+  managedServer(kind as ManagedKind,owner);
+  return {check:updateChecks()[key]??null,autoUpdate:autoUpdateEnabled(kind,owner),checking:!!updateCheckPromise,autoState:get<AutoUpdateState>("autoState:"+key)??null};
+});
+app.post("/api/my-servers/:kind/:owner/autoupdate",async req=>{
+  const {kind,owner}=managedParams(req),{enabled}=z.strictObject({enabled:z.boolean()}).parse(req.body);
+  managedServer(kind as ManagedKind,owner);
+  set("autoUpdate:"+updateCheckKey(kind,owner),enabled);
+  return {ok:true,enabled};
+});
+app.post("/api/my-servers/:kind/:owner/update",async req=>{
+  const {kind,owner}=managedParams(req),k=kind as ManagedKind;
+  if(step)throw Error("Ein Vorgang läuft bereits.");
+  step="Update prüfen";
+  const target=managedServer(k,owner);
+  try{return await applyServerUpdate(target,title=>{step=title;});}
+  finally{step="";}
+});
 app.get("/api/my-servers",async()=>{
   const addresses=(exposure?:Exposure)=>exposure==="network"?lanAddresses():["127.0.0.1"];
   const [minecraft,fivem,openmp,steamGroups,terraria,venice,directGroups,worldGroups]=await Promise.all([
@@ -526,7 +788,12 @@ app.get("/api/my-servers",async()=>{
         resources:await resourceUsage({kind,server:w},running),details:[`Dockerstatus: ${current}`]};
     }))))
   ]);
-  return {list:[...minecraft,...fivem,...openmp,...steamGroups.flat(),...terraria,...venice,...directGroups.flat(),...worldGroups.flat()]};
+  const list=[...minecraft,...fivem,...openmp,...steamGroups.flat(),...terraria,...venice,...directGroups.flat(),...worldGroups.flat()];
+  const checks=updateChecks(),lastCheck=get<number>(UPDATE_LAST_KEY)??0;
+  if(!updateCheckPromise&&step===""&&(Date.now()-lastCheck>30*60*1000||list.some(item=>!checks[updateCheckKey(item.kind,item.owner)])))
+    void checkAllUpdates().catch(()=>{});
+  return {list:list.map(item=>({...item,update:checks[updateCheckKey(item.kind,item.owner)]??null,autoUpdate:autoUpdateEnabled(item.kind,item.owner)})),
+    updatesChecking:!!updateCheckPromise,lastCheck};
 });
 function managedServer(kind:ManagedKind,owner:string):ManagedServer{
   if(kind==="minecraft"){

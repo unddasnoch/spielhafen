@@ -7,6 +7,7 @@ import {revision,termsUrl} from "../sources/paper.ts";
 import {portFree,portMapping,type Exposure} from "./network.ts";
 import {installSignal,registerInstallCleanup,timeoutSignal,withoutInstallCancellation} from "./cancellation.ts";
 import type {DirectAdapter,DirectVersion,DirectWorld} from "./direct.ts";
+import {compareVersions} from "./versions.ts";
 
 const exec=promisify(execFile);
 const LABEL="local.gameserverpanel.bedrock";
@@ -75,6 +76,30 @@ async function bedrockDownloadLink(channel:string){
     throw Error("Minecraft Bedrock hat kein gültiges Linux-Paket gemeldet.");
   return url;
 }
+async function runBedrockSetup(owner:string,volume:string,url:string,version:string,progress:(s:string)=>void,setupName:string){
+  await docker("build","-q","-t",BEDROCK_IMAGE,"images/bedrock");
+  progress("Minecraft Bedrock · Freien Speicher prüfen");
+  const free=await docker("run","--rm","--network","none",...guard,"-v",`${volume}:/data`,"--entrypoint","df",BEDROCK_IMAGE,"-B1","--output=avail","/data");
+  const bytes=Number(free.split("\n").at(-1)),min=Number(template.diskMiB)*1048576;
+  if(!Number.isFinite(bytes)||!Number.isFinite(min)||bytes<min)
+    throw Error(`Minecraft Bedrock benötigt mindestens ${Number(template.diskMiB)/1024} GiB freien Speicher im Docker-Volume.`);
+  progress(`Minecraft Bedrock ${version} · Offizielles Paket laden und prüfen`);
+  const setup=await docker("create","--name",setupName,"--label",`${LABEL}=${owner}`,...guard,
+    "-v",`${volume}:/data`,BEDROCK_IMAGE,"install",url);
+  try{
+    await docker("start",setup);
+    const {stdout:codeOut}=await exec2("wait",setup);
+    const code=codeOut.trim();
+    if(code!=="0"){
+      const logs=await cleanup("logs","--tail","40",setup).catch(()=>"");
+      const reason=/no space left|disk full/i.test(logs)?"Speicherplatz fehlt"
+        :code==="42"?"Serverdatei oder Archiv ungültig"
+        :/Could not resolve|timed out|Failed to connect/i.test(logs)?"Verbindung zum Download unterbrochen"
+        :"Installation fehlgeschlagen";
+      throw Error(`Minecraft Bedrock · ${reason} (Exit ${code}).`);
+    }
+  }finally{await cleanup("rm","-f",setup);}
+}
 export const bedrockAdapter:DirectAdapter={
   id:"bedrock",label:"Minecraft Bedrock",brand:"minecraft-bedrock",template,image:BEDROCK_IMAGE,
   versions:bedrockVersions,
@@ -96,30 +121,9 @@ export const bedrockAdapter:DirectAdapter={
       await removeOwnedVolume(volume,owner);
     });
     progress("Minecraft Bedrock · Docker-Laufzeit vorbereiten");
-    await docker("build","-q","-t",BEDROCK_IMAGE,"images/bedrock");
     try{
       await docker("volume","create","--label",`${LABEL}=${owner}`,volume);
-      progress("Minecraft Bedrock · Freien Speicher prüfen");
-      const free=await docker("run","--rm","--network","none",...guard,"-v",`${volume}:/data`,"--entrypoint","df",BEDROCK_IMAGE,"-B1","--output=avail","/data");
-      const bytes=Number(free.split("\n").at(-1)),min=Number(template.diskMiB)*1048576;
-      if(!Number.isFinite(bytes)||!Number.isFinite(min)||bytes<min)
-        throw Error(`Minecraft Bedrock benötigt mindestens ${Number(template.diskMiB)/1024} GiB freien Speicher im Docker-Volume.`);
-      progress(`Minecraft Bedrock ${selected.version} · Offizielles Paket laden und prüfen`);
-      const setup=await docker("create","--name",volume+"-setup","--label",`${LABEL}=${owner}`,...guard,
-        "-v",`${volume}:/data`,BEDROCK_IMAGE,"install",url);
-      try{
-        await docker("start",setup);
-        const {stdout:codeOut}=await exec2("wait",setup);
-        const code=codeOut.trim();
-        if(code!=="0"){
-          const logs=await cleanup("logs","--tail","40",setup).catch(()=>"");
-          const reason=/no space left|disk full/i.test(logs)?"Speicherplatz fehlt"
-            :code==="42"?"Serverdatei oder Archiv ungültig"
-            :/Could not resolve|timed out|Failed to connect/i.test(logs)?"Verbindung zum Download unterbrochen"
-            :"Installation fehlgeschlagen";
-          throw Error(`Minecraft Bedrock · ${reason} (Exit ${code}).`);
-        }
-      }finally{await cleanup("rm","-f",setup);}
+      await runBedrockSetup(owner,volume,url,selected.version,progress,volume+"-setup");
       progress("Minecraft Bedrock · Servercontainer einrichten");
       const created:DirectWorld={owner,container:"",name:input.name,port,version:selected.version,versionId:channel,exposure};
       const container=await createContainer(created,volume);
@@ -191,5 +195,24 @@ export const bedrockAdapter:DirectAdapter={
       await cleanup("rm","-f",w.container);
       await cleanup("volume","rm",volume);
     });
+  },
+  async checkUpdate(w){
+    const channel=w.versionId==="preview"?"preview":"release";
+    const remote=(await bedrockVersions()).find(v=>v.id===channel);
+    if(!remote)throw Error("Gewählte Bedrock-Version ist nicht verfügbar.");
+    return {available:compareVersions(remote.version,w.version)>0,current:w.version,latest:remote.version,canUpdate:true,
+      detail:`Kanal: ${channel==="preview"?"Preview":"Release"}.`};
+  },
+  async update(w,progress){
+    const state=await bedrockAdapter.status(w);
+    if(state!=="exited"&&state!=="created")throw Error("Server zuerst stoppen.");
+    const volume=volumeOf(w);
+    if(await docker("volume","inspect","--format",`{{index .Labels "${LABEL}"}}`,volume)!==w.owner)throw Error("Volume-Zuordnung ungültig.");
+    const channel=w.versionId==="preview"?"preview":"release";
+    const selected=(await bedrockVersions()).find(v=>v.id===channel);
+    if(!selected)throw Error("Gewählte Bedrock-Version ist nicht verfügbar.");
+    const url=await bedrockDownloadLink(channel);
+    await runBedrockSetup(w.owner,volume,url,selected.version,progress,`${volume}-update-${randomUUID().slice(0,8)}`);
+    return {...w,version:selected.version,versionId:channel};
   }
 };

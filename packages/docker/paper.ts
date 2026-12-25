@@ -541,6 +541,47 @@ export async function reconfigure(t:Template,i:Instance,next:Instance,changes:Re
   next.console=true;
   return next;
 }
+export async function createInstanceContainer(t:Template,i:Instance){
+  return create(t,{...i,container:""});
+}
+/** Aktualisiert eine gestoppte Minecraft-Instanz im vorhandenen Volume (JAR/Loader) und ersetzt den Container. */
+export async function updateInstance(t:Template,i:Instance,release:Release,step:(s:string)=>void):Promise<Instance>{
+  if(await inspect(i))throw Error("Server zuerst stoppen.");
+  const unchanged=release.version===i.release.version&&(release.build??0)===(i.release.build??0)&&
+    release.checksums.sha256===i.release.checksums.sha256&&(release.loader??"")===(i.release.loader??"");
+  if(unchanged)throw Error("Diese Version ist bereits installiert.");
+  const volume=`panel-${i.owner}`,image=`eclipse-temurin:${release.java}-jre`,dir=await mkdtemp(join(tmpdir(),"panel-update-"));
+  try{
+    step("Neue Serverdatei herunterladen und prüfen");
+    const source=sourceFile(release);
+    await writeFile(join(dir,source),await artifact(release));
+    step("Java-Laufzeit vorbereiten");
+    await docker("pull",image);
+    await docker("cp",join(dir,source),`${i.container}:/game/${source}`);
+    if(release.kind==="quilt"||release.kind==="forge"||release.kind==="neoforge"){
+      step("Loader und Bibliotheken installieren");
+      const installer=release.kind==="quilt"?["install","server",release.version,release.loader!,"--install-dir=/game","--download-server"]:["--installServer"];
+      await docker("run","--rm","--user","1000:1000","--cap-drop","ALL","--security-opt","no-new-privileges",
+        "--memory","3g","--cpus","2","-v",`${volume}:/game`,"-w","/game","-e","HOME=/game",
+        "--entrypoint","java",image,"-Duser.home=/game","-jar",source,...installer);
+      if(release.kind==="forge"&&release.java===8){
+        const id=`${release.version}-${release.loader}`;
+        await docker("run","--rm","--network","none","--user","1000:1000","-v",`${volume}:/game`,"node:24-alpine","node","-e",`
+          const fs=require("fs"),id=process.argv[1];
+          const jar=["forge-"+id+".jar","forge-"+id+"-universal.jar"].find(f=>fs.existsSync("/game/"+f));
+          if(!jar)throw Error();
+          fs.copyFileSync("/game/"+jar,"/game/forge-launch.jar");`,id);
+      }
+    }
+    step("Servercontainer aktualisieren");
+    const next:Instance={...i,release,console:true};
+    const replacement=await create(t,next);
+    try{await docker("rm",i.container);}
+    catch(error){await docker("rm","-f",replacement).catch(()=>{});throw error;}
+    next.container=replacement;
+    return next;
+  }finally{await rm(dir,{recursive:true,force:true}).catch(()=>{});}
+}
 export const compare=(a:string,b:string)=>a.localeCompare(b,"en",{numeric:true});
 export async function retire(i:Instance,erase=false){
   if(await inspect(i))throw Error("Server zuerst stoppen.");

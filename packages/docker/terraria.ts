@@ -71,6 +71,31 @@ async function createContainer(w:TerrariaWorld,name=volumeOf(w)){
     "-v",`${volumeOf(w)}:/data`,"--log-opt","max-size=5m","--log-opt","max-file=2",
     "-p",portMapping(w.port,7777,"tcp",w.exposure),TERRARIA_IMAGE,"start");
 }
+async function runTerrariaSetup(owner:string,volume:string,release:{version:string;file:string},progress:(s:string)=>void,setupName:string){
+  await docker("build","-q","-t",TERRARIA_IMAGE,"images/terraria");
+  progress("Terraria · Freien Speicher prüfen");
+  const free=await docker("run","--rm","--network","none",...guard,"-v",`${volume}:/data`,"--entrypoint","df",TERRARIA_IMAGE,"-B1","--output=avail","/data");
+  const bytes=Number(free.split("\n").at(-1)),min=Number(terrariaTemplate.diskMiB)*1048576;
+  if(!Number.isFinite(bytes)||!Number.isFinite(min)||bytes<min)
+    throw Error(`Terraria benötigt mindestens ${Number(terrariaTemplate.diskMiB)/1024} GiB freien Speicher im Docker-Volume.`);
+  progress(`Terraria ${release.version} · Offizielles Serverpaket laden und prüfen`);
+  const setup=await docker("create","--name",setupName,"--label",`${TERRARIA_LABEL}=${owner}`,...guard,
+    "-v",`${volume}:/data`,TERRARIA_IMAGE,"install",release.file);
+  try{
+    await docker("start",setup);
+    const {stdout:codeOut}=await exec2("wait",setup);
+    const code=codeOut.trim();
+    if(code!=="0"){
+      const logs=await cleanup("logs","--tail","40",setup).catch(()=>"");
+      const reason=/disk full|no space left/i.test(logs)?"Speicherplatz fehlt"
+        :/Ungültiger Terraria-Paketname/.test(logs)?"Paketname ungültig"
+        :code==="42"?"Serverdatei oder Archiv ungültig"
+        :/Could not resolve|timed out|Failed to connect/i.test(logs)?"Verbindung zu terraria.org unterbrochen"
+        :"Installation fehlgeschlagen";
+      throw Error(`Terraria · ${reason} (Exit ${code}).`);
+    }
+  }finally{await cleanup("rm","-f",setup);}
+}
 export async function createTerraria(name:string,port:number,progress:(s:string)=>void,owner:string=randomUUID(),exposure?:Exposure){
   const t=terrariaTemplate,volume=volumeOf({owner});
   const existing=await docker("volume","ls","--filter",`name=^${volume}$`,"-q");
@@ -88,28 +113,7 @@ export async function createTerraria(name:string,port:number,progress:(s:string)
   await docker("build","-q","-t",TERRARIA_IMAGE,"images/terraria");
   try{
     await docker("volume","create","--label",`${TERRARIA_LABEL}=${owner}`,volume);
-    progress("Terraria · Freien Speicher prüfen");
-    const free=await docker("run","--rm","--network","none",...guard,"-v",`${volume}:/data`,"--entrypoint","df",TERRARIA_IMAGE,"-B1","--output=avail","/data");
-    const bytes=Number(free.split("\n").at(-1)),min=Number(t.diskMiB)*1048576;
-    if(!Number.isFinite(bytes)||!Number.isFinite(min)||bytes<min)
-      throw Error(`${t.name} benötigt mindestens ${Number(t.diskMiB)/1024} GiB freien Speicher im Docker-Volume.`);
-    progress(`Terraria ${release.version} · Offizielles Serverpaket laden und prüfen`);
-    const setup=await docker("create","--name",volume+"-setup","--label",`${TERRARIA_LABEL}=${owner}`,...guard,
-      "-v",`${volume}:/data`,TERRARIA_IMAGE,"install",release.file);
-    try{
-      await docker("start",setup);
-      const {stdout:codeOut}=await exec2("wait",setup);
-      const code=codeOut.trim();
-      if(code!=="0"){
-        const logs=await cleanup("logs","--tail","40",setup).catch(()=>"");
-        const reason=/disk full|no space left/i.test(logs)?"Speicherplatz fehlt"
-          :/Ungültiger Terraria-Paketname/.test(logs)?"Paketname ungültig"
-          :code==="42"?"Serverdatei oder Archiv ungültig"
-          :/Could not resolve|timed out|Failed to connect/i.test(logs)?"Verbindung zu terraria.org unterbrochen"
-          :"Installation fehlgeschlagen";
-        throw Error(`Terraria · ${reason} (Exit ${code}).`);
-      }
-    }finally{await cleanup("rm","-f",setup);}
+    await runTerrariaSetup(owner,volume,release,progress,volume+"-setup");
     progress("Terraria · Servercontainer einrichten");
     const created:TerrariaWorld={owner,container:"",name,port,version:release.version,exposure};
     const container=await createContainer(created,volume);
@@ -122,6 +126,16 @@ export async function createTerraria(name:string,port:number,progress:(s:string)
     await removeOwnedVolume(volume,owner).catch(()=>{});
     throw error;
   }
+}
+export async function terrariaUpdate(w:TerrariaWorld,progress:(s:string)=>void){
+  const state=await terrariaStatus(w);
+  if(state!=="exited"&&state!=="created")throw Error("Server zuerst stoppen.");
+  const volume=volumeOf(w);
+  if(await docker("volume","inspect","--format",`{{index .Labels "${TERRARIA_LABEL}"}}`,volume)!==w.owner)throw Error("Volume-Zuordnung ungültig.");
+  progress("Terraria · Offizielle Serverversion ermitteln");
+  const release=await terrariaRelease();
+  await runTerrariaSetup(w.owner,volume,release,progress,`${volume}-update-${randomUUID().slice(0,8)}`);
+  return {...w,version:release.version};
 }
 export async function terrariaStatus(w:TerrariaWorld){
   const [c]=JSON.parse(await docker("inspect","--type","container",w.container));

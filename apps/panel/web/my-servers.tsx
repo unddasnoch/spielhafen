@@ -5,21 +5,26 @@ import {BackupsTab,ConfigEditor,FilesTab,LogsTab} from "./server-tools.tsx";
 import {AddressBox,NetworkChoice,type Exposure} from "./network.tsx";
 import {ActionBar,deleteConfirmName,EmptyState,InfoTile,SettingCard,TabHeader} from "./ui.tsx";
 import {AutomationTab} from "./automation.tsx";
+import {UpdateCard} from "./updates.tsx";
+import {toast} from "./toast.tsx";
 
+type UpdateInfo={at:number;available:boolean|null;current:string;latest?:string;canUpdate?:boolean;detail?:string;error?:string};
 type Item={owner:string;kind:string;game:string;brand?:string;name:string;port:number;
   protocol:"TCP"|"UDP";exposure?:"local"|"network";addresses?:string[];state:"running"|"stopped"|"unknown";players:{online:number;max:number}|null;
-  resources?:{cpuPercent:number;memoryUsage:string;memoryLimit:string;memoryPercent:number}|null;details?:string[];maxClients?:number};
-type Inventory={list:Item[]};
+  resources?:{cpuPercent:number;memoryUsage:string;memoryLimit:string;memoryPercent:number}|null;details?:string[];maxClients?:number;
+  update?:UpdateInfo|null;autoUpdate?:boolean};
+type Inventory={list:Item[];updatesChecking?:boolean;lastCheck?:number};
 type Props={locked:boolean;error:string;run:(fn:()=>Promise<void>)=>Promise<void>;minecraft:Server[];
   minecraftDetails:(server:Server)=>ReactNode;navigate:(page:string)=>void};
 
 export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}:Props){
   const [inventory,setInventory]=useState<Inventory>(),[detailKey,setDetailKey]=useState("");
   const [deleting,setDeleting]=useState<Item>(),[deleteName,setDeleteName]=useState("");
+  const [busyUpdate,setBusyUpdate]=useState("");
   const deleteDialog=useRef<HTMLDialogElement>(null);
-  function normalize(value:Inventory){
+  function normalize(value:Inventory):Inventory{
     return {list:Array.isArray(value?.list)?value.list.map(item=>({...item,addresses:Array.isArray(item.addresses)?item.addresses:[],
-      details:Array.isArray(item.details)?item.details:[],exposure:item.exposure??"local"})):[]};
+      details:Array.isArray(item.details)?item.details:[],exposure:item.exposure??"local"})):[],updatesChecking:!!value?.updatesChecking,lastCheck:value?.lastCheck??0};
   }
   async function refresh(){setInventory(normalize(await api("my-servers")));}
   useEffect(()=>{
@@ -36,6 +41,37 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
       else if(item.kind==="openmp")await api("openmp",{action,id:item.owner});
       else await api(gamePath(item.kind),{action,id:item.owner});
       await refresh();
+    });
+  }
+  const list=inventory?.list??[];
+  const updatable=list.filter(item=>item.update?.available===true&&item.update.canUpdate);
+  async function checkUpdates(){
+    await run(async()=>{await api("my-servers/updates",{});await refresh();});
+  }
+  async function updateOne(item:Item){
+    if(!item.update?.available||!item.update.canUpdate)return;
+    if(!window.confirm(`Update für „${item.name}“ installieren?\n\nInstalliert: ${item.update.current}\nVerfügbar: ${item.update.latest??"neueste Version"}\n\nDer Server wird bei Bedarf gestoppt, automatisch gesichert und – falls er lief – danach neu gestartet.`))return;
+    setBusyUpdate(`${item.kind}:${item.owner}`);
+    try{
+      await run(async()=>{
+        const result=await api(`my-servers/${item.kind}/${item.owner}/update`,{});
+        toast(result.restarted?`Update installiert, Server neu gestartet: ${result.to}`:`Update installiert: ${result.to}`);
+      });
+    }finally{setBusyUpdate("");await refresh().catch(()=>{});}
+  }
+  async function updateAll(){
+    if(!updatable.length)return;
+    if(!window.confirm(`Alle ${updatable.length} verfügbaren Updates installieren?\n\nJeder Server wird bei Bedarf gestoppt, automatisch gesichert und – falls er lief – danach neu gestartet. Das kann einige Minuten dauern.`))return;
+    await run(async()=>{
+      let done=0;
+      try{
+        for(const item of updatable){
+          setBusyUpdate(`${item.kind}:${item.owner}`);
+          await api(`my-servers/${item.kind}/${item.owner}/update`,{});
+          done++;
+        }
+        toast(`${done} Update${done===1?"":"s"} installiert`);
+      }finally{setBusyUpdate("");await refresh().catch(()=>{});}
     });
   }
   async function requestDelete(item:Item,code:string){
@@ -55,7 +91,6 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
     await run(async()=>{await requestDelete(item,deleteName);await refresh();success=true;});
     if(success)closeDelete();
   }
-  const list=inventory?.list??[];
   const selected=list.find(item=>`${item.kind}:${item.owner}`===detailKey);
   if(selected){
     const mc=selected.kind==="minecraft"?minecraft.find(server=>server.owner===selected.owner):undefined;
@@ -65,20 +100,32 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
     </>;
   }
   return <>{error&&<p role="alert">{error}</p>}
-    {!inventory?<p>Serverliste wird geladen …</p>:!list.length?<section><h2>Noch keine Server</h2><p>Lege im Katalog einen Server an. Installierte Server erscheinen hier gesammelt.</p></section>:
+    {!inventory?<p>Serverliste wird geladen …</p>:!list.length?<section><h2>Noch keine Server</h2><p>Lege im Katalog einen Server an. Installierte Server erscheinen hier gesammelt.</p></section>:<>
+      <div className="updates-toolbar">
+        <div className="updates-toolbar-text">
+          <strong>{updatable.length?`${updatable.length} Update${updatable.length===1?"":"s"} verfügbar`:"Alle Server aktuell"}</strong>
+          <span>{inventory.updatesChecking?"Update-Prüfung läuft …":inventory.lastCheck?`Zuletzt geprüft: ${new Date(inventory.lastCheck).toLocaleString("de-DE")}`:"Noch nicht geprüft"}</span>
+        </div>
+        <div className="updates-toolbar-actions">
+          <button className="quiet" disabled={locked||inventory.updatesChecking} onClick={()=>void checkUpdates()}>{inventory.updatesChecking?"Prüfung läuft …":"Jetzt auf Updates prüfen"}</button>
+          {updatable.length>0&&<button disabled={locked||busyUpdate!==undefined} onClick={()=>void updateAll()}>Alle aktualisieren ({updatable.length})</button>}
+        </div>
+      </div>
       <div className="cards server-list">{list.map(item=>{
         const mc=item.kind==="minecraft"?minecraft.find(server=>server.owner===item.owner):undefined;
         const unknown=item.state==="unknown";
         const running=item.state==="running";
         const resourceState=unknown?"Status unklar":running?"Nicht verfügbar":"Server gestoppt";
-        return <article className={`server-card ${running?"is-running":unknown?"is-unknown":"is-stopped"}`} key={`${item.kind}:${item.owner}`}>
+        const itemKey=`${item.kind}:${item.owner}`;
+        return <article className={`server-card ${running?"is-running":unknown?"is-unknown":"is-stopped"}`} key={itemKey}>
           <div className="server-card-content">
             <div className="server-card-top">
               <div className="server-game-mark" aria-hidden="true">{item.brand?<img src={`/brands/${item.brand}`} alt="" loading="lazy" draggable={false}/>:item.game.split(/\s+/).map(part=>part[0]).join("").slice(0,2).toUpperCase()}</div>
               <div className="server-card-meta"><span className="server-game-name">{item.game}</span>
                 <span className={`server-state ${running?"online":unknown?"unknown":"offline"}`}><i/>{unknown?"Unbekannt":running?"Online":"Gestoppt"}</span>
               </div>
-              <button className="quiet server-gear" aria-label={`${item.name} · Servereinstellungen`} title="Serverdetails und Einstellungen" onClick={()=>setDetailKey(`${item.kind}:${item.owner}`)}>⚙</button>
+              {item.update?.available===true&&item.update.canUpdate&&<button className={`update-pill${busyUpdate===itemKey?" is-busy":""}`} disabled={locked||busyUpdate!==undefined} title={item.update.detail??"Update verfügbar"} onClick={()=>void updateOne(item)}>{busyUpdate===itemKey?"Update läuft …":"Update verfügbar"}</button>}
+              <button className="quiet server-gear" aria-label={`${item.name} · Servereinstellungen`} title="Serverdetails und Einstellungen" onClick={()=>setDetailKey(itemKey)}>⚙</button>
             </div>
             <div className="server-card-title-row"><h3>{item.name}</h3>
               <div className="server-address-block"><span className="server-overline">ADRESSE · {item.protocol}</span>
@@ -98,7 +145,7 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
             </footer>
           </div>
         </article>;
-      })}</div>}
+      })}</div></>}
     <dialog ref={deleteDialog} className="confirm-dialog" onCancel={e=>{e.preventDefault();if(!locked)closeDelete();}}>
       {deleting&&<>
         <div className="confirm-icon" aria-hidden="true">!</div>
@@ -203,6 +250,7 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
       {(item.details??[]).length>0&&<SettingCard title="Serverdetails" description="Version, Laufzeit und technische Zusatzinformationen.">
         <ul className="detail-list">{item.details!.map(value=><li key={value}>{value}</li>)}</ul>
       </SettingCard>}
+      <UpdateCard kind={item.kind} owner={item.owner} locked={locked} run={run} onChanged={refresh}/>
     </section>}
     {tab==="Einstellungen"&&<section className="server-tab-panel">
       <TabHeader title="Einstellungen" description="Spielport und Netzwerkzugriff. Änderungen sind nur bei gestopptem Server möglich."/>

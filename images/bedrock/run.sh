@@ -12,7 +12,15 @@ install)
   trap 'rm -rf "$TMP"' EXIT
   curl -fsSL --proto '=https' --tlsv1.2 --max-time 900 --max-filesize 262144000 -o "$TMP/server.zip" "$URL" || exit 43
   unzip -l "$TMP/server.zip" | grep -Eq ' bedrock_server$' || exit 42
-  unzip -q "$TMP/server.zip" -d /data || exit 42
+  mkdir -p "$TMP/out"
+  unzip -q "$TMP/server.zip" -d "$TMP/out" || exit 42
+  test -f "$TMP/out/bedrock_server" || exit 42
+  # Bei Updates vorhandene Konfiguration, Allowlist und Welten nicht überschreiben.
+  for keep in server.properties allowlist.json permissions.json whitelist.json; do
+    if [ -e "/data/$keep" ]; then rm -f "$TMP/out/$keep"; fi
+  done
+  if [ -d /data/worlds ]; then rm -rf "$TMP/out/worlds"; fi
+  cp -a "$TMP/out/." /data/ || exit 42
   chmod +x /data/bedrock_server || exit 42
   ;;
 start)

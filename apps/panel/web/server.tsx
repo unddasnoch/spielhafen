@@ -10,6 +10,7 @@ import {NetworkAddress,NetworkChoice,type Exposure} from "./network.tsx";
 import {toast} from "./toast.tsx";
 import {deleteConfirmName,RamInput} from "./ui.tsx";
 import {AutomationTab} from "./automation.tsx";
+import {UpdateCard} from "./updates.tsx";
 
 export type Server=Instance&{status:string};
 type Files={fields:typeof fields;hash:string;values:Record<string,string>;ops:string[];whitelist:string[];bans:string[]};
@@ -178,6 +179,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
         <div key={k}><small>{k}</small><strong>{v??"–"}</strong></div>)}</div>
       <p>Java {i.release.java} · {i.heap} MiB Heap · {i.exposure==="network"?"Netzwerkzugriff":"Nur lokal"}</p>
       <NetworkAddress value={i.exposure??"local"} port={i.port} protocol="TCP"/>
+      <UpdateCard kind="minecraft" owner={i.owner} locked={busy} run={run} onChanged={reload}/>
       <details><summary>Serverlog · letzte 100 Zeilen</summary><pre>{live?.log||"Noch keine Einträge"}</pre></details>
       <button className="danger" disabled={busy||!stopped} onClick={()=>{confirmName("");removal.current?.showModal();}}>Server löschen</button>
       {!stopped&&<p>Zum Löschen zuerst stoppen.</p>}

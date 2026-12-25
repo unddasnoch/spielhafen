@@ -470,3 +470,29 @@ dialog.review{width:min(720px,94%);overflow-wrap:anywhere}
 .console-command input{flex:1 1 auto;min-width:0;font-family:ui-monospace,Consolas,monospace}
 .console-command button{flex:none}
 @media(max-width:780px){.automation-fields{grid-template-columns:1fr}.automation-step{grid-template-columns:1fr}.automation-step>button{width:100%}.console-command{flex-direction:column}.console-command button{width:100%}.automation-actions button{width:100%}}
+
+/* Update-Prüfung und automatische Updates */
+.updates-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 16px;padding:14px 18px;border:1px solid #304451;border-radius:16px;background:#101b25}
+.updates-toolbar-text{display:grid;gap:2px}
+.updates-toolbar-text strong{font-size:16px;letter-spacing:-.2px}
+.updates-toolbar-text span{color:#9eb4c0;font-size:13px}
+.updates-toolbar-actions{display:flex;gap:10px;flex-wrap:wrap}
+.update-pill{align-self:flex-start;min-height:32px;padding:6px 11px;border:1px solid #8a6a35;border-radius:999px;background:linear-gradient(135deg,#3a2d18,#1e2629);color:#ffe4ae;font-size:12px;font-weight:700;line-height:1.2;white-space:nowrap}
+.update-pill:hover{filter:brightness(1.15)}
+.update-pill:disabled{opacity:.65}
+.update-pill.is-busy{opacity:.75}
+.update-status{display:grid;gap:10px}
+.update-headline{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.update-badge{display:inline-flex;align-items:center;padding:5px 10px;border:1px solid #314b58;border-radius:999px;background:#14252f;color:#c8dbe4;font-size:12px;font-weight:700;letter-spacing:.02em}
+.update-badge.is-available{border-color:#8a6a35;background:#3a2d18;color:#ffe4ae}
+.update-badge.is-current{border-color:#2f6b59;background:#13312b;color:#a9f0dd}
+.update-badge.is-unknown{border-color:#5b6670;background:#1c2830;color:#c1cdd5}
+.update-checking{color:#ffdb91;font-size:13px}
+.update-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0}
+.update-facts div{padding:10px 12px;border:1px solid #293e49;border-radius:12px;background:#0e1922;min-width:0}
+.update-facts dt{color:#8fa7b4;font-size:12px;margin-bottom:2px}
+.update-facts dd{margin:0;color:#e7f3f8;font-size:14px;font-weight:600;overflow-wrap:anywhere}
+.update-auto{align-items:flex-start;padding:10px 12px;border:1px solid #2c4350;border-radius:12px;background:#0e1922}
+.update-auto small{display:block;margin-top:4px;color:#9eb4c0;font-size:13px;font-weight:400;line-height:1.45;max-width:62ch}
+.update-auto input{margin-top:4px}
+@media(max-width:780px){.updates-toolbar{align-items:stretch}.updates-toolbar-actions{flex-direction:column}.updates-toolbar-actions button{width:100%}.update-facts{grid-template-columns:1fr}.update-pill{order:3}}

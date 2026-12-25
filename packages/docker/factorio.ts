@@ -8,6 +8,7 @@ import {portFree,portMapping,type Exposure} from "./network.ts";
 import {installSignal,registerInstallCleanup,timeoutSignal,withoutInstallCancellation} from "./cancellation.ts";
 import {pageAgreement} from "./agreements.ts";
 import type {DirectAdapter,DirectVersion,DirectWorld} from "./direct.ts";
+import {compareVersions} from "./versions.ts";
 
 const exec=promisify(execFile);
 const LABEL="local.gameserverpanel.factorio";
@@ -61,6 +62,30 @@ export async function factorioVersions():Promise<DirectVersion[]>{
   }
   return versions;
 }
+async function runFactorioSetup(owner:string,volume:string,channel:string,version:string,progress:(s:string)=>void,setupName:string){
+  await docker("build","-q","-t",FACTORIO_IMAGE,"images/factorio");
+  progress("Factorio · Freien Speicher prüfen");
+  const free=await docker("run","--rm","--network","none",...guard,"-v",`${volume}:/data`,"--entrypoint","df",FACTORIO_IMAGE,"-B1","--output=avail","/data");
+  const bytes=Number(free.split("\n").at(-1)),min=Number(template.diskMiB)*1048576;
+  if(!Number.isFinite(bytes)||!Number.isFinite(min)||bytes<min)
+    throw Error(`Factorio benötigt mindestens ${Number(template.diskMiB)/1024} GiB freien Speicher im Docker-Volume.`);
+  progress(`Factorio ${version} · Offizielles Headless-Paket laden und prüfen`);
+  const setup=await docker("create","--name",setupName,"--label",`${LABEL}=${owner}`,...guard,
+    "-v",`${volume}:/data`,FACTORIO_IMAGE,"install",channel);
+  try{
+    await docker("start",setup);
+    const {stdout:codeOut}=await exec2("wait",setup);
+    const code=codeOut.trim();
+    if(code!=="0"){
+      const logs=await cleanup("logs","--tail","40",setup).catch(()=>"");
+      const reason=/no space left|disk full/i.test(logs)?"Speicherplatz fehlt"
+        :code==="42"?"Serverdatei oder Archiv ungültig"
+        :/Could not resolve|timed out|Failed to connect/i.test(logs)?"Verbindung zum Download unterbrochen"
+        :"Installation fehlgeschlagen";
+      throw Error(`Factorio · ${reason} (Exit ${code}).`);
+    }
+  }finally{await cleanup("rm","-f",setup);}
+}
 export const factorioAdapter:DirectAdapter={
   id:"factorio",label:"Factorio",brand:"factorio",template,image:FACTORIO_IMAGE,
   versions:factorioVersions,
@@ -82,30 +107,9 @@ export const factorioAdapter:DirectAdapter={
       await removeOwnedVolume(volume,owner);
     });
     progress("Factorio · Docker-Laufzeit vorbereiten");
-    await docker("build","-q","-t",FACTORIO_IMAGE,"images/factorio");
     try{
       await docker("volume","create","--label",`${LABEL}=${owner}`,volume);
-      progress("Factorio · Freien Speicher prüfen");
-      const free=await docker("run","--rm","--network","none",...guard,"-v",`${volume}:/data`,"--entrypoint","df",FACTORIO_IMAGE,"-B1","--output=avail","/data");
-      const bytes=Number(free.split("\n").at(-1)),min=Number(template.diskMiB)*1048576;
-      if(!Number.isFinite(bytes)||!Number.isFinite(min)||bytes<min)
-        throw Error(`Factorio benötigt mindestens ${Number(template.diskMiB)/1024} GiB freien Speicher im Docker-Volume.`);
-      progress(`Factorio ${selected.version} · Offizielles Headless-Paket laden und prüfen`);
-      const setup=await docker("create","--name",volume+"-setup","--label",`${LABEL}=${owner}`,...guard,
-        "-v",`${volume}:/data`,FACTORIO_IMAGE,"install",channel);
-      try{
-        await docker("start",setup);
-        const {stdout:codeOut}=await exec2("wait",setup);
-        const code=codeOut.trim();
-        if(code!=="0"){
-          const logs=await cleanup("logs","--tail","40",setup).catch(()=>"");
-          const reason=/no space left|disk full/i.test(logs)?"Speicherplatz fehlt"
-            :code==="42"?"Serverdatei oder Archiv ungültig"
-            :/Could not resolve|timed out|Failed to connect/i.test(logs)?"Verbindung zum Download unterbrochen"
-            :"Installation fehlgeschlagen";
-          throw Error(`Factorio · ${reason} (Exit ${code}).`);
-        }
-      }finally{await cleanup("rm","-f",setup);}
+      await runFactorioSetup(owner,volume,channel,selected.version,progress,volume+"-setup");
       progress("Factorio · Servercontainer einrichten");
       const created:DirectWorld={owner,container:"",name:input.name,port,version:selected.version,versionId:channel,exposure};
       const container=await createContainer(created,volume);
@@ -177,5 +181,23 @@ export const factorioAdapter:DirectAdapter={
       await cleanup("rm","-f",w.container);
       await cleanup("volume","rm",volume);
     });
+  },
+  async checkUpdate(w){
+    const channel=w.versionId==="experimental"?"experimental":"stable";
+    const remote=(await factorioVersions()).find(v=>v.id===channel);
+    if(!remote)throw Error("Gewählte Factorio-Version ist nicht verfügbar.");
+    return {available:compareVersions(remote.version,w.version)>0,current:w.version,latest:remote.version,canUpdate:true,
+      detail:`Kanal: ${channel==="experimental"?"Experimental":"Stable"}. Konfiguration, Karte und Spielstände bleiben beim Update erhalten.`};
+  },
+  async update(w,progress){
+    const state=await factorioAdapter.status(w);
+    if(state!=="exited"&&state!=="created")throw Error("Server zuerst stoppen.");
+    const volume=volumeOf(w);
+    if(await docker("volume","inspect","--format",`{{index .Labels "${LABEL}"}}`,volume)!==w.owner)throw Error("Volume-Zuordnung ungültig.");
+    const channel=w.versionId==="experimental"?"experimental":"stable";
+    const selected=(await factorioVersions()).find(v=>v.id===channel);
+    if(!selected)throw Error("Gewählte Factorio-Version ist nicht verfügbar.");
+    await runFactorioSetup(w.owner,volume,channel,selected.version,progress,`${volume}-update-${randomUUID().slice(0,8)}`);
+    return {...w,version:selected.version,versionId:channel};
   }
 };

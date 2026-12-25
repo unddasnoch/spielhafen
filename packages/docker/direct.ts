@@ -1,5 +1,6 @@
 import type {Template} from "../templates/index.ts";
 import type {Exposure} from "./network.ts";
+import type {UpdateCheck} from "./versions.ts";
 
 export type DirectTerm={id:string;label:string;url:string;revision:string};
 export type DirectVersion={id:string;label:string;version:string};
@@ -19,4 +20,6 @@ export type DirectAdapter={
   changeExposure(w:DirectWorld,exposure:Exposure):Promise<DirectWorld>;
   changePort(w:DirectWorld,port:number):Promise<DirectWorld>;
   discard(w:DirectWorld):Promise<void>;
+  checkUpdate?(w:DirectWorld):Promise<UpdateCheck>;
+  update?(w:DirectWorld,progress:(s:string)=>void):Promise<DirectWorld>;
 };
