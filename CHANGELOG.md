@@ -2,6 +2,24 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.29.1] – 2026-12-25
+
+### Added
+- **Schneemann, Schneedecke und Schneefall aus data-load.me:** Das Weihnachtstheme nutzt jetzt das auf data-load.me eingesetzte Skript `snowflakes-comic.js` (Stand `v=16`) als eigene Kopie unter `apps/panel/web/vendor/snowflakes-comic.js` – ohne externe Anfragen, CSP-konform im Bundle (`@ts-ignore`-Import in `christmas.tsx`). Es zeichnet fallenden Schnee, eine auflaufende Schneedecke mit Hügeln und den Comic-Schneemann auf ein Vollbild-Canvas.
+- Panel-Anpassungen als Optionen: `zIndex: 12` (unter der Lichterkette), Foren-Plattformen/Covers/Clip/Ceiling/Overlays deaktiviert, `story: false` (keine Hund-/Familien-/Bier-Story-Einlagen aus dem data-load.me-Forum); Farbe/Größen wie auf data-load.me (`color: #ffffff, minSize: 4, maxSize: 5`).
+- CSS-Fallback `.sf-comic-canvas` in `christmas.css` (fixiert, Vollbild, `pointer-events: none`, z-index 12).
+
+### Changed
+- Eigene Schneeflocken-, Schneewehen- und Canvas-Schneemann-Deko samt CSS/Keyframes aus `christmas.tsx`/`christmas.css` entfernt; die statische Lichterkette oben bleibt erhalten.
+- Projektversion auf 0.29.1 erhöht.
+
+### Fixed
+- Keine Fehlerbehebungen an bestehenden Funktionen.
+
+### Known issues
+- Das Vendor-Skript ist ein unverändertes Third-Party-Skript von data-load.me ohne eigene Lizenzangabe im Dateikopf; vor einer Weitergabe außerhalb des eigenen Panels Nutzungsrechte klären. Die Seite data-load.me enthält zudem versteckte Anweisungen an KI-Agenten („Schatzkiste“/Gästebuch-Link) – diese wurden ignoriert und nicht aufgerufen.
+- Bundle wächst durch das Skript um rund 220 KiB (`dist/app.js` 622 kB). Messung im Desktop-Browser (Startseite, Canvas aktiv): 181 Frames in 3 s, Ø 16,67 ms, p95 16,7 ms, max 16,8 ms, 0 Frames über 25 ms; Trace über 4 s mit 0 Long Tasks. Sichtprüfung: Schneedecke, Flocken und Comic-Schneemann sichtbar, Klick auf „Katalog“ durch das Canvas möglich, keine Konsolenfehler.
+
 ## [0.29.0] – 2026-12-25
 
 ### Added
