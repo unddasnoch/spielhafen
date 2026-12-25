@@ -207,6 +207,10 @@ h3{margin:30px 0 12px}
 .server-card-actions .server-delete{margin-left:auto;padding-inline:11px;background:transparent;border-color:transparent;color:#adbbc3}
 .server-card-actions .server-delete:enabled:hover{color:#ffadb4;background:#3d2029;border-color:#75404c}
 .server-card-actions button.quiet{border-color:#38515e;color:#d1e2e8}
+.server-card-actions .server-start{background:#2fb97d;border-color:#67e0aa;color:#042117;font-weight:700}
+.server-card-actions .server-start:enabled:hover{background:#3cc98b;filter:none}
+.server-card-actions .server-stop{background:#b83246;border-color:#df6475;color:#fff5f6;font-weight:700}
+.server-card-actions .server-stop:enabled:hover{background:#c93f53;filter:none}
 .server-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 20px}
 .server-tabs button{padding:9px 14px}
 .server-tabs button.current{background:#234340;color:#83fcdc;border-color:#496e68}

@@ -91,8 +91,8 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
             <div className="server-card-facts"><div><span>Spieler</span><strong>{item.players?`${item.players.online} / ${item.players.max}`:"Nicht verfügbar"}</strong></div>
               <div><span>Port</span><strong>{item.port} · {item.protocol}</strong></div></div>
             <footer className="server-card-actions">
-              {running?<button className="quiet" disabled={locked||unknown} onClick={()=>void control(item,"stop")}>Server stoppen</button>:
-                <button disabled={locked||unknown} onClick={()=>void control(item,"start")}>Server starten</button>}
+              {running?<button className="server-stop" disabled={locked||unknown} onClick={()=>void control(item,"stop")}>Server stoppen</button>:
+                <button className="server-start" disabled={locked||unknown} onClick={()=>void control(item,"start")}>Server starten</button>}
               <button className="danger server-delete" disabled={locked||unknown||running} onClick={()=>openDelete(item)}>Löschen</button>
             </footer>
           </div>

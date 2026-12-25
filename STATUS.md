@@ -1,4 +1,8 @@
-# Arbeitsstand, Version 0.22.8, 25.12.2026
+# Arbeitsstand, Version 0.22.9, 25.12.2026
+
+„Meine Server“: Startbuttons grün (`server-start`), Stopbuttons rot (`server-stop`); Weihnachtstheme überschreibt die Serversteuerung nicht mehr. Tests: 88 bestanden.
+
+## Bisher
 
 „Meine Server“ nutzt jetzt passende Spiel-Icons aus `/brands/` statt Initialen: alle SteamCMD-Titel, Terraria, Battlefield 3/VU, FiveM, open.mp, Enshrouded, CS2 sowie Minecraft nach Serverart (Paper, Purpur, Vanilla, Fabric, Quilt, Forge, NeoForge); Initialen bleiben nur als Fallback für unbekannte Spiele. Tests: 88 bestanden.
 

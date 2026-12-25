@@ -2,6 +2,11 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.22.9] – 2026-12-25
+
+### Fixed
+- „Meine Server“: Startbuttons sind jetzt wieder grün und Stopbuttons klar rot. Das Weihnachtstheme überschreibt diese Serversteuerungen nicht mehr.
+
 ## [0.22.8] – 2026-12-25
 
 ### Changed
