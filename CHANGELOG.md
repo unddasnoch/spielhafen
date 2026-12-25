@@ -2,6 +2,23 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.27.2] – 2026-12-25
+
+### Added
+- **Echte Lichterkette oben** statt der bunten Linie: ein durchhängendes Kabel (statisches SVG mit `vector-effect: non-scaling-stroke`) mit 12 Glühbirnen in sechs Farben (Gold, Rot, Grün, Warmweiß, Blau, Orange), Glas-Highlight und farbigem Glow. Die Lichterkette ist komplett statisch und kostet keine laufende Rechenzeit.
+
+### Changed
+- **Schnee unten geglättet:** Die gemusterten Kreise sind durch zwei weiche, weit gespannte Schneewehen ersetzt (reine CSS-Verläufe mit großen Ellipsen-Radien, statisch) – eine sanft geschwungene Schneelandschaft ohne Muster.
+- **Schneemann weiter optimiert:** Die drei Canvas-Teile werden jetzt auf ihre tatsächlichen Teilbereiche zugeschnitten (Körper 124×208, Schaufel 100×92, Schneehaufen 104×44 Backing-Pixel statt drei voller 288×256-Flächen). Das sind 39.568 statt 221.184 Pixel – rund 82 % weniger Canvas-Speicher und kleinere Compositor-Ebenen bei identischem Aussehen; bewegt wird weiterhin nur per CSS-Transform.
+- Projektversion auf 0.27.2 erhöht.
+
+### Fixed
+- Keine Fehlerbehebungen an bestehenden Funktionen (reine Weiterentwicklung des Weihnachtsthemes).
+
+### Known issues
+- Das Weihnachtstheme bleibt temporär bis 31.12.2026 23:59:59 aktiv.
+- Geprüft im Desktop-Browser (Startseite): 181 Frames in 3 s, Ø 16,67 ms, p95 16,7 ms, max 16,8 ms, 0 Frames über 25 ms; Trace über 4 s mit 198 Ereignissen (vorher 910) und 0 Long Tasks; auf Hardware ohne GPU-Beschleunigung nicht gesondert gemessen.
+
 ## [0.27.1] – 2026-12-25
 
 ### Added

@@ -24,11 +24,14 @@ const flakeStyles:CSSProperties[]=flakes.map(flake=>({
   "--flake-opacity":flake.opacity
 } as CSSProperties));
 
-// Schneemann: einmalig in kleine Canvas-Bitmaps gezeichnet (72x64-Einheiten, 2x aufgelöst).
-// Bewegt werden danach nur noch die fertigen Bitmaps per CSS-transform auf dem Compositor –
-// keine SVG-Repaints pro Frame mehr.
-const SNOWMAN_W=144,SNOWMAN_H=128,SNOWMAN_BACKING=2;
-type Draw=(ctx:CanvasRenderingContext2D)=>void;
+// Lichterkette oben: statisches, durchhängendes Kabel mit 12 Glühbirnen – keine Animation, keine laufenden Kosten.
+const BULB_COLORS=["#ffd166","#ff5b52","#4fd67a","#fff1c1","#5cb8ff","#ffb347","#ff5b52","#4fd67a","#ffd166","#5cb8ff","#ffb347","#fff1c1"];
+const WIRE_PATH=`M0 4 ${BULB_COLORS.map((_,index)=>`Q${index*100+50} 30 ${index*100+100} 4`).join(" ")}`;
+
+// Schneemann: drei kleine, einmalig gerasterte Canvas-Teile (nur die Bereiche, die sie wirklich brauchen).
+// Bewegt werden danach nur die fertigen Bitmaps per CSS-Transform auf dem Compositor – keine Repaints pro Frame.
+const UNIT=2,RESOLUTION=2;
+type SnowPart={x:number;y:number;w:number;h:number;draw:(ctx:CanvasRenderingContext2D)=>void};
 function disc(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,fill:string,line?:string,width=1.2){
   ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();
   if(line){ctx.strokeStyle=line;ctx.lineWidth=width;ctx.lineCap="round";ctx.lineJoin="round";ctx.stroke();}
@@ -63,31 +66,40 @@ function drawShovel(ctx:CanvasRenderingContext2D){
   ctx.beginPath();ctx.moveTo(50,47);ctx.lineTo(59,50);ctx.lineTo(57,58);ctx.lineTo(49,54);ctx.closePath();
   ctx.fillStyle="#9fb7c5";ctx.fill();ctx.strokeStyle="#5f7a8a";ctx.lineWidth=1;ctx.lineJoin="round";ctx.stroke();
 }
-function useSnowmanBitmap(draw:Draw){
+const PILE_PART:SnowPart={x:46,y:53,w:26,h:11,draw:drawPile};
+const BODY_PART:SnowPart={x:13,y:12,w:31,h:52,draw:drawBody};
+const SHOVEL_PART:SnowPart={x:36,y:37,w:25,h:23,draw:drawShovel};
+function SnowmanPart({part,className}:{part:SnowPart;className:string}){
   const ref=useRef<HTMLCanvasElement>(null);
   useEffect(()=>{
     const canvas=ref.current;
     if(!canvas)return;
     const ctx=canvas.getContext("2d");
     if(!ctx)return;
-    canvas.width=SNOWMAN_W*SNOWMAN_BACKING;
-    canvas.height=SNOWMAN_H*SNOWMAN_BACKING;
-    // 72x64-Koordinaten -> 144x128 CSS-Pixel -> 288x256 Backing-Pixel.
-    ctx.setTransform(SNOWMAN_BACKING*2,0,0,SNOWMAN_BACKING*2,0,0);
-    draw(ctx);
-  },[]);
-  return ref;
+    const scale=UNIT*RESOLUTION;
+    // In SVG-Koordinaten (72×64) zeichnen; Canvas deckt nur den Teilbereich [x…x+w]×[y…y+h] ab.
+    ctx.setTransform(scale,0,0,scale,-part.x*scale,-part.y*scale);
+    part.draw(ctx);
+  },[part]);
+  return <canvas ref={ref} className={className} width={part.w*UNIT*RESOLUTION} height={part.h*UNIT*RESOLUTION}
+    style={{left:part.x*UNIT,top:part.y*UNIT,width:part.w*UNIT,height:part.h*UNIT}}/>;
 }
 
 export const ChristmasDecor=memo(function ChristmasDecor(){
-  const pile=useSnowmanBitmap(drawPile),body=useSnowmanBitmap(drawBody),shovel=useSnowmanBitmap(drawShovel);
   return <div className="christmas-decor" aria-hidden="true">
     {flakeStyles.map((style,index)=><span key={index} className="christmas-flake" style={style}/>)}
+    <div className="christmas-lights">
+      <svg className="christmas-wire" viewBox="0 0 1200 40" preserveAspectRatio="none" focusable="false">
+        <path d={WIRE_PATH} fill="none" stroke="#6b5048" strokeWidth="1.5" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
+      </svg>
+      {BULB_COLORS.map((color,index)=><i key={index} className="christmas-bulb"
+        style={{left:`${((index+.5)/BULB_COLORS.length*100).toFixed(3)}%`,"--bulb":color} as CSSProperties}/>)}
+    </div>
     <div className="christmas-ground"/>
     <div className="christmas-snowman">
-      <canvas ref={pile} className="snow-pile" width={SNOWMAN_W} height={SNOWMAN_H}/>
-      <canvas ref={body} className="snowman-body" width={SNOWMAN_W} height={SNOWMAN_H}/>
-      <canvas ref={shovel} className="snowman-shovel" width={SNOWMAN_W} height={SNOWMAN_H}/>
+      <SnowmanPart part={PILE_PART} className="snow-pile"/>
+      <SnowmanPart part={BODY_PART} className="snowman-body"/>
+      <SnowmanPart part={SHOVEL_PART} className="snowman-shovel"/>
     </div>
   </div>;
 });
