@@ -1,0 +1,61 @@
+schema: 2
+id: cod-waw
+name: "Call of Duty: World at War"
+source: {kind: cod, profile: cod-waw}
+runtime: linux
+start: cod
+diskMiB: 14336
+ports:
+  - {id: game, container: 28960, protocol: udp}
+requirements:
+  - type: eula
+    id: activision
+    label: Activision-Nutzungsbedingungen
+    purpose: Betrieb des Call-of-Duty-World-at-War-Servers und Nutzung der Serverdateien
+    url: https://www.activision.com/legal/terms-of-use
+    revision: content-sha256
+protected: [codwaw_lnxded, codwaw_lnxded-bin, libgcc_s.so.1, zone]
+configs:
+  - path: main/server.cfg
+    format: cod
+    options:
+      - {key: [sv_startmap], type: choice, values: [mp_castle, mp_airfield, mp_asylum, mp_bgate, mp_courtyard, mp_docks, mp_dome, mp_downfall, mp_drum, mp_hangar, mp_kneedeep, mp_kwai, mp_makin, mp_makin_day, mp_nachtfeuer, mp_outskirts, mp_roundhouse, mp_seelow, mp_shrine, mp_stalingrad, mp_suburban, mp_subway, mp_vodka], label: {de: "Startkarte"}}
+      - {key: [sv_hostname], type: text, maxLength: 128, label: {de: "Servername"}}
+      - {key: [scr_motd], type: text, maxLength: 256, label: {de: "Begrüßungstext (MOTD)"}}
+      - {key: [sv_maxclients], type: integer, min: 1, max: 64, label: {de: "Maximale Spieler"}}
+      - {key: [g_gametype], type: choice, values: [war, tdm, twar, dm, sd, dom, koth, sab, ctf, hq], label: {de: "Spielmodus"}}
+      - {key: [g_password], type: password, maxLength: 64, label: {de: "Serverpasswort (leer = öffentlich)"}}
+      - {key: [rcon_password], type: password, maxLength: 64, label: {de: "RCON-Passwort"}}
+      - {key: [sv_privatePassword], type: password, maxLength: 64, label: {de: "Passwort für reservierte Plätze"}}
+      - {key: [sv_privateclients], type: integer, min: 0, max: 32, label: {de: "Reservierte Plätze"}}
+      - {key: [sv_pure], type: boolean, label: {de: "Nur unveränderte Spieldateien zulassen (sv_pure)"}}
+      - {key: [sv_allowdownload], type: boolean, label: {de: "Downloads vom Server erlauben"}}
+      - {key: [sv_maxrate], type: integer, min: 0, max: 100000, label: {de: "Maximale Datenrate"}}
+      - {key: [sv_fps], type: integer, min: 10, max: 60, label: {de: "Server-FPS"}}
+      - {key: [sv_timeout], type: integer, min: 5, max: 300, label: {de: "Timeout in Sekunden"}}
+      - {key: [sv_reconnectlimit], type: integer, min: 0, max: 60, label: {de: "Wiederverbindungs-Sperre in Sekunden"}}
+      - {key: [sv_minping], type: integer, min: 0, max: 1000, label: {de: "Minimaler Ping"}}
+      - {key: [sv_maxping], type: integer, min: 0, max: 1000, label: {de: "Maximaler Ping (0 = unbegrenzt)"}}
+      - {key: [sv_voice], type: boolean, label: {de: "Sprachchat aktivieren"}}
+      - {key: [voice_deadChat], type: boolean, label: {de: "Sprachchat für tote Spieler"}}
+      - {key: [g_allowvote], type: boolean, label: {de: "Abstimmungen erlauben"}}
+      - {key: [g_deadchat], type: boolean, label: {de: "Textchat für tote Spieler"}}
+      - {key: [scr_teambalance], type: boolean, label: {de: "Teams automatisch ausgleichen"}}
+      - {key: [scr_game_allowkillcam], type: boolean, label: {de: "Killcam aktivieren"}}
+      - {key: [scr_game_spectatetype], type: choice, values: ["0", "1", "2"], label: {de: "Zuschauermodus"}}
+      - {key: [g_gravity], type: integer, min: 100, max: 2000, label: {de: "Schwerkraft (Standard 800)"}}
+      - {key: [g_speed], type: integer, min: 50, max: 1000, label: {de: "Spielergeschwindigkeit (Standard 190)"}}
+      - {key: [sv_wwwdownload], type: boolean, label: {de: "Fast-Download vom Webserver erlauben"}}
+      - {key: [sv_wwwbaseurl], type: text, maxLength: 200, label: {de: "Fast-Download-Basis-URL"}}
+      - {key: [logfile], type: integer, min: 0, max: 2, label: {de: "Logdatei (0 aus, 1 an, 2 sofort)"}}
+      - {key: [g_log], type: text, maxLength: 64, label: {de: "Name der Logdatei"}}
+      - {key: [g_logsync], type: choice, values: ["0", "1", "2"], label: {de: "Log-Schreibmodus (0 gepuffert, 1 sofort, 2 fortlaufend)"}}
+      - {key: [sv_maprotation], type: text, maxLength: 256, label: {de: "Kartenrotation (gametype … map …)"}}
+      - {key: [scr_war_timelimit], type: integer, min: 0, max: 999, label: {de: "Team Deathmatch: Zeitlimit in Minuten"}}
+      - {key: [scr_war_scorelimit], type: integer, min: 0, max: 100000, label: {de: "Team Deathmatch: Punkte-Limit"}}
+      - {key: [scr_dm_timelimit], type: integer, min: 0, max: 999, label: {de: "Deathmatch: Zeitlimit in Minuten"}}
+      - {key: [scr_dm_scorelimit], type: integer, min: 0, max: 100000, label: {de: "Deathmatch: Punkte-Limit"}}
+      - {key: [scr_sd_timelimit], type: integer, min: 0, max: 99, label: {de: "Search & Destroy: Rundenzeit in Minuten"}}
+      - {key: [scr_sd_scorelimit], type: integer, min: 0, max: 99, label: {de: "Search & Destroy: Rundensiege zum Matchgewinn"}}
+      - {key: [scr_sd_roundswitch], type: integer, min: 1, max: 15, label: {de: "Search & Destroy: Seitenwechsel nach X Runden"}}
+      - {key: [scr_sd_bombtimer], type: integer, min: 15, max: 120, label: {de: "Search & Destroy: Bombentimer in Sekunden"}}

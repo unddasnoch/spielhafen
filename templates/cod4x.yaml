@@ -1,0 +1,68 @@
+schema: 2
+id: cod4x
+name: "Call of Duty 4: Modern Warfare (CoD4x)"
+source: {kind: cod, profile: cod4x}
+runtime: linux
+start: cod
+diskMiB: 7168
+ports:
+  - {id: game, container: 28960, protocol: udp}
+requirements:
+  - type: eula
+    id: activision
+    label: Activision-Nutzungsbedingungen
+    purpose: Betrieb des Call-of-Duty-4-Servers und Nutzung der Serverdateien
+    url: https://www.activision.com/legal/terms-of-use
+    revision: content-sha256
+protected: [cod4x18_dedrun, main/xbase_00.iwd, zone]
+configs:
+  - path: main/server.cfg
+    format: cod
+    options:
+      - {key: [sv_startmap], type: choice, values: [mp_crossfire, mp_backlot, mp_bloc, mp_bog, mp_broadcast, mp_carentan, mp_cargoship, mp_citystreets, mp_convoy, mp_countdown, mp_crash, mp_crash_snow, mp_creek, mp_farm, mp_killhouse, mp_overgrown, mp_pipeline, mp_shipment, mp_showdown, mp_strike, mp_vacant], label: {de: "Startkarte"}}
+      - {key: [sv_hostname], type: text, maxLength: 128, label: {de: "Servername"}}
+      - {key: [g_motd], type: text, maxLength: 256, label: {de: "Begrüßungstext (MOTD)"}}
+      - {key: [sv_maxclients], type: integer, min: 1, max: 64, label: {de: "Maximale Spieler"}}
+      - {key: [g_gametype], type: choice, values: [war, dm, sd, dom, sab, koth, hq], label: {de: "Spielmodus (war = Team Deathmatch)"}}
+      - {key: [g_password], type: password, maxLength: 64, label: {de: "Serverpasswort (leer = öffentlich)"}}
+      - {key: [rcon_password], type: password, maxLength: 64, label: {de: "RCON-Passwort"}}
+      - {key: [sv_privatePassword], type: password, maxLength: 64, label: {de: "Passwort für reservierte Plätze"}}
+      - {key: [sv_privateClients], type: integer, min: 0, max: 32, label: {de: "Reservierte Plätze"}}
+      - {key: [sv_authtoken], type: password, maxLength: 128, label: {de: "CoD4x-Master-Token (optional, für öffentliche Serverliste)"}}
+      - {key: [sv_authorizemode], type: choice, values: ["-1", "0", "1"], label: {de: "Client-Autorisierung (-1 gemischt, 0 offen, 1 nur Original-Clients)"}}
+      - {key: [sv_pure], type: boolean, label: {de: "Nur unveränderte Spieldateien zulassen (sv_pure)"}}
+      - {key: [sv_allowdownload], type: boolean, label: {de: "Downloads vom Server erlauben"}}
+      - {key: [sv_maxrate], type: integer, min: 0, max: 100000, label: {de: "Maximale Datenrate"}}
+      - {key: [sv_fps], type: integer, min: 10, max: 60, label: {de: "Server-FPS"}}
+      - {key: [sv_timeout], type: integer, min: 5, max: 300, label: {de: "Timeout in Sekunden"}}
+      - {key: [sv_connectTimeout], type: integer, min: 10, max: 300, label: {de: "Verbindungs-Timeout beim Laden in Sekunden"}}
+      - {key: [sv_zombieTime], type: integer, min: 0, max: 30, label: {de: "Zombie-Zeit in Sekunden"}}
+      - {key: [sv_reconnectlimit], type: integer, min: 0, max: 60, label: {de: "Wiederverbindungs-Sperre in Sekunden"}}
+      - {key: [sv_minping], type: integer, min: 0, max: 1000, label: {de: "Minimaler Ping"}}
+      - {key: [sv_maxping], type: integer, min: 0, max: 1000, label: {de: "Maximaler Ping (0 = unbegrenzt)"}}
+      - {key: [sv_allowAnonymous], type: boolean, label: {de: "Anonyme Clients erlauben"}}
+      - {key: [g_allowvote], type: boolean, label: {de: "Abstimmungen erlauben"}}
+      - {key: [g_antilag], type: boolean, label: {de: "Anti-Lag aktivieren"}}
+      - {key: [g_deadchat], type: boolean, label: {de: "Textchat für tote Spieler"}}
+      - {key: [voice_deadchat], type: boolean, label: {de: "Sprachchat für tote Spieler"}}
+      - {key: [g_gravity], type: integer, min: 100, max: 2000, label: {de: "Schwerkraft (Standard 800)"}}
+      - {key: [scr_teambalance], type: boolean, label: {de: "Teams automatisch ausgleichen"}}
+      - {key: [scr_team_fftype], type: choice, values: ["0", "1", "2", "3"], label: {de: "Friendly Fire (0 aus, 1 an, 2 spiegeln, 3 geteilt)"}}
+      - {key: [scr_game_allowkillcam], type: boolean, label: {de: "Killcam aktivieren"}}
+      - {key: [scr_hardcore], type: boolean, label: {de: "Hardcore-Modus"}}
+      - {key: [scr_game_spectatetype], type: choice, values: ["0", "1", "2"], label: {de: "Zuschauermodus"}}
+      - {key: [sv_randommaprotation], type: boolean, label: {de: "Kartenrotation zufällig abspielen"}}
+      - {key: [sv_maprotation], type: text, maxLength: 256, label: {de: "Kartenrotation (gametype … map …)"}}
+      - {key: [logfile], type: integer, min: 0, max: 2, label: {de: "Logdatei (0 aus, 1 an, 2 sofort)"}}
+      - {key: [g_log], type: text, maxLength: 64, label: {de: "Name der Logdatei"}}
+      - {key: [g_logsync], type: choice, values: ["0", "1", "2"], label: {de: "Log-Schreibmodus (0 gepuffert, 1 sofort, 2 fortlaufend)"}}
+      - {key: [scr_war_timelimit], type: integer, min: 0, max: 999, label: {de: "Team Deathmatch: Zeitlimit in Minuten (0 = Standard)"}}
+      - {key: [scr_war_scorelimit], type: integer, min: 0, max: 100000, label: {de: "Team Deathmatch: Punkte-Limit (0 = Standard)"}}
+      - {key: [scr_dm_timelimit], type: integer, min: 0, max: 999, label: {de: "Deathmatch: Zeitlimit in Minuten (0 = Standard)"}}
+      - {key: [scr_dm_scorelimit], type: integer, min: 0, max: 100000, label: {de: "Deathmatch: Punkte-Limit (0 = Standard)"}}
+      - {key: [scr_sd_timelimit], type: integer, min: 0, max: 99, label: {de: "Search & Destroy: Rundenzeit in Minuten"}}
+      - {key: [scr_sd_scorelimit], type: integer, min: 0, max: 99, label: {de: "Search & Destroy: Rundensiege zum Matchgewinn"}}
+      - {key: [scr_sd_roundswitch], type: integer, min: 1, max: 15, label: {de: "Search & Destroy: Seitenwechsel nach X Runden"}}
+      - {key: [scr_sd_bombtimer], type: integer, min: 15, max: 120, label: {de: "Search & Destroy: Bombentimer in Sekunden"}}
+      - {key: [scr_sd_planttime], type: integer, min: 1, max: 30, label: {de: "Search & Destroy: Bombenlegezeit in Sekunden"}}
+      - {key: [scr_sd_defusetime], type: integer, min: 1, max: 30, label: {de: "Search & Destroy: Entschärfungszeit in Sekunden"}}

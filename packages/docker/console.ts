@@ -6,13 +6,14 @@ import {directAdapter} from "./direct-games.ts";
 import type {DirectWorld} from "./direct.ts";
 import {terrariaStatus,type TerrariaWorld} from "./terraria.ts";
 import {gameStatus,type GameWorld} from "./steam-games.ts";
+import {COD_CONSOLE_FIFO,isCodProfileId} from "./cod.ts";
 
 export type ConsoleSupport={supported:boolean;reason?:string;hint?:string};
 const RCON_KINDS=new Set<ManagedKind>(["v-rising","palworld"]);
 
 export function consoleSupport(kind:ManagedKind):ConsoleSupport{
   if(kind==="minecraft")return {supported:true,hint:"Minecraft-Befehle ohne führenden Slash, z. B. list oder say Hallo."};
-  if(kind==="terraria"||kind==="bedrock")return {supported:true,hint:"Befehle werden direkt an die laufende Serverkonsole gesendet. Der Server muss laufen."};
+  if(kind==="terraria"||kind==="bedrock"||isCodProfileId(kind))return {supported:true,hint:"Befehle werden direkt an die laufende Serverkonsole gesendet. Der Server muss laufen."};
   if(RCON_KINDS.has(kind))return {supported:true,hint:"RCON muss in der Serverkonfiguration aktiviert und ein Passwort gesetzt sein. Der Server muss laufen."};
   return {supported:false,reason:"Für dieses Spiel ist keine sichere Konsoleneingabe über das Panel verfügbar."};
 }
@@ -134,6 +135,12 @@ export async function sendManagedCommand(target:ManagedServer,text:string):Promi
     const state=await directAdapter("bedrock")!.status(target.server as DirectWorld);
     if(state!=="running")throw Error("Server muss laufen, um Konsolenbefehle zu empfangen.");
     await sendFifo(target.server.container,"/tmp/bedrock-console",text);
+    return {ok:true,output:""};
+  }
+  if(isCodProfileId(kind)){
+    const state=await directAdapter(kind)!.status(target.server as DirectWorld);
+    if(state!=="running")throw Error("Server muss laufen, um Konsolenbefehle zu empfangen.");
+    await sendFifo(target.server.container,COD_CONSOLE_FIFO,text);
     return {ok:true,output:""};
   }
   if(RCON_KINDS.has(kind)){

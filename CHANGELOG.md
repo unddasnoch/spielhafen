@@ -2,6 +2,31 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.27.0] – 2026-12-25
+
+### Added
+- **Call of Duty als Paket** mit einer Katalogkarte „Call of Duty“ und Titelauswahl wie bei Minecraft Java. Enthalten sind fünf klassische Dedicated Server, die ohne API-Key, Token oder Spielkonto laufen (Linux-Container, UDP 28960, Server-Vollpakete aus dem LinuxGSM-Archiv mit MD5-Prüfung):
+  - **Call of Duty (2003)** 1.5b (`cod`, `main/server.cfg`, 16 Karten, 6 Spielmodi, Waffenfreigaben)
+  - **Call of Duty: United Offensive** 1.51b (`cod-uo`, `uo/server.cfg`, 27 Karten, 9 Spielmodi, Waffen- und Fahrzeugfreigaben)
+  - **Call of Duty 2** 1.3 (`cod2`, `main/server.cfg`, 15 Karten, 5 Spielmodi, Modus-Limits)
+  - **Call of Duty 4: Modern Warfare (CoD4x)** 21.2 (`cod4x`, `main/server.cfg`, 21 Karten, 7 Spielmodi, optionaler `sv_authtoken` für die öffentliche Serverliste)
+  - **Call of Duty: World at War** 1.7 (`cod-waw`, `main/server.cfg`, 23 Karten, 10 Spielmodi, Sprachchat/Fast-Download)
+  - Für alle fünf: Setup mit Lizenzprüfung (Activision-Nutzungsbedingungen, aktuelle Fassung wird vor der Installation geladen und muss bestätigt werden), automatische Installation mit Speicherprüfung, Konfigurationseditor, Dateien, Backups, Logs, „Meine Server“, automatische Update-Prüfung (panelweit gepinnte LinuxGSM-Pakete), Ein-Klick-Update (Paket erneut laden, `server.cfg` bleibt erhalten) und Konsolenbefehle über die FIFO-Konsole im Terminal-Tab (z. B. `status`, `map`, `quit`).
+- Neues Konfigurationsformat `cod` für `set`/`seta`-Zeilen mit Anführungszeichen und `//`-Kommentaren; unbekannte Zeilen und Kommentare bleiben beim Speichern erhalten.
+- Gemeinsame Adapter-Fabrik `packages/docker/cod.ts`, Vorlagen `templates/cod*.yaml`, Images `images/cod*/` (32-Bit-Laufzeitbibliotheken inkl. `libstdc++.so.5`), Brand-Bilder `call-of-duty.png` sowie `cod.png`, `cod-uo.png`, `cod2.png`, `cod4x.png`, `cod-waw.png`.
+
+### Changed
+- Projektversion auf 0.27.0 erhöht.
+
+### Fixed
+- Temporäre Downloadordner der CoD-Installationsskripte werden auch bei Fehlern entfernt; Fehlermeldungen der Installation nennen die letzte Logzeile.
+
+### Known issues
+- **Black Ops III (Unranked Dedicated Server, Steam-App 545990)** ist nicht enthalten: Das Tool lässt sich anonym per SteamCMD laden, startete im Test unter Wine64 aber nicht spielbereit (Playlist-/Gametype-Schleife, keine RCON-Antwort). Auf einem Windows-Host ist es weiterhin manuell betreibbar.
+- MW3 Dedicated Server (Steam-App 42750) verlangt ein Steam-Konto mit Spielbesitz; weitere CoD-Titel (BO1/BO2/Ghosts/AW/IW/WWII/MWR/BO4+) haben keine frei zugänglichen offiziellen Dedicated Server.
+- Echter Clientbeitritt wurde nicht getestet; Mitspieler benötigen das jeweilige Spiel in passender Version. CoD4x meldet ohne `sv_authtoken` lediglich, dass keine Registrierung auf der öffentlichen Serverliste erfolgt (Direktverbindung funktioniert).
+- Die LinuxGSM-Pakete haben keine öffentliche Versions-API; die Update-Prüfung vergleicht nur mit der im Panel gepinnten Paketversion.
+
 ## [0.26.1] – 2026-12-25
 
 ### Changed

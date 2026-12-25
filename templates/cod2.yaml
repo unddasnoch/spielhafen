@@ -1,0 +1,57 @@
+schema: 2
+id: cod2
+name: Call of Duty 2
+source: {kind: cod, profile: cod2}
+runtime: linux
+start: cod
+diskMiB: 8192
+ports:
+  - {id: game, container: 28960, protocol: udp}
+requirements:
+  - type: eula
+    id: activision
+    label: Activision-Nutzungsbedingungen
+    purpose: Betrieb des Call-of-Duty-2-Servers und Nutzung der Serverdateien
+    url: https://www.activision.com/legal/terms-of-use
+    revision: content-sha256
+protected: [cod2_lnxded, main/iw_00.iwd]
+configs:
+  - path: main/server.cfg
+    format: cod
+    options:
+      - {key: [sv_startmap], type: choice, values: [mp_leningrad, mp_breakout, mp_brecourt, mp_burgundy, mp_carentan, mp_dawnville, mp_decoy, mp_downtown, mp_farmhouse, mp_harbor, mp_matmata, mp_railyard, mp_rhine, mp_toujane, mp_trainstation], label: {de: "Startkarte"}}
+      - {key: [sv_hostname], type: text, maxLength: 128, label: {de: "Servername"}}
+      - {key: [scr_motd], type: text, maxLength: 256, label: {de: "Begrüßungstext (MOTD)"}}
+      - {key: [sv_maxclients], type: integer, min: 1, max: 64, label: {de: "Maximale Spieler"}}
+      - {key: [g_gametype], type: choice, values: [tdm, dm, sd, ctf, hq], label: {de: "Spielmodus"}}
+      - {key: [g_password], type: password, maxLength: 64, label: {de: "Serverpasswort (leer = öffentlich)"}}
+      - {key: [rcon_password], type: password, maxLength: 64, label: {de: "RCON-Passwort"}}
+      - {key: [sv_privatepassword], type: password, maxLength: 64, label: {de: "Passwort für reservierte Plätze"}}
+      - {key: [sv_privateclients], type: integer, min: 0, max: 32, label: {de: "Reservierte Plätze"}}
+      - {key: [sv_pure], type: boolean, label: {de: "Nur unveränderte Spieldateien zulassen (sv_pure)"}}
+      - {key: [sv_allowdownload], type: boolean, label: {de: "Downloads vom Server erlauben"}}
+      - {key: [sv_maxrate], type: integer, min: 0, max: 100000, label: {de: "Maximale Datenrate (0 = unbegrenzt)"}}
+      - {key: [sv_fps], type: integer, min: 10, max: 60, label: {de: "Server-FPS"}}
+      - {key: [sv_timeout], type: integer, min: 5, max: 300, label: {de: "Timeout in Sekunden"}}
+      - {key: [sv_reconnectlimit], type: integer, min: 0, max: 60, label: {de: "Wiederverbindungs-Sperre in Sekunden"}}
+      - {key: [sv_minping], type: integer, min: 0, max: 1000, label: {de: "Minimaler Ping"}}
+      - {key: [sv_maxping], type: integer, min: 0, max: 1000, label: {de: "Maximaler Ping (0 = unbegrenzt)"}}
+      - {key: [g_allowvote], type: boolean, label: {de: "Abstimmungen erlauben"}}
+      - {key: [g_antilag], type: boolean, label: {de: "Anti-Lag aktivieren"}}
+      - {key: [g_deadchat], type: boolean, label: {de: "Chat für tote Spieler"}}
+      - {key: [scr_teambalance], type: boolean, label: {de: "Teams automatisch ausgleichen"}}
+      - {key: [scr_friendlyfire], type: boolean, label: {de: "Eigenbeschuss (Friendly Fire)"}}
+      - {key: [scr_killcam], type: boolean, label: {de: "Killcam aktivieren"}}
+      - {key: [scr_forcerespawn], type: boolean, label: {de: "Sofortiges Wiederauferstehen erzwingen"}}
+      - {key: [scr_spectatefree], type: boolean, label: {de: "Freies Zuschauen erlauben"}}
+      - {key: [scr_spectateenemy], type: boolean, label: {de: "Gegner beobachten erlauben"}}
+      - {key: [logfile], type: integer, min: 0, max: 2, label: {de: "Logdatei (0 aus, 1 an, 2 sofort)"}}
+      - {key: [g_log], type: text, maxLength: 64, label: {de: "Name der Logdatei"}}
+      - {key: [g_logsync], type: choice, values: ["0", "1", "2"], label: {de: "Log-Schreibmodus (0 gepuffert, 1 sofort, 2 fortlaufend)"}}
+      - {key: [sv_maprotation], type: text, maxLength: 256, label: {de: "Kartenrotation (gametype … map …)"}}
+      - {key: [scr_tdm_timelimit], type: integer, min: 0, max: 999, label: {de: "Team Deathmatch: Zeitlimit in Minuten (0 = Standard)"}}
+      - {key: [scr_tdm_scorelimit], type: integer, min: 0, max: 10000, label: {de: "Team Deathmatch: Punkte-Limit (0 = Standard)"}}
+      - {key: [scr_dm_timelimit], type: integer, min: 0, max: 999, label: {de: "Deathmatch: Zeitlimit in Minuten (0 = Standard)"}}
+      - {key: [scr_dm_scorelimit], type: integer, min: 0, max: 10000, label: {de: "Deathmatch: Punkte-Limit (0 = Standard)"}}
+      - {key: [scr_sd_timelimit], type: integer, min: 0, max: 99, label: {de: "Search & Destroy: Rundenzeit in Minuten"}}
+      - {key: [scr_sd_scorelimit], type: integer, min: 0, max: 99, label: {de: "Search & Destroy: Rundensiege zum Matchgewinn"}}

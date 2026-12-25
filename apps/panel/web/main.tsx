@@ -18,6 +18,7 @@ import {KeylessSteamGame,KEYLESS_GAMES} from "./steam-game.tsx";
 import {TerrariaPanel} from "./terraria.tsx";
 import {VenicePanel} from "./venice.tsx";
 import {DirectGamePanel} from "./direct-game.tsx";
+import {CallOfDutyPanel} from "./cod.tsx";
 import {Toaster,toast} from "./toast.tsx";
 import {RamInput} from "./ui.tsx";
 import {FilePicker} from "./file-picker.tsx";
@@ -58,7 +59,7 @@ export async function api(path:string,body?:object){
 function App(){
   const [page,go]=useState("Start");
   const keyless=KEYLESS_GAMES.find(g=>g.title===page);
-  const inCatalog=page==="Battlefield 3"||page==="Terraria"||page==="Minecraft Bedrock"||page==="Factorio"||page==="Windrose"||["Katalog","Minecraft","Modpacks","open.mp","GTA V","Enshrouded","Counter-Strike 2",...KEYLESS_GAMES.map(g=>g.title)].includes(page);
+  const inCatalog=page==="Battlefield 3"||page==="Terraria"||page==="Minecraft Bedrock"||page==="Factorio"||page==="Windrose"||page==="Call of Duty"||["Katalog","Minecraft","Modpacks","open.mp","GTA V","Enshrouded","Counter-Strike 2",...KEYLESS_GAMES.map(g=>g.title)].includes(page);
   const path=page==="Modpacks"?["Katalog","Minecraft","Modpacks"]:["Katalog",page];
   const [loader,change]=useState("");
   const [uploaded,mark]=useState<string[]>([]);
@@ -196,6 +197,7 @@ function App(){
           <button key={title} onClick={()=>go(title)}>{title} ↗<em>{text}</em></button>)}</div></>}
       {page==="Katalog"&&<Games go={go} busy={busy}/>}
       {page==="Terraria"&&<TerrariaPanel locked={busy||!!s?.step} run={run} onNavigate={go}/>}
+      {page==="Call of Duty"&&<CallOfDutyPanel locked={busy||!!s?.step} run={run} onNavigate={go}/>}
       {page==="Battlefield 3"&&<VenicePanel locked={busy||!!s?.step} run={run} onNavigate={go}/>}
       {page==="Minecraft Bedrock"&&<DirectGamePanel id="bedrock" title="Minecraft Bedrock" kicker="OFFIZIELLER BEDROCK DEDICATED SERVER · UBUNTU LINUX · RELEASE ODER PREVIEW"
         intro="Der offizielle Minecraft-Bedrock-Server von Mojang als eigenes Linux-Paket. Kein API-Key und kein Token nötig." defaultName="Mein Bedrock-Server"

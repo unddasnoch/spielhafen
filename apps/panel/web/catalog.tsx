@@ -7,6 +7,7 @@ const games:GameCard[]=[
   {id:"openmp",title:"open.mp",description:"GTA San Andreas · Multiplayer und Gamemodes",target:"open.mp",image:"openmp-game"},
   {id:"gtav",title:"GTA V",description:"FiveM Dedicated Server · Legacy oder Enhanced",target:"GTA V"},
   {id:"bf3",title:"Battlefield 3 · Venice Unleashed",description:"Experimentell · Host-Ordner für BF3-Dateien, VU-Server-Key und EA-Token",target:"Battlefield 3"},
+  {id:"call-of-duty",title:"Call of Duty",description:"Dedicated Server ohne API-Key · CoD 1, United Offensive, CoD 2, CoD4x und World at War",target:"Call of Duty",image:"call-of-duty"},
   {id:"satisfactory",title:"Satisfactory",description:"SteamCMD · Linux · ohne externen API-Key",target:"Satisfactory"},
   {id:"terraria",title:"Terraria",description:"Offizieller Dedicated Server · Linux · ohne API-Key",target:"Terraria"},
   {id:"csgo",title:"Counter-Strike: Global Offensive (Legacy)",description:"Experimentell · SteamCMD · Steam-GSLT erforderlich",target:"Counter-Strike: Global Offensive (Legacy)",image:"csgo"},

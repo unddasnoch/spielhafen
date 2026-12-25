@@ -21,11 +21,11 @@ const option = z.discriminatedUnion("type", [
 
 const config = z.strictObject({
   path,
-  format: z.enum(["properties", "ini", "json", "yaml", "source", "palworld", "propertyxml", "lines", "terraria", "vu", "unknown"]),
+  format: z.enum(["properties", "ini", "json", "yaml", "source", "palworld", "propertyxml", "lines", "terraria", "vu", "cod", "unknown"]),
   options: z.array(option).default([])
 }).refine(c => unique(c.options.map(o => JSON.stringify(o.key))) &&
   c.options.every(o => c.format !== "unknown" &&
-    (!["properties", "source", "propertyxml", "lines", "terraria", "vu"].includes(c.format) || o.key.length === 1) &&
+    (!["properties", "source", "propertyxml", "lines", "terraria", "vu", "cod"].includes(c.format) || o.key.length === 1) &&
     (c.format !== "ini" || o.key.length <= 2)), "Ungültige oder doppelte Optionsschlüssel");
 
 const prompt = { id, label: text, purpose: text, url: z.url({ protocol: /^https$/ }) };
@@ -54,6 +54,7 @@ const template = z.strictObject({
     z.strictObject({ kind: z.literal("bedrock") }),
     z.strictObject({ kind: z.literal("factorio") }),
     z.strictObject({ kind: z.literal("windrose") }),
+    z.strictObject({ kind: z.literal("cod"), profile: z.enum(["cod", "cod-uo", "cod2", "cod4x", "cod-waw"]) }),
     z.strictObject({ kind: z.literal("steamcmd"), appId: z.int().positive().max(4294967295),
       branch: id.optional() })
   ]),
@@ -64,7 +65,7 @@ const template = z.strictObject({
   start: z.union([z.tuple([z.literal("java"), z.literal("-Xmx{heapMiB}M"),
     z.literal("-jar"), z.literal("server.jar"), z.literal("--nogui")]),
      z.enum(["modpack", "openmp", "enshrouded", "cs2", "csgo-legacy", "venice-unleashed", "fivem", "terraria",
-       "bedrock", "factorio", "windrose", "v-rising", "sons-of-the-forest",
+       "bedrock", "factorio", "windrose", "cod", "v-rising", "sons-of-the-forest",
        "palworld", "valheim", "satisfactory", "project-zomboid", "seven-days-to-die",
        "unturned", "core-keeper", "soulmask", "rust", "ark-se", "conan-exiles", "arma-reforger", "csgo-legacy"])]),
   ports: z.array(z.strictObject({ id, container: z.int().min(1).max(65535),
@@ -106,6 +107,13 @@ const template = z.strictObject({
     fail("Direktes Spielprofil benötigt Linux, Speicherprüfung und keine Geheimnisse");
   if (kind === "bedrock" && t.configs.some(c => c.format !== "properties"))
     fail("Bedrock-Konfiguration muss das Properties-Format nutzen");
+  if (kind === "cod") {
+    if (t.start !== "cod" || t.runtime !== "linux" || !t.diskMiB || req.some(r => r.type === "secret"))
+      fail("Call-of-Duty-Profil benötigt Start cod, Linux, Speicherprüfung und keine Geheimnisse");
+    if (t.id !== t.source.profile) fail("Call-of-Duty-Profil-ID muss zum Profil passen");
+    if (t.configs.some(c => c.format !== "cod"))
+      fail("Call-of-Duty-Konfiguration muss das Format cod nutzen");
+  }
   if ((kind === "factorio" || kind === "windrose") && t.configs.some(c => c.format !== "json"))
     fail("Direkte JSON-Konfiguration erwartet das JSON-Format");
   if (kind === "fivem" && (t.start !== kind || t.runtime !== "linux" || !t.experimental ||

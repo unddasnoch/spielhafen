@@ -330,6 +330,75 @@ function applyVu(raw: string, options: ConfigOption[], changes: Record<string, s
   return out.join("\n") + "\n";
 }
 
+function parseCodValue(raw: string) {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (trimmed.startsWith('"')) {
+    let out = "", closed = false;
+    for (let i = 1; i < trimmed.length; i++) {
+      const c = trimmed[i];
+      if (c === "\\" && i + 1 < trimmed.length) { out += trimmed[++i]; continue; }
+      if (c === '"') {
+        closed = true;
+        const rest = trimmed.slice(i + 1).trim();
+        if (rest && !rest.startsWith("//")) throw Error("Ungültiger Wert in der Call-of-Duty-Konfiguration.");
+        break;
+      }
+      out += c;
+    }
+    if (!closed) throw Error("Nicht geschlossene Anführungszeichen in der Call-of-Duty-Konfiguration.");
+    return out;
+  }
+  const comment = trimmed.indexOf("//");
+  return (comment >= 0 ? trimmed.slice(0, comment) : trimmed).trim();
+}
+function readCod(raw: string, options: ConfigOption[]) {
+  const byKey = new Map(options.map(o => [o.key[0].toLowerCase(), o]));
+  const values: Record<string, string> = {};
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("//")) continue;
+    const match = /^seta?\s+([A-Za-z0-9_]+)(?:\s+(.*))?$/i.exec(trimmed);
+    if (!match || !byKey.has(match[1].toLowerCase())) continue;
+    const option = byKey.get(match[1].toLowerCase())!, id = optionId(option);
+    if (Object.hasOwn(values, id)) throw Error(`Mehrdeutige Einstellung: ${match[1]}`);
+    const parsed = parseCodValue(match[2] ?? "");
+    values[id] = option.type === "boolean" ? (parsed === "1" || parsed.toLowerCase() === "true" ? "true" : "false") : parsed;
+  }
+  return values;
+}
+function formatCodValue(o: ConfigOption, value: string) {
+  if (o.type === "boolean") return value === "true" ? "1" : "0";
+  if (o.type === "integer") return String(Number(value));
+  if (o.type === "choice") return value;
+  return '"' + value.replaceAll("\\", "\\\\").replaceAll('"', '\\"') + '"';
+}
+function applyCod(raw: string, options: ConfigOption[], changes: Record<string, string>) {
+  const byKey = new Map(options.map(o => [o.key[0].toLowerCase(), o]));
+  const seen = new Set<string>();
+  const lines = raw ? raw.split(/\r?\n/) : [];
+  if (lines.length && lines.at(-1) === "") lines.pop();
+  const out = lines.map(line => {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("//")) return line;
+    const match = /^(\s*)(seta?)\s+([A-Za-z0-9_]+)(?:\s+|$)/i.exec(line);
+    if (!match) return line;
+    const option = byKey.get(match[3].toLowerCase());
+    if (!option) return line;
+    const id = optionId(option);
+    if (seen.has(id)) throw Error(`Mehrdeutige Einstellung: ${match[3]}`);
+    seen.add(id);
+    if (!Object.hasOwn(changes, id)) return line;
+    return `${match[1]}${match[2]} ${match[3]} ${formatCodValue(option, changes[id])}`;
+  });
+  for (const [id, value] of Object.entries(changes)) {
+    if (seen.has(id)) continue;
+    const option = options.find(o => optionId(o) === id)!;
+    out.push(`set ${option.key[0]} ${formatCodValue(option, value)}`);
+  }
+  return out.join("\n") + "\n";
+}
+
 function palworldOption(raw: string) {
   const match = /^\s*OptionSettings=\((.*)\)\s*$/m.exec(raw);
   if (!match) throw Error("PalWorldSettings.ini enthält keine lesbare OptionSettings-Zeile.");
@@ -388,6 +457,7 @@ export function configValues(format: ConfigSpec["format"], raw: string, options:
     return values;
   }
   if (format === "source") return readSource(raw, options);
+  if (format === "cod") return readCod(raw, options);
   throw Error("Dieses Konfigurationsformat wird nicht bearbeitet.");
 }
 
@@ -416,5 +486,6 @@ export function applyConfigChanges(format: ConfigSpec["format"], raw: string, op
     return JSON.stringify(doc, null, 2) + "\n";
   }
   if (format === "source") return applySource(raw, options, changes);
+  if (format === "cod") return applyCod(raw, options, changes);
   throw Error("Dieses Konfigurationsformat wird nicht bearbeitet.");
 }

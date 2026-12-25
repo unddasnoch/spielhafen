@@ -1,0 +1,68 @@
+schema: 2
+id: cod
+name: Call of Duty (2003)
+source: {kind: cod, profile: cod}
+runtime: linux
+start: cod
+diskMiB: 3072
+ports:
+  - {id: game, container: 28960, protocol: udp}
+requirements:
+  - type: eula
+    id: activision
+    label: Activision-Nutzungsbedingungen
+    purpose: Betrieb des Call-of-Duty-Servers und Nutzung der Serverdateien
+    url: https://www.activision.com/legal/terms-of-use
+    revision: content-sha256
+protected: [cod_lnxded, main/game.mp.i386.so]
+configs:
+  - path: main/server.cfg
+    format: cod
+    options:
+      - {key: [sv_startmap], type: choice, values: [mp_neuville, mp_bocage, mp_brecourt, mp_carentan, mp_chateau, mp_dawnville, mp_depot, mp_harbor, mp_hurtgen, mp_pavlov, mp_powcamp, mp_railyard, mp_rocket, mp_ship, mp_stalingrad, mp_tigertown], label: {de: "Startkarte"}}
+      - {key: [sv_hostname], type: text, maxLength: 128, label: {de: "Servername"}}
+      - {key: [scr_motd], type: text, maxLength: 256, label: {de: "Begrüßungstext (MOTD)"}}
+      - {key: [sv_maxclients], type: integer, min: 1, max: 64, label: {de: "Maximale Spieler"}}
+      - {key: [g_gametype], type: choice, values: [tdm, dm, sd, re, bel, hq], label: {de: "Spielmodus"}}
+      - {key: [g_password], type: password, maxLength: 64, label: {de: "Serverpasswort (leer = öffentlich)"}}
+      - {key: [rconpassword], type: password, maxLength: 64, label: {de: "RCON-Passwort"}}
+      - {key: [sv_privatepassword], type: password, maxLength: 64, label: {de: "Passwort für reservierte Plätze"}}
+      - {key: [sv_privateclients], type: integer, min: 0, max: 32, label: {de: "Reservierte Plätze"}}
+      - {key: [sv_pure], type: boolean, label: {de: "Nur unveränderte Spieldateien zulassen (sv_pure)"}}
+      - {key: [sv_allowdownload], type: boolean, label: {de: "Downloads vom Server erlauben"}}
+      - {key: [sv_maxrate], type: integer, min: 0, max: 100000, label: {de: "Maximale Datenrate (0 = unbegrenzt)"}}
+      - {key: [sv_fps], type: integer, min: 10, max: 60, label: {de: "Server-FPS"}}
+      - {key: [sv_timeout], type: integer, min: 5, max: 300, label: {de: "Timeout in Sekunden"}}
+      - {key: [sv_reconnectlimit], type: integer, min: 0, max: 60, label: {de: "Wiederverbindungs-Sperre in Sekunden"}}
+      - {key: [sv_minping], type: integer, min: 0, max: 1000, label: {de: "Minimaler Ping"}}
+      - {key: [sv_maxping], type: integer, min: 0, max: 1000, label: {de: "Maximaler Ping (0 = unbegrenzt)"}}
+      - {key: [g_allowvote], type: boolean, label: {de: "Abstimmungen erlauben"}}
+      - {key: [g_antilag], type: boolean, label: {de: "Anti-Lag aktivieren"}}
+      - {key: [g_deadchat], type: boolean, label: {de: "Chat für tote Spieler"}}
+      - {key: [scr_teambalance], type: boolean, label: {de: "Teams automatisch ausgleichen"}}
+      - {key: [scr_friendlyfire], type: boolean, label: {de: "Eigenbeschuss (Friendly Fire)"}}
+      - {key: [scr_killcam], type: boolean, label: {de: "Killcam aktivieren"}}
+      - {key: [logfile], type: integer, min: 0, max: 2, label: {de: "Logdatei (0 aus, 1 an, 2 sofort)"}}
+      - {key: [g_log], type: text, maxLength: 64, label: {de: "Name der Logdatei"}}
+      - {key: [g_logsync], type: choice, values: ["0", "1"], label: {de: "Log-Schreibmodus (0 gepuffert, 1 sofort)"}}
+      - {key: [sv_maprotation], type: text, maxLength: 256, label: {de: "Kartenrotation (gametype … map …)"}}
+      - {key: [scr_allow_bar], type: boolean, label: {de: "Waffe erlauben: BAR"}}
+      - {key: [scr_allow_bren], type: boolean, label: {de: "Waffe erlauben: Bren"}}
+      - {key: [scr_allow_colt], type: boolean, label: {de: "Waffe erlauben: Colt"}}
+      - {key: [scr_allow_enfield], type: boolean, label: {de: "Waffe erlauben: Enfield"}}
+      - {key: [scr_allow_fg42], type: boolean, label: {de: "Waffe erlauben: FG42"}}
+      - {key: [scr_allow_kar98k], type: boolean, label: {de: "Waffe erlauben: Kar98k"}}
+      - {key: [scr_allow_kar98ksniper], type: boolean, label: {de: "Waffe erlauben: Kar98k-Zielfernrohr"}}
+      - {key: [scr_allow_luger], type: boolean, label: {de: "Waffe erlauben: Luger"}}
+      - {key: [scr_allow_m1carbine], type: boolean, label: {de: "Waffe erlauben: M1 Carbine"}}
+      - {key: [scr_allow_m1garand], type: boolean, label: {de: "Waffe erlauben: M1 Garand"}}
+      - {key: [scr_allow_mg42], type: boolean, label: {de: "Waffe erlauben: MG42"}}
+      - {key: [scr_allow_mp40], type: boolean, label: {de: "Waffe erlauben: MP40"}}
+      - {key: [scr_allow_mp44], type: boolean, label: {de: "Waffe erlauben: StG 44"}}
+      - {key: [scr_allow_nagant], type: boolean, label: {de: "Waffe erlauben: Nagant"}}
+      - {key: [scr_allow_nagantsniper], type: boolean, label: {de: "Waffe erlauben: Nagant-Zielfernrohr"}}
+      - {key: [scr_allow_panzerfaust], type: boolean, label: {de: "Waffe erlauben: Panzerfaust"}}
+      - {key: [scr_allow_ppsh], type: boolean, label: {de: "Waffe erlauben: PPSh-41"}}
+      - {key: [scr_allow_springfield], type: boolean, label: {de: "Waffe erlauben: Springfield"}}
+      - {key: [scr_allow_sten], type: boolean, label: {de: "Waffe erlauben: Sten"}}
+      - {key: [scr_allow_thompson], type: boolean, label: {de: "Waffe erlauben: Thompson"}}
