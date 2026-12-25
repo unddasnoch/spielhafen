@@ -89,19 +89,41 @@ export function FilesTab({kind,owner,state,locked}:Props){
   </section>;
 }
 
+type ConsoleInfo={supported:boolean;reason?:string;hint?:string};
 export function LogsTab({kind,owner}:Pick<Props,"kind"|"owner">){
   const [log,setLog]=useState("Lade Serverprotokoll …"),[running,setRunning]=useState(false),[error,setError]=useState("");
+  const [consoleInfo,setConsoleInfo]=useState<ConsoleInfo>(),[line,setLine]=useState(""),[sending,setSending]=useState(false),[feedback,setFeedback]=useState("");
   useEffect(()=>{
     let active=true;
     const refresh=async()=>{
-      try{const result=await api(route(kind,owner,"logs"));if(active){setLog(result.log||"Noch keine Protokollausgabe.");setRunning(result.running);setError("");}}
+      try{const result=await api(route(kind,owner,"logs"));if(active){setLog(result.log||"Noch keine Protokollausgabe.");setRunning(result.running);setConsoleInfo(result.console);setError("");}}
       catch(e){if(active)setError(e instanceof Error?e.message:"Serverprotokoll nicht verfügbar.");}
     };
     void refresh();const timer=setInterval(()=>void refresh(),3000);
     return()=>{active=false;clearInterval(timer);};
   },[kind,owner]);
-  return <section className="server-tab-panel"><TabHeader title="Terminal · Serverprotokoll" description={`${running?"Laufender Server · letzte Ausgabe wird alle 3 Sekunden aktualisiert.":"Server gestoppt · zuletzt gespeicherte Docker-Ausgabe."} Nur echte Serverlogs; es werden keine freien Shell-Befehle ausgeführt.`}/>
+  async function send(){
+    if(!line.trim()||sending)return;
+    setSending(true);setError("");setFeedback("");
+    try{
+      const result=await api(route(kind,owner,"console"),{line});
+      setLine("");setFeedback(result.output?`Antwort: ${result.output}`:"Befehl gesendet.");
+      toast("Befehl gesendet");
+    }catch(e){setError(e instanceof Error?e.message:"Befehl konnte nicht gesendet werden.");}
+    finally{setSending(false);}
+  }
+  return <section className="server-tab-panel"><TabHeader title="Terminal · Serverprotokoll" description={`${running?"Laufender Server · letzte Ausgabe wird alle 3 Sekunden aktualisiert.":"Server gestoppt · zuletzt gespeicherte Docker-Ausgabe."} Nur echte Serverlogs und freigegebene Spielbefehle; es werden keine Shell-Befehle ausgeführt.`}/>
     {error&&<p role="alert">{error}</p>}<pre className="terminal-output" role="log" aria-label="Serverprotokoll">{log}</pre>
+    {consoleInfo?.supported?
+      <form className="console-command" onSubmit={event=>{event.preventDefault();void send();}}>
+        <input aria-label="Konsolenbefehl" value={line} autoComplete="off" spellCheck={false} maxLength={2048} disabled={!running||sending}
+          placeholder={running?"Befehl an die Serverkonsole senden, z. B. save":"Server muss laufen, um Befehle zu senden"}
+          onChange={event=>setLine(event.target.value)}/>
+        <button disabled={!running||sending||!line.trim()}>{sending?"Sendet …":"Befehl senden"}</button>
+      </form>:
+      <p className="setting-note">Konsoleneingabe nicht verfügbar: {consoleInfo?.reason??"wird geprüft …"}</p>}
+    {consoleInfo?.supported&&<p className="setting-note">{consoleInfo.hint}</p>}
+    {feedback&&<p className="inline-success" role="status">{feedback}</p>}
   </section>;
 }
 

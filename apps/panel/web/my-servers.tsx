@@ -4,6 +4,7 @@ import type {Server} from "./server.tsx";
 import {BackupsTab,ConfigEditor,FilesTab,LogsTab} from "./server-tools.tsx";
 import {AddressBox,NetworkChoice,type Exposure} from "./network.tsx";
 import {ActionBar,deleteConfirmName,EmptyState,InfoTile,SettingCard,TabHeader} from "./ui.tsx";
+import {AutomationTab} from "./automation.tsx";
 
 type Item={owner:string;kind:string;game:string;brand?:string;name:string;port:number;
   protocol:"TCP"|"UDP";exposure?:"local"|"network";addresses?:string[];state:"running"|"stopped"|"unknown";players:{online:number;max:number}|null;
@@ -130,7 +131,7 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
   refresh:()=>Promise<void>;toggle:()=>Promise<void>;onBack:()=>void}){
   const [port,setPort]=useState(item.port),[checked,setChecked]=useState(false),[checkedPort,setCheckedPort]=useState<number>(),[protocols,setProtocols]=useState<string[]>([]);
   const [name,setName]=useState(item.name),[maxClients,setMaxClients]=useState(item.maxClients??8);
-  const [tab,setTab]=useState<"Übersicht"|"Einstellungen"|"Konfiguration"|"Dateien"|"Terminal"|"Backups">("Übersicht");
+  const [tab,setTab]=useState<"Übersicht"|"Einstellungen"|"Konfiguration"|"Dateien"|"Terminal"|"Backups"|"Automation">("Übersicht");
   useEffect(()=>{setPort(item.port);setChecked(false);setCheckedPort(undefined);setName(item.name);setMaxClients(item.maxClients??8);},[item.port,item.owner,item.name,item.maxClients]);
   const isRunning=item.state==="running",unknown=item.state==="unknown";
   const addressList=(item.addresses??[]).map(address=>`${address}:${item.port}`);
@@ -185,7 +186,7 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
       </div></div>
     {error&&<p role="alert">{error}</p>}
     <nav className="server-tabs" aria-label="Serverdetails">
-      {(["Übersicht","Einstellungen","Konfiguration","Dateien","Terminal","Backups"] as const).map(value=><button key={value} className={tab===value?"current":"quiet"} aria-pressed={tab===value} onClick={()=>setTab(value)}>{value}</button>)}
+      {(["Übersicht","Einstellungen","Konfiguration","Dateien","Terminal","Backups","Automation"] as const).map(value=><button key={value} className={tab===value?"current":"quiet"} aria-pressed={tab===value} onClick={()=>setTab(value)}>{value}</button>)}
     </nav>
     {tab==="Übersicht"&&<section className="server-tab-panel">
       <TabHeader title="Übersicht" description="Status, Erreichbarkeit und zentrale Serverdaten auf einen Blick."/>
@@ -255,5 +256,6 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
     {tab==="Dateien"&&<FilesTab kind={item.kind} owner={item.owner} state={item.state} locked={locked}/>}
     {tab==="Terminal"&&<LogsTab kind={item.kind} owner={item.owner}/>}
     {tab==="Backups"&&<BackupsTab kind={item.kind} owner={item.owner} state={item.state} locked={locked} run={run}/>}
+    {tab==="Automation"&&<AutomationTab kind={item.kind} owner={item.owner} locked={locked} run={run}/>}
   </>;
 }

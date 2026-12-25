@@ -44,6 +44,7 @@ Selbstgehostetes, deutschsprachiges Ein-Klick-Panel für eigene Spielserver. Ein
 - Geführter Installationsassistent mit ausdrücklicher Lizenzbestätigung
 - **Tresor** für verschlüsselte API-Keys, Steam-Tokens und Serverregistrierungen
 - Start, Stopp, Neustart, Portwechsel und lokaler/LAN-Zugriff
+- **Automatisierte Aktionen mit Zeitschaltuhr** pro Server: Start, Stopp, Neustart und Konsolenbefehle nach Intervall, Tageszeit/Wochentag oder einmalig, auch als Ablauf mit Wartezeiten (z. B. Ansage, warten, Neustart)
 - Live-Serverübersicht „Meine Server“ mit Containerstatus, CPU/RAM und Adressen
 - Freigegebene Konfigurationseditoren (u. a. Palworld, Valheim, Project Zomboid, Enshrouded, CS2, Terraria und Battlefield 3/VU)
 - Dateimanager mit sicherem Texteditor für freigegebene Text- und Konfigurationsdateien bei gestopptem Server

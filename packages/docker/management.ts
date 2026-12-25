@@ -30,9 +30,8 @@ export type ManagedServer=
 export type ManagedBackup={id:string;at:number;volume:string};
 export type ManagedResourceUsage={cpuPercent:number;memoryUsage:string;memoryLimit:string;memoryPercent:number};
 
-function storage(target:ManagedServer){
-  const owner=target.server.owner;
-  switch(target.kind){
+export function managedVolume(kind:ManagedKind,owner:string){
+  switch(kind){
     case "minecraft":return {owner,volume:`panel-${owner}`,root:"/game",label:"local.gameserverpanel.owner"};
     case "fivem":return {owner,volume:`fivem-${owner}`,root:"/data",label:"local.gameserverpanel.fivem"};
     case "openmp":return {owner,volume:`omp-${owner}`,root:"/srv/Server",label:"local.gameserverpanel.openmp"};
@@ -41,10 +40,11 @@ function storage(target:ManagedServer){
     case "terraria":return {owner,volume:`terraria-${owner}`,root:"/data",label:TERRARIA_LABEL};
     case "venice-unleashed":return {owner,volume:`venice-${owner}`,root:"/data",label:VENICE_LABEL};
     default:
-      if(isDirectGameId(target.kind))return {owner,volume:`${target.kind}-${owner}`,root:"/data",label:directLabel(target.kind)};
-      return {owner,volume:`${target.kind}-${owner}`,root:"/data",label:gameLabel(target.kind)};
+      if(isDirectGameId(kind))return {owner,volume:`${kind}-${owner}`,root:"/data",label:directLabel(kind)};
+      return {owner,volume:`${kind}-${owner}`,root:"/data",label:gameLabel(kind)};
   }
 }
+const storage=(target:ManagedServer)=>managedVolume(target.kind,target.server.owner);
 async function docker(...args:string[]){
   const {stdout}=await exec("docker",args,{timeout:1800000,maxBuffer:2097152,windowsHide:true});
   return stdout.trim();

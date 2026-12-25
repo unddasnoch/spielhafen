@@ -434,3 +434,39 @@ dialog.review{width:min(720px,94%);overflow-wrap:anywhere}
 @media(max-width:900px){.file-browser .file-list{max-height:360px}.file-editor-panel .file-preview{max-height:360px}.file-editor-topbar{grid-template-columns:1fr;gap:10px}.file-back-button{justify-self:start}.file-editor-topbar .file-editor-title{justify-content:flex-start;text-align:left;order:-1}.file-editor-top-actions{justify-content:space-between}}
 @media(max-width:780px){.confirm-actions{flex-direction:column-reverse}.confirm-actions button{width:100%}.settings-grid,.choice-cards{grid-template-columns:1fr}.tab-header-action,.tab-header-action button{width:100%}.section-actions.align-between{align-items:stretch}.action-hint{flex-basis:100%}.inline-notice{align-items:flex-start}.inline-notice button{width:100%}.backup-card .section-actions button,.backup-card .section-actions a{width:100%}}
 @media(max-width:780px){.layout{display:block}aside{width:100%;margin-bottom:20px}.grid,.setup-fields{grid-template-columns:1fr}nav button,nav .quiet{font-size:14px;padding:8px}.option{flex-wrap:wrap}.option input:not([type=checkbox]),.option select{width:100%}.server-page-heading{align-items:flex-start;padding:18px;flex-wrap:wrap}.server-page-heading>button{width:100%}.cards.server-list{grid-template-columns:1fr}.server-card-title-row{align-items:flex-start;flex-wrap:wrap}.server-address-block{max-width:100%;margin-left:auto}.server-addresses{justify-content:flex-end}fieldset.setup-form{grid-template-columns:1fr}.setup-form>.setup-fields,.setup-form>.form-actions{grid-column:1;grid-row:auto}.setup-form>.form-actions{justify-content:center;flex-wrap:wrap}.form-actions{flex-direction:column}.form-actions button{width:100%}}
+
+/* Automation / Zeitschaltuhr */
+.automation-form{display:grid;gap:8px}
+.automation-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;align-items:end}
+.automation-fields>.option,.automation-fields>.field-group{grid-column:1/-1}
+.weekday-group>span{display:block;margin-bottom:6px;color:#c6d8e3;font-size:14px}
+.weekday-picker{display:flex;gap:8px;flex-wrap:wrap}
+.weekday-picker label{display:inline-flex;align-items:center;gap:6px;min-height:40px;margin:0;padding:6px 12px;border:1px solid #405d6d;border-radius:10px;background:#0e1922;color:#c6d8e3;cursor:pointer;user-select:none}
+.weekday-picker label.active{border-color:#4f9487;background:#173832;color:#9ff5df}
+.weekday-picker input{width:auto;margin:0;accent-color:#70edcd}
+.automation-enabled{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid #2c4350;border-radius:12px;background:#0e1922}
+.automation-enabled p{display:none}
+.automation-steps{display:grid;gap:10px}
+.automation-step{display:grid;grid-template-columns:minmax(170px,1.1fr) minmax(200px,2fr) minmax(130px,.8fr) auto;gap:0 12px;align-items:end;padding:12px;border:1px solid #2c4350;border-radius:14px;background:#0e1922}
+.automation-step label{margin:0}
+.automation-step>button{align-self:end;margin-bottom:2px}
+.automation-actions{justify-content:flex-start;margin-top:16px}
+.form-error{margin:12px 0 0;padding:10px 12px;border:1px solid #70303d;border-radius:10px;background:#42111b;color:#ffb9c4;font-size:14px}
+.automation-list{display:grid;gap:14px}
+.automation-task{display:grid;gap:14px;padding:18px;border:1px solid #304451;border-radius:16px;background:#101b25}
+.automation-task.is-paused{opacity:.82}
+.automation-task-head{display:grid;gap:10px}
+.automation-task-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.automation-task-title h3{margin:0;font-size:21px}
+.task-badge{padding:4px 9px;border:1px solid #2f6b59;border-radius:999px;background:#13312b;color:#a9f0dd;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.task-badge.off{border-color:#5b6670;background:#1c2830;color:#b9c6ce}
+.automation-task-steps{margin:0;padding-left:22px;display:grid;gap:5px;color:#cfe0e9;font-size:14px}
+.automation-task-last{color:#9eb4c0;font-size:14px}
+.automation-task-last .task-ok,.task-ok{color:#8ce8d0}
+.automation-task-last .task-fail,.task-fail{color:#ff8fa2}
+.task-error{color:#ffb9c4}
+.automation-task .section-actions{margin-top:0;padding-top:14px;border-top:1px solid #293e49}
+.console-command{display:flex;gap:10px;align-items:stretch;margin-top:14px}
+.console-command input{flex:1 1 auto;min-width:0;font-family:ui-monospace,Consolas,monospace}
+.console-command button{flex:none}
+@media(max-width:780px){.automation-fields{grid-template-columns:1fr}.automation-step{grid-template-columns:1fr}.automation-step>button{width:100%}.console-command{flex-direction:column}.console-command button{width:100%}.automation-actions button{width:100%}}

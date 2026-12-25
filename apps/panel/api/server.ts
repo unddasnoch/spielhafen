@@ -16,7 +16,7 @@ import {fields} from "../../../packages/config/properties.ts";
 import {properties} from "../../../packages/config/properties.ts";
 import {mergeConfig} from "../../../packages/config/merge.ts";
 import {cloneBackup,dropBackup,generateDefaults,rollback,snapshot,type Backup} from "../../../packages/docker/paper.ts";
-import {consoleOutput,sendConsole} from "../../../packages/docker/paper.ts";
+import {consoleLine,consoleOutput,sendConsole} from "../../../packages/docker/paper.ts";
 import {Vault,keyPath,kinds} from "../../../packages/secrets/vault.ts";
 import {choice,packVersions,plan,ManualArchive} from "../../../packages/sources/packs.ts";
 import {localPlan} from "../../../packages/sources/local-pack.ts";
@@ -32,6 +32,8 @@ import {VENICE_IMAGE,changeVeniceExposure,changeVenicePort,createVenice,discardV
 import {cleanupDocker,removeImageIfUnused} from "../../../packages/docker/cleanup.ts";
 import {DIRECT_GAMES,DIRECT_IDS,directAdapter,isDirectGameId,type DirectGameId} from "../../../packages/docker/direct-games.ts";
 import type {DirectTerm,DirectVersion,DirectWorld} from "../../../packages/docker/direct.ts";
+import {consoleSupport,sendManagedCommand} from "../../../packages/docker/console.ts";
+import {MAX_TASK_LABEL,MAX_TASK_STEPS,MAX_STEP_WAIT_SECONDS,isTaskDue,nextOccurrence,normalizeTaskSteps,validateTaskSchedule,validateTaskShape,type ScheduledTask,type TaskSchedule,type TaskStep} from "../../../packages/docker/schedule.ts";
 
 const gameBrands:Record<string,string>={
   palworld:"palworld",valheim:"valheim",satisfactory:"satisfactory","project-zomboid":"project-zomboid",
@@ -448,7 +450,7 @@ app.post("/api/fivem",async req=>{
   try{
     if(body.action==="delete"){
       if(body.confirm!==String(server.port))throw Error("Port stimmt nicht überein.");
-      await fivemControl(server,"delete");set("fivem",existing.filter(w=>w.owner!==server.owner));vault.forget(server.owner);
+      await fivemControl(server,"delete");set("fivem",existing.filter(w=>w.owner!==server.owner));vault.forget(server.owner);removeAutomation("fivem",server.owner);
       await removeImageIfUnused(`spielhafen-fivem:${server.edition}-${server.build}`);
     }else await fivemControl(server,body.action,body.action==="start"?vault.read("cfx-registration-key","global"):null);
     return {ok:true};
@@ -547,6 +549,171 @@ function managedServer(kind:ManagedKind,owner:string):ManagedServer{
   throw Error("Server nicht gefunden. Bitte die Serverübersicht neu laden.");
 }
 const managedParams=(req:{params:unknown})=>z.strictObject({kind:z.enum(MANAGED_KINDS),owner:z.uuid()}).parse(req.params);
+async function controlManaged(kind:ManagedKind,owner:string,action:"start"|"stop"|"restart"){
+  const target=managedServer(kind,owner);
+  const doStop=async()=>{
+    switch(target.kind){
+      case "minecraft":{
+        const i=target.server;
+        if(await inspect(i)){await control(i,"stop");await restoreComments(i,get<string[]>("comments:"+i.owner)??[]).catch(()=>{});}
+        return;
+      }
+      case "fivem":await fivemControl(target.server,"stop");return;
+      case "openmp":await ompControl(target.server,"stop");return;
+      case "enshrouded":case "cs2":await worldControl(target.server,"stop");return;
+      case "terraria":await terrariaControl(target.server,"stop");return;
+      case "venice-unleashed":await veniceControl(target.server,"stop");return;
+      default:
+        if(isDirectGameId(target.kind)){await directAdapter(target.kind)!.control(target.server as DirectWorld,"stop");return;}
+        await gameControl(target.server as GameWorld,"stop");return;
+    }
+  };
+  const doStart=async()=>{
+    switch(target.kind){
+      case "minecraft":{
+        let i=target.server;
+        if(await inspect(i))return;
+        if(!i.console){const updated=await reconfigure(template,i,{...i},{});store(updated);await retire(i);i=updated;}
+        await remember(i).catch(()=>{});
+        await start(i);
+        return;
+      }
+      case "fivem":
+        if((await fivemInspect(target.server)).running)return;
+        await fivemControl(target.server,"start",vault.read("cfx-registration-key","global"));return;
+      case "openmp":await ompControl(target.server,"start");return;
+      case "enshrouded":await worldControl(target.server,"start");return;
+      case "cs2":
+        if(await worldStatus(target.server)==="running")return;
+        await worldControl(target.server,"start",vault.read("steam-token",target.server.owner));return;
+      case "terraria":await terrariaControl(target.server,"start");return;
+      case "venice-unleashed":{
+        if(await veniceStatus(target.server)==="running")return;
+        const key=vault.readBytes("server-key",target.server.owner),token=vault.read("ea-token",target.server.owner);
+        if(!key?.length||!token)throw Error("VU-Server-Key oder EA-Token fehlt im Tresor. Bitte im Tresor ergänzen.");
+        await veniceControl(target.server,"start",{key,token});return;
+      }
+      default:
+        if(isDirectGameId(target.kind)){await directAdapter(target.kind)!.control(target.server as DirectWorld,"start");return;}
+        if(await gameStatus(target.server as GameWorld)==="running")return;
+        await gameControl(target.server as GameWorld,"start",target.kind==="csgo-legacy"?vault.read("steam-token",target.server.owner):null);return;
+    }
+  };
+  if(action==="stop"||action==="restart")await doStop();
+  if(action==="start"||action==="restart")await doStart();
+}
+const TASKS_KEY="automation:tasks";
+const allTasks=()=>get<ScheduledTask[]>(TASKS_KEY)??[];
+const saveTasks=(list:ScheduledTask[])=>set(TASKS_KEY,list);
+function tasksFor(kind:string,owner:string){return allTasks().filter(task=>task.kind===kind&&task.owner===owner);}
+function removeAutomation(kind:string,owner:string){
+  const all=allTasks(),next=all.filter(task=>!(task.kind===kind&&task.owner===owner));
+  if(next.length!==all.length)saveTasks(next);
+}
+const taskStepSchema=z.strictObject({action:z.enum(["start","stop","restart","command"]),command:z.string().max(2048).optional(),waitSeconds:z.int().min(0).max(MAX_STEP_WAIT_SECONDS).optional()});
+const taskScheduleSchema=z.discriminatedUnion("type",[
+  z.strictObject({type:z.literal("interval"),minutes:z.int().min(1).max(10080)}),
+  z.strictObject({type:z.literal("daily"),time:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),days:z.array(z.int().min(0).max(6)).min(1).max(7)}),
+  z.strictObject({type:z.literal("once"),at:z.int().positive()})
+]);
+function taskStepsFor(kind:ManagedKind,steps:TaskStep[]){
+  const normalized=normalizeTaskSteps(steps);
+  if(normalized.some(step=>step.action==="command")&&!consoleSupport(kind).supported)
+    throw Error(consoleSupport(kind).reason??"Für dieses Spiel ist keine Konsoleneingabe verfügbar.");
+  return normalized;
+}
+async function performAutomationTask(task:ScheduledTask,scheduled:boolean){
+  const at=Date.now();
+  let ok=true,error:string|undefined,missing=false;
+  try{
+    const target=managedServer(task.kind as ManagedKind,task.owner);
+    for(const [index,item] of task.steps.entries()){
+      step=`Geplante Aktion · ${task.label} · Schritt ${index+1}/${task.steps.length}`;
+      if(item.action==="command")await sendManagedCommand(target,item.command??"");
+      else await controlManaged(task.kind as ManagedKind,task.owner,item.action);
+      if(item.waitSeconds)await new Promise(resolve=>setTimeout(resolve,item.waitSeconds!*1000));
+    }
+  }catch(e){
+    ok=false;error=e instanceof Error?e.message:String(e);
+    if(error.startsWith("Server nicht gefunden"))missing=true;
+  }
+  const all=allTasks(),index=all.findIndex(item=>item.id===task.id);
+  if(index>=0){
+    const current=all[index];
+    const updated:ScheduledTask={...current,lastRun:{at,ok,error,durationMs:Date.now()-at}};
+    if(missing){updated.enabled=false;updated.nextRun=null;}
+    else if(scheduled){
+      if(current.schedule.type==="once"){updated.enabled=false;updated.nextRun=null;}
+      else updated.nextRun=current.enabled?nextOccurrence(current.schedule,Date.now()):null;
+    }
+    all[index]=updated;saveTasks(all);
+  }
+  return {ok,error};
+}
+let automationBusy=false;
+async function runAutomationDue(){
+  if(automationBusy||step)return;
+  const now=Date.now();
+  const due=allTasks().filter(task=>isTaskDue(task,now)).sort((a,b)=>(a.nextRun??0)-(b.nextRun??0))[0];
+  if(!due)return;
+  automationBusy=true;step=`Geplante Aktion · ${due.label}`;
+  try{await performAutomationTask(due,true);}finally{step="";automationBusy=false;}
+}
+setTimeout(()=>void runAutomationDue(),5000).unref();
+setInterval(()=>void runAutomationDue(),15000).unref();
+app.get("/api/my-servers/:kind/:owner/automation",async req=>{
+  const {kind,owner}=managedParams(req);
+  return {tasks:tasksFor(kind,owner),console:consoleSupport(kind as ManagedKind),now:Date.now()};
+});
+app.post("/api/my-servers/:kind/:owner/automation",async req=>{
+  const {kind,owner}=managedParams(req),k=kind as ManagedKind;
+  const body=z.discriminatedUnion("action",[
+    z.strictObject({action:z.literal("create"),label:z.string().trim().max(MAX_TASK_LABEL).optional(),enabled:z.boolean().optional(),schedule:taskScheduleSchema,steps:z.array(taskStepSchema).min(1).max(MAX_TASK_STEPS)}),
+    z.strictObject({action:z.literal("update"),id:z.uuid(),label:z.string().trim().max(MAX_TASK_LABEL).optional(),enabled:z.boolean(),schedule:taskScheduleSchema,steps:z.array(taskStepSchema).min(1).max(MAX_TASK_STEPS)}),
+    z.strictObject({action:z.enum(["enable","disable","delete","run"]),id:z.uuid()})
+  ]).parse(req.body);
+  managedServer(k,owner);
+  const list=tasksFor(kind,owner);
+  if(body.action==="create"||body.action==="update"){
+    validateTaskSchedule(body.schedule);
+    if(body.schedule.type==="once"&&body.schedule.at<=Date.now()+1000)throw Error("Der einmalige Zeitpunkt muss in der Zukunft liegen.");
+    const steps=taskStepsFor(k,body.steps as TaskStep[]);
+    const fallbackLabel=steps.length===1?({start:"Server starten",stop:"Server stoppen",restart:"Server neu starten",command:"Konsolenbefehl"})[steps[0].action]:"Ablauf";
+    const label=body.label?.trim()||fallbackLabel;
+    const now=Date.now();
+    if(body.action==="create"){
+      const task:ScheduledTask={id:randomUUID(),kind,owner,label,enabled:body.enabled??true,schedule:body.schedule,steps,nextRun:null,createdAt:now};
+      task.nextRun=task.enabled?nextOccurrence(task.schedule,now):null;
+      saveTasks([...allTasks(),task]);
+    }else{
+      const current=list.find(task=>task.id===body.id);
+      if(!current)throw Error("Aktion nicht gefunden. Bitte neu laden.");
+      const updated:ScheduledTask={...current,label,enabled:body.enabled,schedule:body.schedule,steps,nextRun:body.enabled?nextOccurrence(body.schedule,now):null};
+      saveTasks(allTasks().map(task=>task.id===current.id?updated:task));
+    }
+    return {ok:true,tasks:tasksFor(kind,owner)};
+  }
+  const task=list.find(item=>item.id===body.id);
+  if(!task)throw Error("Aktion nicht gefunden. Bitte neu laden.");
+  if(body.action==="delete"){
+    saveTasks(allTasks().filter(item=>item.id!==task.id));
+    return {ok:true,tasks:tasksFor(kind,owner)};
+  }
+  if(body.action==="enable"||body.action==="disable"){
+    const enabled=body.action==="enable";
+    const next=enabled?nextOccurrence(task.schedule,Date.now()):null;
+    if(enabled&&next===null)throw Error("Der Zeitpunkt dieser einmaligen Aktion liegt in der Vergangenheit. Bitte bearbeiten.");
+    saveTasks(allTasks().map(item=>item.id===task.id?{...item,enabled,nextRun:next}:item));
+    return {ok:true,tasks:tasksFor(kind,owner)};
+  }
+  if(step)throw Error("Ein Vorgang läuft bereits. Bitte kurz warten.");
+  automationBusy=true;step=`Geplante Aktion · ${task.label}`;
+  try{
+    const result=await performAutomationTask(task,false);
+    if(!result.ok)throw Error(`Aktion fehlgeschlagen: ${result.error??"Unbekannter Fehler"}`);
+    return {ok:true,tasks:tasksFor(kind,owner)};
+  }finally{step="";automationBusy=false;}
+});
 app.get("/api/my-servers/:kind/:owner/files",async req=>{
   const {kind,owner}=managedParams(req),query=z.object({path:z.string().optional()}).parse(req.query);
   if(step)throw Error("Ein anderer Vorgang läuft. Bitte kurz warten.");
@@ -573,7 +740,16 @@ app.post("/api/my-servers/:kind/:owner/file",{bodyLimit:300000},async req=>{
 });
 app.get("/api/my-servers/:kind/:owner/logs",async req=>{
   const {kind,owner}=managedParams(req);
-  return managedLogs(managedServer(kind as ManagedKind,owner));
+  return {...await managedLogs(managedServer(kind as ManagedKind,owner)),console:consoleSupport(kind as ManagedKind)};
+});
+app.post("/api/my-servers/:kind/:owner/console",async req=>{
+  const {kind,owner}=managedParams(req),{line}=z.strictObject({line:z.string().min(1).max(2048)}).parse(req.body);
+  if(step)throw Error("Ein Vorgang läuft bereits. Bitte kurz warten.");
+  step="Befehl senden";
+  try{
+    const result=await sendManagedCommand(managedServer(kind as ManagedKind,owner),line);
+    return {ok:true,output:result.output};
+  }finally{step="";}
 });
 app.get("/api/my-servers/:kind/:owner/backups",async req=>{
   const {kind,owner}=managedParams(req);
@@ -793,6 +969,7 @@ app.post("/api/"+key,async req=>{
       if(body.action==="delete"){
         set(key,list.filter(i=>i!==w));
         if(game)vault.forget(w.owner);
+        removeAutomation(key,w.owner);
         await removeImageIfUnused(`spielhafen-${key}:1`);
       }
     }
@@ -874,6 +1051,7 @@ app.post("/api/game/:id",async req=>{
     if(body.action==="delete"){
       set(id,list().filter(v=>v.owner!==w.owner));
       if(id==="csgo-legacy")vault.forget(w.owner);
+      removeAutomation(id,w.owner);
       await removeImageIfUnused(`spielhafen-${id}:1`);
     }
     return {ok:true};
@@ -926,6 +1104,7 @@ app.post("/api/terraria",async req=>{
     await terrariaControl(w,body.action);
     if(body.action==="delete"){
       set("terraria",list().filter(v=>v.owner!==w.owner));
+      removeAutomation("terraria",w.owner);
       await removeImageIfUnused(TERRARIA_IMAGE);
     }
     return {ok:true};
@@ -1028,6 +1207,7 @@ app.post("/api/venice",async req=>{
     if(body.action==="delete"){
       set("venice-unleashed",list().filter(v=>v.owner!==w.owner));
       vault.forget(w.owner);
+      removeAutomation("venice-unleashed",w.owner);
       await removeImageIfUnused(VENICE_IMAGE);
     }
     return {ok:true};
@@ -1099,6 +1279,7 @@ for(const adapter of DIRECT_GAMES){
       await adapter.control(w,body.action);
       if(body.action==="delete"){
         set(listKey,list().filter(v=>v.owner!==w.owner));
+        removeAutomation(adapter.id,w.owner);
         await removeImageIfUnused(adapter.image);
         for(const image of adapter.extraImages??[])await removeImageIfUnused(image);
       }
@@ -1179,6 +1360,7 @@ app.post("/api/openmp",{bodyLimit:134217728},async req=>{
       await ompControl(i,body.action);
       if(body.action==="delete"){
         set("openmp",list.filter(v=>v!==i));
+        removeAutomation("openmp",i.owner);
         await removeImageIfUnused(`spielhafen-openmp:${ompVersion}`);
       }
     }
@@ -1324,6 +1506,7 @@ app.post("/api/:id/manage",async req=>{
       set("servers",remaining);
       vault.forget(i.owner);
       set("comments:"+i.owner,null);
+      removeAutomation("minecraft",i.owner);
       return {ok:true};
     }
     if(compare(body.version,i.release.version)<0)throw Error("Downgrade gesperrt.");

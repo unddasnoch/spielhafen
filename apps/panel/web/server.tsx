@@ -9,6 +9,7 @@ import {Versions,type StartPack} from "./catalog.tsx";
 import {NetworkAddress,NetworkChoice,type Exposure} from "./network.tsx";
 import {toast} from "./toast.tsx";
 import {deleteConfirmName,RamInput} from "./ui.tsx";
+import {AutomationTab} from "./automation.tsx";
 
 export type Server=Instance&{status:string};
 type Files={fields:typeof fields;hash:string;values:Record<string,string>;ops:string[];whitelist:string[];bans:string[]};
@@ -132,7 +133,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
     {pack&&<><strong>{pack.title} · {pack.version}</strong>
       {!ready&&!stopped&&live?.running&&<><p>Große Packs benötigen beim ersten Start mehrere Minuten. Aktueller Stand im Serverlog:</p><progress/><pre>{live?.log.split("\n").slice(-3).join("\n")}</pre></>}
       {pack.skipped.length>0&&<details><summary>{pack.skipped.length} Client-Dateien und optionale Mods übersprungen</summary>{pack.skipped.map(f=><p key={f}>{f}</p>)}</details>}</>}
-    <nav>{["Übersicht","Einstellungen","Spieler","Konsole",...i.release.loader?["Mods"]:[],"Backups"].map(t=><button key={t} className={tab===t?"current":"quiet"} onClick={()=>{
+    <nav>{["Übersicht","Einstellungen","Spieler","Konsole",...i.release.loader?["Mods"]:[],"Backups","Automation"].map(t=><button key={t} className={tab===t?"current":"quiet"} onClick={()=>{
       open(t);if(t==="Mods")run(async()=>listMods(await api(i.owner+"/mods")));
     }}>{t}</button>)}</nav>
     {tab==="Mods"&&<>
@@ -170,6 +171,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
     </>}
     <GameConsole owner={i.owner} enabled={!!i.console&&!stopped&&i.status!=="Docker nicht erreichbar"} visible={tab==="Konsole"}/>
     {tab==="Backups"&&<Backups {...{i,run,busy,reload}}/>}
+    {tab==="Automation"&&<AutomationTab kind="minecraft" owner={i.owner} locked={busy} run={run}/>}
     {error&&<p role="alert">{error}</p>}
     {tab==="Übersicht"&&<>
       <div className="metrics">{[["CPU",live?.cpu],["Arbeitsspeicher",live?.memory],["Spieler",live?.ping?.online!=null?`${live.ping.online} / ${live.ping.max}`:null]].map(([k,v])=>

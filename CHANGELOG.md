@@ -2,6 +2,23 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.24.0] – 2026-12-25
+
+### Added
+- **Automatisierte Aktionen mit Zeitschaltuhr** pro Server (Tab „Automation“ in den Serverdetails, auch für Minecraft): Aktionen anlegen, bearbeiten, pausieren, löschen und sofort ausführen.
+- Zeitpläne: Intervall (Minuten/Stunden), täglich bzw. an ausgewählten Wochentagen (HH:MM) und einmalig (Datum/Uhrzeit). Die Ausführung läuft im Panel, wird in SQLite gespeichert und holt fällige Aktionen nach einem Panel-Neustart nach.
+- Abläufe mit mehreren Schritten: Server starten, stoppen, neu starten und Konsolenbefehle senden, jeweils mit optionaler Wartezeit danach (max. 600 s pro Schritt, 900 s insgesamt) – z. B. `say`-Ansage, 60 s warten, dann Neustart.
+- Konsoleneingabe im Terminal-Tab für unterstützte Spiele: Minecraft (bestehende FIFO-Konsole), Terraria und Minecraft Bedrock (Container-FIFO) sowie V Rising und Palworld (Source-RCON über die jeweilige Serverkonfiguration; RCON muss aktiviert sein).
+- Letzter Lauf (Zeit, Erfolg/Fehler, Dauer) und nächste Ausführung werden pro Aktion angezeigt; fehlgeschlagene Aktionen werden nicht stillschweigend ignoriert.
+- Beim Löschen eines Servers werden seine automatisierten Aktionen entfernt; fehlende Server werden im Scheduler automatisch deaktiviert.
+
+### Changed
+- Projektversion auf 0.24.0 erhöht.
+
+### Known issues
+- Konsolenbefehle werden für Spiele ohne sichere Konsole/RCON-Anbindung (u. a. Factorio, Windrose, Enshrouded, CS2, FiveM, open.mp, VU) im Scheduler abgelehnt und im Terminal-Tab klar als nicht verfügbar erklärt.
+- Live geprüft mit Terraria: Anlegen, Validierung, tägliche/Intervall-Berechnung, Pausieren/Aktivieren, manueller Ablauf „say + 2 s warten + Neustart“, Konsolenbefehl und echte einmalige Ausführung durch den Scheduler-Tick; Serverlöschung entfernt die Aktionen.
+
 ## [0.23.1] – 2026-12-25
 
 ### Changed
