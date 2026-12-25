@@ -84,9 +84,9 @@ export function CallOfDutyPanel({locked,run,onNavigate}:{locked:boolean;run:(fn:
     <small>DEDICATED SERVER · LINUX · OHNE API-KEY, TOKEN ODER SPIELKONTO</small>
     <h1>Call of Duty</h1>
     <p>Klassische Call-of-Duty-Titel mit eigenem Dedicated Server als gemeinsames Paket. Die Serverdateien sind vollständige Linux-Serverpakete, die ohne Steam-Anmeldung geladen und per Prüfsumme geprüft werden. Wähle deinen Titel:</p>
-    <div className="cards">{profiles.map(profile=><article key={profile.id}>
+    <div className="cards games">{profiles.map(profile=><article key={profile.id}>
       <button type="button" className="game-card-main" disabled={locked} onClick={()=>choose(profile)}>
-        <div className="cover brand"><img src={"/brands/"+profile.image} alt=""/></div>
+        <div className="cover brand"><img loading="lazy" src={"/brands/"+profile.image} alt=""/></div>
         <h3>{profile.title}</h3><p>{profile.description}</p>
       </button>
       <footer><button disabled={locked} onClick={()=>choose(profile)}>Weiter →</button></footer>

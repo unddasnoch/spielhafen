@@ -42,6 +42,8 @@ Diese Vorgaben gelten für jede neue Spielintegration und Erweiterung des Einric
 - Schlüssel erscheinen weder in Logs noch URL, Browser-Speicher, Fehlermeldungen, Prozessargumenten oder Testausgaben.
 - Lizenzablehnung, Ablehnung der Downloadfreigabe, Abbruch während Download/Setup und fehlgeschlagene Bereinigung sind geprüft. Kein echter Spieledownload in Tests ohne ausdrückliche Freigabe.
 - Serverstart, Erreichbarkeit, Token-/Anbieteranmeldung und echter Clientbeitritt werden getrennt ausgewiesen und separat geprüft.
+- **Originale Spielecover:** Jede neue Spielkarte und Profilauswahl nutzt das originale Cover/Key-Art des Spiels (offizielle Store-/Presse-Grafik, z. B. Steam-Header 460×215) in `apps/panel/web/brands/`; keine Platzhalter oder selbstgezeichneten Ersatzbilder. Fehlt ein offizielles Cover, wird das offen ausgewiesen und beim Nutzer nachgefragt.
+- **Docker-Images aufgeräumt:** Nach der Integration sind nicht mehr benötigte eigene Images (Test-Builds, verworfene Varianten, ungenutzte `spielhafen-*`-Spiel-Images) entfernt und `docker images` sowie `docker ps -a` geprüft. Fremde Images und Basis-Images bleiben unangetastet.
 
 ## Battlefield 3 und GTA V
 

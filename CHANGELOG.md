@@ -2,6 +2,25 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.27.1] – 2026-12-25
+
+### Added
+- **Pflichtaufgaben bei neuen Spielen** in `AGENTS.md` und `GAME-INTEGRATION-GUIDE.md`: (1) Nicht mehr benötigte eigene Docker-Images (Test-/Versuchs-Builds, ungenutzte `spielhafen-*`-Spiel-Images, dangling Images) nach jeder Spielintegration aufräumen und `docker images`/`docker ps -a` prüfen; fremde Images und Basis-Images bleiben unangetastet. (2) Originale Spielecover/Key-Art für jede neue Spielkarte und Profilauswahl verwenden (offizielle Store-/Presse-Grafik, z. B. Steam-Header 460×215), keine selbstgezeichneten oder Text-Platzhalter; wenn kein Originalcover auffindbar ist, nachfragen statt still einen Platzhalter einbauen.
+- Test in `tests/cod.test.ts`, der prüft, dass die sechs CoD-Markenbilder als originale 460×215-JPEGs vorliegen und keine PNG-Platzhalter mehr existieren.
+
+### Changed
+- **Call of Duty nutzt originale Spielecover** (Steam-Header, 460×215): `call-of-duty.jpeg` (Call of Duty 2003), `cod.jpeg`, `cod-uo.jpeg` (United Offensive), `cod2.jpeg`, `cod4x.jpeg` (Call of Duty 4) und `cod-waw.jpeg` (World at War). Die Titelauswahl zeigt die Cover im Katalogkarten-Format; die bisherigen programmatisch erzeugten PNG-Platzhalter sind entfernt.
+- **Weihnachtstheme ohne Ruckeln:** Der Schneemann besteht jetzt aus drei vorgerasterten Canvas-Bitmaps (Körper, Schaufel, Schneehaufen), die nur noch per CSS-Transform auf dem Compositor bewegt werden. Die Schneeflocken wurden von 36 auf 24 reduziert, nutzen einen weichen Radial-Verlauf statt Blur-Schatten und bleiben eigene Compositor-Ebenen; `ChristmasDecor` ist memoisiert, `prefers-reduced-motion` deaktiviert die Animationen.
+- Projektversion auf 0.27.1 erhöht.
+
+### Fixed
+- Ruckeln von Schneefall und Schneemann: Ursache waren animierte SVG-Untergruppen (`<g>` für Schaufel und Schneehaufen), die in jedem Frame ein Neuzeichnen des SVGs auf dem Hauptthread erzwangen, zusammen mit 36 Flocken samt Blur-Schatten und den 3-Sekunden-Statusabfragen des Panels.
+- Nicht mehr benötigte CoD-Test-Images (`spielhafen-cod-uo:1`, `spielhafen-cod2:1`, `spielhafen-cod4x:1`, `spielhafen-cod-waw:1`) entfernt; es bleibt kein ungenutztes eigenes Spiel-Image zurück.
+
+### Known issues
+- Das Weihnachtstheme bleibt temporär bis 31.12.2026 23:59:59 aktiv.
+- Flüssigkeit im Desktop-Browser geprüft (Start-, Katalog- und Call-of-Duty-Seite: 181 Frames in 3 s, p95 16,7 ms, keine Frames über 25 ms, Trace ohne Long Tasks); auf Hardware ohne GPU-Beschleunigung nicht gesondert gemessen.
+
 ## [0.27.0] – 2026-12-25
 
 ### Added

@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {existsSync,readFileSync} from "node:fs";
 import {parseTemplate} from "../packages/templates/index.ts";
 import {applyConfigChanges,configValues,type ConfigOption} from "../packages/config/managed.ts";
 import {COD_PROFILE_IDS,COD_PROFILES,COD_VERSION_ID,codImages,codVersion} from "../packages/docker/cod.ts";
@@ -138,6 +138,27 @@ test("Call of Duty: Konfigurationsformat set/Quotes/Kommentare",()=>{
   assert.throws(()=>configValues("cod","set sv_hostname \"offen\n",list),/Nicht geschlossene/);
   assert.throws(()=>configValues("cod","set sv_hostname \"a\" müll\n",list),/Ungültiger Wert/);
   assert.throws(()=>configValues("cod","set sv_hostname \"a\"\nseta sv_hostname \"b\"\n",list),/Mehrdeutige Einstellung/);
+});
+
+function jpegSize(file:string){
+  const bytes=readFileSync(file);
+  if(bytes[0]!==0xff||bytes[1]!==0xd8)return null;
+  let offset=2;
+  while(offset+9<bytes.length){
+    if(bytes[offset]!==0xff)return null;
+    const marker=bytes[offset+1],length=bytes.readUInt16BE(offset+2);
+    if(marker>=0xc0&&marker<=0xcf&&![0xc4,0xc8,0xcc].includes(marker))
+      return {height:bytes.readUInt16BE(offset+5),width:bytes.readUInt16BE(offset+7)};
+    offset+=2+length;
+  }
+  return null;
+}
+
+test("Call of Duty: originale Spielecover statt Platzhalter",()=>{
+  for(const name of ["call-of-duty",...COD_PROFILE_IDS]){
+    assert.deepEqual(jpegSize(`apps/panel/web/brands/${name}.jpeg`),{height:215,width:460},name);
+    assert.equal(existsSync(`apps/panel/web/brands/${name}.png`),false,`Platzhalter ${name}.png darf nicht mehr existieren`);
+  }
 });
 
 test("Call of Duty: Versionen und Update-Vergleich",()=>{

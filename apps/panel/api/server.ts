@@ -159,8 +159,8 @@ function entries(){
 }
 app.get("/api/secrets",async()=>entries());
 const gameBanners=["satisfactory","terraria","enshrouded","cs2","gtav","bf3","csgo","hytale","openmp-game","palworld","valheim","project-zomboid","7-days-to-die","factorio","rust","ark-survival-evolved","garrys-mod","unturned","dont-starve-together","core-keeper","soulmask","v-rising","sons-of-the-forest","ark-survival-ascended","conan-exiles","windrose","space-engineers","dayz","arma-3","arma-reforger"];
-const jpegBrands=new Set(["forge","modrinth",...gameBanners]);
 const codBrands=["call-of-duty","cod","cod-uo","cod2","cod4x","cod-waw"];
+const jpegBrands=new Set(["forge","modrinth",...codBrands,...gameBanners]);
 for(const name of [...profiles.map(p=>p.id),"minecraft-java","minecraft-bedrock","modrinth","curseforge","openmp",...codBrands,...gameBanners]){
   const ext=jpegBrands.has(name)?"jpeg":"png";
   const image=readFileSync(`apps/panel/web/brands/${name}.${ext}`);

@@ -7,6 +7,11 @@ Zu Beginn jeder Sitzung zuerst STATUS.md lesen, danach PLAN.md (Architektur und 
 - Offizielle Anleitungen je Spiel prüfen. Keine stellvertretende EULA-Zustimmung, keine Geheimnisse in Logs, kein Shell-Zugriff über Nutzereingaben.
 - Nach jedem größeren Schritt STATUS.md ersetzen (maximal eine Seite). Nur ausgeführte Tests als bestanden melden. Nach jeder Etappe auf Freigabe warten. Keine weiteren Doku-Dateien ohne Rückfrage.
 
+## Pflichtaufgaben bei neuen Spielen
+
+- **Docker-Images aufräumen:** Nach jeder neuen Spielintegration – inklusive verworfener Test- und Versuchs-Builds – alle nicht mehr benötigten eigenen Docker-Images entfernen: ungenutzte `spielhafen-*`-Spiel-Images ohne Container, verworfene Varianten und dangling Images. Vor dem Abschluss `docker images` und `docker ps -a` prüfen. Fremde Images des Nutzers (z. B. `rust:*`, `eclipse-temurin:*`) und benötigte Basis-Images nicht löschen. Beim Löschen eines Servers muss das Panel das zugehörige Image selbst entfernen (`removeImageIfUnused`); die tägliche Bereinigung (`cleanupDocker`, 7 Tage) ist nur das Sicherheitsnetz.
+- **Originale Spielecover verwenden:** Jede neue Spielkarte und jede Profilauswahl bekommt das originale Cover bzw. Key-Art des Spiels (offizielle Store-/Presse-Grafik, z. B. Steam-Header 460×215). Keine selbstgezeichneten, programmatisch erzeugten oder Text-Platzhalter. Ist kein offizielles Cover auffindbar, den Punkt offen ausweisen und den Nutzer fragen, statt still einen Platzhalter einzubauen. Ablage in `apps/panel/web/brands/` (JPEG/PNG) und Registrierung in `apps/panel/api/server.ts` (JPEG-/PNG-Liste beachten).
+
 ## Arbeitsweise und Übergabe
 
 - **Immer committen:** Jede abgeschlossene Änderung wird committed und nach `origin/main` gepusht. Nie mit uncommitteten Änderungen überlassen.
