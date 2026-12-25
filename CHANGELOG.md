@@ -2,6 +2,30 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.28.0] – 2026-12-25
+
+### Added
+- **Call of Duty: Black Ops III als experimentelles sechstes Profil im Call-of-Duty-Paket** (`cod-bo3`):
+  - Offizieller Unranked Dedicated Server (Steam-App `545990`), anonym über SteamCMD geladen (kein API-Key, kein Spielkonto), ca. 3,9 GB Download; Lizenz ist der aktuelle Steam-Nutzungsvertrag (eine Fassung, vor Installation bestätigt).
+  - Eigenes Image `images/cod-bo3` (Debian bookworm, Wine64, Xvfb, SteamCMD), Container mit UDP 27017, 4 GiB RAM-Limit, 2 CPU-Kerne; neue Adapter-Datei `packages/docker/cod-bo3.ts`, Vorlage `templates/cod-bo3.yaml`, Originalcover `cod-bo3.jpeg` (Steam-Header 460×215).
+  - Konfigurationseditor für `panel/server.conf` (Properties): Servername, Serverbeschreibung, Serverpasswort, RCON-Passwort, Playlist-Nummer (aus `machinecfg/playlists.info`), Mod-ID/`usermaps`, Logdatei. Kartenrotation/Spielmodi stehen in `UnrankedServer/machinecfg/playlists.info` (Dateimanager).
+  - Update-Prüfung über den Steam-Build der App `545990` (SteamCMD `app_info_print` gegen `appmanifest_545990.acf` im Volume), Ein-Klick-Update durch erneuten SteamCMD-Lauf; Konfiguration und eigene Dateien im Volume bleiben erhalten.
+  - In der Titelauswahl mit Badge „Experimentell“ und klaren Hinweisen zu den Grenzen.
+- Test für das BO3-Profil (Vorlage, Port, Konfigurationsoptionen, experimenteller Status, keine FIFO-Konsole) und erweiterter Cover-Test.
+
+### Changed
+- **Call-of-Duty-Namen und -Anzeigen bereinigt:** Titel ohne Launcher-/Paketnamen und Zusatzzeichen – „Call of Duty“, „Call of Duty: United Offensive“, „Call of Duty 2“, „Call of Duty 4: Modern Warfare“, „Call of Duty: World at War“, „Call of Duty: Black Ops III“. Versionen erscheinen als reine Spielversionen (1.5b, 1.51b, 1.3, 21.2, 1.7) statt „· LinuxGSM 2026-11-02“; Serverkarten und -details zeigen damit z. B. „Call of Duty 4: Modern Warfare 21.2“.
+- Jede Profilkarte nennt auf den ersten Blick, was das Spiel ausmacht (Jahr, Setting, Karten, Spielmodi); Katalogkarte „Call of Duty“: „6 Dedicated Server von 2003 bis 2015 · ohne API-Key oder Token“. Standard-Servernamen ohne Abkürzungen („Mein United-Offensive-Server“, „Mein Call-of-Duty-4-Server“ …).
+- Projektversion auf 0.28.0 erhöht.
+
+### Fixed
+- Keine Fehlerbehebungen an bestehenden Funktionen.
+
+### Known issues
+- **Black Ops III unter Wine ist experimentell:** Der Server startet, bindet UDP 27017 und erstellt eine Steam-Lobby („CreateDedicatedModsLobby: ready!“), wiederholt aber „Setting up gametype (running script tdm …)“; im Leerlauf ca. 64 % eines CPU-Kerns und ca. 1,1–1,4 GiB RAM. RCON-Anfragen auf UDP 27017 wurden nicht beantwortet, ein echter Spielbeitritt mit einem Black-Ops-3-Client wurde nicht getestet. Gleiches Verhalten unter Wine 8 (Debian bookworm) und Wine 10 (trixie). Keine FIFO-Konsole für BO3.
+- Live geprüft (BO3): anonymer SteamCMD-Download im neuen Image (245 s), Start, UDP-27017-Listener, Lobby-Log, Konfigurationseditor (lesen, schreiben, Hash), Steam-Build-Prüfung (Build 4500243 aktuell), Stopp (Exit 0), Löschen. Kein Restcontainer/-volume, keine ungenutzten Test-Images zurückgelassen.
+- Für die klassischen CoD-Profile gilt weiterhin: echter Clientbeitritt und echte Panel-Downloads der vier großen Pakete stehen aus.
+
 ## [0.27.2] – 2026-12-25
 
 ### Added

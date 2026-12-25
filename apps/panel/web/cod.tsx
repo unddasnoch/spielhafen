@@ -2,73 +2,86 @@ import {useState} from "react";
 import {DirectGamePanel} from "./direct-game.tsx";
 
 type CodProfile={
-  id:string;title:string;short:string;description:string;kicker:string;intro:string;
-  defaultName:string;notes:string[];image:string;
+  id:string;title:string;description:string;kicker:string;intro:string;
+  defaultName:string;notes:string[];image:string;experimental?:boolean;
 };
 const profiles:CodProfile[]=[
   {
-    id:"cod",title:"Call of Duty (2003)",short:"Call of Duty 1 · 1.5b",
-    description:"Der Klassiker von 2003 · 16 Karten · Deathmatch, Team Deathmatch, Search & Destroy, Retrieval, Behind Enemy Lines, Headquarters",
+    id:"cod",title:"Call of Duty",
+    description:"Zweiter Weltkrieg · 2003 · 16 Karten · 6 Spielmodi",
     image:"cod",
-    kicker:"DEDICATED SERVER 1.5b · LINUX · OHNE API-KEY, TOKEN ODER SPIELKONTO",
-    intro:"Der klassische Call-of-Duty-Dedicated-Server (Version 1.5b) als Linux-Serverpaket. Für den Betrieb sind kein Steam-Konto, kein API-Key und kein Token nötig.",
+    kicker:"DEDICATED SERVER 1.5b · LINUX · OHNE API-KEY ODER TOKEN",
+    intro:"Der Klassiker von 2003: Zweiter Weltkrieg mit 16 Karten und sechs Spielmodi. Der Linux-Dedicated-Server läuft ohne Steam-Konto, API-Key oder Token.",
     defaultName:"Mein Call-of-Duty-Server",
     notes:[
-      "Das Serverpaket ist ein LinuxGSM-Server-Vollpaket (rund 1,2 GB Download). Die Prüfsumme wird vor dem Entpacken geprüft; der Download läuft ohne Anmeldung.",
+      "Das Serverpaket ist ein vollständiges Linux-Serverpaket (rund 1,2 GB Download), das ohne Anmeldung geladen und vor dem Entpacken per Prüfsumme geprüft wird.",
       "Der Server nutzt UDP 28960. Mitspieler brauchen Call of Duty (2003) auf Steam oder als CD-Version und verbinden sich über die Konsole mit /connect IP:Port oder in der Serverliste.",
       "Konfiguration: main/server.cfg mit Startkarte, Spielmodus, Waffenfreigaben, Passwörtern, Logging und Kartenrotation. Befehle wie status, map, kick oder quit gehen über den Terminal-Tab."
     ]
   },
   {
-    id:"cod-uo",title:"Call of Duty: United Offensive",short:"United Offensive · 1.51b",
-    description:"Das große Add-on · Fahrzeuge, Artillerie, Basen-Angriff · 27 Karten · 9 Spielmodi",
+    id:"cod-uo",title:"Call of Duty: United Offensive",
+    description:"Add-on · 2004 · Fahrzeuge & Artillerie · 27 Karten · 9 Spielmodi",
     image:"cod-uo",
-    kicker:"DEDICATED SERVER 1.51b · LINUX · OHNE API-KEY, TOKEN ODER SPIELKONTO",
-    intro:"Call of Duty: United Offensive bringt Fahrzeuge, Artillerie, Basen-Angriff, Beförderungen und neue Karten in den Mehrspielermodus. Der Linux-Dedicated-Server läuft ohne Steam-Konto, API-Key oder Token.",
-    defaultName:"Mein Call-of-Duty-UO-Server",
+    kicker:"DEDICATED SERVER 1.51b · LINUX · OHNE API-KEY ODER TOKEN",
+    intro:"Das Add-on von 2004 erweitert Call of Duty um Fahrzeuge, Artillerie, Basen-Angriff, Beförderungen und neue Karten. Läuft als Linux-Dedicated-Server ohne Steam-Konto, API-Key oder Token.",
+    defaultName:"Mein United-Offensive-Server",
     notes:[
-      "Das Serverpaket ist ein LinuxGSM-Server-Vollpaket (rund 2,0 GB Download) und enthält die United-Offensive-Erweiterung sowie die Basis-Karten von Call of Duty.",
+      "Das Serverpaket ist ein vollständiges Linux-Serverpaket (rund 2,0 GB Download) mit der United-Offensive-Erweiterung und den Basis-Karten von Call of Duty.",
       "Der Server nutzt UDP 28960. Mitspieler brauchen Call of Duty mit United Offensive und verbinden sich über /connect IP:Port oder die Serverliste.",
       "Konfiguration: uo/server.cfg mit Startkarte, Spielmodus (u. a. Domination, CTF, Base Assault), Waffen- und Fahrzeugfreigaben, Abstimmungen, Passwörtern und Logging."
     ]
   },
   {
-    id:"cod2",title:"Call of Duty 2",short:"Call of Duty 2 · 1.3",
-    description:"Der Zweite-Weltkriegsklassiker von 2005 · 15 Karten · Deathmatch, Team Deathmatch, Search & Destroy, CTF, Headquarters",
+    id:"cod2",title:"Call of Duty 2",
+    description:"Zweiter Weltkrieg · 2005 · 15 Karten · 5 Spielmodi",
     image:"cod2",
-    kicker:"DEDICATED SERVER 1.3 · LINUX · OHNE API-KEY, TOKEN ODER SPIELKONTO",
-    intro:"Der offizielle Linux-Dedicated-Server von Call of Duty 2 (Version 1.3). Kein Steam-Konto, kein API-Key und kein Token erforderlich.",
+    kicker:"DEDICATED SERVER 1.3 · LINUX · OHNE API-KEY ODER TOKEN",
+    intro:"Call of Duty 2 (2005) mit 15 Karten und fünf Spielmodi. Der Linux-Dedicated-Server läuft ohne Steam-Konto, API-Key oder Token.",
     defaultName:"Mein Call-of-Duty-2-Server",
     notes:[
-      "Das Serverpaket ist ein LinuxGSM-Server-Vollpaket (rund 3,5 GB Download) mit den vollständigen Serverkarten; es wird vor dem Entpacken per MD5 geprüft.",
+      "Das Serverpaket ist ein vollständiges Linux-Serverpaket (rund 3,5 GB Download) mit allen Serverkarten und wird vor dem Entpacken per Prüfsumme geprüft.",
       "Der Server nutzt UDP 28960. Mitspieler brauchen Call of Duty 2 (Steam) in Version 1.3 und verbinden sich über /connect IP:Port oder die Serverliste.",
       "Konfiguration: main/server.cfg mit Startkarte, Spielmodus, Limits für Team Deathmatch, Deathmatch und Search & Destroy, Passwörtern, Logging und Kartenrotation."
     ]
   },
   {
-    id:"cod4x",title:"Call of Duty 4: Modern Warfare (CoD4x)",short:"Call of Duty 4 · CoD4x 21.2",
-    description:"Modern Warfare mit der CoD4x-Community-Serversoftware 21.2 · 21 Karten · 7 Spielmodi · optionaler Master-Token",
+    id:"cod4x",title:"Call of Duty 4: Modern Warfare",
+    description:"Moderner Krieg · 2007 · 21 Karten · 7 Spielmodi",
     image:"cod4x",
-    kicker:"COD4X 21.2 · LINUX · DIREKTVERBINDUNG OHNE TOKEN · MASTER-TOKEN OPTIONAL",
-    intro:"Call of Duty 4: Modern Warfare läuft als CoD4x-Dedicated-Server (Version 21.2). Direktverbindungen und LAN funktionieren ohne Token; nur für die öffentliche Serverliste ist ein optionaler CoD4x-Master-Token nötig.",
-    defaultName:"Mein CoD4x-Server",
+    kicker:"DEDICATED SERVER 21.2 · LINUX · DIREKTVERBINDUNG OHNE TOKEN",
+    intro:"Modern Warfare von 2007 mit 21 Karten und sieben Spielmodi. Der Linux-Dedicated-Server basiert auf der CoD4x-Serversoftware 21.2 und läuft ohne Steam-Konto, API-Key oder Token; nur für die öffentliche Serverliste ist ein optionaler Master-Token nötig.",
+    defaultName:"Mein Call-of-Duty-4-Server",
     notes:[
-      "Das Serverpaket ist das LinuxGSM-CoD4x-Paket (rund 2,9 GB Download) mit den vollständigen Karten und der CoD4x-Laufzeit; die Prüfsumme wird vor dem Entpacken geprüft.",
+      "Das Serverpaket ist ein vollständiges Linux-Serverpaket (rund 2,9 GB Download) mit allen Karten und der nötigen Laufzeit; die Prüfsumme wird vor dem Entpacken geprüft.",
       "Der Server nutzt UDP 28960. Mitspieler brauchen Call of Duty 4: Modern Warfare (Steam) und verbinden sich über /connect IP:Port oder die Serverliste.",
-      "Konfiguration: main/server.cfg mit Startkarte, Spielmodus (war = Team Deathmatch), Hardcore, Spectator, Limits, Passwörtern und Logging. Der Eintrag sv_authtoken ist optional und leer standardmäßig deaktiviert (Masterserver-Hinweis im Log ist normal)."
+      "Konfiguration: main/server.cfg mit Startkarte, Spielmodus, Hardcore, Spectator, Limits, Passwörtern und Logging. Der optionale Eintrag sv_authtoken ist standardmäßig leer (der Masterserver-Hinweis im Log ist normal)."
     ]
   },
   {
-    id:"cod-waw",title:"Call of Duty: World at War",short:"World at War · 1.7",
-    description:"Pazifik- und Ostfront-Szenario von 2008 · 23 Karten · 10 Spielmodi · Koop-Karten als Maps nutzbar",
+    id:"cod-waw",title:"Call of Duty: World at War",
+    description:"Pazifik & Ostfront · 2008 · 23 Karten · 10 Spielmodi",
     image:"cod-waw",
-    kicker:"DEDICATED SERVER 1.7 · LINUX · OHNE API-KEY, TOKEN ODER SPIELKONTO",
-    intro:"Der offizielle Linux-Dedicated-Server von Call of Duty: World at War (Version 1.7). Kein Steam-Konto, kein API-Key und kein Token erforderlich.",
+    kicker:"DEDICATED SERVER 1.7 · LINUX · OHNE API-KEY ODER TOKEN",
+    intro:"World at War (2008) mit 23 Karten und zehn Spielmodi. Der Linux-Dedicated-Server läuft ohne Steam-Konto, API-Key oder Token.",
     defaultName:"Mein World-at-War-Server",
     notes:[
-      "Das Serverpaket ist ein LinuxGSM-Server-Vollpaket (rund 6,2 GB Download) mit den vollständigen Serverkarten und benötigten 32-Bit-Bibliotheken; die Prüfsumme wird vor dem Entpacken geprüft.",
+      "Das Serverpaket ist ein vollständiges Linux-Serverpaket (rund 6,2 GB Download) mit allen Serverkarten und den nötigen 32-Bit-Bibliotheken; die Prüfsumme wird vor dem Entpacken geprüft.",
       "Der Server nutzt UDP 28960. Mitspieler brauchen Call of Duty: World at War (Steam) und verbinden sich über /connect IP:Port oder die Serverliste.",
       "Konfiguration: main/server.cfg mit Startkarte, Spielmodus, Sprachchat, Hardcore-/Spectator-Optionen, Fast-Download, Passwörtern, Logging und Kartenrotation."
+    ]
+  },
+  {
+    id:"cod-bo3",title:"Call of Duty: Black Ops III",
+    description:"Ego-Shooter · 2015 · Experimentell · Steam-Download über Wine",
+    image:"cod-bo3",experimental:true,
+    kicker:"EXPERIMENTELL · STEAMCMD · WINE · OFFIZIELLER UNRANKED DEDICATED SERVER",
+    intro:"Der offizielle Unranked Dedicated Server von Black Ops III (2015) als Windows-Programm unter Wine. Kein API-Key und kein Spielkonto nötig; der Download (rund 3,9 GB) kommt anonym über SteamCMD.",
+    defaultName:"Mein Black-Ops-3-Server",
+    notes:[
+      "Experimentell: Der Server startet unter Wine, bindet UDP 27017 und erstellt eine Steam-Lobby. Ein echter Spielbeitritt mit einem Black-Ops-3-Client und die Remote-Konsole wurden aber noch nicht bestätigt; im Leerlauf beansprucht er spürbar CPU und rund 1 GiB RAM.",
+      "Konfiguration: panel/server.conf mit Servername, Beschreibung, Passwörtern, Playlist-Nummer, Mod-ID (usermaps) und Logdatei. Kartenrotation und Spielmodi stehen in UnrankedServer/machinecfg/playlists.info und lassen sich bei gestopptem Server im Dateimanager bearbeiten.",
+      "Der Server nutzt UDP 27017. Mitspieler benötigen Call of Duty: Black Ops III (Steam) und verbinden sich über den Serverbrowser bzw. die Direktverbindung. Updates laufen über den Steam-Build der App 545990."
     ]
   }
 ];
@@ -81,12 +94,12 @@ export function CallOfDutyPanel({locked,run,onNavigate}:{locked:boolean;run:(fn:
       notes={selected.notes} defaultName={selected.defaultName} locked={locked} run={run} onNavigate={onNavigate}/>
   </>;
   return <>
-    <small>DEDICATED SERVER · LINUX · OHNE API-KEY, TOKEN ODER SPIELKONTO</small>
+    <small>DEDICATED SERVER · OHNE API-KEY, TOKEN ODER SPIELKONTO</small>
     <h1>Call of Duty</h1>
-    <p>Klassische Call-of-Duty-Titel mit eigenem Dedicated Server als gemeinsames Paket. Die Serverdateien sind vollständige Linux-Serverpakete, die ohne Steam-Anmeldung geladen und per Prüfsumme geprüft werden. Wähle deinen Titel:</p>
+    <p>Sechs Call-of-Duty-Titel mit eigenem Dedicated Server als gemeinsames Paket: fünf Klassiker von 2003 bis 2008 unter Linux und Black Ops III (2015) experimentell über SteamCMD und Wine. Wähle deinen Titel:</p>
     <div className="cards games">{profiles.map(profile=><article key={profile.id}>
       <button type="button" className="game-card-main" disabled={locked} onClick={()=>choose(profile)}>
-        <div className="cover brand"><img loading="lazy" src={"/brands/"+profile.image} alt=""/></div>
+        <div className="cover brand"><img loading="lazy" src={"/brands/"+profile.image} alt=""/>{profile.experimental&&<b>Experimentell</b>}</div>
         <h3>{profile.title}</h3><p>{profile.description}</p>
       </button>
       <footer><button disabled={locked} onClick={()=>choose(profile)}>Weiter →</button></footer>

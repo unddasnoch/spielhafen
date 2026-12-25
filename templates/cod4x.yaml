@@ -1,6 +1,6 @@
 schema: 2
 id: cod4x
-name: "Call of Duty 4: Modern Warfare (CoD4x)"
+name: "Call of Duty 4: Modern Warfare"
 source: {kind: cod, profile: cod4x}
 runtime: linux
 start: cod

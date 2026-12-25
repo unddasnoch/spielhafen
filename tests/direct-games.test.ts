@@ -10,11 +10,11 @@ import {managedConfigSpecs} from "../packages/docker/management.ts";
 const template=(id:string)=>parseTemplate(readFileSync(`templates/${id}.yaml`,"utf8"));
 
 test("Neue Spiele sind als direkte oder SteamCMD-Titel registriert",()=>{
-  assert.deepEqual([...DIRECT_IDS],["bedrock","factorio","windrose","cod","cod-uo","cod2","cod4x","cod-waw"]);
+  assert.deepEqual([...DIRECT_IDS],["bedrock","factorio","windrose","cod","cod-uo","cod2","cod4x","cod-waw","cod-bo3"]);
   for(const id of DIRECT_IDS)assert.equal(isDirectGameId(id),true);
   assert.equal(isDirectGameId("v-rising"),false);
   for(const id of ["v-rising","sons-of-the-forest"])assert.ok((GAME_IDS as readonly string[]).includes(id),id);
-  for(const id of ["bedrock","factorio","windrose","cod","cod-uo","cod2","cod4x","cod-waw"] as const)assert.ok(managedConfigSpecs(id).length>0,id);
+  for(const id of ["bedrock","factorio","windrose","cod","cod-uo","cod2","cod4x","cod-waw","cod-bo3"] as const)assert.ok(managedConfigSpecs(id).length>0,id);
   assert.ok(managedConfigSpecs("v-rising").length>=2);
   assert.ok(managedConfigSpecs("sons-of-the-forest").length>=1);
   assert.equal(isDirectGameId("v-rising"),false);

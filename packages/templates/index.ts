@@ -54,7 +54,7 @@ const template = z.strictObject({
     z.strictObject({ kind: z.literal("bedrock") }),
     z.strictObject({ kind: z.literal("factorio") }),
     z.strictObject({ kind: z.literal("windrose") }),
-    z.strictObject({ kind: z.literal("cod"), profile: z.enum(["cod", "cod-uo", "cod2", "cod4x", "cod-waw"]) }),
+    z.strictObject({ kind: z.literal("cod"), profile: z.enum(["cod", "cod-uo", "cod2", "cod4x", "cod-waw", "cod-bo3"]) }),
     z.strictObject({ kind: z.literal("steamcmd"), appId: z.int().positive().max(4294967295),
       branch: id.optional() })
   ]),
@@ -108,11 +108,15 @@ const template = z.strictObject({
   if (kind === "bedrock" && t.configs.some(c => c.format !== "properties"))
     fail("Bedrock-Konfiguration muss das Properties-Format nutzen");
   if (kind === "cod") {
-    if (t.start !== "cod" || t.runtime !== "linux" || !t.diskMiB || req.some(r => r.type === "secret"))
-      fail("Call-of-Duty-Profil benötigt Start cod, Linux, Speicherprüfung und keine Geheimnisse");
+    const bo3 = t.source.profile === "cod-bo3";
+    if (t.start !== "cod" || !t.diskMiB || req.some(r => r.type === "secret"))
+      fail("Call-of-Duty-Profil benötigt Start cod, Speicherprüfung und keine Geheimnisse");
     if (t.id !== t.source.profile) fail("Call-of-Duty-Profil-ID muss zum Profil passen");
-    if (t.configs.some(c => c.format !== "cod"))
-      fail("Call-of-Duty-Konfiguration muss das Format cod nutzen");
+    if (bo3) {
+      if (t.runtime !== "wine" || !t.experimental || t.configs.some(c => c.format !== "properties"))
+        fail("Black-Ops-3-Profil benötigt Wine, experimentellen Status und Properties-Konfiguration");
+    } else if (t.runtime !== "linux" || t.configs.some(c => c.format !== "cod"))
+      fail("Klassisches Call-of-Duty-Profil benötigt Linux und das Format cod");
   }
   if ((kind === "factorio" || kind === "windrose") && t.configs.some(c => c.format !== "json"))
     fail("Direkte JSON-Konfiguration erwartet das JSON-Format");

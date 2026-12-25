@@ -17,7 +17,8 @@ Selbstgehostetes, deutschsprachiges Ein-Klick-Panel für eigene Spielserver. Ein
 - Minecraft Bedrock (offizieller Bedrock Dedicated Server, Release oder Preview, ohne API-Key oder Token)
 - Factorio (offizieller Headless-Server, Stable oder Experimental, ohne API-Key oder Token)
 - Windrose (offizielles Linux-Image, Direct Connection über TCP/UDP, ohne API-Key oder Token)
-- Call of Duty als Paket (Call of Duty 1.5b, United Offensive 1.51b, Call of Duty 2 1.3, Call of Duty 4 via CoD4x 21.2, World at War 1.7; klassische Linux-Dedicated-Server, UDP 28960, ohne API-Key, Token oder Spielkonto)
+- Call of Duty als Paket (Call of Duty, United Offensive, Call of Duty 2, Call of Duty 4: Modern Warfare, World at War; klassische Linux-Dedicated-Server, UDP 28960, ohne API-Key, Token oder Spielkonto)
+- Call of Duty: Black Ops III (experimentell; offizieller Unranked Dedicated Server anonym über SteamCMD und Wine, UDP 27017, ohne API-Key oder Spielkonto)
 - V Rising (experimentell; SteamCMD Windows über Wine, ohne API-Key oder Token)
 - Sons of the Forest (experimentell; SteamCMD Windows über Wine, ohne API-Key oder Token)
 - Battlefield 3 · Venice Unleashed (experimentell; Host-Ordner mit BF3-Dateien, VU-Server-Key und EA-Token erforderlich)
@@ -46,7 +47,7 @@ Selbstgehostetes, deutschsprachiges Ein-Klick-Panel für eigene Spielserver. Ein
 - **Tresor** für verschlüsselte API-Keys, Steam-Tokens und Serverregistrierungen
 - Start, Stopp, Neustart, Portwechsel und lokaler/LAN-Zugriff
 - **Automatisierte Aktionen mit Zeitschaltuhr** pro Server: Start, Stopp, Neustart und Konsolenbefehle nach Intervall, Tageszeit/Wochentag oder einmalig, auch als Ablauf mit Wartezeiten (z. B. Ansage, warten, Neustart)
-- **Update-Prüfung und Updates:** „Update verfügbar“-Hinweis auf den Serverkarten (auch bei laufenden Servern), Ein-Klick-Update mit automatischem Backup, Stopp und Neustart, Rollback bei Fehlern sowie optional automatische Updates je Server – für Minecraft, alle SteamCMD-Titel (inkl. CS2/Enshrouded), Terraria, Bedrock, Factorio, Windrose und die fünf Call-of-Duty-Profile (panelweit gepinnte LinuxGSM-Pakete)
+- **Update-Prüfung und Updates:** „Update verfügbar“-Hinweis auf den Serverkarten (auch bei laufenden Servern), Ein-Klick-Update mit automatischem Backup, Stopp und Neustart, Rollback bei Fehlern sowie optional automatische Updates je Server – für Minecraft, alle SteamCMD-Titel (inkl. CS2/Enshrouded), Terraria, Bedrock, Factorio, Windrose und die Call-of-Duty-Profile (Klassiker panelweit gepinnt, Black Ops III über den Steam-Build der App 545990)
 - **Mod-Verwaltung:** Mods/Plugins auflisten, hochladen, aktivieren/deaktivieren und entfernen – für Minecraft Java (inkl. Modrinth-Katalog mit automatischen Abhängigkeiten), Minecraft Bedrock (Behavior-/Resource-Packs), Factorio (`mod-list.json`), 7 Days to Die (Modlets) und Project Zomboid
 - Live-Serverübersicht „Meine Server“ mit Containerstatus, CPU/RAM und Adressen
 - Freigegebene Konfigurationseditoren (u. a. Palworld, Valheim, Project Zomboid, Enshrouded, CS2, Terraria und Battlefield 3/VU)

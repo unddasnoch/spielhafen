@@ -19,15 +19,14 @@ export type CodProfileId=typeof COD_PROFILE_IDS[number];
 type CodProfileDef={id:CodProfileId;label:string;brand:string;release:string;packageDate:string};
 /** Panelweit gepinnte LinuxGSM-Serverpakete (server-only Vollpakete, MD5 im Image-Skript geprüft). */
 export const COD_PROFILES:Record<CodProfileId,CodProfileDef>={
-  cod:{id:"cod",label:"Call of Duty (2003)",brand:"cod",release:"1.5b",packageDate:"2026-11-02"},
+  cod:{id:"cod",label:"Call of Duty",brand:"cod",release:"1.5b",packageDate:"2026-11-02"},
   "cod-uo":{id:"cod-uo",label:"Call of Duty: United Offensive",brand:"cod-uo",release:"1.51b",packageDate:"2026-11-02"},
   cod2:{id:"cod2",label:"Call of Duty 2",brand:"cod2",release:"1.3",packageDate:"2026-11-01"},
-  cod4x:{id:"cod4x",label:"Call of Duty 4: Modern Warfare (CoD4x)",brand:"cod4x",release:"21.2",packageDate:"2026-11-02"},
+  cod4x:{id:"cod4x",label:"Call of Duty 4: Modern Warfare",brand:"cod4x",release:"21.2",packageDate:"2026-11-02"},
   "cod-waw":{id:"cod-waw",label:"Call of Duty: World at War",brand:"cod-waw",release:"1.7",packageDate:"2026-11-01"}
 };
 export function codVersion(id:CodProfileId){
-  const profile=COD_PROFILES[id];
-  return `${profile.release} · LinuxGSM ${profile.packageDate}`;
+  return COD_PROFILES[id].release;
 }
 export const COD_VERSION_ID="linuxgsm";
 export const codImages:Record<CodProfileId,string>={
@@ -107,7 +106,7 @@ export function makeCodAdapter(id:CodProfileId):DirectAdapter{
     id,label:profile.label,brand:profile.brand,template,image,
     async versions():Promise<DirectVersion[]>{
       const version=codVersion(id);
-      return [{id:COD_VERSION_ID,label:`${version} · Offizielles Serverpaket`,version}];
+      return [{id:COD_VERSION_ID,label:`Version ${version}`,version}];
     },
     terms:async()=>[await pageAgreement(ACTIVISION_TERMS.url,ACTIVISION_TERMS.id,ACTIVISION_TERMS.label,ACTIVISION_TERMS.words)],
     async create(input,progress,owner=randomUUID(),exposure?:Exposure){
@@ -203,8 +202,8 @@ export function makeCodAdapter(id:CodProfileId):DirectAdapter{
       const remote=codVersion(id);
       const newer=compareVersions(remote,w.version)>0;
       return {available:newer,current:w.version,latest:remote,canUpdate:true,
-        detail:newer?`Das Panel führt ${profile.label} jetzt mit dem LinuxGSM-Paket ${profile.packageDate}. Beim Update werden die Serverdateien ersetzt; Konfiguration und eigene Dateien im Volume bleiben erhalten.`
-          :`${w.version} ist aktuell. Die Serverversion wird panelweit mit dem LinuxGSM-Paket festgelegt.`};
+        detail:newer?`Das Panel führt ${profile.label} jetzt mit Version ${remote} (Serverpaket ${profile.packageDate}). Beim Update werden die Serverdateien ersetzt; Konfiguration und eigene Dateien im Volume bleiben erhalten.`
+          :`Version ${w.version} ist aktuell (Serverpaket ${profile.packageDate}). Die Serverversion wird panelweit festgelegt.`};
     },
     async update(w,progress){
       const state=await adapter.status(w);

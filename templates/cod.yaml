@@ -1,6 +1,6 @@
 schema: 2
 id: cod
-name: Call of Duty (2003)
+name: Call of Duty
 source: {kind: cod, profile: cod}
 runtime: linux
 start: cod

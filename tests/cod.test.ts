@@ -17,10 +17,10 @@ function defaultConfig(id:string){
   return match[1]+"\n";
 }
 
-test("Call of Duty: fünf Profile als ein Direct-Paket registriert",()=>{
+test("Call of Duty: fünf klassische Profile und Black Ops III als ein Direct-Paket registriert",()=>{
   assert.deepEqual([...COD_PROFILE_IDS],["cod","cod-uo","cod2","cod4x","cod-waw"]);
-  assert.deepEqual([...DIRECT_IDS],["bedrock","factorio","windrose","cod","cod-uo","cod2","cod4x","cod-waw"]);
-  assert.equal(DIRECT_GAMES.length,8);
+  assert.deepEqual([...DIRECT_IDS],["bedrock","factorio","windrose","cod","cod-uo","cod2","cod4x","cod-waw","cod-bo3"]);
+  assert.equal(DIRECT_GAMES.length,9);
   for(const id of COD_PROFILE_IDS){
     assert.equal(isDirectGameId(id),true,id);
     const adapter=directAdapter(id)!;
@@ -33,7 +33,44 @@ test("Call of Duty: fünf Profile als ein Direct-Paket registriert",()=>{
     assert.ok(managedConfigSpecs(id).length===1,id);
     assert.equal(consoleSupport(id).supported,true,id);
   }
-  assert.equal(isDirectGameId("cod-bo3"),false);
+  assert.equal(isDirectGameId("cod-bo3"),true);
+  const bo3=directAdapter("cod-bo3")!;
+  assert.equal(bo3.label,"Call of Duty: Black Ops III");
+  assert.equal(bo3.brand,"cod-bo3");
+  assert.equal(bo3.image,"spielhafen-cod-bo3:1");
+  assert.equal(bo3.template.experimental,true);
+  assert.equal(bo3.template.runtime,"wine");
+  assert.equal(bo3.template.source.kind==="cod"&&bo3.template.source.profile,"cod-bo3");
+  assert.ok(managedConfigSpecs("cod-bo3").length===1);
+  assert.equal(consoleSupport("cod-bo3").supported,false);
+});
+
+test("Call of Duty: Black Ops III als experimentelles SteamCMD-/Wine-Profil",()=>{
+  const t=template("cod-bo3");
+  assert.equal(t.id,"cod-bo3");
+  assert.equal(t.name,"Call of Duty: Black Ops III");
+  assert.equal(t.experimental,true);
+  assert.equal(t.runtime,"wine");
+  assert.equal(t.start,"cod");
+  assert.deepEqual(t.ports.map(p=>`${p.container}/${p.protocol}`),["27017/udp"]);
+  assert.equal(t.configs.length,1);
+  assert.equal(t.configs[0].path,"panel/server.conf");
+  assert.equal(t.configs[0].format,"properties");
+  assert.deepEqual(t.configs[0].options.map(o=>o.key[0]),["name","description","password","rcon_password","playlist","fs_game","logfile"]);
+  assert.equal(t.requirements.length,1);
+  assert.equal(t.requirements[0].type,"eula");
+  assert.equal(t.requirements[0].id,"steam");
+  assert.equal(t.requirements[0].url,"https://store.steampowered.com/subscriber_agreement/?l=german");
+  assert.ok(t.protected.includes("UnrankedServer/machinecfg/playlists.info"));
+  assert.ok(typeof t.diskMiB==="number"&&t.diskMiB>=8192);
+  const raw="name=Mein Server\ndescription=Test\npassword=\nrcon_password=geheim\nplaylist=1\nfs_game=usermaps\nlogfile=2\n";
+  const values=configValues("properties",raw,t.configs[0].options);
+  assert.equal(values.name,"Mein Server");
+  assert.equal(values.fs_game,"usermaps");
+  const next=configValues("properties",applyConfigChanges("properties",raw,t.configs[0].options,{name:"Black Ops Test",playlist:"2"}),t.configs[0].options);
+  assert.equal(next.name,"Black Ops Test");
+  assert.equal(next.playlist,"2");
+  assert.equal(next.rcon_password,"geheim");
 });
 
 test("Call of Duty: Vorlagen, Ports und Konfigurationspfade je Titel",()=>{
@@ -155,20 +192,23 @@ function jpegSize(file:string){
 }
 
 test("Call of Duty: originale Spielecover statt Platzhalter",()=>{
-  for(const name of ["call-of-duty",...COD_PROFILE_IDS]){
+  for(const name of ["call-of-duty",...COD_PROFILE_IDS,"cod-bo3"]){
     assert.deepEqual(jpegSize(`apps/panel/web/brands/${name}.jpeg`),{height:215,width:460},name);
     assert.equal(existsSync(`apps/panel/web/brands/${name}.png`),false,`Platzhalter ${name}.png darf nicht mehr existieren`);
   }
 });
 
-test("Call of Duty: Versionen und Update-Vergleich",()=>{
+test("Call of Duty: reine Versionsnamen und Update-Vergleich",()=>{
   for(const id of COD_PROFILE_IDS){
     const version=codVersion(id);
-    assert.ok(version.includes(COD_PROFILES[id].release),id);
-    assert.ok(version.includes(COD_PROFILES[id].packageDate),id);
+    assert.equal(version,COD_PROFILES[id].release,id);
+    assert.equal(/\//.test(version)||/LinuxGSM|Paket/i.test(version),false,id);
+    assert.match(COD_PROFILES[id].packageDate,/^\d{4}-\d{2}-\d{2}$/,id);
     assert.equal(compareVersions(version,version),0,id);
-    assert.equal(compareVersions(version,"1.0 · LinuxGSM 2025-01-01"),1,id);
-    assert.equal(compareVersions(version,"99.0 · LinuxGSM 2027-01-01"),-1,id);
+    assert.equal(compareVersions(version,"0.1"),1,id);
+    assert.equal(compareVersions(version,"99.99"),-1,id);
   }
   assert.equal(COD_VERSION_ID,"linuxgsm");
+  assert.equal(COD_PROFILES.cod.label,"Call of Duty");
+  assert.equal(COD_PROFILES.cod4x.label,"Call of Duty 4: Modern Warfare");
 });
