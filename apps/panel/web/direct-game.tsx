@@ -8,9 +8,9 @@ type Version={id:string;label:string;version:string};
 type Pending={name:string;owner:string;port:number;exposure?:Exposure;versionId?:string};
 type State={pending:Pending|null;versions:Version[];terms:Term[];
   template:{id:string;name:string;diskMiB:number|"auto";ports:{id:string;container:number;protocol:string;hostOffset?:number}[]}};
-type Props={id:string;title:string;kicker:string;intro:string;notes?:string[];defaultName?:string;locked:boolean;run:(fn:()=>Promise<void>)=>Promise<void>;onNavigate?:(page:string)=>void};
+type Props={id:string;title:string;kicker:string;intro:string;notes?:string[];facts?:{label:string;value:string}[];defaultName?:string;locked:boolean;run:(fn:()=>Promise<void>)=>Promise<void>;onNavigate?:(page:string)=>void};
 
-export function DirectGamePanel({id,title,kicker,intro,notes=[],defaultName,locked,run,onNavigate}:Props){
+export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],defaultName,locked,run,onNavigate}:Props){
   const [status,set]=useState<State>(),[name,rename]=useState(defaultName??`Mein ${title}-Server`),[port,edit]=useState(0);
   const [versionId,choose]=useState(""),[exposure,setExposure]=useState<Exposure>("local");
   const [installing,setInstalling]=useState(false),[error,warn]=useState("");
@@ -70,6 +70,7 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],defaultName,lock
     {error&&<p role="alert">{error}</p>}
     <section><h2>Server einrichten</h2>
       <p>{intro}</p>
+      {facts.length>0&&<dl className="cod-facts setup-facts">{facts.map(fact=><div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}</dl>}
       {notes.map(note=><p key={note} className="setting-note">{note}</p>)}
       <fieldset className="setup-form" disabled={locked||installing}>
         <div className="setup-fields">

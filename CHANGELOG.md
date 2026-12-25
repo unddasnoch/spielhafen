@@ -2,6 +2,25 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.28.1] – 2026-12-25
+
+### Added
+- **Technik, Download, Speicher und Umfang je Call-of-Duty-Profil auf einen Blick:** Jede Profilkarte in der Titelauswahl zeigt jetzt unter der Kurzbeschreibung:
+  - **Technik/Launcher:** Call of Duty, United Offensive, Call of Duty 2 und World at War → „LinuxGSM-Serverpaket · Linux-Container · UDP 28960“; Call of Duty 4: Modern Warfare → „CoD4x-Serversoftware 21.2 · Linux-Container · UDP 28960“; Black Ops III → „SteamCMD-App 545990 · Wine64-Container · UDP 27017“.
+  - **Download:** ca. 1,2 GB (CoD), 2,1 GB (UO), 3,6 GB (CoD 2), 3,1 GB (CoD 4), 6,5 GB (WaW), 3,9 GB (BO3).
+  - **Speicher:** ca. 3, 5, 8, 7, 14 bzw. 10 GiB (BO3 inkl. Wine-Präfix).
+  - **Spieler und Karten/Modi:** bis 64 Spieler bei den Klassikern (BO3 bis 18), Karten und Spielmodi je Titel.
+- Die Setup-Seite (DirectGamePanel) zeigt dieselben Angaben als Faktenkasten unter der Einleitung; das Panel unterstützt dafür optionale `facts`-Chips.
+
+### Changed
+- Projektversion auf 0.28.1 erhöht.
+
+### Fixed
+- Keine Fehlerbehebungen an bestehenden Funktionen.
+
+### Known issues
+- Die Speicherangaben sind gerundete Richtwerte: Download-Größen aus den Paketquellen, Speicherbedarf als panelweite Mindestanforderung an freien Docker-Speicher (Reserve für Entpacken und Backups; BO3 inkl. Wine-Präfix). Browser-Sichtprüfung der Titelauswahl (alle sechs Karten) und der BO3-Setup-Seite ohne Fehler.
+
 ## [0.28.0] – 2026-12-25
 
 ### Added

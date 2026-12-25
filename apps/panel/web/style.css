@@ -558,3 +558,11 @@ dialog.review{width:min(720px,94%);overflow-wrap:anywhere}
 .missing-download p{margin:0 0 8px}
 .missing-download .inline-success{margin:0}
 @media(max-width:780px){.file-picker{flex-wrap:wrap}.file-picker-body{flex-basis:calc(100% - 64px)}.file-picker-action{width:100%}}
+/* Call-of-Duty-Profilkarten und Setup-Seite: Technik, Download, Speicher und Umfang auf einen Blick. */
+.cod-facts{display:grid;gap:6px;margin:-8px 0 18px;padding:0}
+.cod-facts div{display:flex;gap:8px;align-items:baseline;min-width:0}
+.cod-facts dt{flex:0 0 62px;color:#7f9aa8;font-size:10px;font-weight:750;letter-spacing:.07em;text-transform:uppercase;line-height:1.55}
+.cod-facts dd{margin:0;min-width:0;color:#b9d0da;font-size:12.5px;font-weight:600;line-height:1.45;overflow-wrap:anywhere}
+.cod-facts.setup-facts{margin:0 0 4px;padding:10px 12px;border:1px solid #2c4350;border-radius:12px;background:#0e1922}
+.cod-facts.setup-facts dt{flex-basis:78px;font-size:10.5px}
+.cod-facts.setup-facts dd{font-size:13px}
