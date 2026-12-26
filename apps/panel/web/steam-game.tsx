@@ -33,7 +33,7 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate}:{id:string;tit
   const [exposure,setExposure]=useState<Exposure>("local"),[installing,setInstalling]=useState(false);
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults(id);
   const [resources,setResources]=useState<ResourceChoice>();
-  const portCheck=usePortCheck({kind:id,port,enabled:!locked&&!!status});
+  const portCheck=usePortCheck({kind:id,port,enabled:!locked&&!!status,autoSelect:status?.pending?undefined:edit});
   useEffect(()=>{
     if(resourceDefaults&&!resources){
       const p=status?.pending;
@@ -71,16 +71,16 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate}:{id:string;tit
   const tokenMissing=requiresToken&&(!tokenEntry||tokenEntry.status==="fehlt");
   return <><small>{wine?"EXPERIMENTELL · WINE · STEAMCMD · OHNE API-KEY":"EXPERIMENTELL AUF DOCKER DESKTOP · LINUX · STEAMCMD · "+(csgo?"STEAM-TOKEN ERFORDERLICH":"OHNE EXTERNEN API-KEY")}</small><h1>{title}</h1>
     <SetupGuide steps={[
-      {title:"Speicher und Ports",details:"Speicher und benötigte Ports prüfen. Der Server bleibt zunächst lokal erreichbar.",state:status?.pending||status?.list.length?"done":"current"},
-      {title:csgo?"Token und Verträge":"Verträge bestätigen",details:csgo?"Steam-GSLT für die Legacy-Clientvariante im Tresor speichern und den Steam-Nutzungsvertrag vor dem Download lesen.":"Steam-Nutzungsvertrag vor dem Download lesen. Es ist kein API-Key und kein Server-Token nötig.",state:status?.list.length||installing?"done":status?.pending?"current":"waiting"},
-      {title:"Installieren und starten",details:"Erst nach ausdrücklicher Zustimmung startet SteamCMD. Während des Vorgangs kannst du die Installation stoppen.",state:installing?"current":status?.list.length?"done":"waiting"},
-      {title:"Verbinden und testen",details:"Nach dem Start die angezeigte Adresse im Spiel verwenden. Ein echter Beitritt ist durch den Status allein nicht bestätigt.",state:status?.list.length?"current":"waiting"}
+      {title:"Speicher und Ports",details:"Speicher und benötigte Ports prüfen. Der Server bleibt zunächst lokal erreichbar.",state:status?.pending||installing?"done":"current"},
+      {title:csgo?"Token und Verträge":"Verträge bestätigen",details:csgo?"Steam-GSLT für die Legacy-Clientvariante im Tresor speichern und den Steam-Nutzungsvertrag vor dem Download lesen.":"Steam-Nutzungsvertrag vor dem Download lesen. Es ist kein API-Key und kein Server-Token nötig.",state:installing?"done":status?.pending?"current":"waiting"},
+      {title:"Installieren und starten",details:"Erst nach ausdrücklicher Zustimmung startet SteamCMD. Während des Vorgangs kannst du die Installation stoppen.",state:installing?"current":"waiting"},
+      {title:"Verbinden und testen",details:"Nach dem Start die angezeigte Adresse im Spiel verwenden. Ein echter Beitritt ist durch den Status allein nicht bestätigt.",state:"waiting"}
     ]}/>
     <section><h2>Server einrichten</h2>
       <p>{typeof disk!=="number"?"Speicherbedarf wird vom Anbieter ermittelt.":`${disk/1024} GiB freier Docker-Speicher und mindestens 8 GiB Docker-RAM erforderlich.`} Standardmäßig nur lokal erreichbar.{csgo?" CS:GO Legacy ist eingefroren und benötigt zur öffentlichen Anmeldung einen Steam-GSLT. Für direkte Verbindungen muss die passende Legacy-Clientvariante verwendet werden; der Stand wird ausdrücklich als experimentell behandelt.":wine?" "+wineNote:id==="palworld"?" Palworld empfiehlt Docker Desktop wegen möglicher Schreib-/Leseprobleme mit Spielständen nicht; vor dem Spielen Backups sichern.":""}</p>
       <fieldset className="setup-form" disabled={locked||!status}>
         <div className="setup-fields">
-          <label>{(status?.template.ports.length??0)>1?"Grundport":"UDP-Port"}<input type="number" inputMode="numeric" className={`port-input${portCheck.className?` ${portCheck.className}`:""}`} min={1024} max={65535} value={port||""} onChange={e=>edit(+e.target.value)} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
+          <label>{(status?.template.ports.length??0)>1?"Grundport":"UDP-Port"}<input type="number" inputMode="numeric" className={`port-input${portCheck.className?` ${portCheck.className}`:""}`} min={1024} max={65535} value={port||""} onChange={e=>{portCheck.manual();edit(+e.target.value);}} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
           <PortList check={portCheck} defs={status?.template.ports}/>
         </div>

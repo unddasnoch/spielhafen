@@ -16,7 +16,7 @@ export function FiveMPanel({locked,error,run,onNavigate=()=>{}}:{locked:boolean;
   const [installing,setInstalling]=useState(false),dialog=useRef<HTMLDialogElement>(null),reopened=useRef(false);
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults("fivem");
   const [resources,setResources]=useState<ResourceChoice>();
-  const portCheck=usePortCheck({kind:"fivem",port,enabled:!locked&&!installing&&!!status});
+  const portCheck=usePortCheck({kind:"fivem",port,enabled:!locked&&!installing&&!!status,autoSelect:status?.pending?undefined:setPort});
   useEffect(()=>{
     if(resourceDefaults&&!resources){
       const p=status?.pending;
@@ -64,10 +64,10 @@ export function FiveMPanel({locked,error,run,onNavigate=()=>{}}:{locked:boolean;
   return <><small>GTA V · FXSERVER · LINUX-COURTESY-PORT</small><h1>FiveM-Server</h1>
     <p>Das Panel installiert nur den FXServer und offizielle Cfx-Serverdaten – keine GTA-Spielinstallation und keine GTA-Dateien.</p>
     <SetupGuide steps={[
-      {title:"Legacy oder Enhanced wählen",details:"Die Auswahl muss zur GTA-V-Ausgabe deiner Mitspieler passen. Für den ersten Test ist Legacy vorausgewählt.",state:status?.list.length?"done":"current"},
-      {title:"Cfx-Schlüssel und Plattformlizenz",details:"Registrierungsschlüssel im Cfx Portal erstellen und im verschlüsselten Tresor speichern. Die Lizenz muss vor dem Download ausdrücklich angenommen werden.",state:pending?"current":"waiting"},
-      {title:"FXServer installieren und starten",details:"Nur Cfx-Serverartefakte werden geladen. Containerstatus, FXServer-Bereitschaft und Schlüsselanmeldung werden getrennt angezeigt.",state:installing?"current":status?.list.length?"done":"waiting"},
-      {title:"Mit FiveM-Client beitreten",details:"Der echte Clientbeitritt ist erst bestätigt, wenn du dich selbst mit dem angezeigten Host und Port verbindest.",state:status?.list.length?"current":"waiting"}
+      {title:"Legacy oder Enhanced wählen",details:"Die Auswahl muss zur GTA-V-Ausgabe deiner Mitspieler passen. Für den ersten Test ist Legacy vorausgewählt.",state:pending||installing?"done":"current"},
+      {title:"Cfx-Schlüssel und Plattformlizenz",details:"Registrierungsschlüssel im Cfx Portal erstellen und im verschlüsselten Tresor speichern. Die Lizenz muss vor dem Download ausdrücklich angenommen werden.",state:installing?"done":pending?"current":"waiting"},
+      {title:"FXServer installieren und starten",details:"Nur Cfx-Serverartefakte werden geladen. Containerstatus, FXServer-Bereitschaft und Schlüsselanmeldung werden getrennt angezeigt.",state:installing?"current":"waiting"},
+      {title:"Mit FiveM-Client beitreten",details:"Der echte Clientbeitritt ist erst bestätigt, wenn du dich selbst mit dem angezeigten Host und Port verbindest.",state:"waiting"}
     ]}/>
     <section><h2>Server einrichten</h2>
       <fieldset className="setup-form" disabled={busy||!status}>
@@ -76,7 +76,7 @@ export function FiveMPanel({locked,error,run,onNavigate=()=>{}}:{locked:boolean;
           <label>GTA-V-Ausgabe<select value={edition} onChange={e=>setEdition(e.target.value as Edition)}>
             <option value="legacy">GTA V Legacy · empfohlen für diesen Test</option><option value="enhanced">GTA V Enhanced · Early Access</option>
           </select></label>
-          <label>TCP- und UDP-Port<input type="number" inputMode="numeric" className={`port-input${portCheck.className?` ${portCheck.className}`:""}`} min={1024} max={65535} value={port||""} onChange={e=>setPort(+e.target.value)} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
+          <label>TCP- und UDP-Port<input type="number" inputMode="numeric" className={`port-input${portCheck.className?` ${portCheck.className}`:""}`} min={1024} max={65535} value={port||""} onChange={e=>{portCheck.manual();setPort(+e.target.value);}} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
           <PortList check={portCheck} defs={[{protocol:"tcp"},{protocol:"udp"}]}/>
         </div>

@@ -58,7 +58,7 @@ Selbstgehostetes, deutschsprachiges Ein-Klick-Panel für eigene Spielserver. Ein
 - **Ressourcenlimits pro Server:** CPU-Kerne und Arbeitsspeicher (auch unbegrenzt) beim Anlegen und nachträglich unter „Einstellungen“ festlegen; empfohlene Startwerte sind vorausgewählt und werden als harte Docker-Limits durchgesetzt
 - **Automatischer Neustart nach Absturz:** je Server im Einstellungen-Tab aktivierbar (Docker-Restart-Policy `on-failure`), unabhängig von manuellem Stoppen
 - Live-Serverübersicht „Meine Server“ mit Containerstatus, CPU/RAM und Adressen
-- **Automatische Portprüfung:** Gib den Grundport ein. Nach 0,5 Sekunden prüft das Panel ab vier Ziffern alle benötigten Ports für TCP und UDP. Zusatzports ändern sich automatisch mit. Bei einem Konflikt siehst du, welche Verbindung belegt ist. Erst wenn alle frei sind, kannst du fortfahren.
+- **Automatische Portprüfung:** Ist der Standardport belegt, schlägt das Panel beim Erstellen automatisch die nächste freie Portgruppe vor. Eigene Eingaben prüft es ab vier Ziffern nach 0,5 Sekunden. Erst wenn alle benötigten TCP- und UDP-Ports frei sind, kannst du fortfahren.
 - **Startseite mit großem Live-Block:** CPU-, RAM- und Netzwerk-Auslastung (Durchsatz), Server-Anzahl und – nur bei nodebasierter Installation (Weg „Node-Flotte“) – Node-Anzahl; aktualisiert sich alle 4 Sekunden. **Die Netzwerk-Kachel ist klickbar** und zeigt in einem Dialog „Wer nutzt wie viel Netzwerk?“ den Durchsatz je Container/Spielserver (↓/↑, aktualisiert alle 2 s)
 - **Eigener Reiter „Patch Notes“:** Alle Panel-Versionen und Änderungen (inklusive Versionsbox) statt auf der Startseite
 - Freigegebene Konfigurationseditoren (u. a. Palworld, Valheim, Project Zomboid, Enshrouded, CS2, Terraria und Battlefield 3/VU)

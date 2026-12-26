@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.38.1] – 2026-12-26
+
+### Added
+- Bei einem belegten Standardport sucht das Panel automatisch den nächsten freien Grundport inklusive aller Zusatzports.
+
+### Changed
+- Eigene Eingaben und gespeicherte Entwürfe behalten ihren Port.
+
+### Fixed
+- Die Einrichtung eines weiteren Servers beginnt wieder bei Schritt 1. Bereits installierte Server desselben Spiels setzen keine Häkchen mehr.
+
+### Known issues
+- Die Suche prüft höchstens 128 höhere Grundports. Danach kann ein anderer Port eingegeben werden.
+
 ## [0.38.0] – 2026-12-26
 
 ### Added

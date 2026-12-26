@@ -1,4 +1,8 @@
-# Arbeitsstand, Version 0.38.0, 26.12.2026
+# Arbeitsstand, Version 0.38.1, 26.12.2026
+
+**Zweiter Server:** Der Fortschritt im Katalog folgt dem aktuellen Entwurf und der laufenden Installation. Beim ersten Prüfen eines neuen Standardports sucht `auto:true` bis zu 128 höhere Grundports mit freier Portgruppe. Keine automatische Änderung bei manueller Eingabe, gespeichertem Entwurf oder in den Einstellungen.
+
+**Geprüft 0.38.1:** Typprüfung, Vorlagen, Bundle und 146 Tests erfolgreich, inklusive API mit Testreservierungen, +1, Portgruppe und Obergrenze. Isolierter Chrome-Test mit simulierten Antworten: vorhandener Satisfactory-Server, Schritt 1 ohne Häkchen, 7779 grün, manuelle 7777 rot und gesperrt. Keine zweite echte Spielinstallation ausgeführt.
 
 **Portgruppen und Einrichtung:** `PortList` zeigt je Hostport und Protokoll den Zweck, ggf. den internen Port und den Status. Grundport verschiebt Zusatzports nach `hostOffset`. `inspectPorts` liefert alle Konflikte, `requirePorts` prüft erneut vor Erstellung und Wechsel. Minecraft berücksichtigt bei der automatischen Vergabe alle Reservierungen. `SetupGuide` zeigt eine kompakte Schrittleiste mit Vorschau.
 

@@ -155,6 +155,8 @@ Ziel: **jede** Fehlermeldung nennt Ursache, was zu tun ist (`hint`) und wenn mö
 
 ## 9c. Automatische Portprüfung (Katalog & Meine Server)
 
+- 0.38.1: `POST /api/port-check` akzeptiert optional `auto:true` für neue Server ohne `owner`. Bei Konflikt prüft die API in Einerschritten maximal 128 höhere Grundports mit allen Protokollen und Offsets. Bei Erfolg ist `port` der gewählte Wert. Bei Erschöpfung bleibt der ursprüngliche Konflikt erhalten. `usePortCheck` übernimmt den Vorschlag einmalig über `autoSelect`; manuelle Eingaben, bestehende Entwürfe und Einstellungen nutzen die normale Prüfung.
+
 - Seit 0.38.0 gibt `inspectPorts` zusätzlich `definitions` aus der Vorlage und bei Belegung `conflicts[]` zurück. `conflict` bleibt der erste Treffer. Alle gültigen Kombinationen werden geprüft, auch nach einem Konflikt. Bei Bereichsfehlern wird die Gruppe vor den Bindungsversuchen abgelehnt. `unchanged` bezeichnet die gespeicherte Zuordnung, keinen neuen Bindungstest.
 - `requirePorts` verwendet dieselbe Prüfung vor Erstellung und Portwechsel. Minecraft wählt automatisch über `portFor(allReservedPorts())`. Bei neuen Vorlagen `id`, `container`, `protocol`, `hostOffset` angeben, Zweck in `PortList` ergänzen und sicherstellen, dass der Adapter exakt dieselben Hostports veröffentlicht. Beispiel Satisfactory: 7777 TCP und UDP, 7778 TCP → intern 8888. Keine unabhängigen Portüberschreibungen.
 

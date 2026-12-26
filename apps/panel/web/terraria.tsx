@@ -12,7 +12,7 @@ export function TerrariaPanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()
   const [exposure,setExposure]=useState<Exposure>("local"),[installing,setInstalling]=useState(false),[error,warn]=useState("");
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults("terraria");
   const [resources,setResources]=useState<ResourceChoice>();
-  const portCheck=usePortCheck({kind:"terraria",port,enabled:!locked&&!installing});
+  const portCheck=usePortCheck({kind:"terraria",port,enabled:!locked&&!installing&&!!status,autoSelect:edit});
   useEffect(()=>{if(resourceDefaults&&!resources)setResources(resourceDefaults);},[resourceDefaults]);
   useEffect(()=>{
     api("terraria").then((value:State)=>{set(value);edit(value.template.ports[0]?.container??7777);}).catch(e=>warn(e instanceof Error?e.message:"Terraria-Status konnte nicht geladen werden."));
@@ -32,11 +32,10 @@ export function TerrariaPanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()
     });
   }
   const disk=status?.template.diskMiB;
-  const gamePort=status?.template.ports[0]?.container??7777;
   return <>
     <small>OFFIZIELLER DEDICATED SERVER · LINUX · OHNE API-KEY ODER TOKEN</small><h1>Terraria</h1>
     <SetupGuide steps={[
-      {title:"Voraussetzungen und Verbindung",details:`Freien Speicher und TCP-Port ${gamePort} prüfen. Netzwerkzugriff bleibt standardmäßig lokal.`,state:installing?"done":"current"},
+      {title:"Voraussetzungen und Verbindung",details:"Freien Speicher und TCP-Port prüfen. Netzwerkzugriff bleibt standardmäßig lokal.",state:installing?"done":"current"},
       {title:"Server installieren und starten",details:"Das Panel lädt das offizielle Terraria-Serverpaket direkt von terraria.org, richtet eine neue Welt ein und startet den Server. Es ist kein API-Key und kein Token nötig.",state:installing?"current":"waiting"},
       {title:"Welt und Einstellungen anpassen",details:"Nach der Installation kannst du unter „Meine Server“ Konfiguration, Dateien, Logs und Backups verwalten. Die erste Weltgenerierung kann einen Moment dauern.",state:"waiting"},
       {title:"Verbinden und testen",details:"Nach dem Start die angezeigte Adresse und den TCP-Port im Spiel unter Mehrspieler → Über IP beitreten verwenden. Ein echter Clientbeitritt wird separat bestätigt.",state:"waiting"}
@@ -48,7 +47,7 @@ export function TerrariaPanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()
       <fieldset className="setup-form" disabled={locked||installing}>
         <div className="setup-fields">
           <label>Servername<input value={name} maxLength={48} onChange={e=>rename(e.target.value)}/></label>
-          <label>TCP-Port<input type="number" inputMode="numeric" className={`port-input${portCheck.className?` ${portCheck.className}`:""}`} min={1024} max={65535} value={port||""} onChange={e=>edit(+e.target.value)} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
+          <label>TCP-Port<input type="number" inputMode="numeric" className={`port-input${portCheck.className?` ${portCheck.className}`:""}`} min={1024} max={65535} value={port||""} onChange={e=>{portCheck.manual();edit(+e.target.value);}} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
         </div>
         {exposure==="network"&&<p className="setting-note">Der Spielport ist aus dem lokalen Netzwerk erreichbar. Host-Firewall prüfen; keine Router-Portweiterleitung einrichten.</p>}

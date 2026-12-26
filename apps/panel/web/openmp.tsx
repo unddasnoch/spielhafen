@@ -15,14 +15,15 @@ export function OpenMP({busy,step,run,onNavigate}:{busy:boolean;step?:string;run
   const [startMode,setStartMode]=useState<StartMode>("gungame"),[upload,selectUpload]=useState<File>(),[error,warn]=useState("");
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults("openmp");
   const [resources,setResources]=useState<ResourceChoice>();
-  const portCheck=usePortCheck({kind:"openmp",port,enabled:!busy&&!installing&&!step});
+  const portCheck=usePortCheck({kind:"openmp",port,enabled:!busy&&!installing&&!step,autoSelect:edit});
+  const [choosing,setChoosing]=useState(false);
   useEffect(()=>{if(resourceDefaults&&!resources)setResources(resourceDefaults);},[resourceDefaults]);
   const refresh=async()=>{set(await api("openmp"));warn("");};
   useEffect(()=>{
     const read=()=>refresh().catch(()=>warn("Serverstatus nicht erreichbar."));
     read();const timer=setInterval(read,5000);return ()=>clearInterval(timer);
   },[]);
-  function chooseMode(mode:StartMode){setStartMode(mode);selectUpload(undefined);warn("");}
+  function chooseMode(mode:StartMode){setChoosing(true);setStartMode(mode);selectUpload(undefined);warn("");}
   function chooseUpload(file:File|undefined){
     warn("");
     if(!file){selectUpload(undefined);return;}
@@ -58,10 +59,10 @@ export function OpenMP({busy,step,run,onNavigate}:{busy:boolean;step?:string;run
     <small>GTA SAN ANDREAS · MULTIPLAYER</small><h1>open.mp</h1>
     <p>Server {status?.version} · 32 Plätze · UDP · keine öffentliche Ankündigung</p>
     <SetupGuide steps={[
-      {title:"Server und Port wählen",details:"Name, UDP-Port und nur lokal oder Netzwerkzugriff festlegen. Standard bleibt dieser PC.",state:status?.list.length?"done":"current"},
-      {title:"Startoption wählen",details:"GunGame mitgeliefert nutzen, eine einzelne kompilierte AMX-Datei hochladen oder ein komplettes open.mp-Serverpaket als ZIP integrieren.",state:upload||startMode==="gungame"?"done":"current"},
-      {title:"Installieren und starten",details:"Das offizielle open.mp-Release wird mit Prüfsumme geladen und eingerichtet. Eine Lizenzbestätigung ist nicht erforderlich.",state:installing?"current":status?.list.length?"done":"waiting"},
-      {title:"Verbinden und testen",details:"Nach dem Start Adresse und UDP-Port in der Serverübersicht verwenden. Der echte Clientbeitritt wird separat bestätigt.",state:status?.list.length?"current":"waiting"}
+      {title:"Server und Port wählen",details:"Name, UDP-Port und nur lokal oder Netzwerkzugriff festlegen. Standard bleibt dieser PC.",state:installing||choosing?"done":"current"},
+      {title:"Startoption wählen",details:"GunGame mitgeliefert nutzen, eine einzelne kompilierte AMX-Datei hochladen oder ein komplettes open.mp-Serverpaket als ZIP integrieren.",state:installing?"done":choosing?"current":"waiting"},
+      {title:"Installieren und starten",details:"Das offizielle open.mp-Release wird mit Prüfsumme geladen und eingerichtet. Eine Lizenzbestätigung ist nicht erforderlich.",state:installing?"current":"waiting"},
+      {title:"Verbinden und testen",details:"Nach dem Start Adresse und UDP-Port in der Serverübersicht verwenden. Der echte Clientbeitritt wird separat bestätigt.",state:"waiting"}
     ]}/>
     {error&&<p role="alert">{error}</p>}
     <section>
@@ -69,7 +70,7 @@ export function OpenMP({busy,step,run,onNavigate}:{busy:boolean;step?:string;run
       <fieldset className="omp-setup" disabled={busy||!!step||installing}>
         <div className="setup-fields">
           <label>Servername<input value={name} maxLength={48} onChange={e=>rename(e.target.value)}/></label>
-          <label>UDP-Port<input type="number" inputMode="numeric" className={`port-input${portCheck.className?` ${portCheck.className}`:""}`} min={1024} max={65535} value={port||""} onChange={e=>edit(+e.target.value)} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
+          <label>UDP-Port<input type="number" inputMode="numeric" className={`port-input${portCheck.className?` ${portCheck.className}`:""}`} min={1024} max={65535} value={port||""} onChange={e=>{portCheck.manual();edit(+e.target.value);}} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
         </div>
         <div className="start-options">

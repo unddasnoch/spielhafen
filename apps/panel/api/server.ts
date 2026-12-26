@@ -1730,7 +1730,7 @@ function allReservedPorts():ReservedPort[]{
   for(const kind of GAME_IDS) for(const w of get<GameWorld[]>(kind)??[]) add(w.owner,kind,(w as {name?:string}).name??templateForGame(kind).name,w.port,templateForGame(kind).ports);
   return out;
 }
-async function inspectPorts(body:{kind:string;owner?:string;port:number}){
+async function inspectPorts(body:{kind:string;owner?:string;port:number},reserved=allReservedPorts()){
   const definitions=portCandidateDefs(body.kind);
   const built=buildCandidatePorts(body.port,definitions);
   if(!built.ok){
@@ -1744,7 +1744,7 @@ async function inspectPorts(body:{kind:string;owner?:string;port:number}){
     catch{ throw userError("Server nicht gefunden.",{hint:"Die Serverübersicht neu laden und erneut versuchen."}); }
     unchanged=target.server.port===body.port;
   }
-  const result=await checkPorts({base:body.port,candidates:built.ports,reserved:allReservedPorts(),owner:body.owner,unchanged,panelPort:port,
+  const result=await checkPorts({base:body.port,candidates:built.ports,reserved,owner:body.owner,unchanged,panelPort:port,
     isFree:(candidatePort,protocol)=>portFree(candidatePort,protocol)});
   return {...result,definitions};
 }
@@ -1753,7 +1753,17 @@ async function requirePorts(kind:string,base:number,owner?:string){
   if(!result.ok)throw userError(result.message,{hint:"Wähle einen anderen Grundport. Alle Zusatzports werden automatisch angepasst."});
 }
 app.post("/api/port-check",async req=>{
-  return inspectPorts(z.strictObject({kind:z.enum(MANAGED_KINDS),owner:z.uuid().optional(),port:z.int().min(1024).max(65535)}).parse(req.body));
+  const body=z.strictObject({kind:z.enum(MANAGED_KINDS),owner:z.uuid().optional(),port:z.int().min(1024).max(65535),auto:z.boolean().optional()}).parse(req.body);
+  const reserved=allReservedPorts();
+  const first=await inspectPorts(body,reserved);
+  if(!body.auto||body.owner||first.ok||first.code==="range")return first;
+  // Begrenzte Suche pro Anfrage. Jede Verschiebung muss mit allen Zusatzports passen.
+  for(let base=body.port+1;base<=Math.min(body.port+128,65535);base++){
+    const next=await inspectPorts({kind:body.kind,port:base},reserved);
+    if(next.code==="range")break;
+    if(next.ok)return {...next,message:`Port ${first.conflict?.port??body.port} ist belegt. ${next.message}`};
+  }
+  return {...first,message:`${first.message} Kein freier Port im Suchbereich. Bitte wähle einen anderen Grundport.`};
 });
 app.post("/api/my-servers",async req=>{
   const body=z.strictObject({action:z.enum(["port-check","port"]),kind:z.enum(MANAGED_KINDS),owner:z.uuid(),port:z.int().min(1024).max(65535)}).parse(req.body);

@@ -32,7 +32,9 @@ export function validPortNumber(port:number){ return Number.isInteger(port)&&por
  * - liefert className für grünen (port-input-ok) bzw. roten (port-input-bad) Rahmen
  * Vorbelegte Ports werden ebenfalls geprüft.
  */
-export function usePortCheck({kind,owner,port,enabled=true,debounceMs=500}:{kind:string;owner?:string;port:number;enabled?:boolean;debounceMs?:number}){
+export function usePortCheck({kind,owner,port,enabled=true,debounceMs=500,autoSelect}:{kind:string;owner?:string;port:number;enabled?:boolean;debounceMs?:number;autoSelect?:(port:number)=>void}){
+  const automatic=useRef(true);
+  const selected=useRef<PortCheckResponse|undefined>(undefined);
   const [last,setResult]=useState<PortCheckResponse>();
   const [layout,setLayout]=useState<{kind:string;defs:PortDef[]}>();
   const result=enabled&&last?.port===port?last:undefined;
@@ -44,6 +46,9 @@ export function usePortCheck({kind,owner,port,enabled=true,debounceMs=500}:{kind
   useEffect(()=>{
     seq.current+=1;
     const id=seq.current;
+    const suggestion=selected.current;
+    selected.current=undefined;
+    if(enabled&&suggestion?.port===port){setResult(suggestion);setChecking(false);return;}
     setResult(undefined);
     setChecking(false);
     if(!enabled||!fourDigits){ lastToast.current=""; return; }
@@ -62,8 +67,13 @@ export function usePortCheck({kind,owner,port,enabled=true,debounceMs=500}:{kind
     setChecking(true);
     const timer=window.setTimeout(async()=>{
       try{
-        const next=await api("port-check",{kind,owner:owner||undefined,port}) as PortCheckResponse;
+        const auto=!!autoSelect&&!owner&&automatic.current;
+        const next=await api("port-check",{kind,owner:owner||undefined,port,auto}) as PortCheckResponse;
         if(seq.current!==id) return;
+        if(auto&&automatic.current&&autoSelect){
+          automatic.current=false;
+          if(next.ok&&next.port!==port){selected.current=next;autoSelect(next.port);}
+        }
         setResult(next);
         if(next.definitions)setLayout({kind,defs:next.definitions});
         const key=`${next.port}|${next.code}|${next.message}`;
@@ -81,10 +91,10 @@ export function usePortCheck({kind,owner,port,enabled=true,debounceMs=500}:{kind
       }
     },debounceMs);
     return ()=>{ seq.current++; window.clearTimeout(timer); };
-  },[kind,owner,port,enabled,fourDigits,debounceMs]);
+  },[kind,owner,port,enabled,fourDigits,debounceMs,autoSelect]);
 
   const state:"idle"|"checking"|"ok"|"bad"=result?(result.ok?"ok":"bad"):checking?"checking":"idle";
-  return {port,result,checking,state,definitions:layout?.kind===kind?layout.defs:undefined,className:state==="ok"?"port-input-ok":state==="bad"?"port-input-bad":undefined};
+  return {port,result,checking,state,manual:()=>{automatic.current=false;},definitions:layout?.kind===kind?layout.defs:undefined,className:state==="ok"?"port-input-ok":state==="bad"?"port-input-bad":undefined};
 }
 
 export function PortList({check,defs=check.definitions}:{check:ReturnType<typeof usePortCheck>;defs?:PortDef[]}){

@@ -390,6 +390,30 @@ test("Setup-API: Code-Refresh, weitere Wege, VPN-/Relay-Geheimnisse und Fix-Hinw
   assert.equal(r.body.ok,true,"fivem prüft TCP und UDP auf demselben Port");
   assert.equal(r.body.message,`${freeTestPort} ist frei (TCP/UDP).`);
 
+  // Ein gespeicherter Satisfactory-Server belegt auch den TCP-Port direkt darüber.
+  const fixture=new DatabaseSync(join(root,"panel.db"));
+  const setGames=fixture.prepare("INSERT OR REPLACE INTO settings VALUES(?,?)");
+  try{
+    setGames.run("satisfactory",JSON.stringify([{owner:"test",name:"Welt 1",port:7777}]));
+    const check=(kind:string,base:number,auto:boolean)=>call(port,"/api/port-check",{method:"POST",cookie,body:{kind,port:base,auto}});
+    const manual=await check("satisfactory",7777,false);
+    assert.equal(manual.body.ok,false);
+    assert.equal(manual.body.port,7777);
+    const suggested=await check("satisfactory",7777,true);
+    assert.equal(suggested.body.ok,true);
+    assert.ok(suggested.body.port>=7779);
+    assert.equal(suggested.body.ports[2].port,suggested.body.port+1);
+    assert.equal((await check("satisfactory",suggested.body.port,true)).body.port,suggested.body.port);
+    setGames.run("satisfactory",JSON.stringify([{owner:"test",name:"Welt 1",port:65534}]));
+    assert.equal((await check("satisfactory",65534,true)).body.ok,false);
+    setGames.run("satisfactory",JSON.stringify([{owner:"test",name:"Welt 1",port:freeTestPort-2}]));
+    const single=await check("terraria",freeTestPort-1,true);
+    assert.equal(single.body.port,freeTestPort);
+  }finally{
+    fixture.prepare("DELETE FROM settings WHERE k=?").run("satisfactory");
+    fixture.close();
+  }
+
   const blocker=createServer();
   await new Promise<void>(resolve=>blocker.listen(0,"0.0.0.0",()=>resolve()));
   const busyPort=(blocker.address() as any).port;

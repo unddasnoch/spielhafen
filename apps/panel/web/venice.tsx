@@ -19,7 +19,7 @@ export function VenicePanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()=>
   const [installing,setInstalling]=useState(false),[error,warn]=useState("");
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults("venice-unleashed");
   const [resources,setResources]=useState<ResourceChoice>();
-  const portCheck=usePortCheck({kind:"venice-unleashed",port,enabled:!locked&&!installing&&!!status});
+  const portCheck=usePortCheck({kind:"venice-unleashed",port,enabled:!locked&&!installing&&!!status,autoSelect:status?.pending?undefined:edit});
   useEffect(()=>{
     if(resourceDefaults&&!resources){
       const p=status?.pending;
@@ -88,7 +88,7 @@ export function VenicePanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()=>
   const steps:SetupStage[]=[
     {title:"BF3-Spielordner auf dem Host auswählen",details:"Nur ein vorhandener Battlefield-3-Installationsordner mit bf3.exe wird schreibgeschützt eingebunden. Kein Upload und keine Kopie der Spieldateien.",state:hostReady?"done":"current"},
     {title:"Server-Key und EA-Token hinterlegen",details:"Server-Key (server.key) und EA-Anmeldetoken werden verschlüsselt gespeichert und nur beim Start an den Container übergeben.",state:step2Done?"done":hostReady?"current":"waiting"},
-    {title:"Lizenz bestätigen und installieren",details:"Nach Zustimmung zur EA-Nutzungsvereinbarung lädt das Panel den offiziellen VU-Client, baut das Wine-Image und startet den Server.",state:installing?"current":pending&&terms.length&&step2Done?"current":pending?"current":"waiting"},
+    {title:"Lizenz bestätigen und installieren",details:"Nach Zustimmung zur EA-Nutzungsvereinbarung lädt das Panel den offiziellen VU-Client, baut das Wine-Image und startet den Server.",state:installing||step2Done?"current":"waiting"},
     {title:"Verbinden und testen",details:"Der Server erscheint bei erfolgreicher Anmeldung in der VU-Serverliste. Ein echter Clientbeitritt und die EA-Aktivierung werden getrennt ausgewertet.",state:"waiting"}
   ];
   return <>
@@ -130,7 +130,7 @@ export function VenicePanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()=>
       <fieldset className="setup-form" disabled={locked||installing}>
         <div className="setup-fields">
           <label>Servername für das Panel<input value={name} maxLength={48} onChange={e=>rename(e.target.value)}/></label>
-          <label>UDP-Grundport<input type="number" inputMode="numeric" className={`port-input${portCheck.className?` ${portCheck.className}`:""}`} min={1024} max={65535} value={port||""} onChange={e=>edit(+e.target.value)} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
+          <label>UDP-Grundport<input type="number" inputMode="numeric" className={`port-input${portCheck.className?` ${portCheck.className}`:""}`} min={1024} max={65535} value={port||""} onChange={e=>{portCheck.manual();edit(+e.target.value);}} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
         </div>
         <PortList check={portCheck} defs={status?.template.ports}/>

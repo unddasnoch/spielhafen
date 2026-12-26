@@ -18,7 +18,7 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
   const [installing,setInstalling]=useState(false),[error,warn]=useState("");
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults(id);
   const [resources,setResources]=useState<ResourceChoice>();
-  const portCheck=usePortCheck({kind:id,port,enabled:!locked&&!installing});
+  const portCheck=usePortCheck({kind:id,port,enabled:!locked&&!installing&&!!status,autoSelect:status?.pending?undefined:edit});
   const initialized=useRef(false);
   useEffect(()=>{
     if(resourceDefaults&&!resources){
@@ -72,8 +72,8 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
   const selectedVersion=versions.find(v=>v.id===versionId)??versions[0];
   const steps:SetupStage[]=[
     {title:"Voraussetzungen und Version wählen",details:`Servername, Port und Version festlegen. ${typeof disk==="number"?`${disk/1024} GiB freier Docker-Speicher werden benötigt.`:"Speicherbedarf wird geprüft."}`,state:pending?"done":"current"},
-    {title:"Lizenz bestätigen",details:"Die aktuelle Lizenzfassung wird vor dem Download geladen und muss ausdrücklich angenommen werden.",state:pending&&terms.length?"current":pending?"current":"waiting"},
-    {title:"Server installieren und starten",details:"Nach Zustimmung lädt das Panel die offiziellen Serverdateien, richtet die Standardkonfiguration ein und startet den Server.",state:installing?"current":pending&&terms.length?"current":"waiting"},
+    {title:"Lizenz bestätigen",details:"Die aktuelle Lizenzfassung wird vor dem Download geladen und muss ausdrücklich angenommen werden.",state:installing?"done":pending?"current":"waiting"},
+    {title:"Server installieren und starten",details:"Nach Zustimmung lädt das Panel die offiziellen Serverdateien, richtet die Standardkonfiguration ein und startet den Server.",state:installing?"current":"waiting"},
     {title:"Verbinden und testen",details:"Nach erfolgreicher Installation wirst du zu „Meine Server“ weitergeleitet. Einstellungen, Dateien, Logs und Backups verwaltest du dort.",state:"waiting"}
   ];
   return <>
@@ -87,7 +87,7 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
       <fieldset className="setup-form" disabled={locked||installing}>
         <div className="setup-fields">
           <label>Servername<input value={name} maxLength={48} onChange={e=>rename(e.target.value)}/></label>
-          <label>Spielport<input type="number" inputMode="numeric" className={`port-input${portCheck.className?` ${portCheck.className}`:""}`} min={1024} max={65535} value={port||""} onChange={e=>edit(+e.target.value)} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
+          <label>Spielport<input type="number" inputMode="numeric" className={`port-input${portCheck.className?` ${portCheck.className}`:""}`} min={1024} max={65535} value={port||""} onChange={e=>{portCheck.manual();edit(+e.target.value);}} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
           {versions.length>1&&<label>Version<select value={versionId} onChange={e=>choose(e.target.value)}>
             {versions.map(version=><option key={version.id} value={version.id}>{version.label}</option>)}
           </select></label>}
