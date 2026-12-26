@@ -46,6 +46,7 @@ import {parseChangelog} from "../../../packages/changelog.ts";
 import {parseResourceLimits,recommendedResources,recreateContainerWithLimits,setContainerRestartPolicy,type ResourceLimits,type ResourceSettings} from "../../../packages/docker/resources.ts";
 import {allowedHosts,classifyIpv4,evaluateChecks,isAllowedHost,normalizeHost,panelUrls,recommendPath,setupFileContent,type AccessMode,type CheckInput,type DomainCheck,type PublicIpInfo,type SetupPath,type SetupProfile,type SetupProfileDetails,type VpnProvider,type VpsCheck} from "../../../packages/setup/index.ts";
 import {HostMetrics} from "../../../packages/system/metrics.ts";
+import {ContainerNetworkTracker} from "../../../packages/system/network-usage.ts";
 
 const gameBrands:Record<string,string>={
   palworld:"palworld",valheim:"valheim",satisfactory:"satisfactory","project-zomboid":"project-zomboid",
@@ -613,6 +614,46 @@ app.get("/api/overview",async()=>{
   const host=(hostMetrics.isFresh()&&hostMetrics.latest())||await hostMetrics.sample();
   const servers=await serverCounts();
   return {host,servers,nodes:nodeSummary(),updatedAt:Date.now()};
+});
+const containerNetwork=new ContainerNetworkTracker();
+function networkContainerInfo(name:string,target?:ManagedServer):{label:string;kind:"server"|"panel"|"vpn"|"relay"|"other"}{
+  if(target){
+    const server=target.server as {name?:string};
+    const suffix=server.name?` · ${server.name}`:"";
+    const label=target.kind==="minecraft"?`Minecraft${suffix}`
+      :target.kind==="fivem"?`FiveM${suffix}`
+      :target.kind==="openmp"?`open.mp${suffix}`
+      :target.kind==="terraria"?`Terraria${suffix}`
+      :target.kind==="venice-unleashed"?`Battlefield 3 · Venice Unleashed${suffix}`
+      :target.kind==="enshrouded"?"Enshrouded"
+      :target.kind==="cs2"?"Counter-Strike 2"
+      :isDirectGameId(target.kind)?`${directAdapter(target.kind)!.label}${suffix}`
+      :steamInfo(target.kind)?.name??target.kind;
+    return {label,kind:"server"};
+  }
+  if(name===PLAYIT_CONTAINER||/^playit/i.test(name)) return {label:"Relay-Agent (playit.gg)",kind:"relay"};
+  if(name===TAILSCALE_CONTAINER||/^tailscale/i.test(name)) return {label:"Tailscale (privates VPN)",kind:"vpn"};
+  if(name==="spielhafen-panel"||/-panel-1$/.test(name)) return {label:"Spielhafen-Panel",kind:"panel"};
+  return {label:name,kind:"other"};
+}
+app.get("/api/overview/network",async()=>{
+  const host=(hostMetrics.isFresh()&&hostMetrics.latest())||await hostMetrics.sample();
+  const docker=await dockerStatus();
+  if(!docker.reachable) return {at:Date.now(),host:host.network,dockerReachable:false,first:false,containers:[],
+    error:"Docker ist nicht erreichbar – die Aufschlüsselung je Container ist deshalb nicht verfügbar. Unter „System“ den Systemcheck prüfen."};
+  try{
+    const {rates,first}=await containerNetwork.sample();
+    const targets=new Map<string,ManagedServer>();
+    for(const target of allManagedTargets()) targets.set(String(target.server.container),target);
+    const containers=rates.map(rate=>{
+      const info=networkContainerInfo(rate.name,targets.get(rate.name));
+      return {...rate,label:info.label,kind:info.kind};
+    });
+    return {at:Date.now(),host:host.network,dockerReachable:true,first,containers};
+  }catch{
+    return {at:Date.now(),host:host.network,dockerReachable:true,first:false,containers:[],
+      error:"Die Container-Netzwerkdaten konnten nicht gelesen werden. Docker prüfen und erneut versuchen."};
+  }
 });
 
 type Draft={release:Release;revision:string;heap:number;accepted:boolean;name:string;scope:string;exposure?:Exposure;update?:string;cpuCores?:number|null};

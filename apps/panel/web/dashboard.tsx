@@ -13,6 +13,10 @@ type Overview={
   nodes:{count:number;online:number}|null;
   updatedAt:number;
 };
+type NetKind="server"|"panel"|"vpn"|"relay"|"other";
+type NetContainer={name:string;label:string;kind:NetKind;rxBytesPerSec:number|null;txBytesPerSec:number|null;rxBytes:number;txBytes:number};
+type NetResponse={at:number;host:{available:boolean;rxBytesPerSec:number;txBytesPerSec:number};dockerReachable:boolean;first:boolean;containers:NetContainer[];error?:string};
+const NET_KIND_LABEL:Record<NetKind,string>={server:"Spielserver",panel:"Panel",vpn:"VPN",relay:"Relay-Host",other:"Container"};
 type MetricName="cpu"|"memory"|"network"|"servers"|"nodes";
 
 const METRIC_ICONS:Record<MetricName,ReactNode>={
@@ -49,6 +53,7 @@ function formatTime(timestamp:number){
 export function HomeDashboard({go}:{go:(page:string)=>void}){
   const [data,setData]=useState<Overview>();
   const [error,setError]=useState("");
+  const [networkOpen,setNetworkOpen]=useState(false);
   const hasData=useRef(false);
 
   useEffect(()=>{
@@ -72,7 +77,8 @@ export function HomeDashboard({go}:{go:(page:string)=>void}){
     return ()=>{ active=false; window.clearInterval(timer); };
   },[]);
 
-  return <section className="live-dash" aria-label="Live-Auslastung und Serverübersicht">
+  return <>
+  <section className="live-dash" aria-label="Live-Auslastung und Serverübersicht">
     <header className="live-dash-head">
       <div>
         <small>LIVE-ÜBERSICHT</small>
@@ -97,14 +103,15 @@ export function HomeDashboard({go}:{go:(page:string)=>void}){
           <progress className={`dash-progress${data.host.memory.percent>=85?" is-high":""}`} value={Math.max(0,Math.min(100,data.host.memory.percent))} max={100} aria-label="RAM-Auslastung"/>
           <span className="dash-sub">{formatBytes(data.host.memory.usedBytes)} von {formatBytes(data.host.memory.totalBytes)} belegt</span>
         </div>
-        <div className="dash-tile">
+        <button type="button" className="dash-tile dash-tile-button" onClick={()=>setNetworkOpen(true)} aria-haspopup="dialog" title="Aufschlüsselung je Server/Container anzeigen">
           <span className="dash-label"><span className="dash-ico" aria-hidden="true"><MetricIcon name="network"/></span>NETZWERK / INTERNET</span>
           {data.host.network.available
             ? <><strong>↓ {formatRate(data.host.network.rxBytesPerSec)}</strong>
                 <span className="dash-sub">↑ {formatRate(data.host.network.txBytesPerSec)} gesendet · aktueller Durchsatz</span></>
             : <><strong>n. v.</strong>
                 <span className="dash-sub">Netzwerkwerte werden auf diesem System nicht gemessen.</span></>}
-        </div>
+          <span className="dash-more">Wer nutzt wie viel? Details ansehen →</span>
+        </button>
         <div className="dash-tile dash-tile-action">
           <span className="dash-label"><span className="dash-ico" aria-hidden="true"><MetricIcon name="servers"/></span>SERVER</span>
           <strong>{data.servers.total}</strong>
@@ -122,5 +129,83 @@ export function HomeDashboard({go}:{go:(page:string)=>void}){
         <span>aktualisiert alle 4 s</span>
       </footer>
     </>}
-  </section>;
+  </section>
+  {networkOpen&&<NetworkDialog onClose={()=>setNetworkOpen(false)}/>}
+  </>;
+}
+
+/**
+ * Detaildialog zur Netzwerk-Kachel: zeigt Host-Gesamtdurchsatz und je laufendem Docker-Container
+ * (Spielserver, Panel, Relay-/VPN-Agent, sonstige) die aktuellen ↓/↑-Raten. Poll alle 2 s;
+ * die erste Probe liefert nur Basiswerte (Raten erscheinen beim zweiten Abruf).
+ */
+function NetworkDialog({onClose}:{onClose:()=>void}){
+  const [data,setData]=useState<NetResponse>();
+  const [error,setError]=useState("");
+  const hasData=useRef(false);
+
+  useEffect(()=>{
+    let active=true,inFlight=false;
+    async function load(){
+      if(inFlight) return;
+      inFlight=true;
+      try{
+        const next=await api("overview/network") as NetResponse;
+        if(!active) return;
+        hasData.current=true;
+        setData(next);
+        setError("");
+      }catch(e){
+        if(active&&!hasData.current) setError(e instanceof Error?e.message:"Die Netzwerk-Aufschlüsselung konnte nicht geladen werden.");
+      }finally{ inFlight=false; }
+    }
+    void load();
+    const timer=window.setInterval(()=>void load(),2000);
+    const onKey=(event:KeyboardEvent)=>{ if(event.key==="Escape") onClose(); };
+    window.addEventListener("keydown",onKey);
+    return ()=>{ active=false; window.clearInterval(timer); window.removeEventListener("keydown",onKey); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[]);
+
+  return <div className="modal-backdrop" onMouseDown={event=>{ if(event.target===event.currentTarget) onClose(); }}>
+    <section className="detail-dialog" role="dialog" aria-modal="true" aria-labelledby="network-dialog-title">
+      <header className="detail-dialog-head">
+        <div>
+          <small>NETZWERK / INTERNET</small>
+          <h3 id="network-dialog-title">Wer nutzt wie viel Netzwerk?</h3>
+          <p>Aktueller Durchsatz je laufendem Container (Spielserver, Panel, Relay-/VPN-Agent) und Host gesamt – aktualisiert alle 2 Sekunden.</p>
+        </div>
+        <button type="button" className="quiet detail-close" onClick={onClose} aria-label="Netzwerk-Details schließen">Schließen ✕</button>
+      </header>
+      {error&&!data&&<p role="alert">{error}</p>}
+      {!data&&!error&&<p className="setting-note">Messwerte werden geladen …</p>}
+      {data&&<>
+        <div className="net-total">
+          <span className="net-total-label">HOST GESAMT</span>
+          {data.host.available
+            ? <div className="net-total-values"><strong>↓ {formatRate(data.host.rxBytesPerSec)}</strong><strong>↑ {formatRate(data.host.txBytesPerSec)}</strong></div>
+            : <span className="net-total-off">Auf diesem System nicht verfügbar</span>}
+        </div>
+        {data.error&&<p className="setting-note" role="status">{data.error}</p>}
+        <div className="net-list-head"><span>CONTAINER / SERVER</span><span>↓ EMPFANGEN</span><span>↑ GESENDET</span></div>
+        {data.containers.length>0
+          ? <ul className="net-list">
+              {data.containers.map(container=><li key={container.name} className={`net-row kind-${container.kind}`}>
+                <span className="net-dot" aria-hidden="true"/>
+                <span className="net-name"><strong>{container.label}</strong><span>{NET_KIND_LABEL[container.kind]} · {container.name}</span></span>
+                <span className="net-rate"><b>{container.rxBytesPerSec===null?"–":`↓ ${formatRate(container.rxBytesPerSec)}`}</b><span>{container.txBytesPerSec===null?"–":`↑ ${formatRate(container.txBytesPerSec)}`}</span></span>
+              </li>)}
+            </ul>
+          : data.dockerReachable
+            ? <p className="setting-note">Keine laufenden Container gefunden – aktuell nutzt nur das Panel selbst Netzwerk (siehe Host gesamt).</p>
+            : null}
+        {data.first&&data.containers.length>0&&<p className="setting-note" role="status">Erste Messung läuft – die Raten je Container erscheinen beim nächsten Abruf (in ca. 2 Sekunden).</p>}
+        <p className="setting-note">Container-Werte kommen von Docker (kumulativ empfangen/gesendet seit Containerstart, daraus die Rate). „Host gesamt“ zeigt den gesamten messbaren Verkehr – im Container nur den des Panel-Containers; Container-Verkehr kann darin enthalten sein.</p>
+      </>}
+      <div className="detail-dialog-foot">
+        <span className="setting-note">Stand {data?formatTime(data.at):"…"}</span>
+        <button type="button" className="quiet" onClick={onClose}>Schließen</button>
+      </div>
+    </section>
+  </div>;
 }

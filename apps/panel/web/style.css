@@ -860,3 +860,45 @@ details.release .release-body{padding:0 2px 10px}
 .live-dash-foot span{color:inherit;letter-spacing:0}
 @media(max-width:780px){.live-dash{padding:18px 16px 14px}.dash-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))}.dash-tile{padding:14px}.dash-tile strong{font-size:30px}}
 @media(prefers-reduced-motion:reduce){.live-pill.is-live .status-dot{animation:none}}
+/* Klickbare Netzwerk-Kachel + Detaildialog „Wer nutzt wie viel Netzwerk?“ */
+button.dash-tile-button{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:4px;width:100%;min-height:0;margin:0;padding:16px 18px 15px;border:1px solid #2c4350;border-radius:16px;background:linear-gradient(160deg,#0f1c26,#0b151d);box-shadow:inset 0 1px 0 #ffffff08;color:inherit;font:inherit;font-weight:inherit;line-height:inherit;text-align:left;cursor:pointer}
+button.dash-tile-button:hover{border-color:#4d9c8a;background:linear-gradient(160deg,#122632,#0c1821);filter:none}
+.dash-more{display:block;margin-top:6px;color:#8ce8d0;font-size:11.5px;font-weight:700;letter-spacing:.01em}
+button.dash-tile-button:hover .dash-more{text-decoration:underline}
+.modal-backdrop{z-index:85}
+.detail-dialog{width:min(740px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:22px 24px;border:1px solid #35505c;border-radius:18px;background:linear-gradient(160deg,#172733,#101a23);box-shadow:0 28px 80px #000000a6;color:#f0f6fa}
+.detail-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.detail-dialog-head h3{margin:6px 0;font-size:23px;letter-spacing:-.3px;color:#f0f6fa}
+.detail-dialog-head p{margin:0;font-size:13.5px;line-height:1.5;max-width:62ch}
+.detail-close{flex:none;min-height:36px;padding:7px 12px;font-size:12.5px}
+.net-total{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 14px;padding:14px 16px;border:1px solid #2f4a56;border-radius:14px;background:linear-gradient(135deg,#122632,#0d1a23)}
+.net-total-label{color:#8fb0bf;font-size:10.5px;font-weight:750;letter-spacing:.09em}
+.net-total-values{display:flex;gap:18px;flex-wrap:wrap}
+.net-total-values strong{color:#f0f6fa;font-size:clamp(20px,3vw,28px);font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.net-total-off{color:#9eb3bf;font-size:13px}
+.net-list-head{display:grid;grid-template-columns:minmax(0,1fr) 140px 140px;gap:10px;padding:0 12px 6px;color:#7f9aa8;font-size:10px;font-weight:750;letter-spacing:.08em}
+.net-list-head span{color:inherit}
+.net-list-head span:nth-child(2),.net-list-head span:nth-child(3){text-align:right}
+.net-list{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}
+.net-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:11px 12px;border:1px solid #2c4350;border-radius:12px;background:#0e1922}
+.net-dot{width:10px;height:10px;border-radius:50%;background:#8fb0bf;box-shadow:0 0 0 3px #8fb0bf22}
+.net-row.kind-server .net-dot{background:#3fd49b;box-shadow:0 0 0 3px #3fd49b2e}
+.net-row.kind-panel .net-dot{background:#70edcd;box-shadow:0 0 0 3px #70edcd2e}
+.net-row.kind-vpn .net-dot{background:#f2a8c5;box-shadow:0 0 0 3px #f2a8c52e}
+.net-row.kind-relay .net-dot{background:#ffc48a;box-shadow:0 0 0 3px #ffc48a2e}
+.net-name{display:grid;gap:2px;min-width:0}
+.net-name strong{color:#f0f6fa;font-size:14.5px;letter-spacing:0;line-height:1.3;overflow-wrap:anywhere}
+.net-name>span{color:#8fa7b4;font-size:11.5px;line-height:1.35;overflow-wrap:anywhere}
+.net-rate{display:flex;gap:14px;align-items:baseline;justify-content:flex-end;min-width:196px}
+.net-rate b{color:#e9fbf5;font-size:13.5px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:0}
+.net-rate>span{color:#9eb3bf;font-size:12.5px;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:78px;text-align:right}
+.detail-dialog-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid #2a404c}
+.detail-dialog-foot .setting-note{margin:0}
+.detail-dialog-foot button{min-height:38px;padding:8px 14px;font-size:13.5px}
+@media(max-width:620px){
+  .net-list-head{display:none}
+  .net-row{grid-template-columns:auto minmax(0,1fr);row-gap:6px}
+  .net-rate{grid-column:2;justify-content:flex-start;min-width:0}
+  .detail-dialog{padding:18px}
+  .detail-dialog-head h3{font-size:20px}
+}

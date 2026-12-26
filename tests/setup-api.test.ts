@@ -285,6 +285,16 @@ test("Setup-API: Code-Refresh, weitere Wege, VPN-/Relay-Geheimnisse und Fix-Hinw
   assert.equal(r.body.servers.total,0);
   assert.equal(r.body.nodes,null,"ohne Node-Flotte keine Node-Kachel");
   assert.equal((await call(port,"/api/overview")).status,401,"Übersicht erfordert Anmeldung");
+  // Netzwerk-Aufschlüsselung: Host-Wert + Container-Liste (leer, wenn nichts läuft) bzw. klarer Hinweis ohne Docker.
+  r=await call(port,"/api/overview/network",{cookie});
+  assert.equal(r.status,200);
+  assert.equal(typeof r.body.host,"object");
+  assert.equal(typeof r.body.dockerReachable,"boolean");
+  assert.ok(Array.isArray(r.body.containers));
+  if(r.body.dockerReachable){
+    assert.ok(r.body.containers.every((c:any)=>typeof c.name==="string"&&typeof c.kind==="string"&&"rxBytesPerSec" in c&&"txBytesPerSec" in c));
+  }else assert.match(r.body.error??"",/Docker/);
+  assert.equal((await call(port,"/api/overview/network")).status,401);
 
   // Privates VPN: Provider + Adresse speichern, Host-Filter erlaubt die VPN-Adresse, URL erscheint.
   r=await call(port,"/api/setup/profile",{method:"POST",cookie,body:{path:"vpn",access:"local",vpnProvider:"tailscale",vpnAddress:"100.64.0.5"}});

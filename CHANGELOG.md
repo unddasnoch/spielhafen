@@ -2,6 +2,25 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.34.0] – 2026-12-26
+
+### Added
+- **Netzwerk-Kachel auf der Startseite ist jetzt klickbar:** Ein Klick öffnet den Dialog **„Wer nutzt wie viel Netzwerk?“** mit dem Host-Gesamtdurchsatz (↓ Empfangen / ↑ Gesendet) und einer Liste je laufendem Docker-Container: **Spielserver** (z. B. „Minecraft · Name“, „open.mp · Name“), **Spielhafen-Panel**, **Relay-Agent (playit.gg)**, **Tailscale (privates VPN)** und sonstige Container – jeweils mit aktueller ↓/↑-Rate, sortiert nach größtem Durchsatz und farbigem Punkt je Art. Aktualisiert alle 2 Sekunden (erste Probe zeigt „–“, danach die Raten); Schließen per Button, ESC oder Klick auf den Hintergrund.
+- Neuer Endpunkt `GET /api/overview/network` und Modul `packages/system/network-usage.ts` (`ContainerNetworkTracker`: `docker stats --no-stream --format '{{.Name}}|{{.NetIO}}'`, Parsing von Docker-Größen/NetIO, Raten aus zwei Proben, 1-s-Cache, Zähler-Reset → 0, neue Container → Rate `null`). Container werden über `allManagedTargets()` den Servern zugeordnet.
+- Tests `tests/network-usage.test.ts` (2 Tests: Parser, Raten/Sortierung/Reset/Cache) und `/api/overview/network`-Prüfungen in `tests/setup-api.test.ts`.
+
+### Changed
+- Startseite: Netzwerk-Kachel ist eine Schaltfläche mit Hinweis „Wer nutzt wie viel? Details ansehen →“; eigenes Dialog-Layout (`.detail-dialog`, `.net-row`, …) im Stil der übrigen Dialoge.
+- Projektversion auf 0.34.0 erhöht; README, STATUS, DECISIONS und SETUP-INTERNALS ergänzt.
+
+### Fixed
+- Keine Fehlerbehebungen an bestehenden Funktionen.
+
+### Known issues
+- `docker stats --no-stream` listet nur **laufende** Container; gestoppte Server erscheinen nicht (kein Traffic). Die Raten entstehen aus zwei Abfragen (erste Abfrage je Container „–“); Docker-NetIO ist die Summe seit Containerstart (empfangen / gesendet), ein Container-Neustart setzt den Zähler zurück (Rate wird auf 0 begrenzt).
+- „Host gesamt“ zeigt den gesamten messbaren Verkehr und kann Container-Verkehr mitzählen; im Panel-Container wird nur der Panel-Container gemessen. Ohne erreichbares Docker zeigt der Dialog einen Hinweis statt der Liste.
+- Live geprüft mit temporärem Test-Container (`spielhafen-nettest`, erzeugte echten Durchsatz; Liste und Raten im Browser-Dialog korrekt, danach Container/Tab/Panel entfernt); kein Test mit laufenden Spielservern/deren Zuordnung (Logik nutzt dieselben Container-Namen wie die Ressourcenanzeige).
+
 ## [0.33.0] – 2026-12-26
 
 ### Added
