@@ -6,3 +6,4 @@ backups/
 *.key
 /secrets/
 *.log
+appdata/

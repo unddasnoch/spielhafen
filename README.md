@@ -42,7 +42,10 @@ Selbstgehostetes, deutschsprachiges Ein-Klick-Panel für eigene Spielserver. Ein
 
 ## Funktionen
 
-- Einrichtung über einen kurzlebigen Code aus dem Containerlog
+- **Geführte Ersteinrichtung (First-Time-Setup):** Installationslink mit Einrichtungscode → Konto anlegen → Weg wählen (LOKAL, VPS-PANEL oder LTE/5G · CGNAT) → Systemcheck → fertig
+- **Systemcheck mit klaren Gruppen:** „Das fehlt“, „Das wird empfohlen“, „Das ist da“ – inkl. Docker, Architektur, Datenordner, RAM, Speicher, LAN-Bindung, Domain/HTTPS, VPS-Erreichbarkeit und CGNAT-Erkennung
+- **Systemseite:** Weg und Zugriff (Nur dieser PC / Heimnetz / Domain) jederzeit ändern, Systemcheck erneut ausführen, erreichbare Adressen sehen
+- **Installationsskript `./install.sh`:** prüft das System, installiert Docker auf Ubuntu/Debian bei Bedarf, startet das Panel (Compose oder direkter Docker-Start auf Unraid) und gibt den Setup-Link aus
 - Geführter Installationsassistent mit ausdrücklicher Lizenzbestätigung
 - **Tresor** für verschlüsselte API-Keys, Steam-Tokens und Serverregistrierungen
 - Start, Stopp, Neustart, Portwechsel und lokaler/LAN-Zugriff
@@ -61,39 +64,65 @@ Selbstgehostetes, deutschsprachiges Ein-Klick-Panel für eigene Spielserver. Ein
 
 ## Voraussetzungen
 
-- **Linux x86-64** mit Docker Engine und Docker Compose Plugin
+- **Linux x86-64** mit Docker Engine – unterstützt werden Ubuntu, Debian (inkl. CasaOS) und Unraid; das Installationsskript installiert Docker auf Ubuntu/Debian bei Bedarf automatisch
 - Lauffähiger Docker-Daemon und Zugriff auf `/var/run/docker.sock`
-- Mindestens 8 GiB RAM; einzelne Spiele wie ARK/Palworld benötigen mehr
-- Ausreichend freien Speicher für Spiele, Welten und Backups
-- Zugriff auf `127.0.0.1:3000` auf dem Host (Standardbindung nur lokal)
+- Empfohlen: mindestens 8 GiB RAM und 50 GB freier Speicher (einzelne Spiele wie ARK/Palworld benötigen mehr)
 
-Docker Desktop unter Windows/macOS ist nicht der empfohlene Produktivweg. Pocketpair weist für Palworld ausdrücklich auf mögliche Dateischreibprobleme unter Docker Desktop hin.
+Docker Desktop unter Windows/macOS ist nicht der empfohlene Produktivweg für Spielserver (das Installationsskript ist für Linux gedacht). Pocketpair weist für Palworld ausdrücklich auf mögliche Dateischreibprobleme unter Docker Desktop hin.
 
-## Schnellinstallation mit Docker Compose
+## Schnellinstallation mit dem Installationsskript
 
-### 1. Repository klonen
+### 1. Repository holen
 
 ```bash
 git clone https://github.com/unddasnoch/spielhafen.git
 cd spielhafen
 ```
 
-### 2. Automatische Installation
+### 2. Installieren und starten
 
 ```bash
-chmod +x deploy/install.sh
-./deploy/install.sh
+chmod +x install.sh
+./install.sh
 ```
 
-Das Script prüft Docker und Compose, ermittelt die `DOCKER_GID` des Docker-Sockets, schreibt sie in `.env`, baut das Panel-Image und startet den Container.
+Das Skript erledigt alles, was das Panel braucht:
 
-Danach:
-1. `http://127.0.0.1:3000` im Browser öffnen.
-2. Einrichtungscode aus der Ausgabe oder aus dem Containerlog eingeben.
-3. Admin-Passwort mit mindestens 12 Zeichen setzen.
-4. Im Katalog ein Spiel auswählen und dem Assistenten folgen.
+1. **Systemcheck:** Linux x86_64, RAM, freier Speicher, Docker-Daemon, Docker Compose, Docker-Socket.
+2. **Docker installieren (nur falls nötig):** Auf Ubuntu/Debian (inkl. CasaOS) wird Docker nach kurzer Rückfrage über das offizielle Installationsskript installiert (`--yes` ohne Rückfrage). Unraid und CasaOS bringen Docker bereits mit.
+3. **Panel starten:** Auf Ubuntu/Debian/CasaOS über Docker Compose (`docker compose up -d --build`), auf **Unraid** über direkten Docker-Start (funktioniert auch ohne Compose-Plugin) mit Appdata unter `/mnt/user/appdata/spielhafen` und erzeugter Unraid-Vorlage.
+4. **Link zur Ersteinrichtung ausgeben:** Das Skript wartet, bis das Panel antwortet, liest den Einrichtungscode aus dem Datenordner und zeigt fertige Links (mit Code) für diesen Rechner und das Netzwerk an.
 
-Einrichtungscode manuell anzeigen:
+Beispielausgabe:
+
+```text
+════════════════════════════════════════════════════════════
+  ✓ Spielhafen ist bereit – jetzt einrichten
+────────────────────────────────────────────────────────────
+  Ersteinrichtung öffnen (der Link enthält den Code):
+    Auf diesem Rechner:  http://127.0.0.1:3000/#setup=ABCD1234EF567890
+    Im Netzwerk:         http://192.168.1.20:3000/#setup=ABCD1234EF567890
+
+  Einrichtungscode: ABCD1234EF567890   (15 Minuten gültig)
+  Der Assistent führt durch: Konto → Dein Weg → Systemcheck → Fertig.
+════════════════════════════════════════════════════════════
+```
+
+Der Code gilt 15 Minuten. Ist er abgelaufen, einfach `./install.sh` erneut ausführen – das Skript startet das Panel neu und zeigt einen frischen Link. Ein erneuter Lauf aktualisiert außerdem das Panel (Rebuild) und zeigt bei bereits eingerichteten Installationen die Anmeldeadresse.
+
+**Optionen:**
+
+| Option | Bedeutung |
+|---|---|
+| `--yes`, `-y` | Keine Rückfragen; Docker/Compose-Plugin automatisch installieren |
+| `--check` | Nur Systemcheck, nichts installieren oder starten |
+| `--port 3000` | Panel-Port (Standard `3000`, wird in `.env` gespeichert) |
+| `--bind 0.0.0.0` | Adresse, auf der der Port veröffentlicht wird (Standard `0.0.0.0` = auch im Heimnetz erreichbar; `127.0.0.1` = nur dieser Rechner) |
+| `--public-host panel.deinedomain.de` | Öffentlicher Hostname für Reverse Proxy/HTTPS (optional) |
+
+`./deploy/install.sh` leitet auf dasselbe Skript weiter.
+
+Einrichtungscode manuell anzeigen (falls das Panel bereits läuft):
 
 ```bash
 docker compose logs panel | grep Einrichtungscode
@@ -102,26 +131,48 @@ docker compose logs panel | grep Einrichtungscode
 ### 3. Alternative: manuell mit Docker Compose
 
 ```bash
-printf 'DOCKER_GID=%s\n' "$(stat -c '%g' /var/run/docker.sock)" > .env
+printf 'DOCKER_GID=%s\nPANEL_BIND=127.0.0.1\n' "$(stat -c '%g' /var/run/docker.sock)" > .env
 docker compose up -d --build
 docker compose logs panel | grep Einrichtungscode
 ```
 
-Anderer lokaler Port:
+- `DOCKER_GID` muss zur Gruppe des Docker-Sockets passen (`stat -c '%g' /var/run/docker.sock`).
+- `PANEL_BIND` legt fest, auf welcher Adresse der Port veröffentlicht wird: `127.0.0.1` (nur lokal) oder `0.0.0.0` (auch LAN). Das Installationsskript setzt `0.0.0.0`.
+- `PANEL_PUBLIC_HOST` ist optional (z. B. `panel.deinedomain.de` oder `127.0.0.1:3100`).
+- Anderer Port: `PANEL_PORT=3100` in `.env` setzen.
 
-```env
-PANEL_PORT=3100
-PANEL_PUBLIC_HOST=127.0.0.1:3100
-```
+## Ersteinrichtung (First-Time-Setup)
 
-Beide Werte müssen zusammenpassen.
+Beim ersten Start führt ein Assistent in vier Schritten durch die Einrichtung:
+
+1. **Konto:** Einrichtungscode (aus dem Link `#setup=CODE`, aus dem Startfenster/Log oder aus `data/SETUP-CODE.txt`) und Admin-Passwort (mindestens 12 Zeichen) festlegen.
+2. **Dein Weg:** Drei große auswählbare Boxen mit Icon und Kurzbeschreibung – die passende ist bei erkannter Anschlussart mit „Passt zu dir“ markiert:
+   - **LOKAL** – Panel + Spiele auf diesem PC (Docker). Zugriff lokal oder im Heimnetz.
+   - **VPS-PANEL** – Panel im Internet (VPS + HTTPS), Spiele laufen zu Hause und verbinden sich per Tunnel.
+   - **LTE / 5G · CGNAT** – Du kannst keine Ports freigeben (LTE/5G oder Router hinter CGNAT)? Ein VPS/Cloud-Server mit öffentlicher IPv4 übernimmt die öffentliche Adresse und leitet nur die Spielports an deinen PC weiter.
+   Das Panel erkennt CGNAT automatisch (öffentliche IPv4 im Bereich `100.64.0.0/10`).
+3. **Systemcheck & Zugriff:** Der Check sortiert live in **„Das fehlt“**, **„Das wird empfohlen“** und **„Das ist da“** – mit konkretem Hinweis, was zu tun ist (z. B. Docker starten, Speicher freigeben, Panel auf `0.0.0.0` binden). Geprüft werden Docker, x86_64, Datenordner, RAM, freier Speicher, LAN-Bindung, Domain/HTTPS, VPS-Adresse (DNS) und Domain-Erreichbarkeit. Beim lokalen Weg wird der Zugriff gewählt (Nur dieser PC / Heimnetz LAN / Domain mit HTTPS); bei den VPS-Wegen können VPS-Adresse und Domain hinterlegt und geprüft werden.
+4. **Fertig:** Zusammenfassung mit Weg, erreichbaren Adressen, offenen Punkten und – bei VPS-Wegen – den nächsten Schritten.
+
+**Stand der VPS-Wege:** Weg und Zugriff werden gespeichert und der Systemcheck prüft die angegebene VPS-Adresse bzw. Domain. Die automatische Einrichtung auf dem VPS (Panel auf dem VPS, Tunnel/Relay für Spielports inklusive HTTPS) folgt in der nächsten Etappe; bis dahin laufen Panel und Spiele wie gewohnt lokal. Das Panel weist im Assistenten und auf der Systemseite darauf hin.
+
+Bestehende Installationen (Admin vorhanden, ohne gespeichertes Setup-Profil) gelten automatisch als eingerichtet und werden nicht durch den Assistenten unterbrochen.
+
+## Zugriff, Hosts und HTTPS
+
+- **Nur dieser PC:** `http://127.0.0.1:3000` – das Panel lehnt fremde Host-Header mit `403` ab.
+- **Heimnetz (LAN):** erlaubt zusätzlich die privaten IPv4-Adressen des Hosts (Anzeige z. B. `http://192.168.1.20:3000`). Im Container muss der Port auf `0.0.0.0` veröffentlicht sein (`PANEL_BIND=0.0.0.0`, beim Installationsskript Standard); bei nativem Start `PANEL_HOST=0.0.0.0` setzen.
+- **Domain / HTTPS:** erlaubt zusätzlich die eingetragene Domain. HTTPS liefert ein Reverse Proxy (z. B. Caddy) davor; `--public-host` bzw. die Domain im Assistenten eintragen und den Proxy auf das Panel zeigen lassen.
+- Der Host-Filter prüft den Hostnamen (nicht den Port), damit Docker-Portmapping und Standardports funktionieren. Während der Ersteinrichtung (vor dem Admin-Konto) sind Loopback und LAN-Adressen für den Setup-Link immer erlaubt.
+- **Systemseite:** Unter „System“ lassen sich Weg, Zugriff, Domain und VPS-Adresse jederzeit ändern; der Systemcheck aktualisiert sich automatisch. Änderungen am Zugriff gelten sofort nach dem Speichern; Server, Daten und Backups bleiben erhalten.
 
 ## Erste Schritte im Panel
 
 1. **Tresor:** Hier können API-Keys und Tokens wie Steam-GSLT, Cfx-Schlüssel oder CurseForge-Key hinterlegt werden. Sie werden verschlüsselt gespeichert und nicht im Klartext an den Browser zurückgegeben.
 2. **Katalog:** Spiel auswählen. Lizenztexte werden vor dem Download angezeigt und müssen ausdrücklich bestätigt werden.
 3. **Meine Server:** Hier liegen Start/Stopp, Ressourcen, Einstellungen, Dateien, Terminal/Log und Backups.
-4. **Backups:** Vor Updates und vor Experimenten eine vollständige Sicherung erstellen. Exportiere wichtige Backups zusätzlich außerhalb des Hosts.
+4. **System:** Hier lassen sich Weg (LOKAL / VPS-PANEL / LTE·5G CGNAT), Zugriff (Nur dieser PC / Heimnetz / Domain), Domain und VPS-Adresse jederzeit ändern; der Systemcheck läuft live mit.
+5. **Backups:** Vor Updates und vor Experimenten eine vollständige Sicherung erstellen. Exportiere wichtige Backups zusätzlich außerhalb des Hosts.
 
 ## Daten und Sicherung
 
@@ -153,7 +204,7 @@ Vor größeren Updates im Panel vollständige Server-Backups anlegen.
 
 ## Sicherheit und Grenzen
 
-- Das Panel bindet standardmäßig nur an `127.0.0.1`. Ein Fernzugriff sollte ausschließlich über einen TLS-Reverse-Proxy erfolgen und ist nicht Teil dieser Version.
+- **Zugriffsschutz:** Nativ und mit manueller `docker-compose.yml` lauscht das Panel standardmäßig nur auf `127.0.0.1`. Das Installationsskript veröffentlicht den Port auf `0.0.0.0`, damit der Setup-Link auch im Heimnetz funktioniert; der Host-Filter des Panels lässt nach der Einrichtung nur Loopback, die gewählte Zugriffsart (LAN/Domain) und ausdrücklich konfigurierte Hosts zu – fremde Host-Header werden mit `403` abgelehnt. Für öffentlichen Zugriff einen TLS-Reverse-Proxy (HTTPS) davorsetzen; die automatische HTTPS-Einrichtung auf einem VPS folgt in der nächsten Etappe.
 - Der Docker-Socket wird in den Panel-Container eingebunden. Ein kompromittierter Panel-Prozess kann damit den Host übernehmen. Nur vertrauenswürdige Quellen, Templates und Mods verwenden.
 - Spielserver laufen als unprivilegierte Benutzer ohne Capabilities in eigenen Containern und Volumes.
 - Geheimnisse gehören in den **Tresor**, nicht in Chat, Logs, URLs oder Prozessargumente.

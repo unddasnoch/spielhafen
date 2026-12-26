@@ -19,6 +19,7 @@ import {TerrariaPanel} from "./terraria.tsx";
 import {VenicePanel} from "./venice.tsx";
 import {DirectGamePanel} from "./direct-game.tsx";
 import {StartInfo} from "./start-info.tsx";
+import {SetupWizard,SystemPage,type AuthState} from "./setup-wizard.tsx";
 import {ResourceFields,useResourceDefaults,validResourceChoice,type ResourceChoice} from "./resources.tsx";
 import {CallOfDutyPanel} from "./cod.tsx";
 import {Toaster,toast} from "./toast.tsx";
@@ -67,7 +68,7 @@ function App(){
   const [uploaded,mark]=useState<string[]>([]);
   const [missing,need]=useState<{path:string;hash:string;manual:string;resume:()=>void}>();
   const uploadDialog=useRef<HTMLDialogElement>(null);
-  const [auth,setAuth]=useState<{setup:boolean;authenticated:boolean}>();
+  const [auth,setAuth]=useState<AuthState>();
   const [s,set]=useState<Status>();
   const [busy,wait]=useState(false);
   const [error,warn]=useState("");
@@ -87,7 +88,7 @@ function App(){
   }
   useEffect(()=>{api("auth").then(setAuth).catch(()=>warn("Panel nicht erreichbar."));},[]);
   useEffect(()=>{
-    if(!auth?.authenticated)return;
+    if(!auth?.authenticated||!auth.onboarded)return;
     const refresh=()=>load().catch(()=>warn("Verbindung unterbrochen. Panel prüfen."));
     refresh();
     const timer=setInterval(refresh,3000);
@@ -176,25 +177,24 @@ function App(){
       {message}<button className="quiet" onClick={()=>uploadDialog.current?.close()}>Schließen</button>
     </dialog>
     <header><strong><span>◈</span> Spielhafen</strong>
-      {auth?.authenticated&&<nav className="top">{["Start","Meine Server","Katalog","Tresor"].map(v=>
+      {auth?.authenticated&&auth.onboarded&&<nav className="top">{["Start","Meine Server","Katalog","Tresor","System"].map(v=>
         <button key={v} disabled={busy} aria-current={(inCatalog?"Katalog":page)===v?"page":undefined} onClick={()=>go(v)}>{v}</button>)}</nav>}
-      {auth?.authenticated&&<button className="quiet" onClick={()=>run(async()=>{await api("logout",{});location.reload();})}>Abmelden</button>}
+      {auth?.authenticated&&auth.onboarded&&<button className="quiet" onClick={()=>run(async()=>{await api("logout",{});location.reload();})}>Abmelden</button>}
     </header>
     {auth?.authenticated&&inCatalog&&page!=="Katalog"&&<nav className="crumbs" aria-label="Katalogpfad">
       {path.map(v=>v===page?<span key={v} aria-current="page">{v}</span>:<button key={v} disabled={busy} onClick={()=>go(v)}>{v}</button>)}
     </nav>}
-    {!auth?.authenticated ? <section className="login">
-      <small>LOKALES PANEL</small><h1>{auth?.setup?"Panel einrichten":"Anmelden"}</h1>
+    {auth&&!auth.onboarded ? <SetupWizard auth={auth} onAuth={setAuth} onDone={goCatalog=>{setAuth({setup:false,authenticated:true,onboarded:true});go(goCatalog?"Katalog":"Start");}}/> :
+     !auth?.authenticated ? <section className="login">
+      <small>SPIELHAFEN</small><h1>Anmelden</h1>
       {auth&&<form onSubmit={e=>{e.preventDefault();const body=Object.fromEntries(new FormData(e.currentTarget));
         run(async()=>{await api("login",body);setAuth(await api("auth"));});}}>
-        {auth.setup&&<label>Einrichtungscode aus dem Startfenster<input name="code" required autoComplete="off"/></label>}
-        <label>{auth.setup?"Admin-Passwort festlegen":"Admin-Passwort"}
+        <label>Admin-Passwort
           <input type="password" name="password" required minLength={12} maxLength={256}
-            autoComplete={auth.setup?"new-password":"current-password"}/></label>
-        {auth.setup&&<p>Mindestens 12 Zeichen. Der Code ist 15 Minuten gültig.</p>}
-        <button disabled={busy}>{auth.setup?"Zugang erstellen":"Anmelden"}</button>
+            autoComplete="current-password"/></label>
+        <button disabled={busy}>Anmelden</button>
       </form>}{message}
-    </section>:page==="Tresor"?<Secrets/>:page==="open.mp"?<>{message}<OpenMP busy={busy} step={s?.step} run={run} onNavigate={go}/></>:<>
+    </section>:page==="System"?<SystemPage/>:page==="Tresor"?<Secrets/>:page==="open.mp"?<>{message}<OpenMP busy={busy} step={s?.step} run={run} onNavigate={go}/></>:<>
       {page==="Modpacks"?<>{importButton}<p>Lokales Serverpack oder Modrinth-Datei bis 128 MiB. Startskripte, Welt und Zugangsdaten vor dem Upload aus dem Archiv entfernen.</p>{message}<Packs loader={loader} change={change} locked={busy||!!d} start={startPack}/>
         {d&&<button onClick={()=>go("Minecraft")}>Installation fortsetzen</button>}</>:<>
       {page==="Start"&&<><div className="harbor"><Landscape id="home"/><div><small>SPIELHAFEN / ÜBERSICHT</small>

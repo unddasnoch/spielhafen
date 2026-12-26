@@ -2,6 +2,35 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.31.0] – 2026-12-26
+
+### Added
+- **Installationsskript `./install.sh` (Projektstamm; `deploy/install.sh` leitet weiter):** Prüft Linux x86_64, RAM, freien Speicher, Docker-Daemon, Docker Compose und Docker-Socket; installiert Docker auf Ubuntu/Debian (inkl. CasaOS) nach Rückfrage bzw. mit `--yes` über get.docker.com; startet das Panel per Docker Compose oder auf Unraid/direkt per `docker run` (Appdata unter `/mnt/user/appdata/spielhafen`, erzeugte Unraid-Vorlage); wartet auf die API und gibt den **First-Time-Setup-Link mit Einrichtungscode** (`http://…/#setup=CODE`) für diesen Rechner und das Netzwerk aus. Optionen: `--yes`, `--check`, `--port`, `--bind`, `--public-host`, `--help`. Ein abgelaufener Code wird durch automatischen Panel-Neustart erneuert; erneutes Ausführen aktualisiert das Panel.
+- **Geführte Ersteinrichtung (First-Time-Setup) im Panel:** Vier Schritte mit Fortschrittsanzeige: Konto (Code automatisch aus dem Link `#setup=CODE` übernommen, Code-Feld, Passwort, Wiederholung), **Dein Weg**, **Systemcheck**, **Fertig**. Der Code wird zusätzlich in `data/SETUP-CODE.txt` geschrieben (nach Kontoerstellung gelöscht).
+- **Drei auswählbare Wege als große Boxen mit Icons:** **LOKAL** (Panel + Spiele auf diesem PC/NAS), **VPS-PANEL** (Panel im Internet, Spiele zu Hause) und **LTE / 5G · CGNAT** („Du kannst keine Ports freigeben – dein VPS/Cloud-Server schon“: VPS mit öffentlicher IPv4 als Türöffner, leitet nur Spielports weiter, HTTPS inklusive).
+- **Systemcheck mit den Gruppen „Das fehlt“, „Das wird empfohlen“ und „Das ist da“** inklusive konkreter Hinweise („So geht’s“): Docker, x86_64, Datenordner, RAM (empfohlen ≥ 8 GB), freier Speicher (empfohlen ≥ 50 GB), LAN-Bindung (nativ `PANEL_HOST` bzw. Container `PANEL_BIND`), Domain/HTTPS, VPS-Adresse (DNS-Auflösung) sowie Domain/HTTPS-Erreichbarkeit. **CGNAT-Erkennung** über die öffentliche IPv4 (`100.64.0.0/10`, api.ipify.org, 5 Min. Cache) mit Wegsempfehlung „Passt zu dir“.
+- **Neue API:** `GET /api/setup`, `POST /api/setup/account`, `GET /api/setup/profile`, `POST /api/setup/profile`, `GET /api/setup/check` (Query `path`, `access`, `publicHost`, `vpsHost`); `/api/auth` liefert zusätzlich `onboarded`.
+- **Neue Seite „System“ (Navigation):** Weg, Zugriff, Domain und VPS-Adresse jederzeit ändern, Systemcheck live (automatisch nach Änderungen), erreichbare Adressen und Host-Filter-Hinweis. Zugriff: „Nur dieser PC“, „Heimnetz (LAN)“ oder „Domain / HTTPS“.
+- **Dynamischer Host-/Origin-Filter:** Erlaubt Loopback, während der Einrichtung auch LAN-Adressen, je nach Zugriffsart LAN/Domain sowie `PANEL_PUBLIC_HOST`; Host-Vergleich ohne Port (funktioniert mit Docker-Portmapping und Standardports). Fremde Hosts/Origins werden mit 403 abgelehnt. Cookies werden über HTTPS (`X-Forwarded-Proto`) mit `Secure` gesetzt.
+- Gemeinsames, browser-taugliches Modul `packages/setup/index.ts` (Wege-Katalog, Zugriffsarten, CGNAT-Klassifikation, Host-Allowlist, Check-Bewertung, Setup-Datei) und Frontend `apps/panel/web/setup-wizard.tsx` (`SetupWizard`, `SystemPage`, `PathPicker`, `CheckReportView`).
+- Tests `tests/setup.test.ts` (12 Tests: Wege-Katalog, IPv4/CGNAT, Wegsempfehlung, Hosts/Allowlist, Check-Gruppen für alle Wege/Zugriffsarten, Datei/URLs) und `tests/setup-api.test.ts` (2 Integrationstests mit echtem Serverstart: Konto, Systemcheck, Profil-Validierung, Host-/Origin-Filter, Persistenz nach Neustart, Legacy-Migration).
+
+### Changed
+- `docker-compose.yml`: `PANEL_BIND` (Standard `127.0.0.1` für manuelle Nutzung; das Installationsskript schreibt `0.0.0.0`), `PANEL_PUBLIC_BIND`, `PANEL_IN_CONTAINER=1`, `PANEL_PUBLIC_HOST` optional; `deploy/Dockerfile` mit `PANEL_IN_CONTAINER=1` und Healthcheck.
+- `deploy/install.sh` ist jetzt ein Wrapper auf `./install.sh`.
+- README: Schnellinstallation, Optionen, Ersteinrichtung, drei Wege, Zugriff/Hosts/HTTPS und Sicherheitshinweise aktualisiert.
+- Projektversion auf 0.31.0 erhöht.
+
+### Fixed
+- LAN- und Domain-Zugriff auf das Panel funktionieren jetzt ohne manuelles `PANEL_PUBLIC_HOST` (zuvor lehnte der Host-Vergleich jeden anderen Host-Header mit 403 ab); Docker-Portmapping auf abweichende Host-Ports wird berücksichtigt.
+- Bestehende Installationen mit Admin-Konto, aber ohne Setup-Profil werden automatisch als eingerichtet migriert (`path: local`, `access: local`) und nicht erneut durch den Assistenten geführt.
+
+### Known issues
+- **VPS-Wege sind vorbereitet, aber noch nicht automatisch eingerichtet:** Bei „VPS-PANEL“ und „LTE / 5G · CGNAT“ werden Weg, VPS-Adresse und Domain gespeichert und live geprüft (DNS, HTTPS); die automatische Einrichtung auf dem VPS (Panel auf dem VPS, Tunnel/Relay für Spielports, Let’s-Encrypt-HTTPS) folgt in Etappe 2. Das Panel weist im Assistenten, auf der Fertig-Seite und unter „System“ darauf hin.
+- **HTTPS/Reverse Proxy:** Das Panel liefert selbst kein HTTPS; für Domain-Zugriff muss ein Reverse Proxy (z. B. Caddy) davorgesetzt werden. Die Domain-Prüfung erwartet eine HTTPS-Antwort von `https://<domain>`.
+- **CGNAT-Erkennung** erkennt nur den Shared Address Space `100.64.0.0/10`; Anschlüsse mit Carrier-NAT außerhalb dieses Bereichs werden als öffentliche IPv4 angezeigt (der Hinweis nennt „Portfreigaben grundsätzlich möglich, falls der Router sie zulässt“).
+- Live geprüft: Erststart-Assistent im Browser (Konto, Weg-Auswahl inkl. CGNAT-Box, Systemcheck, VPS-Felder, Fertig-Seite, Systemseite mit Wechsel und Speichern), Setup-API-Tests, Container-Build mit Docker Compose und Healthcheck (Setup-Datei, Konto, Check mit Docker-Zugriff im Container, LAN-Bindungs-Hinweis). Das Installationsskript wurde per Syntaxprüfung (`bash -n`) und `--check` in simulierter Linux-Umgebung geprüft, nicht auf einem echten Ubuntu-/Unraid-/CasaOS-Host; VPS-Einrichtung und HTTPS über Reverse Proxy sind nicht live getestet.
+
 ## [0.30.0] – 2026-12-25
 
 ### Added

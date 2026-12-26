@@ -1,11 +1,14 @@
-import Fastify from "fastify";
+import Fastify,{type FastifyReply,type FastifyRequest} from "fastify";
 import type {Transfer} from "../../../packages/docker/progress.ts";
 import {agreements,changeWorldExposure,changeWorldPort,createWorld,discardWorld,updateWorld,worldControl,worldDisplay,worldStatus,type World} from "../../../packages/docker/enshrouded.ts";
 import cookie from "@fastify/cookie";
 import { DatabaseSync } from "node:sqlite";
 import { argon2Sync, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { mkdirSync, readFileSync } from "node:fs";
-import {networkInterfaces} from "node:os";
+import { existsSync, mkdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from "node:fs";
+import {networkInterfaces, totalmem} from "node:os";
+import {execFile} from "node:child_process";
+import {promisify} from "node:util";
+import {lookup} from "node:dns/promises";
 import { z } from "zod";
 import { parseTemplate } from "../../../packages/templates/index.ts";
 import { paperArgs } from "../../../packages/templates/paper.ts";
@@ -40,6 +43,7 @@ import {checkTerrariaUpdate,fetchSteamBuilds,formatSteamCheck,planMinecraftUpdat
 import type {StoredUpdateCheck,UpdateCheck} from "../../../packages/docker/versions.ts";
 import {parseChangelog} from "../../../packages/changelog.ts";
 import {parseResourceLimits,recommendedResources,recreateContainerWithLimits,setContainerRestartPolicy,type ResourceLimits,type ResourceSettings} from "../../../packages/docker/resources.ts";
+import {allowedHosts,classifyIpv4,evaluateChecks,isAllowedHost,normalizeHost,panelUrls,recommendPath,setupFileContent,type AccessMode,type CheckInput,type DomainCheck,type PublicIpInfo,type SetupPath,type SetupProfile,type VpsCheck} from "../../../packages/setup/index.ts";
 
 const gameBrands:Record<string,string>={
   palworld:"palworld",valheim:"valheim",satisfactory:"satisfactory","project-zomboid":"project-zomboid",
@@ -65,8 +69,7 @@ function set(key:string,value:unknown) {
 }
 const token = () => randomBytes(24).toString("hex");
 let code = token().slice(0,16);
-const expires = Date.now()+900000;
-if (!get("admin")) console.log(`Einrichtungscode (15 Minuten): ${code}`);
+let expires = Date.now()+900000;
 const hash = (message:string,salt:string) => argon2Sync("argon2id",
   {message,nonce:salt,memory:65536,passes:3,parallelism:1,tagLength:32});
 let attempts:number[] = [];
@@ -76,7 +79,48 @@ const port = Number(process.env.PANEL_PORT || 3000);
 const listenHost = process.env.PANEL_HOST || "127.0.0.1";
 const host = process.env.PANEL_PUBLIC_HOST || `127.0.0.1:${port}`;
 const origin = `http://${host}`;
-const publicPaths = ["/","/app.js","/app.css","/favicon.ico","/api/auth","/api/login"];
+const setupCodeFile = `${data}/SETUP-CODE.txt`;
+function writeSetupCodeFile() {
+  if (get("admin")) { try { rmSync(setupCodeFile,{force:true}); } catch {} return; }
+  try {
+    const lan = listenHost === "0.0.0.0" || listenHost === "::" ? lanAddresses()[0] : undefined;
+    const base = process.env.PANEL_PUBLIC_HOST || (lan ? `${lan}:${port}` : `${listenHost}:${port}`);
+    writeFileSync(setupCodeFile, setupFileContent(code, `http://${base}/#setup=${code}`), {mode:0o600});
+  } catch (e) { console.error("Einrichtungsdatei konnte nicht geschrieben werden:", e instanceof Error ? e.message : String(e)); }
+}
+if (!get("admin")) {
+  console.log(`Einrichtungscode (15 Minuten): ${code}`);
+  writeSetupCodeFile();
+} else {
+  try { rmSync(setupCodeFile,{force:true}); } catch {}
+  // Bestehende Installationen (Admin vorhanden, aber noch kein Setup-Profil) gelten automatisch als eingerichtet.
+  if (!get<SetupProfile>("setup")) {
+    const legacyProfile:SetupProfile = {path:"local",access:"local",completed:true,completedAt:new Date().toISOString(),migrated:true};
+    set("setup",legacyProfile);
+  }
+}
+function isHttps(req:FastifyRequest) {
+  return req.protocol === "https" || String(req.headers["x-forwarded-proto"] ?? "").split(",")[0].trim() === "https";
+}
+function startSession(req:FastifyRequest, reply:FastifyReply) {
+  const sid = token();
+  set("session",{hash:sha(sid),expires:Date.now()+43200000});
+  reply.setCookie("sid",sid,{path:"/",httpOnly:true,sameSite:"strict",maxAge:43200,secure:isHttps(req)});
+}
+function createAdmin(password:string, codeInput?:string) {
+  if (get("admin")) throw Error("Panel ist bereits eingerichtet. Bitte anmelden.");
+  if (Date.now() > expires || codeInput !== code) throw Error("Einrichtungscode falsch oder abgelaufen. Bei Bedarf Panel neu starten.");
+  const salt = token();
+  set("admin",{salt,digest:hash(password,salt).toString("hex")});
+  code = ""; expires = 0;
+  try { rmSync(setupCodeFile,{force:true}); } catch {}
+}
+function allowedHostSet() {
+  const profile = get<SetupProfile>("setup");
+  return allowedHosts({port, listenHost, configuredHost:process.env.PANEL_PUBLIC_HOST, lanIps:lanAddresses(),
+    access:profile?.access ?? "local", setupMode:!get("admin"), publicHost:profile?.publicHost});
+}
+const publicPaths = ["/","/app.js","/app.css","/favicon.ico","/api/auth","/api/login","/api/setup","/api/setup/account"];
 function authenticated(session?:string) {
   const saved = get<{hash:string;expires:number}>("session");
   return Boolean(session && saved && saved.expires>Date.now() && saved.hash===sha(session));
@@ -84,8 +128,20 @@ function authenticated(session?:string) {
 app.addHook("onRequest",async(req,reply)=>{
   reply.header("Cache-Control","no-store").header("Content-Security-Policy",
     "default-src 'self'; img-src 'self' https://cdn.modrinth.com https://media.forgecdn.net; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
-  if(req.headers.host!==host || (req.method==="POST" && req.headers.origin!==origin))
-    return reply.code(403).send({error:"Ungültige Herkunft."});
+  const allowed = allowedHostSet();
+  const hostOk = isAllowedHost(String(req.headers.host ?? ""), allowed);
+  let originOk = true;
+  if (req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS") {
+    originOk = false;
+    const raw = req.headers.origin;
+    if (typeof raw === "string") {
+      try {
+        const parsed = new URL(raw);
+        originOk = (parsed.protocol === "http:" || parsed.protocol === "https:") && isAllowedHost(parsed.host, allowed);
+      } catch {}
+    }
+  }
+  if (!hostOk || !originOk) return reply.code(403).send({error:"Ungültige Herkunft."});
   const pathname=req.url.split("?")[0];
   if(!publicPaths.includes(pathname) && !authenticated(req.cookies.sid))
     return reply.code(401).send({error:"Bitte erneut anmelden."});
@@ -111,30 +167,161 @@ app.get("/",async(_,reply)=>reply.type("text/html").send(`<!doctype html><html l
 for(const ext of ["js","css"]) app.get(`/app.${ext}`,async(_,reply)=>
   reply.type(ext==="js"?"application/javascript":"text/css").send(readFileSync(`dist/app.${ext}`)));
 app.get("/favicon.ico",async(_,reply)=>reply.code(204).send());
-app.get("/api/auth",async req=>({setup:!get("admin"),authenticated:authenticated(req.cookies.sid)}));
+app.get("/api/auth",async req=>({setup:!get("admin"),authenticated:authenticated(req.cookies.sid),onboarded:Boolean(get<SetupProfile>("setup")?.completed)}));
+app.get("/api/setup",async()=>{
+  if(get("admin")) return {required:false,expired:false};
+  return {required:true,expired:Date.now()>expires};
+});
+app.post("/api/setup/account",async(req,reply)=>{
+  attempts=attempts.filter(x=>Date.now()-x<60000);
+  if(attempts.length>=6) return reply.code(429).send({error:"Zu viele Versuche. Eine Minute warten."});
+  attempts.push(Date.now());
+  const body=z.strictObject({code:z.string().min(1).max(64),password:z.string().min(12).max(256)}).parse(req.body);
+  createAdmin(body.password, body.code);
+  attempts=[];
+  startSession(req,reply);
+  return {ok:true,setup:false,authenticated:true,onboarded:false};
+});
 app.post("/api/login",async(req,reply)=>{
   attempts=attempts.filter(x=>Date.now()-x<60000);
   if(attempts.length>=6) return reply.code(429).send({error:"Zu viele Versuche. Eine Minute warten."});
   attempts.push(Date.now());
   const body=z.strictObject({password:z.string().min(12).max(256),code:z.string().optional()}).parse(req.body);
   const admin=get<{salt:string;digest:string}>("admin");
-  if(!admin){
-    if(Date.now()>expires || body.code!==code) throw Error("Einrichtungscode falsch oder abgelaufen. Bei Bedarf Panel neu starten.");
-    const salt=token();
-    set("admin",{salt,digest:hash(body.password,salt).toString("hex")});
-    code="";
-  } else if(!timingSafeEqual(hash(body.password,admin.salt),Buffer.from(admin.digest,"hex")))
+  if(!admin) createAdmin(body.password, body.code);
+  else if(!timingSafeEqual(hash(body.password,admin.salt),Buffer.from(admin.digest,"hex")))
     throw Error("Passwort falsch. Bitte erneut versuchen.");
   attempts=[];
-  const sid=token();
-  set("session",{hash:sha(sid),expires:Date.now()+43200000});
-  reply.setCookie("sid",sid,{path:"/",httpOnly:true,sameSite:"strict",maxAge:43200});
+  startSession(req,reply);
   return {ok:true};
 });
 app.post("/api/logout",async(_,reply)=>{
   set("session",null);
   reply.clearCookie("sid",{path:"/"});
   return {ok:true};
+});
+
+// ---------- Ersteinrichtung: Profil, Systemcheck und Anschlusserkennung ----------
+const setupPathSchema=z.enum(["local","vps-panel","cgnat"]);
+const accessModeSchema=z.enum(["local","lan","domain"]);
+const execFileAsync=promisify(execFile);
+function storedProfile(){ return get<SetupProfile>("setup"); }
+function detectRequestAccess(req:FastifyRequest):AccessMode{
+  const header=String(req.headers.host??"").trim().toLowerCase();
+  if(!header) return "local";
+  const hostname=header.startsWith("[")?header.slice(0,header.indexOf("]")+1):header.split(":")[0];
+  if(hostname==="127.0.0.1"||hostname==="localhost"||hostname==="[::1]"||hostname==="::1") return "local";
+  if(lanAddresses().includes(hostname)) return "lan";
+  return "domain";
+}
+let dockerStatusCache:{at:number;reachable:boolean;version?:string;error?:string}|undefined;
+async function dockerStatus(){
+  if(dockerStatusCache && Date.now()-dockerStatusCache.at<5000) return dockerStatusCache;
+  let result:{at:number;reachable:boolean;version?:string;error?:string};
+  try{
+    const {stdout}=await execFileAsync("docker",["version","--format","{{.Server.Version}}"],{timeout:5000,windowsHide:true});
+    result={at:Date.now(),reachable:true,version:String(stdout).trim()||undefined};
+  }catch{
+    result={at:Date.now(),reachable:false,error:"Docker antwortet nicht."};
+  }
+  dockerStatusCache=result; return result;
+}
+let publicIpCache:{at:number;value:PublicIpInfo}|undefined;
+async function detectPublicIp():Promise<PublicIpInfo|null>{
+  if(process.env.PANEL_SKIP_NET_CHECKS==="1") return null;
+  if(publicIpCache && Date.now()-publicIpCache.at<300000) return publicIpCache.value;
+  let value:PublicIpInfo;
+  try{
+    const r=await fetch("https://api.ipify.org",{signal:AbortSignal.timeout(4000)});
+    if(!r.ok) throw Error("HTTP "+r.status);
+    const ip=(await r.text()).trim();
+    const kind=classifyIpv4(ip);
+    if(kind==="invalid") throw Error("keine IPv4-Adresse");
+    value={ip,kind};
+  }catch(e){
+    value={ip:null,kind:"unknown",error:e instanceof Error&&e.name==="TimeoutError"?"Zeitüberschreitung":"keine Antwort"};
+  }
+  publicIpCache={at:Date.now(),value}; return value;
+}
+function withTimeout<T>(promise:Promise<T>,ms:number):Promise<T>{
+  return new Promise<T>((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(Error("Zeitüberschreitung")),ms);
+    timer.unref();
+    promise.then(v=>{clearTimeout(timer);resolve(v);},e=>{clearTimeout(timer);reject(e);});
+  });
+}
+async function resolveSetupHost(host:string){
+  const parsed=normalizeHost(host);
+  if(!parsed) return undefined;
+  const hostname=parsed.split(":")[0];
+  if(classifyIpv4(hostname)!=="invalid") return hostname;
+  if(process.env.PANEL_SKIP_NET_CHECKS==="1") return undefined;
+  try{
+    const result=await withTimeout(lookup(hostname,{family:4}),2500);
+    return result.address;
+  }catch{ return undefined; }
+}
+async function checkVpsHost(host?:string):Promise<VpsCheck|undefined>{
+  if(!host) return undefined;
+  const address=await resolveSetupHost(host);
+  return address?{host,resolved:true,address}:{host,resolved:false};
+}
+async function checkDomainHost(host?:string):Promise<DomainCheck|undefined>{
+  if(!host) return undefined;
+  const address=await resolveSetupHost(host);
+  let https=false;
+  if(process.env.PANEL_SKIP_NET_CHECKS!=="1"){
+    try{
+      const r=await fetch(`https://${host}`,{method:"HEAD",redirect:"manual",signal:AbortSignal.timeout(4500)});
+      https=r.status>=100;
+    }catch{}
+  }
+  return address?{host,resolved:true,address,https}:{host,resolved:false,https};
+}
+app.get("/api/setup/profile",async()=>({profile:storedProfile()??null}));
+app.post("/api/setup/profile",async req=>{
+  const body=z.strictObject({path:setupPathSchema,access:accessModeSchema,publicHost:z.string().max(255).optional(),vpsHost:z.string().max(255).optional()}).parse(req.body);
+  let publicHost:string|undefined;
+  if(body.publicHost?.trim()){
+    const normalized=normalizeHost(body.publicHost);
+    if(!normalized) throw Error("Domain ungültig. Beispiel: panel.deinedomain.de");
+    publicHost=normalized;
+  }
+  let vpsHost:string|undefined;
+  if(body.vpsHost?.trim()){
+    const normalized=normalizeHost(body.vpsHost);
+    if(!normalized) throw Error("VPS-Adresse ungültig. Beispiel: 203.0.113.10 oder vps.example.de");
+    vpsHost=normalized;
+  }
+  if(body.access==="domain"&&!publicHost) throw Error("Bitte eine Domain eintragen (z. B. panel.deinedomain.de) oder Zugriff „Heimnetz (LAN)“ wählen.");
+  const previous=storedProfile();
+  const profile:SetupProfile={path:body.path,access:body.access,...(publicHost?{publicHost}:{}),...(vpsHost?{vpsHost}:{}),completed:true,
+    completedAt:previous?.completedAt??new Date().toISOString(),...(previous?.migrated?{migrated:true}:{})};
+  set("setup",profile);
+  return {ok:true,profile};
+});
+app.get("/api/setup/check",async req=>{
+  const q=z.object({path:setupPathSchema.optional(),access:accessModeSchema.optional(),publicHost:z.string().max(255).optional(),vpsHost:z.string().max(255).optional()}).parse(req.query);
+  const profile=storedProfile();
+  const path:SetupPath=q.path??profile?.path??"local";
+  const detected=detectRequestAccess(req);
+  const access:AccessMode=q.access??profile?.access??detected;
+  const publicHost=normalizeHost(q.publicHost??profile?.publicHost??"")??undefined;
+  const vpsHost=normalizeHost(q.vpsHost??profile?.vpsHost??"")??undefined;
+  const [docker,publicIp,vpsCheck,domainCheck]=await Promise.all([dockerStatus(),detectPublicIp(),checkVpsHost(vpsHost),checkDomainHost(publicHost)]);
+  let dataWritable=true;
+  try{const probe=`${data}/.setup-write-test`;writeFileSync(probe,"ok");rmSync(probe,{force:true});}catch{dataWritable=false;}
+  let freeDiskGiB:number|null=null;
+  try{const stats=statfsSync(data);freeDiskGiB=(Number(stats.bavail)*Number(stats.bsize))/(1024**3);}catch{}
+  const lanIps=lanAddresses();
+  const input:CheckInput={path,access,platform:process.platform,arch:process.arch,
+    docker:{reachable:docker.reachable,version:docker.version,error:docker.error},
+    totalMemoryMiB:Math.round(totalmem()/(1024*1024)),freeDiskGiB,dataWritable,dataDir:data,port,
+    inContainer:process.env.PANEL_IN_CONTAINER==="1"||existsSync("/.dockerenv"),
+    listenHost,publicBind:process.env.PANEL_PUBLIC_BIND||undefined,lanIps,publicHost,vpsHost,publicIp,vpsCheck,domainCheck,tls:isHttps(req)};
+  const report=evaluateChecks(input);
+  return {...report,path,access,detectedAccess:detected,publicHost:publicHost??null,vpsHost:vpsHost??null,
+    recommendedPath:recommendPath(publicIp),urls:panelUrls({access,port,lanIps,publicHost}),currentHost:String(req.headers.host??"")};
 });
 
 type Draft={release:Release;revision:string;heap:number;accepted:boolean;name:string;scope:string;exposure?:Exposure;update?:string;cpuCores?:number|null};
