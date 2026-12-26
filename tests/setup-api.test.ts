@@ -400,6 +400,14 @@ test("Setup-API: Code-Refresh, weitere Wege, VPN-/Relay-Geheimnisse und Fix-Hinw
     assert.equal(r.body.code,"host_conflict");
     assert.equal(r.body.conflict?.type,"process");
     assert.equal(r.body.message,`${busyPort} ist nicht frei: Ein anderes Programm oder ein Container belegt TCP ${busyPort} auf diesem Rechner.`);
+    r=await call(port,"/api/port-check",{method:"POST",cookie,body:{kind:"satisfactory",port:busyPort-1}});
+    assert.equal(r.body.ok,false);
+    assert.deepEqual(r.body.ports,[{port:busyPort-1,protocol:"tcp"},{port:busyPort-1,protocol:"udp"},{port:busyPort,protocol:"tcp"}]);
+    assert.equal(r.body.definitions[2].container,8888);
+    assert.ok(r.body.conflicts.some((c:any)=>c.port===busyPort&&c.protocol==="tcp"));
+    r=await call(port,"/api/game/satisfactory",{method:"POST",cookie,body:{action:"prepare",port:busyPort-1,exposure:"local"}});
+    assert.equal(r.status,400);
+    assert.match(r.body.error,new RegExp(`${busyPort}`));
   }finally{ await new Promise<void>(resolve=>blocker.close(()=>resolve())); }
 
   r=await call(port,"/api/port-check",{method:"POST",cookie,body:{kind:"minecraft",port}});

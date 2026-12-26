@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {api} from "./main.tsx";
-import {usePortCheck} from "./port-check.tsx";
+import {PortList,usePortCheck} from "./port-check.tsx";
 import type {Server} from "./server.tsx";
 import {BackupsTab,ConfigEditor,FilesTab,LogsTab} from "./server-tools.tsx";
 import {AddressBox,NetworkChoice,type Exposure} from "./network.tsx";
@@ -283,7 +283,8 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
           <ActionBar align="center">
             <button disabled={locked||unknown||isRunning||!portOk||port===item.port} onClick={()=>void applyPort()}>Port übernehmen</button>
           </ActionBar>
-          {portCheck.result&&<p className={portCheck.result.ok?"inline-success":"port-error-text"} role="status">{portCheck.result.message}</p>}
+          <PortList check={portCheck}/>
+          {portCheck.result&&(portCheck.definitions?.length??0)<2&&<p className={portCheck.result.ok?"inline-success":"port-error-text"} role="status">{portCheck.result.message}</p>}
         </SettingCard>
         {item.kind!=="fivem"?<SettingCard title="Netzwerkzugriff" description="Standardmäßig ist der Server nur auf diesem PC erreichbar. Für andere Geräte im lokalen Netzwerk kannst du Netzwerkzugriff erlauben." disabled={isRunning||unknown}>
           <div className="current-value"><span>Aktueller Modus</span><code>{exposedLabel}</code></div>

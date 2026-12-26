@@ -1,4 +1,8 @@
-# Arbeitsstand, Version 0.37.0, 26.12.2026
+# Arbeitsstand, Version 0.38.0, 26.12.2026
+
+**Portgruppen und Einrichtung:** `PortList` zeigt je Hostport und Protokoll den Zweck, ggf. den internen Port und den Status. Grundport verschiebt Zusatzports nach `hostOffset`. `inspectPorts` liefert alle Konflikte, `requirePorts` prüft erneut vor Erstellung und Wechsel. Minecraft berücksichtigt bei der automatischen Vergabe alle Reservierungen. `SetupGuide` zeigt eine kompakte Schrittleiste mit Vorschau.
+
+**Geprüft 0.38.0:** Typprüfung, Vorlagen, Bundle und 146 Tests erfolgreich. Chrome mit isoliertem Panel (1280/390 px): Satisfactory 7777 TCP/UDP und 7778 TCP → intern 8888, Konflikt nur auf Zusatzport sperrt Fortfahren, leer gesperrt, neue freie Gruppe aktiv. Vorschau bedienbar, kein horizontaler Überlauf. Keine echte Installation, kein Clientbeitritt und kein Portwechsel an einem bestehenden Server getestet. Zusatzports bleiben vorlagengebunden.
 
 **Spielekatalog:** Lokale Live-Suche über Namen, Kürzel, Profile und Beschreibungen. Statusfilter, Trefferzahl, Esc zum Leeren, Enter bei einem verfügbaren Treffer. Ein Tippfehler ab fünf Zeichen. Profile wie BO3 führen zur Spielauswahl.
 

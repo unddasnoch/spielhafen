@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
-import {usePortCheck} from "./port-check.tsx";
+import {PortList,usePortCheck} from "./port-check.tsx";
 import {SecretField,type Entry} from "./secrets.tsx";
 import {NetworkChoice,type Exposure} from "./network.tsx";
 import {SetupGuide} from "./setup-guide.tsx";
@@ -78,6 +78,7 @@ export function FiveMPanel({locked,error,run,onNavigate=()=>{}}:{locked:boolean;
           </select></label>
           <label>TCP- und UDP-Port<input type="number" inputMode="numeric" className={`port-input${portCheck.className?` ${portCheck.className}`:""}`} min={1024} max={65535} value={port||""} onChange={e=>setPort(+e.target.value)} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
+          <PortList check={portCheck} defs={[{protocol:"tcp"},{protocol:"udp"}]}/>
         </div>
         <p>Legacy und Enhanced verwenden verschiedene FXServer-Artefakte. Enhanced hat zusätzliche Änderungen und ist laut Cfx noch Early Access. Linux wird von Cfx als Courtesy-Port bereitgestellt.</p>
         {exposure==="network"&&<p>Der Server wird im lokalen Netzwerk erreichbar. Firewall prüfen; keine Router-Portweiterleitung einrichten.</p>}
@@ -99,7 +100,7 @@ export function FiveMPanel({locked,error,run,onNavigate=()=>{}}:{locked:boolean;
       <p>Vor dem Download bitte die Plattformlizenz lesen. Erst „Lizenz annehmen und installieren“ startet Downloads und Docker-Einrichtung.</p>
       {terms&&<p><a href={terms.url} target="_blank" rel="noreferrer">Cfx Creator Platform License Agreement (PDF) vollständig lesen ↗</a></p>}
       <fieldset disabled={busy}><button className="quiet" onClick={()=>void cancelDraft()}>Ablehnen und Entwurf verwerfen</button>
-        <button disabled={!keySaved||!terms||!pending} onClick={()=>void install()}>Lizenz annehmen und installieren</button></fieldset>
+        <button disabled={!keySaved||!terms||pending?.port!==port||portCheck.state!=="ok"} onClick={()=>void install()}>Lizenz annehmen und installieren</button></fieldset>
       {error&&<p role="alert">{error}</p>}
     </dialog>
   </>;

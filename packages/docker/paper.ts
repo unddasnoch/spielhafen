@@ -220,7 +220,7 @@ export async function generateDefaults(t:Template,r:Release){
   }
 }
 
-export async function portFor(all:Instance[],requested?:number){
+export async function portFor(all:readonly {port:number}[],requested?:number){
   for(let port=requested??25565;port<=(requested??65535);port++){
     if(all.some(i=>i.port===port))continue;
     const free=await new Promise<boolean>(resolve=>{

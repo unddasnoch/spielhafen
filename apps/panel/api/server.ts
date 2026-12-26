@@ -36,7 +36,7 @@ import {changeGameExposure,changeGamePort,createGame,discardGame,GAME_IDS,gameAg
 import {TERRARIA_IMAGE,changeTerrariaExposure,changeTerrariaPort,createTerraria,discardTerraria,terrariaControl,terrariaDisplay,terrariaStatus,terrariaTemplate,terrariaUpdate,type TerrariaWorld} from "../../../packages/docker/terraria.ts";
 import {VENICE_IMAGE,changeVeniceExposure,changeVenicePort,createVenice,discardVenice,listHostFolders,validateBf3Folder,veniceAgreements,veniceControl,veniceDisplay,veniceState,veniceStatus,veniceTemplate,type VeniceWorld} from "../../../packages/docker/venice.ts";
 import {cleanupDocker,removeImageIfUnused} from "../../../packages/docker/cleanup.ts";
-import {DIRECT_GAMES,DIRECT_IDS,directAdapter,isDirectGameId,type DirectGameId} from "../../../packages/docker/direct-games.ts";
+import {DIRECT_GAMES,directAdapter,isDirectGameId,type DirectGameId} from "../../../packages/docker/direct-games.ts";
 import type {DirectTerm,DirectVersion,DirectWorld} from "../../../packages/docker/direct.ts";
 import {consoleSupport,sendManagedCommand} from "../../../packages/docker/console.ts";
 import {MAX_TASK_LABEL,MAX_TASK_STEPS,MAX_STEP_WAIT_SECONDS,isTaskDue,nextOccurrence,normalizeTaskSteps,validateTaskSchedule,validateTaskShape,type ScheduledTask,type TaskSchedule,type TaskStep} from "../../../packages/docker/schedule.ts";
@@ -967,7 +967,7 @@ app.post("/api/fivem",async req=>{
   if(body.action==="prepare"){
     reportStep("FiveM · Lizenz und Schlüssel vorbereiten");
     try{
-      if(existing.some(w=>w.port===body.port))throw Error("Port bereits durch einen FiveM-Server belegt.");
+      await requirePorts("fivem",body.port);
       const preflight=await cancellableInstall(()=>fivemPreflight(body.port,body.edition));
       const terms=await cancellableInstall(()=>fivemAgreements());
       const previous=get<FiveMDraft>("fivemDraft");
@@ -984,7 +984,7 @@ app.post("/api/fivem",async req=>{
   if(body.action==="install"){
     const pending=get<FiveMDraft>("fivemDraft");
     if(!pending||pending.owner!==body.owner)throw Error("FiveM-Entwurf fehlt oder wurde geändert.");
-    if(existing.some(w=>w.port===pending.port))throw Error("Port inzwischen belegt.");
+    await requirePorts("fivem",pending.port);
     const terms=await cancellableInstall(()=>fivemAgreements());
     if(terms.revision!==body.revision)throw Error("Cfx-Lizenztext hat sich geändert. Bitte erneut lesen.");
     const key=vault.read("cfx-registration-key","global");
@@ -1698,15 +1698,15 @@ app.post("/api/my-servers/:kind/:owner/config",async req=>{
   }finally{step="";}
 });
 // ---------- Automatische Portprüfung (Katalog-Formulare & Server-Einstellungen) ----------
-function portCandidateDefs(kind:string):{protocol:string;hostOffset?:number}[]{
+function portCandidateDefs(kind:string):{id?:string;container?:number;protocol:string;hostOffset?:number}[]{
   if(kind==="minecraft") return [{protocol:"tcp"}];
   if(kind==="fivem") return [{protocol:"tcp"},{protocol:"udp"}];
   if(kind==="openmp"||kind==="enshrouded"||kind==="cs2") return [{protocol:"udp"}];
-  if(kind==="terraria") return terrariaTemplate.ports.map(p=>({protocol:p.protocol,hostOffset:(p as {hostOffset?:number}).hostOffset}));
-  if(kind==="venice-unleashed") return veniceTemplate.ports.map(p=>({protocol:p.protocol,hostOffset:(p as {hostOffset?:number}).hostOffset}));
-  if(isDirectGameId(kind)) return directAdapter(kind)!.template.ports.map(p=>({protocol:p.protocol,hostOffset:(p as {hostOffset?:number}).hostOffset}));
-  if(isGameId(kind)) return templateForGame(kind).ports.map(p=>({protocol:p.protocol,hostOffset:(p as {hostOffset?:number}).hostOffset}));
-  return [{protocol:"udp"}];
+  if(kind==="terraria") return terrariaTemplate.ports;
+  if(kind==="venice-unleashed") return veniceTemplate.ports;
+  if(isDirectGameId(kind)) return directAdapter(kind)!.template.ports;
+  if(isGameId(kind)) return templateForGame(kind).ports;
+  throw Error("Für diesen Server fehlt die Portvorlage.");
 }
 function allReservedPorts():ReservedPort[]{
   const out:ReservedPort[]=[];
@@ -1730,12 +1730,12 @@ function allReservedPorts():ReservedPort[]{
   for(const kind of GAME_IDS) for(const w of get<GameWorld[]>(kind)??[]) add(w.owner,kind,(w as {name?:string}).name??templateForGame(kind).name,w.port,templateForGame(kind).ports);
   return out;
 }
-app.post("/api/port-check",async req=>{
-  const body=z.strictObject({kind:z.enum(MANAGED_KINDS),owner:z.uuid().optional(),port:z.int().min(1024).max(65535)}).parse(req.body);
-  const built=buildCandidatePorts(body.port,portCandidateDefs(body.kind));
+async function inspectPorts(body:{kind:string;owner?:string;port:number}){
+  const definitions=portCandidateDefs(body.kind);
+  const built=buildCandidatePorts(body.port,definitions);
   if(!built.ok){
     const rangeResult:PortCheckResult={ok:false,port:body.port,code:"range",protocols:[],ports:[],message:rangeMessage(body.port,built.min,built.max)};
-    return rangeResult;
+    return {...rangeResult,definitions};
   }
   let unchanged=false;
   if(body.owner){
@@ -1744,25 +1744,22 @@ app.post("/api/port-check",async req=>{
     catch{ throw userError("Server nicht gefunden.",{hint:"Die Serverübersicht neu laden und erneut versuchen."}); }
     unchanged=target.server.port===body.port;
   }
-  return await checkPorts({base:body.port,candidates:built.ports,reserved:allReservedPorts(),owner:body.owner,unchanged,panelPort:port,
+  const result=await checkPorts({base:body.port,candidates:built.ports,reserved:allReservedPorts(),owner:body.owner,unchanged,panelPort:port,
     isFree:(candidatePort,protocol)=>portFree(candidatePort,protocol)});
+  return {...result,definitions};
+}
+async function requirePorts(kind:string,base:number,owner?:string){
+  const result=await inspectPorts({kind,port:base,owner});
+  if(!result.ok)throw userError(result.message,{hint:"Wähle einen anderen Grundport. Alle Zusatzports werden automatisch angepasst."});
+}
+app.post("/api/port-check",async req=>{
+  return inspectPorts(z.strictObject({kind:z.enum(MANAGED_KINDS),owner:z.uuid().optional(),port:z.int().min(1024).max(65535)}).parse(req.body));
 });
 app.post("/api/my-servers",async req=>{
   const body=z.strictObject({action:z.enum(["port-check","port"]),kind:z.enum(MANAGED_KINDS),owner:z.uuid(),port:z.int().min(1024).max(65535)}).parse(req.body);
   if(step)throw Error("Ein Vorgang läuft bereits. Bitte warten.");
   step=body.action==="port-check"?"Neuen Spielport prüfen":"Spielport ändern";
   try{
-    const allPorts=[
-      ...servers().map(w=>({owner:w.owner,port:w.port})),
-      ...fiveMList().map(w=>({owner:w.owner,port:w.port})),
-      ...(get<Omp[]>("openmp")??[]).map(w=>({owner:w.owner,port:w.port})),
-      ...(get<TerrariaWorld[]>("terraria")??[]).map(w=>({owner:w.owner,port:w.port})),
-      ...(get<VeniceWorld[]>("venice-unleashed")??[]).map(w=>({owner:w.owner,port:w.port})),
-      ...DIRECT_IDS.flatMap(id=>(get<DirectWorld[]>(id)??[]).map(w=>({owner:w.owner,port:w.port}))),
-      ...(get<World[]>("enshrouded")??[]).map(w=>({owner:w.owner,port:w.port})),
-      ...(get<World[]>("cs2")??[]).map(w=>({owner:w.owner,port:w.port})),
-      ...GAME_IDS.flatMap(id=>(get<GameWorld[]>(id)??[]).map(w=>({owner:w.owner,port:w.port})))
-    ];
     const target=body.kind==="fivem"?fiveMList().find(w=>w.owner===body.owner):
       body.kind==="openmp"?(get<Omp[]>("openmp")??[]).find(w=>w.owner===body.owner):
       isGameId(body.kind)?(get<GameWorld[]>(body.kind)??[]).find(w=>w.owner===body.owner):
@@ -1795,13 +1792,7 @@ app.post("/api/my-servers",async req=>{
         throw Error("Server zuerst stoppen und warten, bis der Container gestoppt ist.");
     }else if(!["exited","created"].includes(await worldStatus(target as World)))
       throw Error("Server zuerst stoppen und warten, bis der Container gestoppt ist.");
-    if(allPorts.some(x=>x.owner!==body.owner&&x.port===body.port))throw Error(`Port ${body.port} ist bereits einem anderen Server zugeordnet.`);
-    if(gamePorts){
-      for(const p of gamePorts){
-        if(body.port+p.hostOffset>65535)throw Error("Der gewählte Grundport überschreitet mit den Folgenden Ports den gültigen Bereich.");
-        if(!await portFree(body.port+p.hostOffset,p.protocol))throw Error(`Port ${body.port+p.hostOffset}/${p.protocol.toUpperCase()} ist bereits belegt.`);
-      }
-    }else for(const protocol of protocols)if(!await portFree(body.port,protocol))throw Error(`Port ${body.port}/${protocol.toUpperCase()} ist bereits belegt.`);
+    await requirePorts(body.kind,body.port,body.owner);
     if(body.action==="port-check")return {ok:true,port:body.port,protocols};
     if(body.kind==="fivem"){
       const updated=await changeFivemPort(target as FiveM,body.port);
@@ -1864,7 +1855,7 @@ app.post("/api/"+key,async req=>{
       set(key+"Draft",null);return {ok:true};
     }
     if(body.action==="prepare"||body.action==="install"){
-      if(list.some(w=>w.port===body.port))throw Error("UDP-Port bereits vergeben.");
+      await requirePorts(key,body.port);
       const terms=await cancellableInstall(()=>agreements(game));
       if(body.action==="prepare"){set(key+"Draft",{port:body.port,owner:pending?.owner??randomUUID(),exposure:body.exposure,cpuCores:body.cpuCores,memoryMiB:body.memoryMiB});return {terms};}
       if(pending?.port!==body.port||pending.owner!==body.owner||terms.some((t,n)=>t.revision!==body.revisions[n]))
@@ -1944,14 +1935,13 @@ app.post("/api/game/:id",async req=>{
     }
     if(body.action==="prepare"||body.action==="install"){
       if(body.action==="prepare"){
-        if(list().some(w=>w.port===body.port))throw Error("UDP-Port bereits vergeben.");
-        if(t.ports.some(p=>body.port+p.hostOffset>65535))throw Error("Der gewählte Grundport überschreitet mit den Folgenden Ports den gültigen Bereich.");
+        await requirePorts(id,body.port);
         const terms=await cancellableInstall(()=>gameAgreements(id));
         set(id+"Draft",{port:body.port,owner:pending?.owner??randomUUID(),exposure:body.exposure,cpuCores:body.cpuCores,memoryMiB:body.memoryMiB});
         return {terms};
       }
       if(!pending||pending.owner!==body.owner)throw Error("Entwurf fehlt oder wurde geändert. Bitte Lizenzdialog neu öffnen.");
-      if(list().some(w=>w.port===pending.port))throw Error("UDP-Port bereits vergeben.");
+      await requirePorts(id,pending.port);
       const terms=await cancellableInstall(()=>gameAgreements(id));
       if(terms.some((v,n)=>v.revision!==body.revisions[n]))throw Error("Lizenztext hat sich geändert. Bitte erneut lesen.");
       const gslt=id==="csgo-legacy"?vault.read("steam-token",pending.owner):null;
@@ -2012,7 +2002,7 @@ app.post("/api/terraria",async req=>{
   try{
     const list=()=>get<TerrariaWorld[]>("terraria")??[];
     if(body.action==="install"){
-      if(list().some(w=>w.port===body.port))throw Error("TCP-Port bereits vergeben.");
+      await requirePorts("terraria",body.port);
       let created:TerrariaWorld|undefined;
       try{
         await cancellableInstall(async()=>{
@@ -2094,15 +2084,14 @@ app.post("/api/venice",async req=>{
       const host=get<string>("bf3HostFolder");
       if(!host)throw Error("Bitte zuerst den Battlefield-3-Spielordner auf dem Host auswählen.");
       const bf3Path=validateBf3Folder(host);
-      if(list().some(w=>w.port===body.port))throw Error("UDP-Port bereits vergeben.");
-      if(veniceTemplate.ports.some(p=>body.port+p.hostOffset>65535))throw Error("Der gewählte Grundport überschreitet mit den Folgenden Ports den gültigen Bereich.");
+      await requirePorts("venice-unleashed",body.port);
       const terms=await cancellableInstall(()=>veniceAgreements());
       set("veniceDraft",{name:body.name,owner:pending?.owner??randomUUID(),port:body.port,exposure:body.exposure,bf3Path,cpuCores:body.cpuCores,memoryMiB:body.memoryMiB});
       return {terms};
     }
     if(body.action==="install"){
       if(!pending||pending.owner!==body.owner)throw Error("Entwurf fehlt oder wurde geändert. Bitte Bedingungen erneut laden.");
-      if(list().some(w=>w.port===pending.port))throw Error("UDP-Port bereits vergeben.");
+      await requirePorts("venice-unleashed",pending.port);
       const bf3Path=validateBf3Folder(pending.bf3Path);
       const terms=await cancellableInstall(()=>veniceAgreements());
       if(terms.some((v,n)=>v.revision!==body.revisions[n]))throw Error("Lizenztext hat sich geändert. Bitte erneut lesen.");
@@ -2179,15 +2168,14 @@ for(const adapter of DIRECT_GAMES){
         const versions=await adapter.versions();
         const versionId=body.versionId??versions[0]?.id;
         if(!versionId||!versions.some(v=>v.id===versionId))throw Error("Gewählte Version ist nicht verfügbar.");
-        if(list().some(w=>w.port===body.port))throw Error("Port bereits vergeben.");
-        if(t.ports.some(p=>body.port+p.hostOffset>65535))throw Error("Der gewählte Grundport überschreitet mit den Folgenden Ports den gültigen Bereich.");
+        await requirePorts(adapter.id,body.port);
         const terms=await cancellableInstall(()=>adapter.terms());
         set(draftKey,{name:body.name,owner:pending?.owner??randomUUID(),port:body.port,exposure:body.exposure,versionId,cpuCores:body.cpuCores,memoryMiB:body.memoryMiB});
         return {terms};
       }
       if(body.action==="install"){
         if(!pending||pending.owner!==body.owner)throw Error("Entwurf fehlt oder wurde geändert. Bitte Bedingungen erneut laden.");
-        if(list().some(w=>w.port===pending.port))throw Error("Port bereits vergeben.");
+        await requirePorts(adapter.id,pending.port);
         const terms=await cancellableInstall(()=>adapter.terms());
         if(terms.length!==body.revisions.length||terms.some((term,index)=>term.revision!==body.revisions[index]))throw Error("Lizenztext hat sich geändert. Bitte erneut lesen.");
         for(const term of terms)db.prepare("INSERT INTO consents VALUES(?,?,?,?)").run("admin",term.url,term.revision,new Date().toISOString());
@@ -2243,7 +2231,7 @@ app.post("/api/openmp",{bodyLimit:134217728},async req=>{
     const list=ompList();
     const upload=Buffer.isBuffer(req.body);
     const install=async(name:string,port:number,exposure:Exposure|undefined,start:OmpStart,resources?:{cpuCores?:number|null;memoryMiB?:number|null})=>{
-      if(ompList().some(i=>i.port===port))throw Error("UDP-Port bereits vergeben.");
+      await requirePorts("openmp",port);
       step="Open.mp und Linux-Laufzeit installieren";
       let created:Omp|undefined,packageInfo:{imported:number;skipped:number;mode:string}|undefined;
       try{
@@ -2390,7 +2378,7 @@ app.post("/api/:id/backups",async req=>{
       if(!b)throw Error("Sicherung nicht gefunden. Bitte neu laden.");
       if(body.action==="clone"){
         step="Sicherung in neues Volume kopieren";
-        const clone=await cloneBackup(template,i,b,await portFor(servers()));
+        const clone=await cloneBackup(template,i,b,await portFor(allReservedPorts()));
         set("servers",[...servers(),clone]);
       }else{
         step="Version und Einstellungen zurücksetzen";
@@ -2493,7 +2481,7 @@ app.post("/api/:id/manage",async req=>{
       return {ok:true};
     }
     if(compare(body.version,i.release.version)<0)throw Error("Downgrade gesperrt.");
-    if(body.port!==i.port)await portFor(remaining,body.port);
+    if(body.port!==i.port)await requirePorts("minecraft",body.port,i.owner);
     let release=i.release;
     let merge:{text:string;backup:Backup}|undefined;
     if(body.version!==i.release.version||body.updateBuild){
@@ -2628,7 +2616,7 @@ app.post("/api/action",async req=>{
         return {ok:true};
       }
     }
-    const port=await portFor(servers());
+    const port=await portFor(allReservedPorts());
     let created:Instance|undefined;
     try{
       await cancellableInstall(async()=>{

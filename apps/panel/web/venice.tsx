@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
-import {usePortCheck} from "./port-check.tsx";
+import {PortList,usePortCheck} from "./port-check.tsx";
 import {NetworkChoice,type Exposure} from "./network.tsx";
 import {KeyFileField,SecretField,type Entry} from "./secrets.tsx";
 import {SetupGuide,type SetupStage} from "./setup-guide.tsx";
@@ -127,13 +127,13 @@ export function VenicePanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()=>
       </div>}
     </section>
     <section><h2>Server und Zugangsdaten</h2>
-      <p>Der Server nutzt standardmäßig UDP {port} (Hauptport), UDP {port+1} (Harmony) und TCP {port+2} (RCON). Die Ports werden gemeinsam auf freie Belegung geprüft.</p>
       <fieldset className="setup-form" disabled={locked||installing}>
         <div className="setup-fields">
           <label>Servername für das Panel<input value={name} maxLength={48} onChange={e=>rename(e.target.value)}/></label>
           <label>UDP-Grundport<input type="number" inputMode="numeric" className={`port-input${portCheck.className?` ${portCheck.className}`:""}`} min={1024} max={65535} value={port||""} onChange={e=>edit(+e.target.value)} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
         </div>
+        <PortList check={portCheck} defs={status?.template.ports}/>
         {exposure==="network"&&<p className="setting-note">Der Server ist im lokalen Netzwerk erreichbar. Für die VU-Serverliste und Beitritte von außen müssen Ports und Join-Adresse passen; die echte Erreichbarkeit wird erst beim Clienttest bestätigt.</p>}
         {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={locked||installing}/>
           :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
@@ -158,7 +158,7 @@ export function VenicePanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()=>
             {!tokenReady&&<p className="setting-note">EA-Token fehlt noch.</p>}
             <div className="form-actions">
               <button className="quiet" disabled={locked||installing} onClick={()=>void decline()}>Ablehnen</button>
-              <button disabled={locked||installing||!keyReady||!tokenReady} onClick={()=>void install()}>{installing?"Wird installiert und gestartet …":"Annehmen und installieren"}</button>
+              <button disabled={locked||installing||!keyReady||!tokenReady||pending.port!==port||portCheck.state!=="ok"} onClick={()=>void install()}>{installing?"Wird installiert und gestartet …":"Annehmen und installieren"}</button>
             </div>
           </>}
       </div>}

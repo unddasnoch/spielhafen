@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
-import {usePortCheck} from "./port-check.tsx";
+import {PortList,usePortCheck} from "./port-check.tsx";
 import {NetworkChoice,type Exposure} from "./network.tsx";
 import {SetupGuide,type SetupStage} from "./setup-guide.tsx";
 import {ResourceFields,useResourceDefaults,validResourceChoice,type ResourceChoice} from "./resources.tsx";
@@ -94,7 +94,7 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
         </div>
         {selectedVersion&&versions.length===1&&<p className="setting-note">Version: {selectedVersion.label}</p>}
-        {status&&<p className="setting-note">Ports im Container: {[...new Set(status.template.ports.map(p=>`${p.container}/${p.protocol.toUpperCase()}`))].join(", ")}. Der gewählte Startport wird auf diese Containerports abgebildet.</p>}
+        <PortList check={portCheck} defs={status?.template.ports}/>
         {exposure==="network"&&<p className="setting-note">Der Server ist aus dem lokalen Netzwerk erreichbar. Host-Firewall prüfen; keine Router-Portweiterleitung einrichten.</p>}
         {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={locked||installing}/>
           :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
@@ -110,7 +110,7 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
             {terms.map(term=><p key={term.id}><a href={term.url} target="_blank" rel="noreferrer">{term.label} vollständig lesen ↗</a></p>)}
             <div className="form-actions">
               <button className="quiet" disabled={locked||installing} onClick={()=>void decline()}>Ablehnen</button>
-              <button disabled={locked||installing} onClick={()=>void install()}>{installing?"Wird installiert und gestartet …":"Annehmen und installieren"}</button>
+              <button disabled={locked||installing||pending.port!==port||portCheck.state!=="ok"} onClick={()=>void install()}>{installing?"Wird installiert und gestartet …":"Annehmen und installieren"}</button>
             </div>
           </>}
       </div>}

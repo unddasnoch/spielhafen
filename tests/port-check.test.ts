@@ -19,6 +19,18 @@ test("Portprüfung: Kandidatenports, Bereichsgrenzen und Meldungen", () => {
   assert.match(rangeMessage(1024, 1023, 1024), /zu niedrig.*ab 1023/);
 });
 
+test("Portgruppe: Prüfung läuft nach Konflikten weiter und trennt TCP und UDP",async()=>{
+  const seen:string[]=[];
+  const r=await checkPorts({base:7777,candidates:[
+    {port:7777,protocol:"tcp"},{port:7777,protocol:"udp"},{port:7778,protocol:"tcp"},{port:7779,protocol:"udp"}
+  ],reserved:[{port:7777,protocol:"tcp",owner:"a",kind:"rust",basePort:7775,name:"Test"}],
+    isFree:async(p,protocol)=>{seen.push(`${p}/${protocol}`);return p!==7778;}});
+  assert.equal(r.ok,false);
+  assert.deepEqual(seen,["7777/udp","7778/tcp","7779/udp"]);
+  assert.deepEqual(r.conflicts?.map(c=>[c.port,c.protocol,c.type]),[[7777,"tcp","server"],[7778,"tcp","process"]]);
+  assert.match(r.message,/Test.*7778/);
+});
+
 test("Portprüfung: frei, Serverkonflikt, Panel, Prozess, unverändert", async () => {
   const reserved: ReservedPort[] = [
     {owner: "owner-a", kind: "fivem", name: "Mein FiveM-Server", basePort: 30120, port: 30120, protocol: "tcp"},

@@ -1,6 +1,14 @@
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
 import {toast} from "./toast.tsx";
+import {conflictMessage,type PortConflict} from "../../../packages/system/port-check.ts";
+
+type PortDef={id?:string;protocol:string;hostOffset?:number;container?:number};
+const purposes:Record<string,string>={
+  query:"Serverabfrage",reliable:"Datenverbindung",direct:"Direktverbindung",peer:"Spielverbindung",
+  pinger:"Statusabfrage",blob:"Datensynchronisation",harmony:"Harmony",rcon:"Fernverwaltung (RCON)",
+  "game-query":"Spiel und Abfrage"
+};
 
 export type PortCheckResponse={
   ok:boolean;
@@ -9,6 +17,8 @@ export type PortCheckResponse={
   protocols:string[];
   ports:{port:number;protocol:"tcp"|"udp"}[];
   message:string;
+  definitions?:PortDef[];
+  conflicts?:PortConflict[];
   conflict?:{type:"server"|"panel"|"process";port:number;protocol:string;name?:string;kind?:string};
 };
 
@@ -20,10 +30,12 @@ export function validPortNumber(port:number){ return Number.isInteger(port)&&por
  * - prüft echte Verfügbarkeit über POST /api/port-check (Panel-Reservierungen, TCP/UDP-Belegung, Panel-Port)
  * - zeigt das Ergebnis als Toast unten rechts („25565 ist frei …“ / „25565 ist nicht frei …“)
  * - liefert className für grünen (port-input-ok) bzw. roten (port-input-bad) Rahmen
- * `enabled` wird von den Formularen erst gesetzt, nachdem der Nutzer den Port geändert hat (kein Toast beim Öffnen).
+ * Vorbelegte Ports werden ebenfalls geprüft.
  */
 export function usePortCheck({kind,owner,port,enabled=true,debounceMs=500}:{kind:string;owner?:string;port:number;enabled?:boolean;debounceMs?:number}){
-  const [result,setResult]=useState<PortCheckResponse>();
+  const [last,setResult]=useState<PortCheckResponse>();
+  const [layout,setLayout]=useState<{kind:string;defs:PortDef[]}>();
+  const result=enabled&&last?.port===port?last:undefined;
   const [checking,setChecking]=useState(false);
   const seq=useRef(0);
   const lastToast=useRef("");
@@ -53,6 +65,7 @@ export function usePortCheck({kind,owner,port,enabled=true,debounceMs=500}:{kind
         const next=await api("port-check",{kind,owner:owner||undefined,port}) as PortCheckResponse;
         if(seq.current!==id) return;
         setResult(next);
+        if(next.definitions)setLayout({kind,defs:next.definitions});
         const key=`${next.port}|${next.code}|${next.message}`;
         // „aktueller Port“ (unverändert in den Einstellungen) nicht als Toast melden – nur Rahmen/Status.
         if(next.code!=="unchanged"&&lastToast.current!==key){ lastToast.current=key; toast(next.message,next.ok?"success":"error"); }
@@ -67,9 +80,34 @@ export function usePortCheck({kind,owner,port,enabled=true,debounceMs=500}:{kind
         if(seq.current===id) setChecking(false);
       }
     },debounceMs);
-    return ()=>{ window.clearTimeout(timer); };
+    return ()=>{ seq.current++; window.clearTimeout(timer); };
   },[kind,owner,port,enabled,fourDigits,debounceMs]);
 
   const state:"idle"|"checking"|"ok"|"bad"=result?(result.ok?"ok":"bad"):checking?"checking":"idle";
-  return {result,checking,state,className:state==="ok"?"port-input-ok":state==="bad"?"port-input-bad":undefined};
+  return {port,result,checking,state,definitions:layout?.kind===kind?layout.defs:undefined,className:state==="ok"?"port-input-ok":state==="bad"?"port-input-bad":undefined};
+}
+
+export function PortList({check,defs=check.definitions}:{check:ReturnType<typeof usePortCheck>;defs?:PortDef[]}){
+  if(!defs||defs.length<2)return null;
+  const {port,result}=check;
+  const linked=defs.some(d=>d.hostOffset);
+  return <div className="port-list" aria-live="polite">
+    <div>{linked?"Zusatzports ändern sich mit dem Grundport.":"Beide Protokolle müssen frei sein."}</div>
+    {defs.map(({id,protocol,hostOffset=0,container})=>{
+      const number=port+hostOffset;
+      const conflict=result?.conflicts?.find(c=>c.port===number&&c.protocol===protocol);
+      const invalid=!!port&&(!validPortNumber(number)||!validPortNumber(port));
+      const checked=result?.ports.some(p=>p.port===number&&p.protocol===protocol);
+      const state=conflict||invalid?"bad":checked?"ok":"idle";
+      const text=!port?"Offen":invalid?"Ungültig":conflict?"Belegt":result?.code==="unchanged"?"Aktuell":
+        checked?"Frei":check.checking?"Prüfe …":"Ungeprüft";
+      return <div className="port-row" key={`${hostOffset}/${protocol}`}>
+        <b>{port?number:"–"} {protocol.toUpperCase()}</b>
+        <div>{purposes[id??""]??"Spiel"}{container&&port>0&&container!==number?` · intern ${container}`:""}</div>
+        <span data-state={state}>{text}</span>
+        {conflict&&<div className="port-error-text">{conflictMessage(conflict)}</div>}
+      </div>;
+    })}
+    {result&&!result.ok&&!result.conflicts?.length&&<div className="port-error-text">{result.message}</div>}
+  </div>;
 }

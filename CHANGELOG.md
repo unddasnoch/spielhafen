@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.38.0] – 2026-12-26
+
+### Added
+- Bei mehreren Verbindungen zeigt die Einrichtung für jeden Port Zweck, TCP oder UDP, Prüfstatus und gegebenenfalls den abweichenden internen Port.
+
+### Changed
+- Kompakte Schrittleiste mit anklickbarer Vorschau. Zusatzports folgen automatisch dem Grundport.
+
+### Fixed
+- Die Portprüfung meldet alle Konflikte eines gültigen Portbereichs. Beim Erstellen und Ändern zählen auch Reservierungen anderer Spiele und gestoppter Server.
+
+### Known issues
+- Zusatzports sind an die jeweilige Vorlage gebunden. Die lokale Prüfung sagt nichts über die Erreichbarkeit aus dem Internet aus.
+
 ## [0.37.0] – 2026-12-26
 
 ### Added

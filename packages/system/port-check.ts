@@ -12,6 +12,7 @@ export interface PortCheckResult {
   ports: PortUse[];
   message: string;
   conflict?: PortConflict;
+  conflicts?: PortConflict[];
 }
 
 function joinGerman(items: string[]): string {
@@ -88,6 +89,7 @@ export async function checkPorts(o: CheckPortsOptions): Promise<PortCheckResult>
     return { ok: true, port: o.base, code: "unchanged", protocols, ports: o.candidates, message: `${o.base} ist der aktuelle Port dieses Servers (${protocols.join("/")}).` };
   }
   const others = o.reserved.filter(r => !o.owner || r.owner !== o.owner);
+  const conflicts:PortConflict[]=[];
   for (const candidate of o.candidates) {
     // 1a) Anderer Server nutzt denselben Port mit demselben Protokoll (auch Offset-Ports).
     // 1b) Grundport eines anderen Servers ist panelweit für die Basisport-Nummer reserviert.
@@ -95,18 +97,24 @@ export async function checkPorts(o: CheckPortsOptions): Promise<PortCheckResult>
       ?? (candidate.port === o.base ? others.find(r => r.basePort === candidate.port) : undefined);
     if (server) {
       const conflict: PortConflict = { type: "server", port: candidate.port, protocol: candidate.protocol, name: server.name, kind: server.kind };
-      return { ok: false, port: o.base, code: "server_conflict", protocols, ports: o.candidates, message: conflictMessage(conflict), conflict };
+      conflicts.push(conflict);
+      continue;
     }
     if (o.panelPort !== undefined && candidate.protocol === "tcp" && candidate.port === o.panelPort) {
       const conflict: PortConflict = { type: "panel", port: candidate.port, protocol: candidate.protocol };
-      return { ok: false, port: o.base, code: "host_conflict", protocols, ports: o.candidates, message: conflictMessage(conflict), conflict };
+      conflicts.push(conflict);
+      continue;
     }
-  }
-  for (const candidate of o.candidates) {
     if (!await o.isFree(candidate.port, candidate.protocol)) {
       const conflict: PortConflict = { type: "process", port: candidate.port, protocol: candidate.protocol };
-      return { ok: false, port: o.base, code: "host_conflict", protocols, ports: o.candidates, message: conflictMessage(conflict), conflict };
+      conflicts.push(conflict);
     }
+  }
+  if(conflicts.length){
+    const conflict=conflicts[0];
+    return {ok:false,port:o.base,code:conflict.type==="server"?"server_conflict":"host_conflict",
+      protocols,ports:o.candidates,conflict,conflicts,message:conflictMessage(conflict)+
+        (conflicts.length>1?` Weitere Konflikte: ${formatPortList(conflicts.slice(1))}.`:"")};
   }
   return { ok: true, port: o.base, code: "free", protocols, ports: o.candidates, message: freeMessage(o.base, o.candidates) };
 }
