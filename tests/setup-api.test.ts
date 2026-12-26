@@ -237,7 +237,7 @@ test("Setup-API: Code-Refresh, weitere Wege, VPN-/Relay-Geheimnisse und Fix-Hinw
   const port=await freePort();
   const base=`http://127.0.0.1:${port}`;
   const password="another-strong-password";
-  const env={...process.env,PANEL_DATA:root,PANEL_KEY_FILE:join(root,"keys","test.key"),PANEL_PORT:String(port),PANEL_HOST:"127.0.0.1",PANEL_SKIP_NET_CHECKS:"1",PANEL_SETUP_CODE_TTL_MS:"2500"};
+  const env={...process.env,PANEL_DATA:root,PANEL_KEY_FILE:join(root,"keys","test.key"),PANEL_PORT:String(port),PANEL_HOST:"127.0.0.1",PANEL_SKIP_NET_CHECKS:"1",PANEL_SETUP_CODE_TTL_MS:"2500",PANEL_SKIP_NETWORK_METRICS:"1"};
   const child=spawn(process.execPath,["apps/panel/api/server.ts"],{env,stdio:["ignore","pipe","inherit"]});
   t.after(async()=>{
     if(child.exitCode===null){child.kill();await once(child,"exit").catch(()=>{});}
@@ -274,6 +274,17 @@ test("Setup-API: Code-Refresh, weitere Wege, VPN-/Relay-Geheimnisse und Fix-Hinw
   assert.equal(r.status,200);
   const cookie=r.cookie;
   assert.ok(cookie?.startsWith("sid="));
+
+  // Live-Übersicht: Host-Werte + Serverzahlen; Node-Kachel nur bei nodebasierter Installation.
+  r=await call(port,"/api/overview",{cookie});
+  assert.equal(r.status,200);
+  assert.ok(r.body.host.cpu.cores>=1);
+  assert.ok(r.body.host.memory.totalBytes>0);
+  assert.equal(r.body.host.network.available,false,"ohne Netzwerkzähler bleibt network nicht verfügbar");
+  assert.equal(typeof r.body.servers.total,"number");
+  assert.equal(r.body.servers.total,0);
+  assert.equal(r.body.nodes,null,"ohne Node-Flotte keine Node-Kachel");
+  assert.equal((await call(port,"/api/overview")).status,401,"Übersicht erfordert Anmeldung");
 
   // Privates VPN: Provider + Adresse speichern, Host-Filter erlaubt die VPN-Adresse, URL erscheint.
   r=await call(port,"/api/setup/profile",{method:"POST",cookie,body:{path:"vpn",access:"local",vpnProvider:"tailscale",vpnAddress:"100.64.0.5"}});
@@ -354,6 +365,9 @@ test("Setup-API: Code-Refresh, weitere Wege, VPN-/Relay-Geheimnisse und Fix-Hinw
   assert.equal(fleetInfo?.tone,"warn");
   assert.match(fleetInfo?.detail??"",/Etappe 3/);
   assert.ok(!r.body.missing.some((c:any)=>c.id==="docker"));
+  r=await call(port,"/api/overview",{cookie});
+  assert.equal(r.status,200);
+  assert.deepEqual(r.body.nodes,{count:0,online:0},"Node-Flotte zeigt Node-Anzahl (0, in Vorbereitung)");
 
   // Reparatur-Aktion: ungültige Aktion wird verständlich abgelehnt; läuft Docker, meldet start-docker „läuft bereits“.
   r=await call(port,"/api/system/fix",{method:"POST",cookie,body:{action:"format-disk"}});

@@ -11,7 +11,9 @@ Datenmodell, Invarianten, Endpunkte, Fallstricke und Testrezepte, damit man Fehl
 | `packages/setup/index.ts` | **Reine Logik, ohne Node-Importe (läuft im Browser-Bundle!)** – Wege-Katalog (`SETUP_PATHS`, 8 Wege, Gruppen `main`/`more`), Zugriffsarten (`ACCESS_MODES`), Helpers (`isVpsPath`, `usesExternalServer`, `needsLocalDocker`, `isLocalPanelPath`, `isMorePath`, `setupPathInfo`), `classifyIpv4` (CGNAT `100.64.0.0/10`), `recommendPath`, Host-Helfer (`splitHost`, `normalizeHost`, `hostVariants`, `hostnameOfHostHeader`, `allowedHosts`, `isAllowedHost`), `panelUrls`, `setupFileContent`, `evaluateChecks` (sortiert Checks in `missing` / `recommended` / `ready` + `info`, `blocker`). |
 | `apps/panel/api/server.ts` | Setup-Code, Konto/Session, `/api/setup*`, `/api/relay/*`, `/api/vpn/*`, `/api/system/fix`, Host-/Origin-Hook, Error-Handler, Vault- und Docker-Anbindung. Suchmarken: `// ---------- Ersteinrichtung`, `// ---------- Relay-Host (playit.gg)`. |
 | `apps/panel/web/setup-wizard.tsx` | `SetupWizard` (4 Schritte), `SystemPage` (Reiter „System“), `PathPicker` (3 Hauptboxen + „Weitere Optionen anzeigen“), `AccessPicker`, `CheckReportView`, `ConsentDialog`, `VpnBox`, `RelayBox`, `ServerCommandBox`, `PortForwardBox`, `FleetNote`, `useDockerFix`/`DockerFixDialog`, `SetupIcon`. |
-| `apps/panel/web/main.tsx` | Auth-Zustand `{setup,authenticated,onboarded}`; zeigt `SetupWizard` solange `!onboarded` (auch nach Login, falls Setup abgebrochen wurde); Reiter „System“; `api()` formatziert Fehler mit `hint`/`fix`. |
+| `apps/panel/web/main.tsx` | Auth-Zustand `{setup,authenticated,onboarded}`; zeigt `SetupWizard` solange `!onboarded` (auch nach Login, falls Setup abgebrochen wurde); Reiter „System“ und „Patch Notes“; Startseite = Hero + `HomeDashboard` + Schnellzugriffe; `api()` formatziert Fehler mit `hint`/`fix`. |
+| `apps/panel/web/dashboard.tsx` | `HomeDashboard`: großer Live-Block auf der Startseite (CPU, RAM, Netzwerk-Durchsatz, Server-Anzahl, Node-Kachel nur wenn `nodes !== null`), pollt `GET /api/overview` alle 4 s (überlappungsfrei, letzter Wert bleibt bei Einzel-Abruffehler stehen). |
+| `packages/system/metrics.ts` | `HostMetrics` + `cpuSample`, `cpuPercent`, `parseProcNetDev`: CPU über Kernzeit-Delta (150 ms), RAM über `os.totalmem/freemem`, Netzwerkraten über `/proc/net/dev` (Linux) bzw. PowerShell `Get-NetAdapterStatistics` (Windows, 3 s Timeout), sonst `available:false`. `PANEL_SKIP_NETWORK_METRICS=1` schaltet die Netzwerkmessung ab (Tests). |
 | `apps/panel/web/style.css` | Abschnitt „Ersteinrichtung …“ + „Weitere Setup-Wege, Bestätigungsdialoge …“. |
 | `packages/secrets/vault.ts` | Verschlüsselte globale Secrets `playit-agent-secret`, `tailscale-auth-key` (AES-256-GCM, Scope `global`, in `globalKinds`). |
 | `install.sh` / `deploy/install.sh` | Installation (Compose oder direkter Docker-Start), gibt Setup-Link aus; `deploy/install.sh` ist nur ein Wrapper. |
@@ -136,10 +138,18 @@ Ziel: **jede** Fehlermeldung nennt Ursache, was zu tun ist (`hint`) und wenn mö
 | `POST /api/vpn/tailscale/connect` | auth | `{authKey?}` | Vault `tailscale-auth-key`; startet Container; `{ok,ip,…status}` |
 | `POST /api/vpn/tailscale/disconnect` | auth | `{}` | entfernt Container, Key bleibt |
 | `POST /api/system/fix` | auth | `{action:"start-docker"}` | nur nativ; `{ok,alreadyRunning?/message}` oder 400 mit Hint |
+| `GET /api/overview` | auth | – | `{host:{cpu:{percent,cores,load1},memory:{totalBytes,usedBytes,freeBytes,percent},network:{available,rxBytesPerSec,txBytesPerSec},uptimeSeconds,platform}, servers:{total,online,stopped,unknown}, nodes:{count,online}|null, updatedAt}`; Host-Snapshot wird bei Alter > 2,5 s neu gemessen, Serverzahlen 2 s gecacht (`allManagedTargets()` + `managedRunningState`), `nodes` nur bei `setup.path==="fleet"` oder vorhandenem `settings.nodes` (sonst `null` → Kachel aus). |
+
+## 9b. Startseite, Live-Übersicht und Patch Notes
+
+- `GET /api/overview` ist die einzige Datenquelle des Startseiten-Blocks (`HomeDashboard`). Die Node-Kachel wird **nur** gerendert, wenn `nodes` nicht `null` ist (Node-Flotte-Weg oder `settings.nodes` vorhanden); aktuell ist `nodes` dort immer `{count:0,online:0}` (Node-Agent = Etappe 3).
+- Host-Messung: `HostMetrics.sample()` läuft nicht dauerhaft im Hintergrund, sondern nur bei Bedarf (Aufruf von `/api/overview`, wenn Snapshot älter als 2,5 s). CPU braucht ~150 ms; Windows-Netzwerkzähler starten einmal PowerShell (`Get-NetAdapterStatistics`, Summe aller Adapter) – deshalb kann der erste Abruf auf Windows ~0,5–1 s dauern. Linux liest `/proc/net/dev` (Container: nur Panel-eth0; nativ: Host-Schnittstellen inkl. Bridges). macOS → `available:false` („n. v.“). Tests setzen `PANEL_SKIP_NETWORK_METRICS=1`.
+- RAM/CPU sind `os`-Sicht (Host im Container), keine cgroup-Werte. Fortschrittsbalken sind native `<progress>`-Elemente (keine Inline-Styles wegen CSP).
+- Patch Notes + Versionsbox (`start-info.tsx`) liegen im Reiter „Patch Notes“ (`page==="Patch Notes"` in `main.tsx`), nicht mehr auf der Startseite. `GET /api/changelog` bleibt unverändert.
 
 ## 10. Tests & manuelle Prüfungen
 
-- `npm run check`, `npm run templates`, `npm test` (Stand 0.32.0: **136 Tests**; Setup: 13 Unit + 3 API-Integrationstests). `tests/setup-api.test.ts` nutzt `PANEL_SKIP_NET_CHECKS=1` (überspringt api.ipify.org, DNS/HTTPS-Checks; IP-Literale werden direkt aufgelöst) und `PANEL_SETUP_CODE_TTL_MS=2500` für den Refresh-Test. **Nie** `/api/relay/start` oder `/api/vpn/tailscale/connect` mit gültigem Secret in automatischen Tests aufrufen (würde Images pullen/Container starten).
+- `npm run check`, `npm run templates`, `npm test` (Stand 0.33.0: **139 Tests**; Setup: 13 Unit + 3 API-Integrationstests, Metriken: 3 Tests in `tests/metrics.test.ts`, inkl. `/api/overview`-Prüfungen in `tests/setup-api.test.ts`). `tests/setup-api.test.ts` nutzt `PANEL_SKIP_NET_CHECKS=1` (überspringt api.ipify.org, DNS/HTTPS-Checks; IP-Literale werden direkt aufgelöst) und `PANEL_SETUP_CODE_TTL_MS=2500` für den Refresh-Test. **Nie** `/api/relay/start` oder `/api/vpn/tailscale/connect` mit gültigem Secret in automatischen Tests aufrufen (würde Images pullen/Container starten).
 - Temp-Panel für Browser/API (PowerShell):
   ```powershell
   $env:PANEL_DATA="…\temp\data"; $env:PANEL_KEY_FILE="…\temp\keys\panel.key"; $env:PANEL_PORT="31891"; $env:PANEL_HOST="127.0.0.1"
@@ -159,3 +169,4 @@ Ziel: **jede** Fehlermeldung nennt Ursache, was zu tun ist (`hint`) und wenn mö
 5. **Tailscale-Container:** nicht mit echtem Key live getestet; braucht Linux `/dev/net/tun`; ZeroTier manuell.
 6. **playit.gg:** gültiges Secret/Tunnel-Regeln nicht live getestet (Dashboardarbeit); `--network host` Linux.
 7. **install.sh:** nicht auf echtem Ubuntu/Unraid/CasaOS/Host ausgeführt (nur `bash -n`, `--check` simuliert, Compose-Pfad manuell im Container getestet).
+8. **Live-Übersicht:** Keine Prozent-Auslastung der Internetleitung (nur Durchsatzraten); im Container erfasst das Netzwerk nur den Panel-Container; Node-Zählung ist bis Etappe 3 immer 0; kein Live-Test mit laufenden Spielservern (Serverzahlen > 0) durchgeführt.

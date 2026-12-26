@@ -19,6 +19,7 @@ import {TerrariaPanel} from "./terraria.tsx";
 import {VenicePanel} from "./venice.tsx";
 import {DirectGamePanel} from "./direct-game.tsx";
 import {StartInfo} from "./start-info.tsx";
+import {HomeDashboard} from "./dashboard.tsx";
 import {SetupWizard,SystemPage,type AuthState} from "./setup-wizard.tsx";
 import {ResourceFields,useResourceDefaults,validResourceChoice,type ResourceChoice} from "./resources.tsx";
 import {CallOfDutyPanel} from "./cod.tsx";
@@ -181,7 +182,7 @@ function App(){
       {message}<button className="quiet" onClick={()=>uploadDialog.current?.close()}>Schließen</button>
     </dialog>
     <header><strong><span>◈</span> Spielhafen</strong>
-      {auth?.authenticated&&auth.onboarded&&<nav className="top">{["Start","Meine Server","Katalog","Tresor","System"].map(v=>
+      {auth?.authenticated&&auth.onboarded&&<nav className="top">{["Start","Meine Server","Katalog","Tresor","System","Patch Notes"].map(v=>
         <button key={v} disabled={busy} aria-current={(inCatalog?"Katalog":page)===v?"page":undefined} onClick={()=>go(v)}>{v}</button>)}</nav>}
       {auth?.authenticated&&auth.onboarded&&<button className="quiet" onClick={()=>run(async()=>{await api("logout",{});location.reload();})}>Abmelden</button>}
     </header>
@@ -198,15 +199,16 @@ function App(){
             autoComplete="current-password"/></label>
         <button disabled={busy}>Anmelden</button>
       </form>}{message}
-    </section>:page==="System"?<SystemPage/>:page==="Tresor"?<Secrets/>:page==="open.mp"?<>{message}<OpenMP busy={busy} step={s?.step} run={run} onNavigate={go}/></>:<>
+    </section>:page==="System"?<SystemPage/>:page==="Patch Notes"?<><div className="server-page-heading"><div><small>AKTUELLES</small><h2>Patch Notes</h2><p>Was ist neu im Panel? Alle Änderungen seit Version 0.1.0 – die neueste Version steht oben.</p></div><button className="quiet" onClick={()=>go("Start")}>Zur Startseite</button></div><StartInfo/></>:page==="Tresor"?<Secrets/>:page==="open.mp"?<>{message}<OpenMP busy={busy} step={s?.step} run={run} onNavigate={go}/></>:<>
       {page==="Modpacks"?<>{importButton}<p>Lokales Serverpack oder Modrinth-Datei bis 128 MiB. Startskripte, Welt und Zugangsdaten vor dem Upload aus dem Archiv entfernen.</p>{message}<Packs loader={loader} change={change} locked={busy||!!d} start={startPack}/>
         {d&&<button onClick={()=>go("Minecraft")}>Installation fortsetzen</button>}</>:<>
       {page==="Start"&&<><div className="harbor"><Landscape id="home"/><div><small>SPIELHAFEN / ÜBERSICHT</small>
         <h1>Deine Spielwelten</h1>
-        <p>{s?.servers.length??0} Minecraft-Server · {s?.servers.filter(v=>v.status.startsWith("Online")).length??0} online</p>
+        <p>Alle Server, Auslastung und Systemwerte auf einen Blick.</p>
          <button onClick={()=>go("Meine Server")}>Serverübersicht →</button></div></div>
+         <HomeDashboard go={go}/>
          <div className="shortcuts">{[["Katalog","Spiel auswählen und Server einrichten"],["Meine Server","Alle Spiele · Status und Verwaltung"]].map(([title,text])=>
-          <button key={title} onClick={()=>go(title)}>{title} ↗<em>{text}</em></button>)}</div><StartInfo/></>}
+          <button key={title} onClick={()=>go(title)}>{title} ↗<em>{text}</em></button>)}</div></>}
       {page==="Katalog"&&<Games go={go} busy={busy}/>}
       {page==="Terraria"&&<TerrariaPanel locked={busy||!!s?.step} run={run} onNavigate={go}/>}
       {page==="Call of Duty"&&<CallOfDutyPanel locked={busy||!!s?.step} run={run} onNavigate={go}/>}

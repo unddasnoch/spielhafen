@@ -2,6 +2,28 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.33.0] – 2026-12-26
+
+### Added
+- **Startseite: großer Live-Block statt Patch Notes:** Zeigt CPU-Auslastung (Prozent, Kerne, Last), Arbeitsspeicher (Prozent, belegt/gesamt), Netzwerk/Internet (↓ Empfangen / ↑ Gesendet als aktuelle Rate), Server-Anzahl (gesamt, online/gestoppt/unbekannt, Button „Meine Server“ bzw. „Server anlegen“) und – **nur bei nodebasierter Installation** (Setup-Weg „Node-Flotte“ oder vorhandene Nodes) – die Node-Anzahl. Aktualisiert sich alle 4 Sekunden, „Live“-Anzeige, Fortschrittsbalken für CPU/RAM (ab 85 % Warnfarbe), Zeitstempel.
+- Neuer Endpunkt `GET /api/overview` (Host-Werte + Serverzahlen gecacht + `nodes` nur bei Node-Flotte) und Modul `packages/system/metrics.ts` (`HostMetrics`: CPU über Kernzeit-Delta, RAM über `os`, Netzwerkraten über `/proc/net/dev` unter Linux bzw. PowerShell `Get-NetAdapterStatistics` unter Windows; `PANEL_SKIP_NETWORK_METRICS=1` für Tests). Frontend `apps/panel/web/dashboard.tsx`.
+- **Eigener Reiter „Patch Notes“:** Die Patch-Notes-Box mit Versionsbox (`StartInfo`) ist von der Startseite in die neue Navigation umgezogen (Kopfzeile „Patch Notes“ mit „Zur Startseite“-Button).
+- Tests `tests/metrics.test.ts` (3 Tests: `/proc/net/dev`-Parsing, CPU-Prozent, `HostMetrics` mit injizierten Proben) und Overview-Prüfungen in `tests/setup-api.test.ts` (Host-Werte, Serverzahlen, Node-Kachel nur bei Node-Flotte, 401 ohne Anmeldung).
+
+### Changed
+- Startseite: Hero-Text allgemein formuliert („Alle Server, Auslastung und Systemwerte auf einen Blick“), Reihenfolge Hero → Live-Block → Schnellzugriffe; Patch Notes stehen nicht mehr auf der Startseite.
+- Navigation um „Patch Notes“ erweitert.
+- Projektversion auf 0.33.0 erhöht; README, STATUS, DECISIONS und SETUP-INTERNALS ergänzt.
+
+### Fixed
+- Keine Fehlerbehebungen an bestehenden Funktionen.
+
+### Known issues
+- Netzwerkwerte: Linux `/proc/net/dev` (im Container nur der Panel-Container, nativ der Host), Windows Summe aller Adapter per PowerShell (ca. 0,5–1 s pro Messung, alle 4 s), macOS ohne Messung („n. v.“). Angezeigt werden Durchsatzraten, keine Prozent-Auslastung der Leitung (Link-Geschwindigkeit ist nicht zuverlässig bekannt).
+- CPU/RAM stammen aus Sicht des Panel-Prozesses (`os`), nicht aus cgroup-Limits; im Container zeigt RAM den Host-Speicher.
+- Die Node-Kachel zeigt derzeit immer 0 Nodes (Node-Agent = Etappe 3) und erscheint nur, wenn der Setup-Weg „Node-Flotte“ gewählt ist oder `settings.nodes` Einträge enthält.
+- Geprüft mit Temp-Panel im Browser (Startseite mit Live-Werten unter Windows inkl. Netzwerkraten, Patch-Notes-Reiter, Nodes-Kachel nach Umstellung auf Node-Flotte) und API-Tests; keine Live-Prüfung mit laufenden Spielservern (Serverzahlen > 0).
+
 ## [0.32.0] – 2026-12-26
 
 ### Added

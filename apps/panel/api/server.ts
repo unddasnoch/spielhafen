@@ -45,6 +45,7 @@ import type {StoredUpdateCheck,UpdateCheck} from "../../../packages/docker/versi
 import {parseChangelog} from "../../../packages/changelog.ts";
 import {parseResourceLimits,recommendedResources,recreateContainerWithLimits,setContainerRestartPolicy,type ResourceLimits,type ResourceSettings} from "../../../packages/docker/resources.ts";
 import {allowedHosts,classifyIpv4,evaluateChecks,isAllowedHost,normalizeHost,panelUrls,recommendPath,setupFileContent,type AccessMode,type CheckInput,type DomainCheck,type PublicIpInfo,type SetupPath,type SetupProfile,type SetupProfileDetails,type VpnProvider,type VpsCheck} from "../../../packages/setup/index.ts";
+import {HostMetrics} from "../../../packages/system/metrics.ts";
 
 const gameBrands:Record<string,string>={
   palworld:"palworld",valheim:"valheim",satisfactory:"satisfactory","project-zomboid":"project-zomboid",
@@ -581,6 +582,37 @@ app.post("/api/system/fix",async req=>{
     if((await dockerStatus()).reachable) return {ok:true,message:"Docker wurde gestartet und ist jetzt erreichbar."};
   }
   throw userError("Docker antwortet nach dem Startversuch noch nicht.",{hint:"Docker Desktop/Engine braucht manchmal länger. Warte kurz und klicke auf „Erneut prüfen“; sonst Docker manuell starten."});
+});
+
+// ---------- Live-Übersicht für die Startseite (CPU, RAM, Netzwerk, Server, Nodes) ----------
+const hostMetrics=new HostMetrics();
+type ServerCounts={total:number;online:number;stopped:number;unknown:number};
+let serverCountsCache:{at:number;value:ServerCounts}|undefined;
+let serverCountsInflight:Promise<ServerCounts>|null=null;
+async function serverCounts():Promise<ServerCounts>{
+  if(serverCountsCache&&Date.now()-serverCountsCache.at<2000) return serverCountsCache.value;
+  if(serverCountsInflight) return serverCountsInflight;
+  serverCountsInflight=(async()=>{
+    const targets=allManagedTargets();
+    const states=await Promise.all(targets.map(target=>managedRunningState(target)));
+    const value:ServerCounts={total:targets.length,online:states.filter(s=>s==="running").length,stopped:states.filter(s=>s==="stopped").length,unknown:states.filter(s=>s==="unknown").length};
+    serverCountsCache={at:Date.now(),value};
+    return value;
+  })();
+  try{return await serverCountsInflight;}
+  finally{serverCountsInflight=null;}
+}
+function nodeSummary(){
+  const profile=storedProfile();
+  const nodes=get<{online?:boolean}[]>("nodes")??[];
+  // Node-Kachel nur bei nodebasierter Installation (Weg „Node-Flotte“) oder vorhandenen Nodes.
+  if(profile?.path!=="fleet"&&nodes.length===0) return null;
+  return {count:nodes.length,online:nodes.filter(node=>node.online===true).length};
+}
+app.get("/api/overview",async()=>{
+  const host=(hostMetrics.isFresh()&&hostMetrics.latest())||await hostMetrics.sample();
+  const servers=await serverCounts();
+  return {host,servers,nodes:nodeSummary(),updatedAt:Date.now()};
 });
 
 type Draft={release:Release;revision:string;heap:number;accepted:boolean;name:string;scope:string;exposure?:Exposure;update?:string;cpuCores?:number|null};

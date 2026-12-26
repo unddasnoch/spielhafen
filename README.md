@@ -58,6 +58,8 @@ Selbstgehostetes, deutschsprachiges Ein-Klick-Panel für eigene Spielserver. Ein
 - **Ressourcenlimits pro Server:** CPU-Kerne und Arbeitsspeicher (auch unbegrenzt) beim Anlegen und nachträglich unter „Einstellungen“ festlegen; empfohlene Startwerte sind vorausgewählt und werden als harte Docker-Limits durchgesetzt
 - **Automatischer Neustart nach Absturz:** je Server im Einstellungen-Tab aktivierbar (Docker-Restart-Policy `on-failure`), unabhängig von manuellem Stoppen
 - Live-Serverübersicht „Meine Server“ mit Containerstatus, CPU/RAM und Adressen
+- **Startseite mit großem Live-Block:** CPU-, RAM- und Netzwerk-Auslastung (Durchsatz), Server-Anzahl und – nur bei nodebasierter Installation (Weg „Node-Flotte“) – Node-Anzahl; aktualisiert sich alle 4 Sekunden
+- **Eigener Reiter „Patch Notes“:** Alle Panel-Versionen und Änderungen (inklusive Versionsbox) statt auf der Startseite
 - Freigegebene Konfigurationseditoren (u. a. Palworld, Valheim, Project Zomboid, Enshrouded, CS2, Terraria und Battlefield 3/VU)
 - Dateimanager mit sicherem Texteditor für freigegebene Text- und Konfigurationsdateien bei gestopptem Server
 - Vollständige Backups inklusive Wiederherstellung und `.tar.gz`-Export
@@ -189,7 +191,8 @@ Bestehende Installationen (Admin vorhanden, ohne gespeichertes Setup-Profil) gel
 2. **Katalog:** Spiel auswählen. Lizenztexte werden vor dem Download angezeigt und müssen ausdrücklich bestätigt werden.
 3. **Meine Server:** Hier liegen Start/Stopp, Ressourcen, Einstellungen, Dateien, Terminal/Log und Backups.
 4. **System:** Hier lassen sich Weg (LOKAL / VPS-PANEL / LTE·5G CGNAT), Zugriff (Nur dieser PC / Heimnetz / Domain), Domain und VPS-Adresse jederzeit ändern; der Systemcheck läuft live mit.
-5. **Backups:** Vor Updates und vor Experimenten eine vollständige Sicherung erstellen. Exportiere wichtige Backups zusätzlich außerhalb des Hosts.
+5. **Patch Notes:** Alle Versionen und Änderungen am Panel im eigenen Reiter; die Startseite zeigt stattdessen die Live-Auslastung (CPU, RAM, Netzwerk, Server, ggf. Nodes).
+6. **Backups:** Vor Updates und vor Experimenten eine vollständige Sicherung erstellen. Exportiere wichtige Backups zusätzlich außerhalb des Hosts.
 
 ## Daten und Sicherung
 
