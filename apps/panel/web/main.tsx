@@ -50,8 +50,12 @@ export async function api(path:string,body?:object){
     if(res.status===401) location.reload();
     if(!res.ok){
       const base=String(result.error??result.message??res.statusText??"Unbekannter Serverfehler");
-      const detail=result.detail?`\nDetails: ${typeof result.detail==="string"?result.detail:JSON.stringify(result.detail)}`:"";
-      throw new ApiError(`${base}${detail}\nAnfrage: ${method} ${requestLabel(path)} · HTTP ${res.status}`,res.status);
+      // Jede Fehlermeldung nennt Ursache, was zu tun ist (hint) und ggf. den konkreten Befund/Befehl (fix) – so versteht man sofort, was falsch ist.
+      const hint=result.hint?`\nSo geht’s: ${String(result.hint)}`:"";
+      const fix=result.fix?`\nLösung: ${String(result.fix)}`:"";
+      const detailText=result.detail?typeof result.detail==="string"?result.detail:JSON.stringify(result.detail):"";
+      const detail=detailText&&detailText!==base?`\nDetails: ${detailText}`:"";
+      throw new ApiError(`${base}${hint}${fix}${detail}\nAnfrage: ${method} ${requestLabel(path)} · HTTP ${res.status}`,res.status);
     }
     return result as any;
   }catch(error){

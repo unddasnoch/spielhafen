@@ -6,7 +6,7 @@ import type {DatabaseSync} from "node:sqlite";
 import type {Template} from "../templates/index.ts";
 import {z} from "zod";
 
-export const kinds=z.enum(["curseforge-api-key","steam-token","cfx-registration-key","server-key","game-key","ea-token"]);
+export const kinds=z.enum(["curseforge-api-key","steam-token","cfx-registration-key","server-key","game-key","ea-token","playit-agent-secret","tailscale-auth-key"]);
 type Kind=z.infer<typeof kinds>;
 export const catalog={
   "curseforge-api-key":{title:"CurseForge-API-Key",description:"Zugang zur Drittanbieter-API für Minecraft.",purpose:"„Prüfen“ testet die Modpack-Suche mit dem gespeicherten Key.",url:"https://support.curseforge.com/en/support/solutions/articles/9000208346-about-the-curseforge-api-and-how-to-apply-for-a-key"},
@@ -14,9 +14,12 @@ export const catalog={
   "cfx-registration-key":{title:"Cfx-Registrierungsschlüssel",description:"Cfx-Schlüssel für FXServer.",purpose:"Wird beim FXServer-Start als sv_licenseKey verwendet und gilt panelweit für alle FiveM-Server. Das Panel kann ihn nicht separat beim Anbieter prüfen.",url:"https://portal.cfx.re/servers/registration-keys"},
   "server-key":{title:"Venice-Unleashed-Server-Key",description:"Individuelle Schlüsseldatei server.key aus dem VU-Konto.",purpose:"Wird beim Start schreibgeschützt in den VU-Server eingebunden und gilt nur für diesen Server.",url:"https://veniceunleashed.net/keys"},
   "game-key":{title:"Spielschlüssel",description:"Lizenz des jeweiligen Spiels.",purpose:"Lizenznachweis für diesen Server.",url:""},
-  "ea-token":{title:"EA-Anmeldetoken (Battlefield 3)",description:"Temporärer EA-Anmeldetoken zur Aktivierung von Battlefield 3 für Venice Unleashed.",purpose:"Wird beim Serverstart zur EA-Aktivierung genutzt. Der Token läuft regelmäßig ab und kann hier ersetzt werden; er wird verschlüsselt gespeichert.",url:"https://docs.veniceunleashed.net/hosting/setup-win/#activating-the-game"}
+  "ea-token":{title:"EA-Anmeldetoken (Battlefield 3)",description:"Temporärer EA-Anmeldetoken zur Aktivierung von Battlefield 3 für Venice Unleashed.",purpose:"Wird beim Serverstart zur EA-Aktivierung genutzt. Der Token läuft regelmäßig ab und kann hier ersetzt werden; er wird verschlüsselt gespeichert.",url:"https://docs.veniceunleashed.net/hosting/setup-win/#activating-the-game"},
+  "playit-agent-secret":{title:"playit.gg Agent-Secret",description:"Verbindet den Relay-Agenten mit deinem playit.gg-Konto.",purpose:"Wird als Umgebungsvariable SECRET_KEY an den Relay-Agent-Container übergeben und verschlüsselt im Tresor gespeichert.",url:"https://playit.gg/account/agents"},
+  "tailscale-auth-key":{title:"Tailscale Auth-Key",description:"Verbindet den Tailscale-Container mit deinem Tailnet.",purpose:"Wird als TS_AUTHKEY an den Tailscale-Container übergeben und verschlüsselt im Tresor gespeichert.",url:"https://login.tailscale.com/admin/settings/keys"}
 };
-export const scopeFor=(kind:Kind,owner:string)=>kind==="curseforge-api-key"||kind==="cfx-registration-key"?"global":owner;
+const globalKinds=new Set<Kind>(["curseforge-api-key","cfx-registration-key","playit-agent-secret","tailscale-auth-key"]);
+export const scopeFor=(kind:Kind,owner:string)=>globalKinds.has(kind)?"global":owner;
 export function keyPath(data:string){
   return process.env.PANEL_KEY_FILE||join(homedir(),".spielhafen",createHash("sha256").update(resolve(data)).digest("hex")+".key");
 }
@@ -48,7 +51,7 @@ export class Vault{
     this.store(kind,scope,value);
   }
   private store(kind:Kind,scope:string,plain:Buffer){
-    const panelwide=kind==="curseforge-api-key"||kind==="cfx-registration-key";
+    const panelwide=globalKinds.has(kind);
     if(!scope||scopeFor(kind,scope)!==scope||!panelwide&&scope==="global")throw Error("Ungültige Zuordnung.");
     const iv=randomBytes(12);
     const c=createCipheriv("aes-256-gcm",this.#key,iv);

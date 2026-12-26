@@ -2,6 +2,39 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.32.0] – 2026-12-26
+
+### Added
+- **Weitere Setup-Wege unter „Weitere Optionen anzeigen“:** Die drei Hauptboxen (LOKAL, VPS-PANEL, LTE/5G · CGNAT) bleiben oben; darunter liegen fünf zusätzliche, gleich bedienbare Wege mit Icons:
+  - **EIGENE IPv4** – öffentliche IPv4 als Pflicht-Check (CGNAT/private blockieren mit Verweis auf CGNAT-Relay oder Relay-Host), Router-Portfreigabe-Anleitung mit LAN-/öffentlicher IP, DynDNS- und HTTPS-Tipps.
+  - **ALLES AUF DEM SERVER** – Panel + Spiele auf VPS/Root-Server; Server-Adresse und Domain werden geprüft, fertiger Installationsbefehl `git clone … && ./install.sh --public-host …` mit Kopierknopf.
+  - **PRIVATES VPN (Tailscale / ZeroTier)** – VPN-Adresse als Pflicht-Check, Panel-URL über VPN; Tailscale-Container automatisch verbinden/trennen (Linux, `--network host`, `/dev/net/tun`, Auth-Key verschlüsselt im Tresor), erkannte Tailscale-IP übernehmen; ZeroTier mit Anleitung und Adressfeld.
+  - **RELAY-HOST (PLAYIT.GG)** – Agent-Secret verschlüsselt speichern, Relay-Agent-Container `spielhafen-playit` starten/stoppen (Image `ghcr.io/playit-cloud/playit-agent:latest`, `--network host`), Logs (Secret-redigiert) und Anleitung für Tunnel im playit.gg-Dashboard; Drittanbieter-Hinweis.
+  - **NODE-FLOTTE (Pterodactyl-Stil)** – ausdrücklich als „Ausbau · bald“ (Etappe 3) markiert; Profil wird gespeichert, keine Pflichtpunkte.
+- **Neue API-Endpunkte:** `POST /api/setup/code/refresh` (nur ohne Admin & nur bei abgelaufenem Code; Code wird nie über die API zurückgegeben), `GET/POST /api/setup/relay-secret`, `GET /api/relay/status`, `POST /api/relay/start`, `POST /api/relay/stop`, `GET /api/vpn/status`, `POST /api/vpn/tailscale/connect` (optional `{authKey}`), `POST /api/vpn/tailscale/disconnect`, `POST /api/system/fix` (`{action:"start-docker"}` für native Panels). `/api/setup/check` akzeptiert `vpnProvider`, `vpnAddress`, liefert `vpnProvider`, `vpnAddress`, `tailscaleIp`, `lanIps`, `actions.startDocker`. Vault-Kinds `playit-agent-secret`, `tailscale-auth-key` (global, AES-256-GCM; Secrets nie in Antworten, Prozessargumenten oder Logs – Übergabe per `docker run -e SECRET_KEY`/`-e TS_AUTHKEY` über die Prozessumgebung, Logs redigiert).
+- **Verständliche Fehlerantworten mit Lösungshinweis:** Server-Fehler enthalten jetzt `{error, hint?, fix?, detail?, method, path}`; 403/401/429-Antworten haben eigene Hinweise. Das Frontend zeigt „So geht’s: …“ und „Lösung: …“ in jeder Fehlermeldung (z. B. falscher/abgelaufener Einrichtungscode mit Fundort, 403 mit erlaubten Adressen, ungültige Domain/VPN-Adresse mit Beispiel, fehlendes Secret mit Beschaffungsweg).
+- **Bestätigungsdialoge für Reparatur-Aktionen:** „Neuen Code erzeugen“, „Docker Desktop starten“/„Docker starten“ (nur natives Panel; Windows startet Docker Desktop, Linux `systemctl start docker`, im Container mit klarer Begründung abgelehnt), Tailscale verbinden/trennen und Relay-Agent starten/stoppen erklären jeweils kurz was passiert, welche Voraussetzungen gelten und was danach anders ist – Ausführung erst nach „Bestätigen“.
+- **Technische Referenz `SETUP-INTERNALS.md`** für Entwickler/KI-Agenten (Datenmodell, Wege-Matrix, Host-Filter-Invarianten, Fehler-Modell, Container-Flags, Install-Skript-Ablauf, Endpunkt-Tabelle, Testrezepte, bekannte Lücken); Verweis in `AGENTS.md` und `README.md`.
+- Tests erweitert: `tests/setup.test.ts` (13 Tests, u. a. neue Wege, VPN-Hosts, CGNAT-Blocker, Relay-Checks, Flotte) und `tests/setup-api.test.ts` (3 Integrationstests, u. a. Code-Refresh mit kurzer TTL, VPN-Adresse als Host, Secret-Validierung ohne Rückgabe, weitere Wege, Fix-Hinweise).
+
+### Changed
+- `PathPicker` in Assistent und Systemseite: Hauptwege + aufklappbarer Bereich „Weitere Optionen anzeigen“ (5), der automatisch geöffnet ist, wenn ein weiterer Weg gewählt ist; Farbakzente je Weg.
+- `setup`-Profil um `details {vpnProvider?, vpnAddress?}` erweitert; bestehende Profile bleiben gültig. Host-Filter erlaubt die gespeicherte VPN-Adresse zusätzlich.
+- Neue Seite „System“ kann jetzt alle acht Wege (inkl. VPS-/Server-Felder, VPN-/Relay-Boxen, Portfreigabe-/Server-Befehlsbox, Flotten-Hinweis) live prüfen und speichern.
+- Projektversion auf 0.32.0 erhöht.
+
+### Fixed
+- Fehlermeldungen mit klein beginnendem Text (z. B. „playit.gg …“) wurden zuvor zu „Vorgang fehlgeschlagen.“ verallgemeinert; `userError`-Meldungen bleiben jetzt unverändert erhalten.
+- Relay-Agent in `restarting`-Schleife (z. B. falsches Secret) wird beim erneuten Start sauber neu erzeugt; die Oberfläche zeigt dafür einen klaren Statushinweis.
+- Doppelte Empfehlung „Domain noch nicht auflösbar“ bei VPS-/Server-Wegen mit Domain beseitigt (Domain/HTTPS werden nur noch einmal geprüft).
+
+### Known issues
+- **VPS-PANEL / CGNAT:** weiterhin nur Profil + Live-Prüfung (DNS/HTTPS); automatische VPS-Einrichtung mit Tunnel/Relay und Let's-Encrypt-HTTPS = Etappe 2. **ALLES AUF DEM SERVER** liefert Anleitung + Prüfung, führt `./install.sh` nicht selbst per SSH aus. **NODE-FLOTTE** ist nur als Weg/Info vorhanden (Node-Agent = Etappe 3).
+- **EIGENE IPv4:** Router-Portfreigabe und DynDNS werden angeleitet, nicht automatisch am Router eingerichtet (zu viele Router-Modelle); CGNAT wird blockiert.
+- **Tailscale-Container** wurde nicht mit echtem Auth-Key live getestet (braucht Linux-Host mit `/dev/net/tun` und NET_ADMIN; unter Docker Desktop/Windows/macOS schlägt der Start fehl und nennt die Alternative „Tailscale direkt auf dem Host installieren und Adresse eintragen“). ZeroTier bleibt manuell.
+- **playit.gg:** Live geprüft wurde der Fehlerpfad mit ungültigem Secret (Image-Pull, Containerstart, Logs „Invalid secret“, verständliche 400-Antwort, danach Testcontainer/-image entfernt). Ein gültiges Secret und echte Tunnel-Regeln im playit.gg-Dashboard wurden nicht getestet; `--network host` ist Linux.
+- Einrichtungsskript weiterhin nur per `bash -n`/`--check` (simuliert) geprüft, nicht auf echtem Ubuntu/Unraid/CasaOS-Host.
+
 ## [0.31.0] – 2026-12-26
 
 ### Added

@@ -82,7 +82,9 @@ test("Setup-API: Konto, Wege, Systemcheck, Host-Filter und Persistenz",async t=>
   r=await call(port,"/api/setup");
   assert.deepEqual(r.body,{required:true,expired:false});
   assert.equal((await call(port,"/api/setup/check")).status,401);
-  assert.equal((await call(port,"/api/auth",{host:"evil.example"})).status,403);
+  const blocked=await call(port,"/api/auth",{host:"evil.example"});
+  assert.equal(blocked.status,403);
+  assert.match(blocked.body.hint??"",/erlaubte Adresse/,"403 nennt die Lösung");
   // Docker veröffentlicht oft einen anderen Host-Port als 3000: Loopback bleibt über jeden Port erlaubt.
   assert.equal((await call(port,"/api/auth",{host:`127.0.0.1:${port+1}`})).status,200);
   assert.equal((await call(port,"/api/setup/account",{method:"POST",body:{code,password},origin:"http://evil.example"})).status,403);
@@ -90,7 +92,8 @@ test("Setup-API: Konto, Wege, Systemcheck, Host-Filter und Persistenz",async t=>
   // Konto anlegen: falscher Code, kurzes Passwort, dann korrekt
   r=await call(port,"/api/setup/account",{method:"POST",body:{code:"WRONG",password}});
   assert.equal(r.status,400);
-  assert.match(r.body.error,/Einrichtungscode falsch oder abgelaufen/);
+  assert.match(r.body.error,/Einrichtungscode falsch/);
+  assert.match(r.body.hint??"",/SETUP-CODE\.txt/,"Fehler enthält einen Lösungshinweis");
   r=await call(port,"/api/setup/account",{method:"POST",body:{code,password:"short"}});
   assert.equal(r.status,400);
   r=await call(port,"/api/setup/account",{method:"POST",body:{code,password}});
@@ -227,4 +230,140 @@ test("Setup-API: bestehende Installationen gelten automatisch als eingerichtet",
   r=await call(port,"/api/setup/check",{cookie});
   assert.equal(r.status,200);
   assert.equal(r.body.path,"local");
+});
+
+test("Setup-API: Code-Refresh, weitere Wege, VPN-/Relay-Geheimnisse und Fix-Hinweise",async t=>{
+  const root=mkdtempSync(join(tmpdir(),"spielhafen-setup-more-"));
+  const port=await freePort();
+  const base=`http://127.0.0.1:${port}`;
+  const password="another-strong-password";
+  const env={...process.env,PANEL_DATA:root,PANEL_KEY_FILE:join(root,"keys","test.key"),PANEL_PORT:String(port),PANEL_HOST:"127.0.0.1",PANEL_SKIP_NET_CHECKS:"1",PANEL_SETUP_CODE_TTL_MS:"2500"};
+  const child=spawn(process.execPath,["apps/panel/api/server.ts"],{env,stdio:["ignore","pipe","inherit"]});
+  t.after(async()=>{
+    if(child.exitCode===null){child.kill();await once(child,"exit").catch(()=>{});}
+    rmSync(root,{recursive:true,force:true,maxRetries:3});
+  });
+  let out="";
+  for await(const chunk of child.stdout!.iterator({destroyOnReturn:false})){
+    out+=chunk;
+    if(out.includes(base)&&out.includes("Einrichtungscode")) break;
+  }
+  const firstCode=out.match(/Minuten\): (\w+)/)?.[1];
+  assert.ok(firstCode);
+  const file=join(root,"SETUP-CODE.txt");
+  assert.ok(readFileSync(file,"utf8").includes(`Einrichtungscode: ${firstCode}`));
+
+  // Code läuft nach 2,5 s ab (nur Testkonfiguration) → Refresh erzeugt neuen Code, ohne ihn im Browser zu verraten.
+  await new Promise(resolve=>setTimeout(resolve,3000));
+  let r=await call(port,"/api/setup");
+  assert.deepEqual(r.body,{required:true,expired:true});
+  r=await call(port,"/api/setup/code/refresh",{method:"POST",body:{}});
+  assert.equal(r.status,200);
+  assert.equal(r.body.ok,true);
+  assert.equal("code" in r.body,false,"neuer Code wird nicht über die API zurückgegeben");
+  const secondCode=readFileSync(file,"utf8").match(/^Einrichtungscode: (\w+)$/m)?.[1];
+  assert.ok(secondCode&&secondCode!==firstCode&&secondCode.length===16);
+  r=await call(port,"/api/setup/code/refresh",{method:"POST",body:{}});
+  assert.equal(r.status,400);
+  assert.match(r.body.error,/noch gültig/);
+  assert.match(r.body.hint??"",/SETUP-CODE\.txt/);
+
+  r=await call(port,"/api/setup/account",{method:"POST",body:{code:firstCode,password}});
+  assert.equal(r.status,400,"alter Code gilt nicht mehr");
+  r=await call(port,"/api/setup/account",{method:"POST",body:{code:secondCode,password}});
+  assert.equal(r.status,200);
+  const cookie=r.cookie;
+  assert.ok(cookie?.startsWith("sid="));
+
+  // Privates VPN: Provider + Adresse speichern, Host-Filter erlaubt die VPN-Adresse, URL erscheint.
+  r=await call(port,"/api/setup/profile",{method:"POST",cookie,body:{path:"vpn",access:"local",vpnProvider:"tailscale",vpnAddress:"100.64.0.5"}});
+  assert.equal(r.status,200);
+  assert.equal(r.body.profile.details.vpnProvider,"tailscale");
+  assert.equal(r.body.profile.details.vpnAddress,"100.64.0.5");
+  r=await call(port,"/api/setup/profile",{method:"POST",cookie,body:{path:"vpn",access:"local",vpnProvider:"tailscale",vpnAddress:"keine-ip"}});
+  assert.equal(r.status,400);
+  assert.match(r.body.error,/VPN-Adresse ungültig/);
+  assert.match(r.body.hint??"",/100\.64\.0\.5/);
+  r=await call(port,"/api/setup/check",{cookie});
+  assert.equal(r.status,200);
+  assert.equal(r.body.path,"vpn");
+  assert.equal(r.body.vpnAddress,"100.64.0.5");
+  assert.ok(r.body.ready.some((c:any)=>c.id==="vpnAddress"),"VPN-Adresse gilt als erfüllt");
+  assert.ok(r.body.urls.some((u:any)=>u.kind==="vpn"&&u.url===`http://100.64.0.5:${port}`));
+  assert.equal((await call(port,"/api/setup/profile",{cookie,host:"100.64.0.5:3000"})).status,200,"VPN-Adresse ist als Host erlaubt");
+  assert.equal((await call(port,"/api/setup/profile",{cookie,host:"100.64.0.6:3000"})).status,403);
+
+  // VPN-Status und Tailscale-Validierung (ohne Containerstart).
+  r=await call(port,"/api/vpn/status",{cookie});
+  assert.equal(r.status,200);
+  assert.equal(typeof r.body.tailscale.keyStored,"boolean");
+  assert.equal(typeof r.body.zerotier.automatic,"boolean");
+  r=await call(port,"/api/vpn/tailscale/connect",{method:"POST",cookie,body:{}});
+  assert.equal(r.status,400);
+  assert.match(r.body.error,/Auth-Key/);
+  r=await call(port,"/api/vpn/tailscale/connect",{method:"POST",cookie,body:{authKey:"abc"}});
+  assert.equal(r.status,400);
+  assert.match(r.body.error,/Auth-Key ungültig/);
+
+  // Relay-Host (playit.gg): Secret verschlüsselt speichern, Check spiegelt Secret + Agent-Status.
+  r=await call(port,"/api/setup/profile",{method:"POST",cookie,body:{path:"relay",access:"local"}});
+  assert.equal(r.status,200);
+  r=await call(port,"/api/setup/check",{cookie});
+  assert.ok(r.body.recommended.some((c:any)=>c.id==="relaySecret"));
+  r=await call(port,"/api/setup/relay-secret",{method:"POST",cookie,body:{secret:"short"}});
+  assert.equal(r.status,400);
+  assert.match(r.body.error,/Agent-Secret ungültig/);
+  r=await call(port,"/api/setup/relay-secret",{method:"POST",cookie,body:{secret:"playit-test-secret-1234"}});
+  assert.equal(r.status,200);
+  assert.equal(r.body.secretStored,true);
+  r=await call(port,"/api/setup/profile",{cookie});
+  assert.equal(r.body.relaySecretStored,true);
+  assert.ok(!JSON.stringify(r.body).includes("playit-test-secret-1234"),"Secret wird nie zurückgegeben");
+  r=await call(port,"/api/setup/check",{cookie});
+  assert.ok(r.body.ready.some((c:any)=>c.id==="relaySecret"));
+  r=await call(port,"/api/relay/status",{cookie});
+  assert.equal(r.status,200);
+  assert.equal(r.body.secretStored,true);
+  assert.equal(typeof r.body.logs,"string");
+  const relayLogs=JSON.stringify(r.body);
+  assert.ok(!relayLogs.includes("playit-test-secret-1234"),"Status enthält kein Secret");
+  r=await call(port,"/api/relay/stop",{method:"POST",cookie,body:{}});
+  assert.equal(r.status,200);
+
+  // Weitere Wege: Server, eigene IPv4, Node-Flotte.
+  r=await call(port,"/api/setup/profile",{method:"POST",cookie,body:{path:"server",access:"lan",vpsHost:"198.51.100.7"}});
+  assert.equal(r.status,200);
+  r=await call(port,"/api/setup/check",{cookie});
+  assert.equal(r.body.path,"server");
+  assert.ok(r.body.ready.some((c:any)=>c.id==="vps"&&c.title==="Server erreichbar"));
+  assert.ok(r.body.recommended.some((c:any)=>c.id==="domain"));
+  assert.ok(!r.body.missing.some((c:any)=>c.id==="docker"),"Server-Weg verlangt kein lokales Docker");
+  assert.ok(r.body.ready.every((c:any)=>c.id!=="docker"));
+
+  r=await call(port,"/api/setup/profile",{method:"POST",cookie,body:{path:"ipv4",access:"local"}});
+  assert.equal(r.status,200);
+  r=await call(port,"/api/setup/check",{cookie});
+  assert.equal(r.body.path,"ipv4");
+  assert.ok(r.body.recommended.some((c:any)=>c.id==="publicIpv4"),"ohne Netzmessung Empfehlung zur öffentlichen IPv4");
+
+  r=await call(port,"/api/setup/profile",{method:"POST",cookie,body:{path:"fleet",access:"local"}});
+  assert.equal(r.status,200);
+  r=await call(port,"/api/setup/check",{cookie});
+  assert.equal(r.body.path,"fleet");
+  const fleetInfo=r.body.info.find((i:any)=>i.id==="fleet");
+  assert.equal(fleetInfo?.tone,"warn");
+  assert.match(fleetInfo?.detail??"",/Etappe 3/);
+  assert.ok(!r.body.missing.some((c:any)=>c.id==="docker"));
+
+  // Reparatur-Aktion: ungültige Aktion wird verständlich abgelehnt; läuft Docker, meldet start-docker „läuft bereits“.
+  r=await call(port,"/api/system/fix",{method:"POST",cookie,body:{action:"format-disk"}});
+  assert.equal(r.status,400);
+  assert.match(r.body.error,/Eingaben unvollständig oder ungültig/);
+  assert.match(r.body.hint??"",/Eingaben prüfen/);
+  r=await call(port,"/api/setup/check",{cookie});
+  if(r.body.ready.some((c:any)=>c.id==="docker")){
+    r=await call(port,"/api/system/fix",{method:"POST",cookie,body:{action:"start-docker"}});
+    assert.equal(r.status,200);
+    assert.equal(r.body.alreadyRunning,true);
+  }
 });

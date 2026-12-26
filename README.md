@@ -42,9 +42,12 @@ Selbstgehostetes, deutschsprachiges Ein-Klick-Panel für eigene Spielserver. Ein
 
 ## Funktionen
 
-- **Geführte Ersteinrichtung (First-Time-Setup):** Installationslink mit Einrichtungscode → Konto anlegen → Weg wählen (LOKAL, VPS-PANEL oder LTE/5G · CGNAT) → Systemcheck → fertig
-- **Systemcheck mit klaren Gruppen:** „Das fehlt“, „Das wird empfohlen“, „Das ist da“ – inkl. Docker, Architektur, Datenordner, RAM, Speicher, LAN-Bindung, Domain/HTTPS, VPS-Erreichbarkeit und CGNAT-Erkennung
-- **Systemseite:** Weg und Zugriff (Nur dieser PC / Heimnetz / Domain) jederzeit ändern, Systemcheck erneut ausführen, erreichbare Adressen sehen
+- **Geführte Ersteinrichtung (First-Time-Setup):** Installationslink mit Einrichtungscode → Konto anlegen → Weg wählen → Systemcheck → fertig. Drei große Hauptwege (LOKAL, VPS-PANEL, LTE/5G · CGNAT) und **„Weitere Optionen“** (Eigene IPv4, Alles auf dem Server, Privates VPN/Tailscale·ZeroTier, Relay-Host/playit.gg, Node-Flotte)
+- **Relay-Host (playit.gg):** Relay-Agent per Knopfdruck als Container starten/stoppen (nach ausdrücklicher Bestätigung), Agent-Secret verschlüsselt im Tresor, Logs und Anleitung für Tunnel im playit.gg-Dashboard
+- **Privates VPN (Tailscale/ZeroTier):** Tailscale-Container automatisch verbinden/trennen (Linux mit `/dev/net/tun`), erkannte VPN-Adresse übernehmen, ZeroTier-Anleitung; Panel und Spiele nur über das VPN erreichbar
+- **Systemcheck mit klaren Gruppen:** „Das fehlt“, „Das wird empfohlen“, „Das ist da“ – inkl. Docker, Architektur, Datenordner, RAM, Speicher, LAN-Bindung, Domain/HTTPS, Server-/VPS-Erreichbarkeit, öffentlicher IPv4 (CGNAT-Blocker), VPN-Adresse, playit.gg-Secret/Agent und CGNAT-Erkennung
+- **Verständliche Fehler mit Lösungshinweis:** Jede Fehlerantwort nennt Ursache, was zu tun ist und ggf. den konkreten Befehl; Reparaturen (z. B. „Docker starten“, „Neuen Code erzeugen“, Relay/VPN starten) fragen vorher in einem Dialog nach und erklären kurz, was passiert
+- **Systemseite:** Weg und Zugriff (Nur dieser PC / Heimnetz / Domain), VPN-Adresse und Server-Angaben jederzeit ändern, Systemcheck erneut ausführen, erreichbare Adressen sehen
 - **Installationsskript `./install.sh`:** prüft das System, installiert Docker auf Ubuntu/Debian bei Bedarf, startet das Panel (Compose oder direkter Docker-Start auf Unraid) und gibt den Setup-Link aus
 - Geführter Installationsassistent mit ausdrücklicher Lizenzbestätigung
 - **Tresor** für verschlüsselte API-Keys, Steam-Tokens und Serverregistrierungen
@@ -151,12 +154,26 @@ Beim ersten Start führt ein Assistent in vier Schritten durch die Einrichtung:
    - **VPS-PANEL** – Panel im Internet (VPS + HTTPS), Spiele laufen zu Hause und verbinden sich per Tunnel.
    - **LTE / 5G · CGNAT** – Du kannst keine Ports freigeben (LTE/5G oder Router hinter CGNAT)? Ein VPS/Cloud-Server mit öffentlicher IPv4 übernimmt die öffentliche Adresse und leitet nur die Spielports an deinen PC weiter.
    Das Panel erkennt CGNAT automatisch (öffentliche IPv4 im Bereich `100.64.0.0/10`).
-3. **Systemcheck & Zugriff:** Der Check sortiert live in **„Das fehlt“**, **„Das wird empfohlen“** und **„Das ist da“** – mit konkretem Hinweis, was zu tun ist (z. B. Docker starten, Speicher freigeben, Panel auf `0.0.0.0` binden). Geprüft werden Docker, x86_64, Datenordner, RAM, freier Speicher, LAN-Bindung, Domain/HTTPS, VPS-Adresse (DNS) und Domain-Erreichbarkeit. Beim lokalen Weg wird der Zugriff gewählt (Nur dieser PC / Heimnetz LAN / Domain mit HTTPS); bei den VPS-Wegen können VPS-Adresse und Domain hinterlegt und geprüft werden.
-4. **Fertig:** Zusammenfassung mit Weg, erreichbaren Adressen, offenen Punkten und – bei VPS-Wegen – den nächsten Schritten.
 
-**Stand der VPS-Wege:** Weg und Zugriff werden gespeichert und der Systemcheck prüft die angegebene VPS-Adresse bzw. Domain. Die automatische Einrichtung auf dem VPS (Panel auf dem VPS, Tunnel/Relay für Spielports inklusive HTTPS) folgt in der nächsten Etappe; bis dahin laufen Panel und Spiele wie gewohnt lokal. Das Panel weist im Assistenten und auf der Systemseite darauf hin.
+   Darunter: **„Weitere Optionen anzeigen“** mit fünf zusätzlichen Wegen:
+   - **EIGENE IPv4** – Panel + Spiele bleiben hier; eigene öffentliche IPv4 nötig (CGNAT blockiert), Router-Portfreigabe-Anleitung mit LAN-/öffentlicher IP, DynDNS-Tipp.
+   - **ALLES AUF DEM SERVER** – Panel + Spiele auf VPS/Root-Server: fertiger Installationsbefehl (`./install.sh --public-host …`) zum Kopieren, Server-Adresse/Domain werden geprüft.
+   - **PRIVATES VPN** – Tailscale oder ZeroTier, nur für Freunde, kein Portforwarding: Tailscale-Container automatisch verbinden/trennen (Linux) oder Anleitung/Adressfeld; Panel und Spiele über die VPN-Adresse.
+   - **RELAY-HOST (PLAYIT.GG)** – Tunnel-Dienst ohne VPS: Agent-Secret verschlüsselt speichern, Relay-Agent-Container starten/stoppen (mit Bestätigungsdialog), Logs ansehen, Tunnel im playit.gg-Dashboard anlegen. Drittanbieter mit Free-Tarif/Limits.
+   - **NODE-FLOTTE** – Ein Panel, viele Spielhosts (Pterodactyl-Stil): ausdrücklich in Vorbereitung (Etappe 3); Weg wird als Interesse gespeichert.
+3. **Systemcheck & Zugriff:** Der Check sortiert live in **„Das fehlt“**, **„Das wird empfohlen“** und **„Das ist da“** – mit konkretem Hinweis, was zu tun ist (z. B. Docker starten, Speicher freigeben, Panel auf `0.0.0.0` binden). Je nach Weg werden Docker, x86_64, Datenordner, RAM, freier Speicher, LAN-Bindung, Domain/HTTPS, Server-/VPS-Adresse (DNS), öffentliche IPv4 (CGNAT-Blocker), VPN-Adresse sowie playit.gg-Secret/Agent geprüft. Beim lokalen Weg und bei eigener IPv4 wird der Zugriff gewählt (Nur dieser PC / Heimnetz LAN / Domain mit HTTPS); bei Server-/VPS-Wegen können Adresse und Domain hinterlegt und geprüft werden.
+4. **Fertig:** Zusammenfassung mit Weg, erreichbaren Adressen, offenen Punkten und den nächsten Schritten für den gewählten Weg.
+
+**Stand der VPS-/Server-Wege:** Weg und Zugriff werden gespeichert; Server-/VPS-Adresse und Domain werden live geprüft. Die automatische Einrichtung auf einem VPS (Panel auf dem VPS, Tunnel/Relay für Spielports inklusive HTTPS) folgt in Etappe 2 – der Server-Weg liefert bereits den fertigen Installationsbefehl für den Server. Die Node-Flotte folgt in Etappe 3. Das Panel weist im Assistenten und auf der Systemseite transparent darauf hin.
 
 Bestehende Installationen (Admin vorhanden, ohne gespeichertes Setup-Profil) gelten automatisch als eingerichtet und werden nicht durch den Assistenten unterbrochen.
+
+### Fehler und Reparatur-Aktionen
+
+- Fehler nennen immer **Ursache**, **„So geht’s“** (was zu tun ist) und – falls sinnvoll – **„Lösung“** (konkreter Befehl) sowie die fehlgeschlagene Anfrage. Die vollständige Übersicht steht in [`SETUP-INTERNALS.md`](SETUP-INTERNALS.md).
+- Abgelaufener Einrichtungscode: Im Konto-Schritt erscheint „Neuen Code erzeugen“ (mit Bestätigungsdialog; der neue Code wird nur in `data/SETUP-CODE.txt`/Log geschrieben, nicht im Browser angezeigt).
+- Fehlt Docker auf einem nativen Panel (Windows/Linux), bietet der Check „Docker Desktop starten“ bzw. „Docker starten“ an – nach Bestätigung mit kurzer Erklärung, was ausgeführt wird.
+- Tailscale verbinden/trennen und Relay-Agent starten/stoppen laufen ebenfalls über Bestätigungsdialoge, die Voraussetzungen und Folgen nennen.
 
 ## Zugriff, Hosts und HTTPS
 
@@ -232,6 +249,7 @@ Weitere Projektdokumente:
 - [`PLAN.md`](PLAN.md) – Architektur, Etappen und geprüfte Quellen
 - [`DECISIONS.md`](DECISIONS.md) – getroffene Entscheidungen
 - [`STATUS.md`](STATUS.md) – aktueller Arbeits- und Teststand
+- [`SETUP-INTERNALS.md`](SETUP-INTERNALS.md) – technische Referenz für Ersteinrichtung, Wege, Fehler-Modell, Relay/VPN-Container und Testrezepte (für Entwickler/KI-Agenten)
 - [`GAME-INTEGRATION-GUIDE.md`](GAME-INTEGRATION-GUIDE.md) – Regeln für neue Spiele und Zugangsschlüssel
 - [`SPIELEPLAN.md`](SPIELEPLAN.md) – Spieleliste und Wellen
 

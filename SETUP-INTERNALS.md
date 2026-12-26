@@ -1,0 +1,161 @@
+# SETUP-INTERNALS – Ersteinrichtung, Wege, Fehler & Integrationen (für Entwickler/KI-Agenten)
+
+Technische Referenz für alles rund um First-Time-Setup, Installationsskript, Setup-Wege, Host-Filter,
+Fehlerbehandlung und die Relay-/VPN-Container. Für Nutzer gedacht ist `README.md`; hier stehen
+Datenmodell, Invarianten, Endpunkte, Fallstricke und Testrezepte, damit man Fehler sofort einordnen kann.
+
+## 1. Dateien und Zuständigkeiten
+
+| Datei | Aufgabe |
+|---|---|
+| `packages/setup/index.ts` | **Reine Logik, ohne Node-Importe (läuft im Browser-Bundle!)** – Wege-Katalog (`SETUP_PATHS`, 8 Wege, Gruppen `main`/`more`), Zugriffsarten (`ACCESS_MODES`), Helpers (`isVpsPath`, `usesExternalServer`, `needsLocalDocker`, `isLocalPanelPath`, `isMorePath`, `setupPathInfo`), `classifyIpv4` (CGNAT `100.64.0.0/10`), `recommendPath`, Host-Helfer (`splitHost`, `normalizeHost`, `hostVariants`, `hostnameOfHostHeader`, `allowedHosts`, `isAllowedHost`), `panelUrls`, `setupFileContent`, `evaluateChecks` (sortiert Checks in `missing` / `recommended` / `ready` + `info`, `blocker`). |
+| `apps/panel/api/server.ts` | Setup-Code, Konto/Session, `/api/setup*`, `/api/relay/*`, `/api/vpn/*`, `/api/system/fix`, Host-/Origin-Hook, Error-Handler, Vault- und Docker-Anbindung. Suchmarken: `// ---------- Ersteinrichtung`, `// ---------- Relay-Host (playit.gg)`. |
+| `apps/panel/web/setup-wizard.tsx` | `SetupWizard` (4 Schritte), `SystemPage` (Reiter „System“), `PathPicker` (3 Hauptboxen + „Weitere Optionen anzeigen“), `AccessPicker`, `CheckReportView`, `ConsentDialog`, `VpnBox`, `RelayBox`, `ServerCommandBox`, `PortForwardBox`, `FleetNote`, `useDockerFix`/`DockerFixDialog`, `SetupIcon`. |
+| `apps/panel/web/main.tsx` | Auth-Zustand `{setup,authenticated,onboarded}`; zeigt `SetupWizard` solange `!onboarded` (auch nach Login, falls Setup abgebrochen wurde); Reiter „System“; `api()` formatziert Fehler mit `hint`/`fix`. |
+| `apps/panel/web/style.css` | Abschnitt „Ersteinrichtung …“ + „Weitere Setup-Wege, Bestätigungsdialoge …“. |
+| `packages/secrets/vault.ts` | Verschlüsselte globale Secrets `playit-agent-secret`, `tailscale-auth-key` (AES-256-GCM, Scope `global`, in `globalKinds`). |
+| `install.sh` / `deploy/install.sh` | Installation (Compose oder direkter Docker-Start), gibt Setup-Link aus; `deploy/install.sh` ist nur ein Wrapper. |
+| `docker-compose.yml`, `deploy/Dockerfile` | `PANEL_BIND` (Default `127.0.0.1`), `PANEL_PUBLIC_BIND`, `PANEL_IN_CONTAINER=1`, Healthcheck. |
+| `tests/setup.test.ts`, `tests/setup-api.test.ts` | Unit-Tests der reinen Logik; Integrationstests mit echtem Serverstart (Temp-Datenordner). |
+
+## 2. Datenmodell (SQLite `panel.db`, Tabelle `settings`)
+
+Schlüssel `setup` (`SetupProfile`):
+```ts
+{
+  path: "local"|"vps-panel"|"cgnat"|"ipv4"|"server"|"vpn"|"relay"|"fleet",
+  access: "local"|"lan"|"domain",
+  publicHost?: string,     // normalisiert (host oder host:port), nie mit Schema/Pfad
+  vpsHost?: string,        // VPS-/Server-Adresse (IP oder Hostname)
+  details?: { vpnProvider?: "tailscale"|"zerotier", vpnAddress?: string /* IPv4 */ },
+  completed: true, completedAt: ISO, migrated?: true
+}
+```
+- Bestehende Installationen (Admin vorhanden, kein `setup`): beim Start wird `{path:"local",access:"local",completed:true,migrated:true}` gesetzt → nie durch den Assistenten unterbrochen.
+- Secrets liegen **nicht** im Profil, sondern im Vault: `playit-agent-secret`, `tailscale-auth-key` (beide Scope `global`). API/Status liefern nur Booleans (`secretStored`, `relaySecretStored`, `keyStored`).
+- Sessions: `settings.session = {hash,expires}` (12 h, SHA-256 des `sid`-Cookies). Cookie `sid`: `httpOnly`, `sameSite=strict`, `secure` bei HTTPS/X-Forwarded-Proto.
+
+### Setup-Code
+- 16 Hex-Zeichen; TTL `PANEL_SETUP_CODE_TTL_MS` (Default 900000 ms). Logzeile **muss** dem Muster `Einrichtungscode (<n> Minuten): <code>` folgen (Install-Skripte/Tests parsen `/Minuten\): (\w+)/`).
+- Datei `data/SETUP-CODE.txt` (0600): Zeilen `Spielhafen – Ersteinrichtung`, `Einrichtungscode: <code>`, `Link: http://<host>:<port>/#setup=<code>`, `Gültig: …`.
+- Anlegen des Admins (`createAdmin`) löscht Code + Datei. `POST /api/setup/code/refresh` (public) geht **nur** ohne Admin und **nur** wenn abgelaufen; Antwort enthält **nie** den Code (sonst könnte jeder LAN-Rechner das Panel übernehmen). UI zeigt danach Hinweis auf Datei/Log.
+- Frontend liest `#setup=CODE` beim Laden, füllt das Feld vor und entfernt das Fragment per `history.replaceState`.
+
+## 3. Wege-Matrix (8 Wege)
+
+| id | Gruppe | Lokales Docker nötig? | Externer Server geprüft? | Pflicht-/Empfehlungs-Checks | Zusatz-UI | Stand |
+|---|---|---|---|---|---|---|
+| `local` | main | ja | nein | Docker, x86_64, Datenordner, RAM, Speicher; LAN-Bindung bei `access=lan`; Domain/HTTPS bei `access=domain` | Zugriffswahl | voll nutzbar |
+| `vps-panel` | main | ja (Spiele zu Hause) | ja (`vpsHost`) | lokale Engine + VPS-Adresse (DNS); Domain/HTTPS empfohlen | VPS-Felder | Profil + Prüfung; VPS-Einrichtung = Etappe 2 |
+| `cgnat` | main | ja (Spiele zu Hause) | ja | wie vps-panel | VPS-Felder | wie vps-panel |
+| `ipv4` | more | ja | nein | lokale Engine + `publicIpv4` (Pflicht: öffentliche IPv4; CGNAT/private = Blocker) + Zugriff/Domain | Zugriffswahl, `PortForwardBox` (Router-Anleitung mit LAN-IP/Public-IP) | voll nutzbar als Anleitung/Prüfung; Router-Portfreigabe macht der Nutzer |
+| `server` | more | **nein** | ja (`vpsHost` als „Server-Adresse“) | Server-Adresse (DNS), Domain/HTTPS empfohlen; Texte mit „Server“ | VPS-Felder + `ServerCommandBox` (`git clone … && ./install.sh --public-host …`) | Anleitung + Prüfung; Installation führt Nutzer per SSH auf dem Server aus |
+| `vpn` | more | ja | nein | lokale Engine + `vpnAddress` (gültige IPv4, Pflicht); `tailscaleIp` nur als Hinweis | `VpnBox` (Tailscale-Container automatisch / ZeroTier-Anleitung), Adressfeld | Tailscale-Container real implementiert (Linux), ZeroTier manuell |
+| `relay` | more | ja | nein | lokale Engine + `relaySecret` (empfohlen) + `relayAgent` (empfohlen, läuft?) | `RelayBox` (Secret speichern, Agent starten/stoppen, Logs, playit.gg-Anleitung) | playit.gg-Agent real implementiert (Linux, `--network host`) |
+| `fleet` | more | **nein** | nein | keine Pflichtpunkte; `info` mit Tone `warn` („Etappe 3“) | `FleetNote` | nur Profil/Info – Node-Agent noch nicht gebaut |
+
+Regeln in `evaluateChecks`:
+- `localEngine = needsLocalDocker(path)` → `docker`, `arch`, `data`, `memory`, `disk` nur dann.
+- `localPanel = isLocalPanelPath(path)` (`local`,`ipv4`,`vpn`,`relay`) → `lanBind` (nur bei `access=lan`) und `publicHost`/`https` (nur bei `access=domain`) nur dann. `vps-panel`/`cgnat`/`server` prüfen Domain/HTTPS im externen Block; `fleet` gar nicht.
+- `usesExternalServer` (`vps-panel`,`cgnat`,`server`) → Check `vps` (Titel „VPS …“ bzw. „Server …“), `domain`, `https`.
+- `ipv4`: `publicIpv4` needed required; CGNAT → missing mit Hinweis auf CGNAT-Weg/Relay-Host.
+- `vpn`: `vpnAddress` needed required; leer → Hinweis nutzt `tailscaleIp` falls erkannt; `classifyIpv4(address)==="invalid"` → „VPN-Adresse ungültig“.
+- `relay`: kein Secret → `relaySecret` recommended warn; Secret da → `relaySecret` ready; Agent läuft → `relayAgent` ready, sonst recommended warn.
+- `report.missing` = status `missing` (nur required), `recommended` = need recommended & status `warn`, `ready` = status `ok`, `blocker` = required missing.
+
+Frontend-Zugriff (`effectiveAccess`): `local`/`ipv4` nutzen die gewählte Zugriffsart; alle anderen Wege: Domain falls `publicHost` gesetzt, sonst erkannter Zugriff (`detectedAccess`; `domain` wird zu `lan`, damit keine Pflicht-Domain entsteht).
+
+## 4. Host-/Origin-Filter (Invarianten)
+
+`allowedHostSet()` in `server.ts` ruft `allowedHosts({port, listenHost, configuredHost: PANEL_PUBLIC_HOST, lanIps, access, setupMode: !admin, publicHost, vpnAddress: details.vpnAddress})`.
+- Erlaubt sind **Hostnamen** (nicht Ports): `isAllowedHost` entfernt den Port via `hostnameOfHostHeader` (IPv6 `[::1]` bleibt). Grund: Docker veröffentlicht oft anderen Port; Browser lassen `:80/:443` weg. **Nicht wieder auf Host:Port-Vergleich zurückbauen** (0.31.0-Bug).
+- Loopback (`127.0.0.1`, `localhost`, `[::1]`) immer; `listenHost` falls konkret; `PANEL_PUBLIC_HOST`; gespeicherte Domain; gespeicherte `vpnAddress` immer; LAN-IPs nur bei `setupMode` (vor Admin) oder `access !== "local"`.
+- POST/PUT/PATCH/DELETE brauchen `Origin` mit http/https und erlaubtem Host (sonst 403). 403/401-Antworten enthalten `hint` + `path`.
+- Wichtig: `vpnAddress` wird erst nach `POST /api/setup/profile` erlaubt (Details). In der Wizard-Vorschau ergibt der Check schon die VPN-URL, der echte Zugriff klappt nach „Weiter“/Speichern.
+
+## 5. Fehler-Modell (Punkt 2 der Nutzeranforderung)
+
+Ziel: **jede** Fehlermeldung nennt Ursache, was zu tun ist (`hint`) und wenn möglich den konkreten Befehl/Befund (`fix`); Reparatur-Aktionen passieren nur nach ausdrücklicher Bestätigung mit kurzer Erklärung.
+
+- Server: `userError(message, { hint?, fix? })` setzt `isUserError=true`. Error-Handler:
+  - `isUserError` → `error = message` unverändert (auch klein geschrieben).
+  - sonst bekannte Muster: Zod → „Eingaben unvollständig oder ungültig.“ (+ `detail` aus Issues), `Command failed` → „Docker-Befehl fehlgeschlagen.“, fetch/Timeout → „Anbieter nicht erreichbar.“, sonst Großbuchstaben-Kurzmeldung oder „Vorgang fehlgeschlagen.“
+  - generische `hint`s falls keiner gesetzt: Zod → „Eingaben prüfen …“, Docker → „Systemcheck unter System …“, Anbieter → „Internetverbindung prüfen …“, sonst „Logs prüfen / Systemcheck“.
+  - Antwort: `{error, hint?, fix?, detail?, method, path}`. Bestehende Skripte lesen nur `.error` → kompatibel.
+- Direkte Antworten im Hook: 403 `{error:"Ungültige Herkunft – …", hint, path}`; 401 `{error:"Bitte erneut anmelden.", hint}`; 429 im Login „Zu viele Versuche – …“ + `hint`.
+- Frontend `api()` baut die Anzeige: `error`, `\nSo geht’s: hint`, `\nLösung: fix`, `\nDetails: detail` (nur wenn detail ≠ error), `\nAnfrage: METHOD /api/… · HTTP n`.
+- **Neue Meldung richtig anlegen:** im Server `throw userError("Kurz was falsch ist.", {hint:"Was der Mensch tun kann (konkret, mit Feld/Datei/Befehl).", fix:"optional exakter Befehl"})`; niemals Secrets in Text/Detail; `safeErrorDetail` maskiert `password|secret|token|…` und kürzt auf 4 Zeilen/500 Zeichen.
+- **Reparatur-Aktionen mit Einwilligung** (immer `ConsentDialog` mit Titel, 1 Satz Intro, Stichpunkte „Was passiert“, Abbrechen/Bestätigen):
+  - `POST /api/system/fix {action:"start-docker"}`: nur nativ (nicht im Container) – Windows: startet `Docker Desktop.exe` (Program Files / LocalAppData), Linux: `systemctl start docker`; wartet bis 30 s auf `docker version`. Im Container → 400 mit Hinweis auf Host-Start. UI-Button nur wenn `check.actions.startDocker` gesetzt (Server liefert Erklärung mit).
+  - `POST /api/setup/code/refresh`: siehe §2 (Konto-Schritt, Dialog erklärt, dass neuer Code nicht im Browser erscheint).
+  - Tailscale verbinden/trennen (`VpnBox`) und Relay-Agent starten/stoppen (`RelayBox`) mit eigenen Dialogen; Auth-Key/Secret werden **nie** in Prozessargumente gelegt: `docker run … -e SECRET_KEY` bzw. `-e TS_AUTHKEY` ohne Wert, Wert kommt über `execFile(..., {env})`.
+  - Anleitungen statt Aktion: Router-Portfreigabe (`PortForwardBox`), Domain/DNS/HTTPS, Server-Installation (`ServerCommandBox`), ZeroTier (`VpnBox`), Node-Flotte (`FleetNote`).
+
+## 6. Relay-Host (playit.gg) – Implementierung & Fallstricke
+
+- Container `spielhafen-playit`, Image `ghcr.io/playit-cloud/playit-agent:latest`, Flags: `-d --name … --restart unless-stopped --network host -e SECRET_KEY <image>`.
+- Endpunkte: `GET /api/relay/status` → `{dockerReachable, secretStored, container, running, logs, containerName, image}`; `POST /api/relay/start {secret?}` (speichert neues Secret im Vault, entfernt bestehenden Container falls neues Secret oder Status `restarting`, sonst `docker start`, sonst `docker run`); `POST /api/relay/stop`; `POST /api/setup/relay-secret {secret}`.
+- Logs: `docker logs --tail 25`, `redactSecrets` entfernt Secret, `SECRET_KEY=…`, `tskey-…`, letzte 4000 Zeichen.
+- **Live verifiziert mit Fake-Secret** (0.32.0): Image-Pull + Start ~8 s; Agent loggt `Secret error: Invalid secret passed via --secret…`, Container wechselt auf `restarting`; API antwortet 400 mit Hint + Logs im Status. Danach Testcontainer/-image entfernt.
+- **Wichtig:** `restarting` wird beim erneuten Start als „neu erzeugen“ behandelt; UI zeigt „Relay-Agent startet neu – Secret und Logs prüfen“.
+- Grenzen: Linux-Host nötig (`--network host`); Tunnel-Regeln (Port → Adresse) werden im playit.gg-Dashboard angelegt, nicht per API; Drittanbieter mit Free-Tarif/Limits. Gültiges Secret wurde nicht live getestet (kein Konto).
+
+## 7. Privates VPN (Tailscale/ZeroTier)
+
+- Tailscale-Container `spielhafen-tailscale`, Image `tailscale/tailscale:latest`, Volume `spielhafen-tailscale-state`, Flags: `--network host --cap-add NET_ADMIN --cap-add NET_RAW --device /dev/net/tun:/dev/net/tun -e TS_AUTHKEY -e TS_STATE_DIR=/var/lib/tailscale -e TS_HOSTNAME=spielhafen -v volume:/var/lib/tailscale`.
+- Endpunkte: `GET /api/vpn/status` → `{dockerReachable, tailscale:{container,running,ip,keyStored,logs,containerName,image}, zerotier:{automatic:false}}`; `POST /api/vpn/tailscale/connect {authKey?}` (validierter Key `tskey-…` min. 8, Vault `tailscale-auth-key`; entfernt alten Container, startet neu, wartet bis 8×1,5 s auf `docker exec … tailscale ip -4`, sonst 400 mit Logs-Hinweis); `POST /api/vpn/tailscale/disconnect` (entfernt Container, Key bleibt).
+- IP-Erkennung: zuerst `docker exec spielhafen-tailscale tailscale ip -4`, dann native Host-CLI `tailscale ip -4` (native Installationen); `firstIpv4`.
+- **Nicht live getestet:** Containerstart mit echtem Key; auf Docker Desktop (Windows/macOS) fehlt `/dev/net/tun` → Docker-Fehler wird als verständlicher 400-Hint ausgegeben („Tailscale direkt auf dem Host installieren, Adresse manuell eintragen“). Auf Linux-Host mit `/dev/net/tun` vorgesehen.
+- ZeroTier: kein Container-Automatismus; Anleitung (`zerotier-cli join <Netzwerk-ID>`, Mitglied freischalten) + manuelles Adressfeld (IPv4 validiert).
+
+## 8. Installationsskript (`install.sh`)
+
+- Ablauf: Argumente → `.env`-Defaults lesen → Linux/x86_64 prüfen → RAM/Speicher-Info → Docker ggf. installieren (nur Ubuntu/Debian apt, Rückfrage oder `--yes`, `get.docker.com`) → Daemon/Compose erkennen (Plugin ggf. nachinstallieren) → Socket-GID (`stat -c %g`, Fallback 999) → `--check` endet hier → Modus: `USE_PLAIN=1` bei Unraid oder fehlendem Compose, sonst Compose.
+- Compose: `.env` erhält `DOCKER_GID`, `PANEL_PORT` (Default 3000), `PANEL_BIND` (Default 0.0.0.0; `--bind 127.0.0.1`), optional `PANEL_PUBLIC_HOST`; `up -d --build`.
+- Plain (Unraid): `APP_DIR=$SPIELHAFEN_APP_DIR` bzw. `/mnt/user/appdata/spielhafen`; `docker build -t spielhafen-panel:local`; `docker run … --group-add $SOCKET_GID -p $BIND:$PORT:3000 -e PANEL_* -v data/keys/socket`; Unraid-Vorlage nach `$APP_DIR/spielhafen-unraid.xml` (+ Kopie in `templates-user`, falls vorhanden).
+- Warten/Health: `panel_exec node -e "fetch('http://127.0.0.1:3000/api/auth')…"` (90 s). Setup-Erkennung: `panel_json /api/setup` (`"required":true`). Abgelaufen (`"expired":true`): `panel_restart`, erneut warten. Code: `node -e "require('fs').readFileSync('/data/SETUP-CODE.txt','utf8')"` → `sed -n 's/^Einrichtungscode: //p'`, Fallback `logs | sed`.
+- Ausgabe: Links `http://<ip>:<port>/#setup=<code>` für 127.0.0.1 + `collect_ips` (filtert docker/br-/veth/virbr/tailscale-Schnittstellen), Code, Hinweis „./install.sh erneut ausführen“ bei Ablauf.
+- Fallstricke: Docker Desktop auf Windows nutzt Socket `root:root` (GID 0) – Compose-Tests mit `DOCKER_GID=0` fahren, nicht 999. `PANEL_PUBLIC_BIND` muss in compose auf `${PANEL_BIND}` zeigen, sonst meldet der Check fälschlich „Panel lauscht nur lokal“. `bash -n` + `--check` mit simuliertem Linux/Docker sind möglich (Git Bash + Fake-bin), echter Host-Test steht aus.
+
+## 9. API-Überblick (neu seit 0.31/0.32; Auth = Cookie `sid`, außer public)
+
+| Methode & Pfad | Auth | Body/Query | Antwort/Besonderheit |
+|---|---|---|---|
+| `GET /api/auth` | public | – | `{setup, authenticated, onboarded}` |
+| `GET /api/setup` | public | – | `{required, expired}` |
+| `POST /api/setup/code/refresh` | public | `{}` | nur ohne Admin & abgelaufen; kein Code in Antwort |
+| `POST /api/setup/account` | public | `{code,password≥12}` | setzt Cookie, `{ok,setup:false,authenticated:true,onboarded:false}`; 429 mit Hint |
+| `GET /api/setup/profile` | auth | – | `{profile, relaySecretStored, tailscaleKeyStored}` |
+| `POST /api/setup/profile` | auth | `{path,access,publicHost?,vpsHost?,vpnProvider?,vpnAddress?}` | normalisiert/validiert; `details` gemergt; Domain bei `access=domain` Pflicht |
+| `GET /api/setup/check` | auth | Query `path,access,publicHost,vpsHost,vpnProvider,vpnAddress` | CheckReport + `path,access,detectedAccess,publicHost,vpsHost,vpnProvider,vpnAddress,tailscaleIp,recommendedPath,urls,lanIps,currentHost,actions.startDocker?` |
+| `POST /api/setup/relay-secret` | auth | `{secret}` | Vault `playit-agent-secret`; `{ok,secretStored}` |
+| `GET /api/relay/status` | auth | – | RelayStatus inkl. redigierter Logs |
+| `POST /api/relay/start` | auth | `{secret?}` | startet/erzeugt `spielhafen-playit`; 400 mit Hint wenn nicht aktiv |
+| `POST /api/relay/stop` | auth | `{}` | stoppt Container, liefert Status |
+| `GET /api/vpn/status` | auth | – | VpnStatus inkl. `tailscale.ip` (Container oder Host-CLI) |
+| `POST /api/vpn/tailscale/connect` | auth | `{authKey?}` | Vault `tailscale-auth-key`; startet Container; `{ok,ip,…status}` |
+| `POST /api/vpn/tailscale/disconnect` | auth | `{}` | entfernt Container, Key bleibt |
+| `POST /api/system/fix` | auth | `{action:"start-docker"}` | nur nativ; `{ok,alreadyRunning?/message}` oder 400 mit Hint |
+
+## 10. Tests & manuelle Prüfungen
+
+- `npm run check`, `npm run templates`, `npm test` (Stand 0.32.0: **136 Tests**; Setup: 13 Unit + 3 API-Integrationstests). `tests/setup-api.test.ts` nutzt `PANEL_SKIP_NET_CHECKS=1` (überspringt api.ipify.org, DNS/HTTPS-Checks; IP-Literale werden direkt aufgelöst) und `PANEL_SETUP_CODE_TTL_MS=2500` für den Refresh-Test. **Nie** `/api/relay/start` oder `/api/vpn/tailscale/connect` mit gültigem Secret in automatischen Tests aufrufen (würde Images pullen/Container starten).
+- Temp-Panel für Browser/API (PowerShell):
+  ```powershell
+  $env:PANEL_DATA="…\temp\data"; $env:PANEL_KEY_FILE="…\temp\keys\panel.key"; $env:PANEL_PORT="31891"; $env:PANEL_HOST="127.0.0.1"
+  Start-Process node -ArgumentList 'apps/panel/api/server.ts' -WorkingDirectory 'F:\Games\GTA 6\gameserver-panel' -RedirectStandardOutput "$env:PANEL_DATA\..\panel.log" -RedirectStandardError "$env:PANEL_DATA\..\panel.err" -WindowStyle Hidden
+  ```
+  Code aus Log/`SETUP-CODE.txt`; Link `http://127.0.0.1:31891/#setup=<code>`. Danach Prozess über Port killen und Temp-Ordner löschen.
+- Container-Test (Compose, isoliertes Projekt): `$env:PANEL_PORT=31895; $env:PANEL_BIND='127.0.0.1'; $env:DOCKER_GID='0'; docker compose -p spielhafen-setup-test up -d --build` → Code via `docker compose -p spielhafen-setup-test exec -T panel cat /data/SETUP-CODE.txt`; danach `docker compose -p spielhafen-setup-test down -v --rmi local`.
+- Relay-Live-Test (mit Fake-Secret): Secret speichern → `/api/relay/start` → 400 „Relay-Agent ist nicht aktiv“ + Logs mit `Invalid secret`; aufräumen: `docker rm -f spielhafen-playit`, `docker rmi ghcr.io/playit-cloud/playit-agent:latest`.
+- Git/Commit: Commit-Nachricht **BOM-frei** schreiben (`[System.IO.File]::WriteAllText(..., UTF8Encoding($false))`), sonst beginnt die Betreffzeile mit einem unsichtbaren BOM-Zeichen und verletzt das Commit-Schema.
+
+## 11. Bekannte Lücken / nächste Etappen
+
+1. **VPS-PANEL / CGNAT:** automatische VPS-Einrichtung (Panel auf VPS, Tunnel/Relay, Let's-Encrypt-HTTPS) – Etappe 2; aktuell Profil + DNS/HTTPS-Prüfung.
+2. **Node-Flotte (`fleet`):** Node-Agent, Pairing, Host-Zuordnung, Migration – Etappe 3; aktuell nur Profil/Info.
+3. **Server-Weg:** nur Anleitung + Prüfung; kein SSH-Automatismus.
+4. **IPv4-Weg:** Router-Portfreigabe/DynDNS nicht automatisiert (Router-Modelle zu verschieden); Anleitung + CGNAT-Blocker.
+5. **Tailscale-Container:** nicht mit echtem Key live getestet; braucht Linux `/dev/net/tun`; ZeroTier manuell.
+6. **playit.gg:** gültiges Secret/Tunnel-Regeln nicht live getestet (Dashboardarbeit); `--network host` Linux.
+7. **install.sh:** nicht auf echtem Ubuntu/Unraid/CasaOS/Host ausgeführt (nur `bash -n`, `--check` simuliert, Compose-Pfad manuell im Container getestet).

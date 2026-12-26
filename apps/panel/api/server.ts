@@ -6,9 +6,10 @@ import { DatabaseSync } from "node:sqlite";
 import { argon2Sync, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from "node:fs";
 import {networkInterfaces, totalmem} from "node:os";
-import {execFile} from "node:child_process";
+import {execFile,spawn} from "node:child_process";
 import {promisify} from "node:util";
 import {lookup} from "node:dns/promises";
+import {join} from "node:path";
 import { z } from "zod";
 import { parseTemplate } from "../../../packages/templates/index.ts";
 import { paperArgs } from "../../../packages/templates/paper.ts";
@@ -43,7 +44,7 @@ import {checkTerrariaUpdate,fetchSteamBuilds,formatSteamCheck,planMinecraftUpdat
 import type {StoredUpdateCheck,UpdateCheck} from "../../../packages/docker/versions.ts";
 import {parseChangelog} from "../../../packages/changelog.ts";
 import {parseResourceLimits,recommendedResources,recreateContainerWithLimits,setContainerRestartPolicy,type ResourceLimits,type ResourceSettings} from "../../../packages/docker/resources.ts";
-import {allowedHosts,classifyIpv4,evaluateChecks,isAllowedHost,normalizeHost,panelUrls,recommendPath,setupFileContent,type AccessMode,type CheckInput,type DomainCheck,type PublicIpInfo,type SetupPath,type SetupProfile,type VpsCheck} from "../../../packages/setup/index.ts";
+import {allowedHosts,classifyIpv4,evaluateChecks,isAllowedHost,normalizeHost,panelUrls,recommendPath,setupFileContent,type AccessMode,type CheckInput,type DomainCheck,type PublicIpInfo,type SetupPath,type SetupProfile,type SetupProfileDetails,type VpnProvider,type VpsCheck} from "../../../packages/setup/index.ts";
 
 const gameBrands:Record<string,string>={
   palworld:"palworld",valheim:"valheim",satisfactory:"satisfactory","project-zomboid":"project-zomboid",
@@ -68,8 +69,19 @@ function set(key:string,value:unknown) {
   db.prepare("INSERT OR REPLACE INTO settings VALUES(?,?)").run(key,JSON.stringify(value));
 }
 const token = () => randomBytes(24).toString("hex");
+/** Einrichtungscode-Lebensdauer; per Umgebungsvariable justierbar (nur für Tests gedacht). */
+const setupCodeTtlMs = Number(process.env.PANEL_SETUP_CODE_TTL_MS || 900000);
 let code = token().slice(0,16);
-let expires = Date.now()+900000;
+let expires = Date.now()+setupCodeTtlMs;
+type UserError=Error&{hint?:string;fix?:string;isUserError?:boolean};
+/** Fehler mit sofort verständlichem Hinweis (hint) und optionalem Lösungsweg/Befehl (fix) – der Error-Handler gibt beides an den Client weiter. */
+function userError(message:string,options?:{hint?:string;fix?:string}):UserError{
+  const error=new Error(message) as UserError;
+  error.isUserError=true;
+  if(options?.hint)error.hint=options.hint;
+  if(options?.fix)error.fix=options.fix;
+  return error;
+}
 const hash = (message:string,salt:string) => argon2Sync("argon2id",
   {message,nonce:salt,memory:65536,passes:3,parallelism:1,tagLength:32});
 let attempts:number[] = [];
@@ -88,8 +100,14 @@ function writeSetupCodeFile() {
     writeFileSync(setupCodeFile, setupFileContent(code, `http://${base}/#setup=${code}`), {mode:0o600});
   } catch (e) { console.error("Einrichtungsdatei konnte nicht geschrieben werden:", e instanceof Error ? e.message : String(e)); }
 }
+function issueSetupCode(){
+  code = token().slice(0,16);
+  expires = Date.now()+setupCodeTtlMs;
+  writeSetupCodeFile();
+}
 if (!get("admin")) {
-  console.log(`Einrichtungscode (15 Minuten): ${code}`);
+  const minutes=Math.max(1,Math.round(setupCodeTtlMs/60000));
+  console.log(`Einrichtungscode (${minutes} Minuten): ${code}`);
   writeSetupCodeFile();
 } else {
   try { rmSync(setupCodeFile,{force:true}); } catch {}
@@ -108,8 +126,9 @@ function startSession(req:FastifyRequest, reply:FastifyReply) {
   reply.setCookie("sid",sid,{path:"/",httpOnly:true,sameSite:"strict",maxAge:43200,secure:isHttps(req)});
 }
 function createAdmin(password:string, codeInput?:string) {
-  if (get("admin")) throw Error("Panel ist bereits eingerichtet. Bitte anmelden.");
-  if (Date.now() > expires || codeInput !== code) throw Error("Einrichtungscode falsch oder abgelaufen. Bei Bedarf Panel neu starten.");
+  if (get("admin")) throw userError("Panel ist bereits eingerichtet. Bitte anmelden.",{hint:"Melde dich mit deinem Admin-Passwort an."});
+  if (Date.now() > expires) throw userError("Der Einrichtungscode ist abgelaufen.",{hint:"Klicke unter „Konto“ auf „Neuen Code erzeugen“ oder führe ./install.sh erneut aus – dann neuen Code aus data/SETUP-CODE.txt bzw. dem Startfenster eintragen."});
+  if (codeInput !== code) throw userError("Einrichtungscode falsch.",{hint:"Der Code steht im Link vom Installationsskript, im Startfenster/Log des Panels und in der Datei data/SETUP-CODE.txt (im Container: /data/SETUP-CODE.txt)."});
   const salt = token();
   set("admin",{salt,digest:hash(password,salt).toString("hex")});
   code = ""; expires = 0;
@@ -118,9 +137,9 @@ function createAdmin(password:string, codeInput?:string) {
 function allowedHostSet() {
   const profile = get<SetupProfile>("setup");
   return allowedHosts({port, listenHost, configuredHost:process.env.PANEL_PUBLIC_HOST, lanIps:lanAddresses(),
-    access:profile?.access ?? "local", setupMode:!get("admin"), publicHost:profile?.publicHost});
+    access:profile?.access ?? "local", setupMode:!get("admin"), publicHost:profile?.publicHost, vpnAddress:profile?.details?.vpnAddress});
 }
-const publicPaths = ["/","/app.js","/app.css","/favicon.ico","/api/auth","/api/login","/api/setup","/api/setup/account"];
+const publicPaths = ["/","/app.js","/app.css","/favicon.ico","/api/auth","/api/login","/api/setup","/api/setup/account","/api/setup/code/refresh"];
 function authenticated(session?:string) {
   const saved = get<{hash:string;expires:number}>("session");
   return Boolean(session && saved && saved.expires>Date.now() && saved.hash===sha(session));
@@ -141,10 +160,14 @@ app.addHook("onRequest",async(req,reply)=>{
       } catch {}
     }
   }
-  if (!hostOk || !originOk) return reply.code(403).send({error:"Ungültige Herkunft."});
   const pathname=req.url.split("?")[0];
+  if (!hostOk || !originOk) return reply.code(403).send({
+    error:"Ungültige Herkunft – diese Adresse darf das Panel nicht aufrufen.",
+    hint:`Öffne das Panel über eine erlaubte Adresse (z. B. http://127.0.0.1:${port}). Für LAN- oder Domain-Zugriff unter „System“ → Zugriff die passende Zugriffsart wählen bzw. die Domain eintragen.`,
+    path:pathname,
+  });
   if(!publicPaths.includes(pathname) && !authenticated(req.cookies.sid))
-    return reply.code(401).send({error:"Bitte erneut anmelden."});
+    return reply.code(401).send({error:"Bitte erneut anmelden.",hint:"Deine Anmeldung ist abgelaufen oder du bist nicht angemeldet. Melde dich mit dem Admin-Passwort an."});
 });
 const safeErrorDetail=(value:unknown)=>{
   const raw=value instanceof Error?value.message:String(value??"");
@@ -154,13 +177,25 @@ const safeErrorDetail=(value:unknown)=>{
 };
 app.setErrorHandler((e:Error,req,reply)=>{
   const zodDetail=e instanceof z.ZodError?e.issues.map(issue=>`${issue.path.join(".")||"Eingabe"}: ${issue.message}`).join("; "):"";
-  const message = e instanceof InstallCancelled ? e.message :
-    e instanceof z.ZodError ? "Eingaben oder Anbieterantwort ungültig." :
-    e.message.startsWith("Command failed") ? "Docker-Befehl fehlgeschlagen. Docker Desktop, freien Speicher und Portbelegung prüfen." :
+  const known=e as UserError;
+  const message = known.isUserError ? e.message :
+    e instanceof InstallCancelled ? e.message :
+    e instanceof z.ZodError ? "Eingaben unvollständig oder ungültig." :
+    e.message.startsWith("Command failed") ? "Docker-Befehl fehlgeschlagen." :
     e.message.includes("fetch") || e.name==="TimeoutError" ? "Anbieter nicht erreichbar." :
     /^[A-ZÄÖÜ]/.test(e.message)&&e.message.length<180 ? e.message : "Vorgang fehlgeschlagen.";
+  // Jede Fehlerantwort soll ohne Vorwissen verständlich sein: Ursache (error), was zu tun ist (hint) und ggf. ein konkreter Befehl (fix).
+  let hint=known.hint;
+  let fix=known.fix;
+  if(!hint){
+    if(e instanceof InstallCancelled) hint="Der Vorgang wurde abgebrochen. Es wurde nichts gelöscht – du kannst ihn erneut starten.";
+    else if(e instanceof z.ZodError) hint="Bitte die Eingaben prüfen: Zahlen als Zahl, Adressen ohne http:// oder Pfad, Pflichtfelder ausfüllen.";
+    else if(message.startsWith("Docker-Befehl")) hint="Docker prüfen: Im Panel unter „System“ steht im Systemcheck, ob Docker läuft und was fehlt. Häufige Ursachen: Docker aus, Socket fehlt, Port belegt oder zu wenig Speicher.";
+    else if(message.includes("Anbieter")) hint="Internetverbindung prüfen und kurz warten, dann erneut versuchen. Der Anbieter hat nicht rechtzeitig geantwortet.";
+    else hint="Details stehen unten. Wenn es erneut passiert: Logs prüfen (im Container: docker compose logs --tail 60 panel) oder unter „System“ den Systemcheck ausführen.";
+  }
   const detail=zodDetail||safeErrorDetail(e);
-  reply.code(e instanceof InstallCancelled?409:400).send({error:message,...(detail?{detail}:{}),method:req.method,path:req.url.split("?")[0]});
+  reply.code(e instanceof InstallCancelled?409:400).send({error:message,...(hint?{hint}:{}),...(fix?{fix}:{}),...(detail?{detail}:{}),method:req.method,path:req.url.split("?")[0]});
 });
 const assetVersion=String((JSON.parse(readFileSync("package.json","utf8")) as {version?:string}).version??Date.now());
 app.get("/",async(_,reply)=>reply.type("text/html").send(`<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Spielhafen</title><link rel="stylesheet" href="/app.css?v=${encodeURIComponent(assetVersion)}"><div id="root"></div><script src="/app.js?v=${encodeURIComponent(assetVersion)}"></script></html>`));
@@ -172,9 +207,15 @@ app.get("/api/setup",async()=>{
   if(get("admin")) return {required:false,expired:false};
   return {required:true,expired:Date.now()>expires};
 });
+app.post("/api/setup/code/refresh",async()=>{
+  if(get("admin")) throw userError("Das Panel ist bereits eingerichtet.",{hint:"Melde dich mit deinem Admin-Passwort an."});
+  if(Date.now()<=expires) throw userError("Der Einrichtungscode ist noch gültig.",{hint:"Nutze den Code aus dem Installationslink, dem Startfenster oder data/SETUP-CODE.txt. Erst nach Ablauf kann ein neuer Code erzeugt werden."});
+  issueSetupCode();
+  return {ok:true,expiresInSeconds:Math.max(1,Math.round(setupCodeTtlMs/1000)),hint:"Neuer Code steht in data/SETUP-CODE.txt (im Container /data/SETUP-CODE.txt) und im Startfenster/Log. Der alte Link ist ungültig."};
+});
 app.post("/api/setup/account",async(req,reply)=>{
   attempts=attempts.filter(x=>Date.now()-x<60000);
-  if(attempts.length>=6) return reply.code(429).send({error:"Zu viele Versuche. Eine Minute warten."});
+  if(attempts.length>=6) return reply.code(429).send({error:"Zu viele Versuche – bitte eine Minute warten.",hint:"Der Einrichtungscode oder das Passwort wurde zu oft falsch eingegeben. Warte 60 Sekunden und versuche es dann erneut."});
   attempts.push(Date.now());
   const body=z.strictObject({code:z.string().min(1).max(64),password:z.string().min(12).max(256)}).parse(req.body);
   createAdmin(body.password, body.code);
@@ -184,13 +225,13 @@ app.post("/api/setup/account",async(req,reply)=>{
 });
 app.post("/api/login",async(req,reply)=>{
   attempts=attempts.filter(x=>Date.now()-x<60000);
-  if(attempts.length>=6) return reply.code(429).send({error:"Zu viele Versuche. Eine Minute warten."});
+  if(attempts.length>=6) return reply.code(429).send({error:"Zu viele Versuche – bitte eine Minute warten.",hint:"Das Passwort wurde zu oft falsch eingegeben. Warte 60 Sekunden und versuche es dann erneut."});
   attempts.push(Date.now());
   const body=z.strictObject({password:z.string().min(12).max(256),code:z.string().optional()}).parse(req.body);
   const admin=get<{salt:string;digest:string}>("admin");
   if(!admin) createAdmin(body.password, body.code);
   else if(!timingSafeEqual(hash(body.password,admin.salt),Buffer.from(admin.digest,"hex")))
-    throw Error("Passwort falsch. Bitte erneut versuchen.");
+    throw userError("Passwort falsch.",{hint:"Gib das Admin-Passwort erneut ein. Passwort vergessen? Eine Wiederherstellung ist nicht vorgesehen – eine Sicherung von data/panel.db und panel.key zurückspielen."});
   attempts=[];
   startSession(req,reply);
   return {ok:true};
@@ -202,10 +243,17 @@ app.post("/api/logout",async(_,reply)=>{
 });
 
 // ---------- Ersteinrichtung: Profil, Systemcheck und Anschlusserkennung ----------
-const setupPathSchema=z.enum(["local","vps-panel","cgnat"]);
+const setupPathSchema=z.enum(["local","vps-panel","cgnat","ipv4","server","vpn","relay","fleet"]);
 const accessModeSchema=z.enum(["local","lan","domain"]);
+const vpnProviderSchema=z.enum(["tailscale","zerotier"]);
 const execFileAsync=promisify(execFile);
+const TAILSCALE_CONTAINER="spielhafen-tailscale";
+const TAILSCALE_IMAGE="tailscale/tailscale:latest";
+const TAILSCALE_STATE_VOLUME="spielhafen-tailscale-state";
+const PLAYIT_CONTAINER="spielhafen-playit";
+const PLAYIT_IMAGE="ghcr.io/playit-cloud/playit-agent:latest";
 function storedProfile(){ return get<SetupProfile>("setup"); }
+function inContainer(){ return process.env.PANEL_IN_CONTAINER==="1"||existsSync("/.dockerenv"); }
 function detectRequestAccess(req:FastifyRequest):AccessMode{
   const header=String(req.headers.host??"").trim().toLowerCase();
   if(!header) return "local";
@@ -225,6 +273,72 @@ async function dockerStatus(){
     result={at:Date.now(),reachable:false,error:"Docker antwortet nicht."};
   }
   dockerStatusCache=result; return result;
+}
+function invalidateDockerStatus(){ dockerStatusCache=undefined; }
+async function dockerCli(args:string[],opts:{timeout?:number;env?:NodeJS.ProcessEnv}={}){
+  return await execFileAsync("docker",args,{timeout:opts.timeout??30000,maxBuffer:4*1024*1024,windowsHide:true,env:opts.env??process.env});
+}
+function redactSecrets(text:string,secrets:string[]=[]){
+  let out=text;
+  for(const secret of secrets){ if(secret&&secret.length>=4) out=out.split(secret).join("[ausgeblendet]"); }
+  return out
+    .replace(/((?:SECRET_KEY|TS_AUTHKEY|TS_AUTH_KEY|AUTHKEY|PASSWORD|TOKEN)\s*[=:]\s*)\S+/gi,"$1[ausgeblendet]")
+    .replace(/tskey-[A-Za-z0-9_-]+/g,"tskey-[ausgeblendet]");
+}
+async function containerStatus(name:string):Promise<{exists:boolean;state:string;running:boolean}>{
+  try{
+    const {stdout}=await dockerCli(["inspect","--format","{{.State.Status}}",name],{timeout:5000});
+    const state=String(stdout).trim()||"unknown";
+    return {exists:true,state,running:state==="running"};
+  }catch(e){
+    const msg=String((e as {stderr?:string;message?:string}).stderr??(e as Error).message??"");
+    if(/No such (object|container)/i.test(msg)) return {exists:false,state:"none",running:false};
+    return {exists:false,state:"unknown",running:false};
+  }
+}
+async function containerLogs(name:string,lines=25,secrets:string[]=[]){
+  try{
+    const r=await dockerCli(["logs","--tail",String(lines),name],{timeout:6000});
+    return redactSecrets(`${r.stdout??""}${r.stderr??""}`.trim(),secrets).slice(-4000);
+  }catch(e){
+    const r=e as {stdout?:string;stderr?:string};
+    return redactSecrets(`${r.stdout??""}${r.stderr??""}`.trim(),secrets).slice(-4000);
+  }
+}
+function firstIpv4(text:string){
+  for(const line of String(text).split(/\r?\n/)){
+    const match=/(\d{1,3}(?:\.\d{1,3}){3})/.exec(line);
+    if(match&&classifyIpv4(match[1])!=="invalid") return match[1];
+  }
+  return null;
+}
+async function detectTailscaleIp(containerRunning?:boolean):Promise<string|null>{
+  if(containerRunning!==false){
+    try{
+      const r=await dockerCli(["exec",TAILSCALE_CONTAINER,"tailscale","ip","-4"],{timeout:4000});
+      const ip=firstIpv4(r.stdout??"");
+      if(ip) return ip;
+    }catch{}
+  }
+  try{
+    const r=await execFileAsync("tailscale",["ip","-4"],{timeout:3000,windowsHide:true});
+    return firstIpv4(r.stdout??"");
+  }catch{ return null; }
+}
+async function relayStatus(){
+  const docker=await dockerStatus();
+  const secret=vault.read("playit-agent-secret","global");
+  const state=await containerStatus(PLAYIT_CONTAINER);
+  const logs=state.exists?await containerLogs(PLAYIT_CONTAINER,25,secret?[secret]:[]):"";
+  return {dockerReachable:docker.reachable,secretStored:Boolean(secret),container:state.exists?state.state:"none",running:state.running,logs,containerName:PLAYIT_CONTAINER,image:PLAYIT_IMAGE};
+}
+async function vpnStatus(){
+  const docker=await dockerStatus();
+  const key=vault.read("tailscale-auth-key","global");
+  const state=await containerStatus(TAILSCALE_CONTAINER);
+  const logs=state.exists?await containerLogs(TAILSCALE_CONTAINER,25,key?[key]:[]):"";
+  const ip=await detectTailscaleIp(state.exists?state.running:undefined);
+  return {dockerReachable:docker.reachable,tailscale:{container:state.exists?state.state:"none",running:state.running,ip,keyStored:Boolean(key),logs,containerName:TAILSCALE_CONTAINER,image:TAILSCALE_IMAGE},zerotier:{automatic:false}};
 }
 let publicIpCache:{at:number;value:PublicIpInfo}|undefined;
 async function detectPublicIp():Promise<PublicIpInfo|null>{
@@ -278,37 +392,64 @@ async function checkDomainHost(host?:string):Promise<DomainCheck|undefined>{
   }
   return address?{host,resolved:true,address,https}:{host,resolved:false,https};
 }
-app.get("/api/setup/profile",async()=>({profile:storedProfile()??null}));
+app.get("/api/setup/profile",async()=>({
+  profile:storedProfile()??null,
+  relaySecretStored:Boolean(vault.read("playit-agent-secret","global")),
+  tailscaleKeyStored:Boolean(vault.read("tailscale-auth-key","global")),
+}));
 app.post("/api/setup/profile",async req=>{
-  const body=z.strictObject({path:setupPathSchema,access:accessModeSchema,publicHost:z.string().max(255).optional(),vpsHost:z.string().max(255).optional()}).parse(req.body);
+  const body=z.strictObject({
+    path:setupPathSchema,access:accessModeSchema,publicHost:z.string().max(255).optional(),vpsHost:z.string().max(255).optional(),
+    vpnProvider:vpnProviderSchema.optional(),vpnAddress:z.string().max(255).optional(),
+  }).parse(req.body);
   let publicHost:string|undefined;
   if(body.publicHost?.trim()){
     const normalized=normalizeHost(body.publicHost);
-    if(!normalized) throw Error("Domain ungültig. Beispiel: panel.deinedomain.de");
+    if(!normalized) throw userError("Domain ungültig.",{hint:"Domain ohne http://, Pfad oder Leerzeichen eintragen, z. B. panel.deinedomain.de."});
     publicHost=normalized;
   }
   let vpsHost:string|undefined;
   if(body.vpsHost?.trim()){
     const normalized=normalizeHost(body.vpsHost);
-    if(!normalized) throw Error("VPS-Adresse ungültig. Beispiel: 203.0.113.10 oder vps.example.de");
+    if(!normalized) throw userError("Server-/VPS-Adresse ungültig.",{hint:"IPv4-Adresse (z. B. 203.0.113.10) oder Hostname (z. B. vps.example.de) ohne http:// oder Pfad eintragen."});
     vpsHost=normalized;
   }
-  if(body.access==="domain"&&!publicHost) throw Error("Bitte eine Domain eintragen (z. B. panel.deinedomain.de) oder Zugriff „Heimnetz (LAN)“ wählen.");
+  if(body.access==="domain"&&!publicHost) throw userError("Domain fehlt für den Zugriff über Domain / HTTPS.",{hint:"Domain eintragen (z. B. panel.deinedomain.de) oder Zugriff „Heimnetz (LAN)“ bzw. „Nur dieser PC“ wählen."});
   const previous=storedProfile();
-  const profile:SetupProfile={path:body.path,access:body.access,...(publicHost?{publicHost}:{}),...(vpsHost?{vpsHost}:{}),completed:true,
-    completedAt:previous?.completedAt??new Date().toISOString(),...(previous?.migrated?{migrated:true}:{})};
+  const details:SetupProfileDetails={...(previous?.details??{})};
+  if(body.vpnProvider) details.vpnProvider=body.vpnProvider;
+  if(body.vpnAddress!==undefined){
+    const value=body.vpnAddress.trim();
+    if(!value) delete details.vpnAddress;
+    else if(classifyIpv4(value)==="invalid") throw userError("VPN-Adresse ungültig.",{hint:"Eine IPv4-Adresse eintragen, z. B. 100.64.0.5 (Tailscale) oder 10.147.20.5 (ZeroTier)."});
+    else details.vpnAddress=value;
+  }
+  const profile:SetupProfile={path:body.path,access:body.access,...(publicHost?{publicHost}:{}),...(vpsHost?{vpsHost}:{}),
+    ...(Object.keys(details).length?{details}:{}),completed:true,completedAt:previous?.completedAt??new Date().toISOString(),...(previous?.migrated?{migrated:true}:{})};
   set("setup",profile);
   return {ok:true,profile};
 });
+function dockerFixAction(){
+  if(inContainer()) return undefined;
+  if(process.platform==="win32") return {label:"Docker Desktop starten",explanation:"Das Panel startet Docker Desktop auf diesem PC und wartet bis zu 30 Sekunden, bis Docker antwortet. Sonst wird nichts verändert."};
+  if(process.platform==="linux") return {label:"Docker starten",explanation:"Das Panel führt „systemctl start docker“ aus und wartet bis zu 30 Sekunden, bis Docker antwortet. Dafür braucht der Panel-Benutzer die nötigen Rechte."};
+  return undefined;
+}
 app.get("/api/setup/check",async req=>{
-  const q=z.object({path:setupPathSchema.optional(),access:accessModeSchema.optional(),publicHost:z.string().max(255).optional(),vpsHost:z.string().max(255).optional()}).parse(req.query);
+  const q=z.object({path:setupPathSchema.optional(),access:accessModeSchema.optional(),publicHost:z.string().max(255).optional(),vpsHost:z.string().max(255).optional(),
+    vpnProvider:vpnProviderSchema.optional(),vpnAddress:z.string().max(255).optional()}).parse(req.query);
   const profile=storedProfile();
   const path:SetupPath=q.path??profile?.path??"local";
   const detected=detectRequestAccess(req);
   const access:AccessMode=q.access??profile?.access??detected;
   const publicHost=normalizeHost(q.publicHost??profile?.publicHost??"")??undefined;
   const vpsHost=normalizeHost(q.vpsHost??profile?.vpsHost??"")??undefined;
+  const vpnProvider:VpnProvider|undefined=q.vpnProvider??profile?.details?.vpnProvider;
+  const vpnAddress=String(q.vpnAddress!==undefined?q.vpnAddress:(profile?.details?.vpnAddress??"")).trim()||undefined;
   const [docker,publicIp,vpsCheck,domainCheck]=await Promise.all([dockerStatus(),detectPublicIp(),checkVpsHost(vpsHost),checkDomainHost(publicHost)]);
+  const relaySecretStored=path==="relay"?Boolean(vault.read("playit-agent-secret","global")):undefined;
+  const relayAgent=path==="relay"?await containerStatus(PLAYIT_CONTAINER):undefined;
+  const tailscaleIp=path==="vpn"&&!vpnAddress?(await detectTailscaleIp(undefined))??undefined:undefined;
   let dataWritable=true;
   try{const probe=`${data}/.setup-write-test`;writeFileSync(probe,"ok");rmSync(probe,{force:true});}catch{dataWritable=false;}
   let freeDiskGiB:number|null=null;
@@ -317,11 +458,129 @@ app.get("/api/setup/check",async req=>{
   const input:CheckInput={path,access,platform:process.platform,arch:process.arch,
     docker:{reachable:docker.reachable,version:docker.version,error:docker.error},
     totalMemoryMiB:Math.round(totalmem()/(1024*1024)),freeDiskGiB,dataWritable,dataDir:data,port,
-    inContainer:process.env.PANEL_IN_CONTAINER==="1"||existsSync("/.dockerenv"),
-    listenHost,publicBind:process.env.PANEL_PUBLIC_BIND||undefined,lanIps,publicHost,vpsHost,publicIp,vpsCheck,domainCheck,tls:isHttps(req)};
+    inContainer:inContainer(),listenHost,publicBind:process.env.PANEL_PUBLIC_BIND||undefined,lanIps,publicHost,vpsHost,publicIp,vpsCheck,domainCheck,tls:isHttps(req),
+    vpnProvider,vpnAddress,tailscaleIp,relaySecretStored,relayAgentRunning:relayAgent?.running};
   const report=evaluateChecks(input);
-  return {...report,path,access,detectedAccess:detected,publicHost:publicHost??null,vpsHost:vpsHost??null,
-    recommendedPath:recommendPath(publicIp),urls:panelUrls({access,port,lanIps,publicHost}),currentHost:String(req.headers.host??"")};
+  const fix=docker.reachable?undefined:dockerFixAction();
+  return {...report,path,access,detectedAccess:detected,publicHost:publicHost??null,vpsHost:vpsHost??null,vpnProvider:vpnProvider??null,vpnAddress:vpnAddress??null,
+    tailscaleIp:tailscaleIp??null,recommendedPath:recommendPath(publicIp),urls:panelUrls({access,port,lanIps,publicHost,vpnAddress,vpnProvider}),
+    lanIps,currentHost:String(req.headers.host??""),actions:fix?{startDocker:fix}:{}};
+});
+
+// ---------- Relay-Host (playit.gg), privates VPN (Tailscale) und Reparatur-Aktionen ----------
+app.post("/api/setup/relay-secret",async req=>{
+  const {secret}=z.strictObject({secret:z.string().min(1).max(4096)}).parse(req.body);
+  try{ vault.save("playit-agent-secret","global",secret.trim()); }
+  catch{ throw userError("playit.gg Agent-Secret ungültig.",{hint:"Das Secret ohne Leerzeichen und vollständig von playit.gg kopieren (Konto → Agenten → Secret). Es wird verschlüsselt gespeichert und nie im Klartext angezeigt."}); }
+  return {ok:true,secretStored:true};
+});
+app.get("/api/relay/status",async()=>await relayStatus());
+app.post("/api/relay/start",async req=>{
+  const body=z.strictObject({secret:z.string().max(4096).optional()}).parse(req.body??{});
+  const docker=await dockerStatus();
+  if(!docker.reachable) throw userError("Docker ist nicht erreichbar – der Relay-Agent kann nicht starten.",{hint:"Unter „System“ den Systemcheck öffnen und Docker starten. Läuft das Panel im Container, muss /var/run/docker.sock eingebunden sein."});
+  const newSecret=body.secret?.trim();
+  if(newSecret){
+    try{ vault.save("playit-agent-secret","global",newSecret); }
+    catch{ throw userError("playit.gg Agent-Secret ungültig.",{hint:"Secret ohne Leerzeichen und vollständig von playit.gg kopieren."}); }
+  }
+  const secret=vault.read("playit-agent-secret","global");
+  if(!secret) throw userError("playit.gg Agent-Secret fehlt.",{hint:"Auf playit.gg anmelden, einen Agenten anlegen, das Secret kopieren und hier speichern – es wird verschlüsselt abgelegt."});
+  const existing=await containerStatus(PLAYIT_CONTAINER);
+  try{
+    if(existing.exists&&!newSecret&&existing.state!=="restarting"){
+      if(!existing.running) await dockerCli(["start",PLAYIT_CONTAINER],{timeout:30000});
+    }else{
+      if(existing.exists) await dockerCli(["rm","-f",PLAYIT_CONTAINER],{timeout:20000});
+      // Secret nur über die Prozess-Umgebung (docker run -e SECRET_KEY ohne Wert) – nicht in Prozessargumenten oder Logs.
+      await dockerCli(["run","-d","--name",PLAYIT_CONTAINER,"--restart","unless-stopped","--network","host","-e","SECRET_KEY",PLAYIT_IMAGE],
+        {timeout:180000,env:{...process.env,SECRET_KEY:secret}});
+    }
+  }catch(e){
+    const detail=redactSecrets(String((e as {stderr?:string}).stderr??(e as Error).message??""),[secret]);
+    throw userError("Relay-Agent konnte nicht gestartet werden.",{hint:"Docker prüfen und erneut versuchen. Auf Linux nutzt der Agent --network host; unter Windows/macOS (Docker Desktop) kann das fehlschlagen.",...(/Cannot connect|permission denied/i.test(detail)?{fix:"Docker-Socket/Rechte prüfen (Systemcheck unter „System“)."}:{})});
+  }
+  await new Promise(resolve=>setTimeout(resolve,3000));
+  const state=await containerStatus(PLAYIT_CONTAINER);
+  const status=await relayStatus();
+  if(!state.running) throw userError("Relay-Agent ist nicht aktiv.",{hint:"Meist ist das Agent-Secret falsch oder abgelaufen. Auf playit.gg einen neuen Agenten anlegen, Secret neu speichern und erneut starten. Die Logs stehen unter „Relay-Host (playit.gg)“."});
+  return {ok:true,...status};
+});
+app.post("/api/relay/stop",async()=>{
+  const state=await containerStatus(PLAYIT_CONTAINER);
+  if(state.exists&&state.running){
+    try{ await dockerCli(["stop",PLAYIT_CONTAINER],{timeout:30000}); }
+    catch{ throw userError("Relay-Agent konnte nicht gestoppt werden.",{hint:"Docker prüfen (Systemcheck unter „System“) und erneut versuchen."}); }
+  }
+  return {ok:true,...await relayStatus()};
+});
+app.get("/api/vpn/status",async()=>await vpnStatus());
+app.post("/api/vpn/tailscale/connect",async req=>{
+  const body=z.strictObject({authKey:z.string().max(4096).optional()}).parse(req.body??{});
+  const docker=await dockerStatus();
+  if(!docker.reachable) throw userError("Docker ist nicht erreichbar – Tailscale kann nicht gestartet werden.",{hint:"Unter „System“ den Systemcheck öffnen und Docker starten."});
+  const newKey=body.authKey?.trim();
+  if(newKey){
+    try{ vault.save("tailscale-auth-key","global",newKey); }
+    catch{ throw userError("Tailscale Auth-Key ungültig.",{hint:"Der Key beginnt mit „tskey-“ und enthält keine Leerzeichen. Im Tailscale-Admin unter Settings → Keys erzeugen."}); }
+  }
+  const key=vault.read("tailscale-auth-key","global");
+  if(!key) throw userError("Tailscale Auth-Key fehlt.",{hint:"Im Tailscale-Admin (login.tailscale.com/admin/settings/keys) einen Auth-Key erzeugen (am besten wiederverwendbar) und hier einfügen."});
+  const existing=await containerStatus(TAILSCALE_CONTAINER);
+  try{
+    if(existing.exists) await dockerCli(["rm","-f",TAILSCALE_CONTAINER],{timeout:20000});
+    try{ await dockerCli(["volume","create",TAILSCALE_STATE_VOLUME],{timeout:10000}); }catch{}
+    await dockerCli(["run","-d","--name",TAILSCALE_CONTAINER,"--restart","unless-stopped","--network","host","--cap-add","NET_ADMIN","--cap-add","NET_RAW",
+      "--device","/dev/net/tun:/dev/net/tun","-e","TS_AUTHKEY","-e","TS_STATE_DIR=/var/lib/tailscale","-e","TS_HOSTNAME=spielhafen",
+      "-v",`${TAILSCALE_STATE_VOLUME}:/var/lib/tailscale`,TAILSCALE_IMAGE],
+      {timeout:240000,env:{...process.env,TS_AUTHKEY:key}});
+  }catch(e){
+    throw userError("Tailscale-Container konnte nicht gestartet werden.",{hint:"Der Tailscale-Container braucht Linux mit /dev/net/tun und NET_ADMIN – unter Windows/macOS (Docker Desktop) klappt das meist nicht. Alternative: Tailscale direkt auf dem Host installieren und die VPN-Adresse manuell eintragen."});
+  }
+  let state=await containerStatus(TAILSCALE_CONTAINER);
+  let ip:string|null=null;
+  for(let i=0;i<8;i++){
+    await new Promise(resolve=>setTimeout(resolve,1500));
+    state=await containerStatus(TAILSCALE_CONTAINER);
+    if(!state.running) break;
+    ip=await detectTailscaleIp(true);
+    if(ip) break;
+  }
+  const status=await vpnStatus();
+  if(!state.running) throw userError("Tailscale-Container ist nicht aktiv.",{hint:"Meist ist der Auth-Key ungültig oder abgelaufen. Im Tailscale-Admin einen neuen Key erzeugen und erneut verbinden. Die Logs stehen unter „Privates VPN“."});
+  return {ok:true,ip:ip??status.tailscale.ip,...status};
+});
+app.post("/api/vpn/tailscale/disconnect",async()=>{
+  const state=await containerStatus(TAILSCALE_CONTAINER);
+  if(state.exists){
+    try{ await dockerCli(["rm","-f",TAILSCALE_CONTAINER],{timeout:20000}); }
+    catch{ throw userError("Tailscale-Container konnte nicht entfernt werden.",{hint:"Docker prüfen (Systemcheck unter „System“) und erneut versuchen."}); }
+  }
+  return {ok:true,...await vpnStatus()};
+});
+app.post("/api/system/fix",async req=>{
+  const {action}=z.strictObject({action:z.literal("start-docker")}).parse(req.body??{});
+  invalidateDockerStatus();
+  if((await dockerStatus()).reachable) return {ok:true,alreadyRunning:true,message:"Docker läuft bereits."};
+  if(inContainer()) throw userError("Docker ist nicht erreichbar.",{hint:"Das Panel läuft selbst in einem Container und kann den Docker-Daemon auf dem Host nicht starten. Auf dem Host starten (Linux: sudo systemctl start docker; Windows/macOS: Docker Desktop öffnen) und prüfen, ob /var/run/docker.sock eingebunden ist.",fix:"Auf dem Host: sudo systemctl start docker"});
+  if(process.platform==="win32"){
+    const candidates=[join(process.env.ProgramFiles??"C:\\Program Files","Docker","Docker","Docker Desktop.exe"),join(process.env.LOCALAPPDATA??"","Programs","Docker","Docker","Docker Desktop.exe")].filter(Boolean);
+    const exe=candidates.find(path=>existsSync(path));
+    if(!exe) throw userError("Docker Desktop wurde auf diesem PC nicht gefunden.",{hint:"Installiere Docker Desktop oder starte es manuell und klicke danach auf „Erneut prüfen“."});
+    try{ spawn(exe,[],{detached:true,stdio:"ignore"}).unref(); }
+    catch{ throw userError("Docker Desktop konnte nicht gestartet werden.",{hint:"Starte Docker Desktop manuell über das Startmenü und klicke danach auf „Erneut prüfen“."}); }
+  }else if(process.platform==="linux"){
+    try{ await execFileAsync("systemctl",["start","docker"],{timeout:15000,windowsHide:true}); }
+    catch{ throw userError("Docker konnte nicht automatisch gestartet werden.",{hint:"Der Panel-Benutzer hat vermutlich keine Rechte für systemctl. Auf dem Host ausführen: sudo systemctl start docker – oder das Panel mit passenden Rechten starten.",fix:"sudo systemctl start docker"}); }
+  }else{
+    throw userError("Automatisches Starten von Docker wird auf diesem System nicht unterstützt.",{hint:"Starte Docker manuell (Docker Desktop bzw. Docker Engine) und klicke danach auf „Erneut prüfen“."});
+  }
+  for(let i=0;i<20;i++){
+    await new Promise(resolve=>setTimeout(resolve,1500));
+    invalidateDockerStatus();
+    if((await dockerStatus()).reachable) return {ok:true,message:"Docker wurde gestartet und ist jetzt erreichbar."};
+  }
+  throw userError("Docker antwortet nach dem Startversuch noch nicht.",{hint:"Docker Desktop/Engine braucht manchmal länger. Warte kurz und klicke auf „Erneut prüfen“; sonst Docker manuell starten."});
 });
 
 type Draft={release:Release;revision:string;heap:number;accepted:boolean;name:string;scope:string;exposure?:Exposure;update?:string;cpuCores?:number|null};

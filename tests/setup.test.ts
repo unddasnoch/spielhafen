@@ -1,8 +1,9 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {
-  ACCESS_MODES, SETUP_PATHS, allowedHosts, classifyIpv4, evaluateChecks, hostVariants, hostnameOfHostHeader, isAllowedHost, isVpsPath,
-  normalizeHost, panelUrls, recommendPath, setupFileContent, splitHost,
+  ACCESS_MODES, MAIN_SETUP_PATHS, MORE_SETUP_PATHS, SETUP_PATHS, allowedHosts, classifyIpv4, evaluateChecks, hostVariants, hostnameOfHostHeader,
+  isAllowedHost, isLocalPanelPath, isMorePath, isVpsPath, needsLocalDocker, normalizeHost, panelUrls, recommendPath, setupFileContent,
+  setupPathInfo, splitHost, usesExternalServer,
 } from "../packages/setup/index.ts";
 import type {CheckInput} from "../packages/setup/index.ts";
 
@@ -14,8 +15,28 @@ const base: CheckInput = {
   publicIp: {ip: "203.0.113.10", kind: "public"}, tls: false,
 };
 
-test("Setup: drei Hauptwege und Zugriffsarten", () => {
-  assert.deepEqual(SETUP_PATHS.map(p => p.id), ["local", "vps-panel", "cgnat"]);
+test("Setup: drei Hauptwege, fünf weitere Optionen und Zugriffsarten", () => {
+  assert.deepEqual(SETUP_PATHS.map(p => p.id), ["local", "vps-panel", "cgnat", "ipv4", "server", "vpn", "relay", "fleet"]);
+  assert.deepEqual(MAIN_SETUP_PATHS.map(p => p.id), ["local", "vps-panel", "cgnat"]);
+  assert.deepEqual(MORE_SETUP_PATHS.map(p => p.id), ["ipv4", "server", "vpn", "relay", "fleet"]);
+  assert.ok(SETUP_PATHS.every(p => p.group === "main" || p.group === "more"));
+  assert.equal(isMorePath("local"), false);
+  assert.equal(isMorePath("relay"), true);
+  assert.equal(setupPathInfo("vpn")?.title, "PRIVATES VPN");
+  assert.match(setupPathInfo("relay")?.title ?? "", /RELAY-HOST \(PLAYIT\.GG\)/);
+  assert.match(setupPathInfo("relay")?.highlight ?? "", /Drittanbieter/);
+  assert.match(setupPathInfo("vpn")?.subtitle ?? "", /Tailscale \/ ZeroTier/);
+  assert.match(setupPathInfo("fleet")?.highlight ?? "", /Etappe 3/);
+  assert.match(setupPathInfo("ipv4")?.title ?? "", /EIGENE IPv4/);
+  assert.match(setupPathInfo("server")?.title ?? "", /ALLES AUF DEM SERVER/);
+  assert.equal(usesExternalServer("server"), true);
+  assert.equal(usesExternalServer("vps-panel"), true);
+  assert.equal(usesExternalServer("local"), false);
+  assert.equal(needsLocalDocker("server"), false);
+  assert.equal(needsLocalDocker("fleet"), false);
+  assert.equal(needsLocalDocker("relay"), true);
+  assert.equal(isLocalPanelPath("vpn"), true);
+  assert.equal(isLocalPanelPath("server"), false);
   assert.deepEqual(ACCESS_MODES.map(m => m.id), ["local", "lan", "domain"]);
   const [local, vpsPanel, cgnat] = SETUP_PATHS;
   assert.match(local.title, /LOKAL/);
@@ -30,7 +51,7 @@ test("Setup: drei Hauptwege und Zugriffsarten", () => {
   for (const p of SETUP_PATHS) {
     assert.ok(p.title && p.subtitle && p.forYou && p.description, p.id);
     assert.ok(p.facts.length >= 3, p.id);
-    assert.ok(["desktop", "server", "signal"].includes(p.icon), p.id);
+    assert.ok(["desktop", "server", "signal", "router", "stack", "lock", "broadcast", "network"].includes(p.icon), p.id);
   }
   assert.equal(isVpsPath("local"), false);
   assert.equal(isVpsPath("vps-panel"), true);
@@ -97,6 +118,13 @@ test("Setup: Host-Allowlist schützt je Zugriffsart und erlaubt LAN während der
   const configured = allowedHosts({...common, access: "local", setupMode: false, configuredHost: "panel.other.de"});
   assert.ok(isAllowedHost("panel.other.de", configured));
   assert.ok(!configured.has("0.0.0.0:3000"));
+
+  // VPN-Adresse (Tailscale/ZeroTier) ist über das private Netz immer erlaubt, auch bei Zugriff „Nur dieser PC“.
+  const vpn = allowedHosts({...common, access: "local", setupMode: false, vpnAddress: "100.64.0.5"});
+  assert.ok(isAllowedHost("100.64.0.5:3000", vpn));
+  assert.ok(isAllowedHost("100.64.0.5", vpn));
+  assert.ok(!isAllowedHost("100.64.0.6:3000", vpn));
+  assert.ok(!isAllowedHost("100.64.0.5:3000", local));
 
   // Der Port im Host-/Origin-Header spielt keine Rolle (Docker veröffentlicht oft einen anderen Port, Browser lassen :80/:443 weg).
   assert.equal(hostnameOfHostHeader("127.0.0.1:31895"), "127.0.0.1");
@@ -231,4 +259,68 @@ test("Setup: Dateiinhalt und URLs", () => {
   assert.deepEqual(panelUrls({access: "lan", port: 3000, lanIps: ["192.168.1.20"]}).map(u => u.url), ["http://127.0.0.1:3000", "http://192.168.1.20:3000"]);
   assert.deepEqual(panelUrls({access: "domain", port: 3000, lanIps: ["192.168.1.20"], publicHost: "panel.example.de"}).map(u => u.url),
     ["http://127.0.0.1:3000", "http://192.168.1.20:3000", "https://panel.example.de"]);
+  const vpnUrls = panelUrls({access: "local", port: 3000, lanIps: [], vpnAddress: "100.64.0.5", vpnProvider: "tailscale"});
+  assert.deepEqual(vpnUrls.map(u => u.url), ["http://127.0.0.1:3000", "http://100.64.0.5:3000"]);
+  assert.equal(vpnUrls[1].label, "Über VPN (Tailscale)");
+  assert.equal(panelUrls({access: "local", port: 3000, lanIps: [], vpnAddress: "10.147.20.5", vpnProvider: "zerotier"})[1].label, "Über VPN (ZeroTier)");
+});
+
+test("Setup: weitere Wege – eigene IPv4, Server, VPN, Relay-Host und Node-Flotte", () => {
+  // Eigene IPv4: öffentliche IPv4 ist Pflicht, CGNAT blockiert den Weg.
+  const ipv4Ok = evaluateChecks({...base, path: "ipv4"});
+  assert.equal(ipv4Ok.ready.some(c => c.id === "publicIpv4"), true);
+  assert.equal(ipv4Ok.blocker, false);
+  const ipv4Cgnat = evaluateChecks({...base, path: "ipv4", publicIp: {ip: "100.70.1.2", kind: "cgnat"}});
+  assert.equal(ipv4Cgnat.missing.some(c => c.id === "publicIpv4"), true);
+  assert.equal(ipv4Cgnat.blocker, true);
+  assert.match(ipv4Cgnat.missing.find(c => c.id === "publicIpv4")?.hint ?? "", /Relay-Host \(playit\.gg\)/);
+  const ipv4Private = evaluateChecks({...base, path: "ipv4", publicIp: {ip: "192.168.1.5", kind: "private"}});
+  assert.equal(ipv4Private.missing.some(c => c.id === "publicIpv4"), true);
+  const ipv4Unknown = evaluateChecks({...base, path: "ipv4", publicIp: null});
+  assert.equal(ipv4Unknown.recommended.some(c => c.id === "publicIpv4"), true);
+  assert.equal(ipv4Unknown.blocker, false);
+
+  // Alles auf dem Server: kein lokaler Docker nötig, Server-Adresse + Domain werden geprüft.
+  const server = evaluateChecks({...base, path: "server", docker: {reachable: false}, vpsHost: "198.51.100.7", vpsCheck: {host: "198.51.100.7", resolved: true, address: "198.51.100.7"},
+    publicHost: "panel.example.de", domainCheck: {host: "panel.example.de", resolved: true, address: "198.51.100.7", https: true}});
+  assert.equal(server.missing.length, 0);
+  assert.equal(server.recommended.length, 0);
+  assert.equal(server.ready.some(c => c.id === "docker"), false);
+  assert.equal(server.ready.some(c => c.id === "vps" && c.title === "Server erreichbar"), true);
+  assert.equal(server.ready.some(c => c.id === "https" && /Server/.test(c.title)), true);
+  const noServer = evaluateChecks({...base, path: "server"});
+  assert.equal(noServer.missing.some(c => c.id === "vps" && c.title === "Server-Adresse fehlt"), true);
+  assert.match(noServer.missing.find(c => c.id === "vps")?.hint ?? "", /\.\/install\.sh/);
+  assert.equal(noServer.ready.some(c => c.id === "docker"), false);
+
+  // Privates VPN: VPN-Adresse ist Pflicht.
+  const vpnMissing = evaluateChecks({...base, path: "vpn"});
+  assert.equal(vpnMissing.missing.some(c => c.id === "vpnAddress"), true);
+  const vpnBad = evaluateChecks({...base, path: "vpn", vpnAddress: "keine-ip"});
+  assert.equal(vpnBad.missing.some(c => c.id === "vpnAddress" && /ungültig/.test(c.title)), true);
+  const vpnOk = evaluateChecks({...base, path: "vpn", vpnProvider: "tailscale", vpnAddress: "100.64.0.5"});
+  assert.equal(vpnOk.missing.length, 0);
+  assert.equal(vpnOk.ready.some(c => c.id === "vpnAddress" && /Tailscale/.test(c.detail)), true);
+  const vpnHint = evaluateChecks({...base, path: "vpn", tailscaleIp: "100.64.0.9"});
+  assert.match(vpnHint.missing.find(c => c.id === "vpnAddress")?.hint ?? "", /100\.64\.0\.9/);
+
+  // Relay-Host (playit.gg): Secret und laufender Agent.
+  const relayNone = evaluateChecks({...base, path: "relay"});
+  assert.equal(relayNone.recommended.some(c => c.id === "relaySecret"), true);
+  assert.match(relayNone.recommended.find(c => c.id === "relaySecret")?.hint ?? "", /playit\.gg/);
+  const relayStored = evaluateChecks({...base, path: "relay", relaySecretStored: true, relayAgentRunning: false});
+  assert.equal(relayStored.ready.some(c => c.id === "relaySecret"), true);
+  assert.equal(relayStored.recommended.some(c => c.id === "relayAgent"), true);
+  const relayRunning = evaluateChecks({...base, path: "relay", relaySecretStored: true, relayAgentRunning: true});
+  assert.equal(relayRunning.recommended.length, 0);
+  assert.equal(relayRunning.ready.some(c => c.id === "relayAgent"), true);
+
+  // Node-Flotte: nur Info, keine Pflichtpunkte, ausdrücklich in Vorbereitung.
+  const fleet = evaluateChecks({...base, path: "fleet", docker: {reachable: false}});
+  assert.equal(fleet.missing.length, 0);
+  assert.equal(fleet.recommended.length, 0);
+  assert.equal(fleet.ready.length, 0);
+  const fleetInfo = fleet.info.find(i => i.id === "fleet");
+  assert.equal(fleetInfo?.tone, "warn");
+  assert.match(fleetInfo?.detail ?? "", /Etappe 3/);
 });

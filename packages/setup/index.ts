@@ -1,12 +1,16 @@
 // Gemeinsame Logik für die Ersteinrichtung (First-Time-Setup): Wege, Systemcheck,
 // Host-Filter und Setup-Datei. Muss frei von Node-Importen bleiben (läuft auch im Browser-Bundle).
 
-export type SetupPath = "local" | "vps-panel" | "cgnat";
+export type SetupPath = "local" | "vps-panel" | "cgnat" | "ipv4" | "server" | "vpn" | "relay" | "fleet";
+export type SetupPathGroup = "main" | "more";
 export type AccessMode = "local" | "lan" | "domain";
-export type SetupIconName = "desktop" | "server" | "signal";
+export type SetupIconName = "desktop" | "server" | "signal" | "router" | "stack" | "lock" | "broadcast" | "network";
+export type VpnProvider = "tailscale" | "zerotier";
 
 export interface SetupPathInfo {
   id: SetupPath;
+  /** main = die drei großen Hauptwege, more = weitere Optionen (aufklappbar). */
+  group: SetupPathGroup;
   badge: string;
   title: string;
   subtitle: string;
@@ -15,12 +19,13 @@ export interface SetupPathInfo {
   highlight?: string;
   facts: string[];
   icon: SetupIconName;
-  accent: "mint" | "sky" | "gold";
+  accent: "mint" | "sky" | "gold" | "teal" | "indigo" | "pink" | "orange" | "violet";
 }
 
 export const SETUP_PATHS: SetupPathInfo[] = [
   {
     id: "local",
+    group: "main",
     badge: "EINFACH",
     title: "LOKAL",
     subtitle: "Panel + Spiele auf diesem PC",
@@ -32,6 +37,7 @@ export const SETUP_PATHS: SetupPathInfo[] = [
   },
   {
     id: "vps-panel",
+    group: "main",
     badge: "PANEL ÜBERALL",
     title: "VPS-PANEL",
     subtitle: "Panel im Internet · Spiele zu Hause",
@@ -43,6 +49,7 @@ export const SETUP_PATHS: SetupPathInfo[] = [
   },
   {
     id: "cgnat",
+    group: "main",
     badge: "KEIN PORT MÖGLICH?",
     title: "LTE / 5G · CGNAT",
     subtitle: "Du kannst keine Ports freigeben – dein VPS/Cloud-Server schon",
@@ -52,6 +59,68 @@ export const SETUP_PATHS: SetupPathInfo[] = [
     facts: ["VPS als Türöffner", "leitet nur Spielports weiter", "HTTPS inklusive"],
     icon: "signal",
     accent: "gold",
+  },
+  {
+    id: "ipv4",
+    group: "more",
+    badge: "EIGENE IPv4",
+    title: "EIGENE IPv4",
+    subtitle: "Router öffnet die Ports – Spieler von außen",
+    forYou: "Für dich, wenn dein Anschluss eine eigene öffentliche IPv4 hat und dein Router Ports weiterleiten kann.",
+    description: "Panel und Spiele bleiben auf diesem PC. Im Router leitest du die Spielports an diesen Rechner weiter; Spieler verbinden sich mit deiner öffentlichen Adresse. HTTPS fürs Panel optional über Domain + Reverse Proxy.",
+    facts: ["öffentliche IPv4 nötig", "Portfreigabe am Router", "kein VPS"],
+    icon: "router",
+    accent: "teal",
+  },
+  {
+    id: "server",
+    group: "more",
+    badge: "ALLES AUF EINEM SERVER",
+    title: "ALLES AUF DEM SERVER",
+    subtitle: "Panel + Spiele auf VPS oder Root-Server",
+    forYou: "Für dich, wenn alles öffentlich auf einem gemieteten Server laufen soll – rund um die Uhr, ohne Heim-PC.",
+    description: "Du installierst Spielhafen mit ./install.sh auf dem Server. Dort laufen Panel und Spiele mit deiner Domain und HTTPS; Spieler verbinden sich mit Server-IP + Port.",
+    facts: ["Panel + Spiele auf dem Server", "öffentliche IPv4", "Domain + HTTPS"],
+    icon: "stack",
+    accent: "indigo",
+  },
+  {
+    id: "vpn",
+    group: "more",
+    badge: "NUR FÜR FREUNDE",
+    title: "PRIVATES VPN",
+    subtitle: "Tailscale / ZeroTier – ohne Portfreigabe, ohne VPS",
+    forYou: "Für dich, wenn nur Freunde mitspielen sollen und jeder einmal eine VPN-App installieren kann.",
+    description: "Tailscale oder ZeroTier baut ein verschlüsseltes privates Netz zwischen deinem PC und deinen Freunden auf. Panel und Spiele sind nur für Mitglieder erreichbar – kein Router-Port, kein VPS, kein öffentliches HTTPS nötig.",
+    facts: ["Tailscale oder ZeroTier", "Mitglieder einladen", "kein Portforwarding"],
+    icon: "lock",
+    accent: "pink",
+  },
+  {
+    id: "relay",
+    group: "more",
+    badge: "OHNE VPS",
+    title: "RELAY-HOST (PLAYIT.GG)",
+    subtitle: "Tunnel-Dienst veröffentlicht deine Spielports",
+    forYou: "Für dich, wenn du keinen eigenen VPS hast und trotzdem Spieler von außen rein lassen willst (auch hinter CGNAT).",
+    description: "Ein kleiner Relay-Agent auf deinem PC baut eine Verbindung zu playit.gg auf. Spieler verbinden sich mit der playit.gg-Adresse; der Dienst leitet den Verkehr an deine Spielports weiter. Drittanbieter mit kostenlosem Tarif und Limits.",
+    highlight: "playit.gg ist ein Drittanbieter: Kostenloser Tarif möglich, aber geteilte Adressen, Latenz und Limits beachten.",
+    facts: ["Relay-Host: playit.gg", "kein VPS nötig", "funktioniert hinter CGNAT"],
+    icon: "broadcast",
+    accent: "orange",
+  },
+  {
+    id: "fleet",
+    group: "more",
+    badge: "AUSBAU · BALD",
+    title: "NODE-FLOTTE",
+    subtitle: "Ein Panel, viele Spielhosts (Pterodactyl-Stil)",
+    forYou: "Für dich, wenn du mehrere Server oder Rechner gleichzeitig als Spielhosts verwalten willst.",
+    description: "Geplant: Auf jedem Spielhost läuft ein kleiner Spielhafen-Node-Agent, der sich beim Panel meldet. Server lassen sich pro Host zuweisen und per Backup umziehen. Der Node-Agent ist noch nicht verfügbar (Etappe 3) – dein Interesse wird als Weg gespeichert.",
+    highlight: "Noch in Vorbereitung: automatische Node-Agenten folgen in Etappe 3. Bis dahin Einzelhost-Wege nutzen.",
+    facts: ["mehrere Hosts", "Node-Agent (in Vorbereitung)", "Umzug per Backup"],
+    icon: "network",
+    accent: "violet",
   },
 ];
 
@@ -68,19 +137,47 @@ export const ACCESS_MODES: AccessModeInfo[] = [
   { id: "domain", title: "Domain / HTTPS", description: "Über eine eigene Domain mit HTTPS, z. B. https://panel.deinedomain.de (Reverse Proxy)", icon: "globe" },
 ];
 
+export interface SetupProfileDetails {
+  vpnProvider?: VpnProvider;
+  vpnAddress?: string;
+}
+
 export interface SetupProfile {
   path: SetupPath;
   access: AccessMode;
   publicHost?: string;
   vpsHost?: string;
+  /** Pfadspezifische, nicht geheime Zusatzangaben (z. B. VPN-Anbieter und VPN-Adresse). */
+  details?: SetupProfileDetails;
   completed: boolean;
   completedAt?: string;
   /** Bestehende Installationen vor 0.31 gelten automatisch als eingerichtet. */
   migrated?: boolean;
 }
 
+/** Panel im Internet auf einem VPS, Spiele zu Hause (Spiele brauchen hier weiter Docker). */
 export function isVpsPath(path: SetupPath | undefined | null): boolean {
   return path === "vps-panel" || path === "cgnat";
+}
+/** Wege, für die eine Adresse eines externen Servers (VPS, Cloud-Server, Root-Server) geprüft wird. */
+export function usesExternalServer(path: SetupPath | undefined | null): boolean {
+  return path === "vps-panel" || path === "cgnat" || path === "server";
+}
+/** Wege, bei denen Spielserver auf DIESEM Rechner laufen – Docker und lokale Ressourcen sind nötig. */
+export function needsLocalDocker(path: SetupPath | undefined | null): boolean {
+  return path !== "server" && path !== "fleet";
+}
+/** Wege, bei denen das Panel selbst hier läuft und die Zugriffsart (Loopback/LAN/Domain) geprüft wird. */
+export function isLocalPanelPath(path: SetupPath | undefined | null): boolean {
+  return path === "local" || path === "ipv4" || path === "vpn" || path === "relay";
+}
+export const MAIN_SETUP_PATHS = SETUP_PATHS.filter(p => p.group === "main");
+export const MORE_SETUP_PATHS = SETUP_PATHS.filter(p => p.group === "more");
+export function isMorePath(path: SetupPath | undefined | null): boolean {
+  return !!path && MORE_SETUP_PATHS.some(p => p.id === path);
+}
+export function setupPathInfo(path: SetupPath | undefined | null): SetupPathInfo | undefined {
+  return SETUP_PATHS.find(p => p.id === path);
 }
 
 // ---------- IP- und Anschluss-Erkennung ----------
@@ -167,6 +264,8 @@ export interface AllowedHostOptions {
   /** Solange noch kein Admin-Konto existiert, ist LAN-Zugriff für die Ersteinrichtung immer erlaubt. */
   setupMode: boolean;
   publicHost?: string;
+  /** VPN-Adresse (Tailscale/ZeroTier) – Zugriff über das private VPN ist immer erlaubt, wenn sie gespeichert ist. */
+  vpnAddress?: string;
 }
 
 /**
@@ -186,6 +285,7 @@ export function allowedHosts(o: AllowedHostOptions): Set<string> {
   }
   add(o.configuredHost);
   if (o.publicHost) add(o.publicHost);
+  if (o.vpnAddress) add(o.vpnAddress);
   if (o.setupMode || o.access !== "local") {
     for (const ip of o.lanIps) add(`${ip}:${o.port}`);
   }
@@ -218,14 +318,15 @@ export function isAllowedHost(hostHeader: string, allowed: Set<string>): boolean
 export interface PanelUrl {
   label: string;
   url: string;
-  kind: "local" | "lan" | "domain";
+  kind: "local" | "lan" | "vpn" | "domain";
 }
 
-export function panelUrls(o: { access: AccessMode; port: number; lanIps: string[]; publicHost?: string }): PanelUrl[] {
+export function panelUrls(o: { access: AccessMode; port: number; lanIps: string[]; publicHost?: string; vpnAddress?: string; vpnProvider?: VpnProvider }): PanelUrl[] {
   const urls: PanelUrl[] = [{ label: "Dieser PC", url: `http://127.0.0.1:${o.port}`, kind: "local" }];
   if (o.access !== "local") {
     for (const ip of o.lanIps) urls.push({ label: "Heimnetz (LAN)", url: `http://${ip}:${o.port}`, kind: "lan" });
   }
+  if (o.vpnAddress) urls.push({ label: `Über VPN (${o.vpnProvider === "zerotier" ? "ZeroTier" : "Tailscale"})`, url: `http://${o.vpnAddress}:${o.port}`, kind: "vpn" });
   if (o.publicHost) urls.push({ label: "Domain / HTTPS", url: `https://${o.publicHost}`, kind: "domain" });
   return urls;
 }
@@ -290,6 +391,14 @@ export interface CheckInput {
   vpsCheck?: VpsCheck;
   domainCheck?: DomainCheck;
   tls: boolean;
+  /** Nur Weg "vpn": Anbieter und eingetragene VPN-Adresse des Hosts. */
+  vpnProvider?: VpnProvider;
+  vpnAddress?: string;
+  /** Erkannte Tailscale-Adresse auf dem Host (für Hinweise, falls noch nicht eingetragen). */
+  tailscaleIp?: string;
+  /** Nur Weg "relay": Ist das playit.gg Agent-Secret gespeichert, läuft der Relay-Agent? */
+  relaySecretStored?: boolean;
+  relayAgentRunning?: boolean;
 }
 
 export interface CheckReport {
@@ -313,11 +422,13 @@ const isLoopbackBind = (value?: string) => !!value && ["127.0.0.1", "localhost",
 export function evaluateChecks(input: CheckInput): CheckReport {
   const list: SetupCheck[] = [];
   const info: SetupInfo[] = [];
-  const vps = isVpsPath(input.path);
+  const localEngine = needsLocalDocker(input.path);
+  const localPanel = isLocalPanelPath(input.path);
+  const externalServer = usesExternalServer(input.path);
 
-  if (input.docker.reachable) {
+  if (localEngine && input.docker.reachable) {
     list.push({ id: "docker", need: "required", status: "ok", title: "Docker läuft", detail: input.docker.version ? `Version ${input.docker.version}` : "Docker-Daemon ist erreichbar." });
-  } else {
+  } else if (localEngine) {
     list.push({
       id: "docker", need: "required", status: "missing", title: "Docker nicht erreichbar", detail: input.docker.error || "Docker antwortet nicht.",
       hint: input.inContainer
@@ -326,47 +437,48 @@ export function evaluateChecks(input: CheckInput): CheckReport {
     });
   }
 
-  if (input.arch === "x64") {
+  if (localEngine && input.arch === "x64") {
     list.push({ id: "arch", need: "required", status: "ok", title: "Prozessor x86_64", detail: "Spielserver-Images werden unterstützt." });
-  } else {
+  } else if (localEngine) {
     list.push({
       id: "arch", need: "required", status: "missing", title: `Prozessor ${input.arch}`, detail: "Spielserver-Images brauchen x86_64.",
       hint: "ARM-Geräte (z. B. Raspberry Pi) werden nicht unterstützt. Nutze einen x86_64-PC, Server oder VPS.",
     });
   }
 
-  if (input.dataWritable) {
+  if (localEngine && input.dataWritable) {
     list.push({ id: "data", need: "required", status: "ok", title: "Datenordner beschreibbar", detail: input.dataDir });
-  } else {
+  } else if (localEngine) {
     list.push({
       id: "data", need: "required", status: "missing", title: "Datenordner nicht beschreibbar", detail: input.dataDir,
       hint: "Schreibrechte für den Datenordner prüfen (im Container: /data).",
     });
   }
 
-  const memoryGb = Math.round((input.totalMemoryMiB / 1024) * 10) / 10;
-  if (input.totalMemoryMiB >= 8192) {
-    list.push({ id: "memory", need: "recommended", status: "ok", title: "Arbeitsspeicher", detail: `${memoryGb} GB – empfohlen sind mindestens 8 GB.` });
-  } else {
-    list.push({
-      id: "memory", need: "recommended", status: "warn", title: "Arbeitsspeicher", detail: `Nur ${memoryGb} GB erkannt.`,
-      hint: "8 GB oder mehr werden empfohlen – große Spiele (z. B. ARK, Palworld) brauchen mehr.",
-    });
-  }
-
-  if (input.freeDiskGiB !== null && Number.isFinite(input.freeDiskGiB)) {
-    const free = Math.round(input.freeDiskGiB);
-    if (free >= 50) {
-      list.push({ id: "disk", need: "recommended", status: "ok", title: "Freier Speicher", detail: `${free} GB frei – empfohlen sind mindestens 50 GB.` });
+  if (localEngine) {
+    const memoryGb = Math.round((input.totalMemoryMiB / 1024) * 10) / 10;
+    if (input.totalMemoryMiB >= 8192) {
+      list.push({ id: "memory", need: "recommended", status: "ok", title: "Arbeitsspeicher", detail: `${memoryGb} GB – empfohlen sind mindestens 8 GB.` });
     } else {
       list.push({
-        id: "disk", need: "recommended", status: "warn", title: "Freier Speicher", detail: `Nur ${free} GB frei.`,
-        hint: "Spiele, Welten und Backups brauchen Platz – empfohlen sind 50 GB oder mehr.",
+        id: "memory", need: "recommended", status: "warn", title: "Arbeitsspeicher", detail: `Nur ${memoryGb} GB erkannt.`,
+        hint: "8 GB oder mehr werden empfohlen – große Spiele (z. B. ARK, Palworld) brauchen mehr.",
       });
+    }
+    if (input.freeDiskGiB !== null && Number.isFinite(input.freeDiskGiB)) {
+      const free = Math.round(input.freeDiskGiB);
+      if (free >= 50) {
+        list.push({ id: "disk", need: "recommended", status: "ok", title: "Freier Speicher", detail: `${free} GB frei – empfohlen sind mindestens 50 GB.` });
+      } else {
+        list.push({
+          id: "disk", need: "recommended", status: "warn", title: "Freier Speicher", detail: `Nur ${free} GB frei.`,
+          hint: "Spiele, Welten und Backups brauchen Platz – empfohlen sind 50 GB oder mehr.",
+        });
+      }
     }
   }
 
-  if (input.access === "lan") {
+  if (input.access === "lan" && localPanel) {
     const effectiveBind = input.inContainer ? input.publicBind : input.listenHost;
     if (isLoopbackBind(effectiveBind)) {
       list.push({
@@ -384,8 +496,8 @@ export function evaluateChecks(input: CheckInput): CheckReport {
     }
   }
 
-  // Domain/HTTPS für das Panel selbst nur beim lokalen Weg; VPS-Wege prüfen Domain/HTTPS unten im VPS-Block.
-  if (input.access === "domain" && !vps) {
+  // Domain/HTTPS für das Panel selbst nur bei Wegen, bei denen das Panel hier läuft; externe Server prüfen Domain/HTTPS unten.
+  if (input.access === "domain" && localPanel) {
     if (!input.publicHost) {
       list.push({
         id: "publicHost", need: "required", status: "missing", title: "Domain fehlt", detail: "Für den Zugriff über eine Domain wird eine Adresse gebraucht.",
@@ -409,36 +521,113 @@ export function evaluateChecks(input: CheckInput): CheckReport {
     }
   }
 
-  if (vps) {
-    if (!input.vpsHost) {
+  // Weg "ipv4": eigene öffentliche IPv4 nötig, sonst keine Portfreigabe möglich.
+  if (input.path === "ipv4") {
+    const pub = input.publicIp;
+    if (pub && pub.kind === "public") {
+      list.push({ id: "publicIpv4", need: "required", status: "ok", title: "Eigene öffentliche IPv4", detail: `${pub.ip} – Portfreigaben am Router sind möglich.` });
+    } else if (pub && pub.kind === "cgnat") {
       list.push({
-        id: "vps", need: "required", status: "missing", title: "VPS / Cloud-Server fehlt", detail: "Noch keine VPS-Adresse eingetragen.",
-        hint: "VPS mit öffentlicher IPv4 besorgen (z. B. Hetzner, Netcup, IONOS) und IP oder Hostname eintragen. Die automatische VPS-Einrichtung folgt in Etappe 2.",
+        id: "publicIpv4", need: "required", status: "missing", title: "CGNAT – keine Portfreigabe möglich",
+        detail: `Dein Anschluss (${pub.ip}) teilt sich eine IPv4 mit anderen (Bereich 100.64.0.0/10).`,
+        hint: "Wähle „LTE / 5G · CGNAT“ (VPS als Türöffner) oder „Relay-Host (playit.gg)“ – oder frage deinen Internetanbieter nach einer eigenen öffentlichen IPv4.",
       });
-    } else if (input.vpsCheck?.resolved) {
-      list.push({ id: "vps", need: "required", status: "ok", title: "VPS erreichbar", detail: `${input.vpsHost} → ${input.vpsCheck.address}` });
+    } else if (pub && pub.kind === "private") {
+      list.push({
+        id: "publicIpv4", need: "required", status: "missing", title: "Kein direkter Internetanschluss",
+        detail: `${pub.ip} ist eine private Adresse – von außen ist dieser Anschluss so nicht erreichbar.`,
+        hint: "Router/Anschluss prüfen. Ohne eigene öffentliche IPv4 nutzt du „LTE / 5G · CGNAT“ (VPS-Relay) oder „Relay-Host (playit.gg)“.",
+      });
     } else {
       list.push({
-        id: "vps", need: "required", status: "missing", title: "VPS-Adresse nicht gefunden", detail: `${input.vpsHost} konnte nicht aufgelöst werden.`,
-        hint: "Schreibweise prüfen oder stattdessen die IPv4-Adresse des VPS eintragen.",
+        id: "publicIpv4", need: "recommended", status: "warn", title: "Öffentliche IPv4 nicht automatisch geprüft",
+        detail: "Der Anschluss konnte nicht automatisch geprüft werden.",
+        hint: "Im Router die WAN-Adresse mit einer IP-Anzeige (z. B. wieistmeineip.de) vergleichen: Sind beide gleich, hast du eine öffentliche IPv4; liegt sie zwischen 100.64 und 100.127, ist es CGNAT.",
       });
     }
+  }
+
+  // Externe Server: VPS-Relay, VPS-Panel oder „Alles auf dem Server“ prüfen Server-Adresse, Domain und HTTPS.
+  if (externalServer) {
+    const serverHost = input.path === "server";
+    const label = serverHost ? "Server" : "VPS";
+    if (!input.vpsHost) {
+      list.push({
+        id: "vps", need: "required", status: "missing", title: serverHost ? "Server-Adresse fehlt" : "VPS / Cloud-Server fehlt",
+        detail: serverHost ? "Noch keine Adresse des Servers eingetragen." : "Noch keine VPS-Adresse eingetragen.",
+        hint: serverHost
+          ? "Auf dem Server ./install.sh ausführen und hier die Server-IP oder den Hostnamen eintragen – so wird geprüft, ob der Server erreichbar ist."
+          : "VPS mit öffentlicher IPv4 besorgen (z. B. Hetzner, Netcup, IONOS) und IP oder Hostname eintragen. Die automatische VPS-Einrichtung folgt in Etappe 2.",
+      });
+    } else if (input.vpsCheck?.resolved) {
+      list.push({ id: "vps", need: "required", status: "ok", title: `${label} erreichbar`, detail: `${input.vpsHost} → ${input.vpsCheck.address}` });
+    } else {
+      list.push({
+        id: "vps", need: "required", status: "missing", title: `${label}-Adresse nicht gefunden`, detail: `${input.vpsHost} konnte nicht aufgelöst werden.`,
+        hint: serverHost ? "Schreibweise prüfen oder die IPv4-Adresse des Servers eintragen." : "Schreibweise prüfen oder stattdessen die IPv4-Adresse des VPS eintragen.",
+      });
+    }
+    const targetName = serverHost ? "Server-IP" : "VPS-IP";
     if (!input.publicHost) {
       list.push({
         id: "domain", need: "recommended", status: "warn", title: "Domain für HTTPS", detail: "Noch keine Domain eingetragen – du kannst sie später ergänzen.",
-        hint: "Domain (z. B. panel.deinedomain.de) auf die VPS-IP zeigen lassen. HTTPS übernimmt später der VPS.",
+        hint: serverHost ? "Domain (z. B. panel.deinedomain.de) auf die Server-IP zeigen lassen und auf dem Server ./install.sh --public-host <Domain> nutzen." : "Domain (z. B. panel.deinedomain.de) auf die VPS-IP zeigen lassen. HTTPS übernimmt später der VPS.",
       });
     } else if (input.domainCheck?.https) {
-      list.push({ id: "https", need: "recommended", status: "ok", title: "HTTPS auf dem VPS erreichbar", detail: `https://${input.publicHost}` });
+      list.push({ id: "https", need: "recommended", status: "ok", title: serverHost ? "HTTPS auf dem Server erreichbar" : "HTTPS auf dem VPS erreichbar", detail: `https://${input.publicHost}` });
     } else if (input.domainCheck && !input.domainCheck.resolved) {
       list.push({
         id: "https", need: "recommended", status: "warn", title: "Domain noch nicht auflösbar", detail: `${input.publicHost} ist (noch) nicht im DNS zu finden.`,
-        hint: "A/AAAA-Eintrag der Domain auf die VPS-IP zeigen lassen – DNS-Änderungen können etwas dauern.",
+        hint: `A/AAAA-Eintrag der Domain auf die ${targetName} zeigen lassen – DNS-Änderungen können etwas dauern.`,
       });
     } else {
       list.push({
-        id: "https", need: "recommended", status: "warn", title: "HTTPS auf dem VPS noch nicht aktiv", detail: `https://${input.publicHost} antwortet noch nicht.`,
-        hint: "Domain auf die VPS-IP zeigen lassen und HTTPS (Caddy/Let's Encrypt) auf dem VPS einrichten – die automatische Einrichtung folgt in Etappe 2.",
+        id: "https", need: "recommended", status: "warn", title: serverHost ? "HTTPS auf dem Server noch nicht aktiv" : "HTTPS auf dem VPS noch nicht aktiv", detail: `https://${input.publicHost} antwortet noch nicht.`,
+        hint: serverHost
+          ? "Domain auf die Server-IP zeigen lassen und HTTPS (Caddy/Let's Encrypt) auf dem Server einrichten."
+          : "Domain auf die VPS-IP zeigen lassen und HTTPS (Caddy/Let's Encrypt) auf dem VPS einrichten – die automatische Einrichtung folgt in Etappe 2.",
+      });
+    }
+  }
+
+  // Weg "vpn": private VPN-Adresse (Tailscale/ZeroTier) als Pflichtangabe.
+  if (input.path === "vpn") {
+    const provider = input.vpnProvider === "zerotier" ? "ZeroTier" : "Tailscale";
+    const address = String(input.vpnAddress ?? "").trim();
+    if (!address) {
+      list.push({
+        id: "vpnAddress", need: "required", status: "missing", title: "VPN-Adresse fehlt",
+        detail: "Ohne VPN-Adresse können Freunde Panel und Spiele nicht über das private Netz erreichen.",
+        hint: input.tailscaleIp
+          ? `Tailscale ist verbunden – erkannte Adresse: ${input.tailscaleIp}. Unter „Privates VPN“ auf „Adresse übernehmen“ klicken oder eintragen.`
+          : "Tailscale unter „Privates VPN“ verbinden (Adresse wird automatisch erkannt) oder die Adresse manuell eintragen, z. B. 100.64.0.5 (Tailscale) bzw. die ZeroTier-Adresse.",
+      });
+    } else if (classifyIpv4(address) === "invalid") {
+      list.push({
+        id: "vpnAddress", need: "required", status: "missing", title: "VPN-Adresse ungültig", detail: `„${address}“ ist keine IPv4-Adresse.`,
+        hint: "IPv4-Adresse eintragen, z. B. 100.64.0.5 – sie steht in der Tailscale-/ZeroTier-App unter diesem Gerät.",
+      });
+    } else {
+      list.push({ id: "vpnAddress", need: "required", status: "ok", title: "VPN-Adresse eingetragen", detail: `${provider} · ${address}` });
+    }
+  }
+
+  // Weg "relay": playit.gg Agent-Secret und laufender Relay-Agent.
+  if (input.path === "relay") {
+    if (input.relaySecretStored) {
+      list.push({ id: "relaySecret", need: "recommended", status: "ok", title: "playit.gg Agent-Secret gespeichert", detail: "Verschlüsselt im Tresor – der Relay-Agent kann starten." });
+      if (input.relayAgentRunning) {
+        list.push({ id: "relayAgent", need: "recommended", status: "ok", title: "Relay-Agent läuft", detail: "Container spielhafen-playit ist aktiv." });
+      } else {
+        list.push({
+          id: "relayAgent", need: "recommended", status: "warn", title: "Relay-Agent ist noch nicht gestartet", detail: "Das Secret ist gespeichert, der Relay-Agent läuft aber noch nicht.",
+          hint: "Unter „Relay-Host (playit.gg)“ auf „Relay-Agent starten“ klicken. Danach im playit.gg-Dashboard einen Tunnel für deine Spielports anlegen.",
+        });
+      }
+    } else {
+      list.push({
+        id: "relaySecret", need: "recommended", status: "warn", title: "playit.gg Agent-Secret fehlt", detail: "Ohne Agent-Secret kann der Relay-Agent nicht starten.",
+        hint: "Auf playit.gg anmelden, einen Agenten anlegen, das Secret kopieren und unter „Relay-Host (playit.gg)“ speichern (wird verschlüsselt abgelegt).",
       });
     }
   }
@@ -468,6 +657,12 @@ export function evaluateChecks(input: CheckInput): CheckReport {
     id: "lan", tone: "neutral", title: "LAN-Adressen",
     detail: input.lanIps.length ? input.lanIps.map(ip => `http://${ip}:${input.port}`).join(" · ") : "Keine private IPv4-Schnittstelle gefunden.",
   });
+  if (input.path === "fleet") {
+    info.push({
+      id: "fleet", tone: "warn", title: "Node-Flotte",
+      detail: "In Vorbereitung (Etappe 3): Der Spielhafen-Node-Agent für mehrere Spielhosts ist noch nicht verfügbar. Dein Profil wird gespeichert; bis dahin funktionieren LOKAL, VPS-PANEL, ALLES AUF DEM SERVER, PRIVATES VPN oder RELAY-HOST (playit.gg).",
+    });
+  }
 
   return {
     missing: list.filter(c => c.status === "missing"),

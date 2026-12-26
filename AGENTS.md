@@ -1,5 +1,5 @@
 # Gameserver-Panel
-Zu Beginn jeder Sitzung zuerst STATUS.md lesen, danach PLAN.md (Architektur und Etappen) und DECISIONS.md (Gründe). Ziel: selbst gehostete Ein-Klick-Gameserver ohne Linux-Vorkenntnisse.
+Zu Beginn jeder Sitzung zuerst STATUS.md lesen, danach PLAN.md (Architektur und Etappen) und DECISIONS.md (Gründe). Ziel: selbst gehostete Ein-Klick-Gameserver ohne Linux-Vorkenntnisse. Bei Arbeiten an Ersteinrichtung, Setup-Wegen, Host-Filter, Fehlermeldungen, Installationsskript oder Relay-/VPN-Integrationen zusätzlich SETUP-INTERNALS.md lesen (Datenmodell, Endpunkte, Fallstricke, Testrezepte).
 
 - Im Projektordner mit Node ab 24.7 und Docker Linux: `npm ci`, `npm start`, http://127.0.0.1:3000. PaperMC-Kontakt im Panel speichern. Prüfen: `npm run check`, `npm run templates`, `npm test`, `npm run live` (CLI: `PAPER_CONTACT` auf eigene E-Mail oder HTTPS-Kontaktseite setzen). PowerShell ggf. `npm.cmd`.
 - `node scripts/integration.ts` nur mit freiem Port 25565 und ausdrücklicher Nutzerzustimmung zum aktuellen Volltext für den Testserver (`TEST_EULA_REVISION` auf den bestätigten Hash setzen). Entfernt den temporären Testserver nach dem Lauf.
