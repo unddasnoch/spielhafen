@@ -2,6 +2,26 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.35.0] – 2026-12-26
+
+### Added
+- **Automatische Portprüfung an jeder Port-Eingabe:** In allen Katalog-/Einrichtungsformularen (Bedrock, Factorio, Windrose, Call of Duty inkl. BO3, Keyless-Steam-Spiele, CS2/Enshrouded, FiveM, open.mp, Terraria, Battlefield 3/VU) und in „Meine Server“ → Einstellungen (alle Spiele inkl. Minecraft) wird der Port nach der Eingabe automatisch geprüft: **500 ms nach der letzten Eingabe, sobald mindestens 4 Ziffern eingegeben wurden**. Grüner Rahmen bei freiem Port, roter Rahmen bei belegtem/ungültigem Port; zusätzlich **Toast unten rechts** mit klarer Meldung („25565 ist frei (TCP).“, „30120 ist nicht frei: Der Server „Mein FiveM-Server“ belegt Port 30120 bereits.“, „31896 ist nicht frei: Das Spielhafen-Panel selbst nutzt TCP 31896.“, „… Ein anderes Programm oder ein Container belegt TCP …“).
+- Neuer Endpunkt `POST /api/port-check` (`{kind, owner?, port}`) + Modul `packages/system/port-check.ts` (`buildCandidatePorts`, `checkPorts`, Meldungen): berücksichtigt Template-Ports inklusive `hostOffset` (z. B. Battlefield 3/VU +1/+2), Protokolle je Spiel (Minecraft TCP, FiveM TCP+UDP, open.mp/Terraria/CS2/Enshrouded UDP usw.), eigene Reservierungen werden bei `owner` ignoriert, unveränderter Port wird als „aktueller Port“ erkannt, Bereichsüberschreitung bis 65535 wird gemeldet.
+- Frontend-Hook `apps/panel/web/port-check.tsx` (`usePortCheck`): 500-ms-Debounce, 4-Ziffern-Regel (unter 4 Ziffern keine Prüfung), verwirft veraltete Antworten, Toast-Deduplizierung, Klassen `port-input-ok`/`port-input-bad`; in „Meine Server“ ersetzt die Automatik den manuellen „Port prüfen“-Schritt (Button „Port übernehmen“ nur bei grünem Ergebnis, Inline-Meldung grün/rot).
+- Tests `tests/port-check.test.ts` (2 Tests: Kandidaten/Range/Meldungen; freie, Server-, Panel- und Prozess-Konflikte, Owner-Ignorieren, Offset-Ports) und `/api/port-check`-Prüfungen in `tests/setup-api.test.ts` (frei, belegt durch Listener, Panel-Port, Bereich, 400/401).
+
+### Changed
+- CSS: `input.port-input-ok` (grün), `input.port-input-bad` (rot), `.port-error-text`; `aria-invalid` und `title` an den Port-Feldern.
+- Projektversion auf 0.35.0 erhöht; README, STATUS, DECISIONS und SETUP-INTERNALS ergänzt.
+
+### Fixed
+- Portprüfung berücksichtigt jetzt auch die Zusatzports (Offset-Ports) und das jeweilige Protokoll korrekt; zuvor prüfte der manuelle Schritt in „Meine Server“ bei einigen Arten pauschal UDP und nur den Basisport.
+
+### Known issues
+- Die Prüfung ist eine Momentaufnahme (500 ms Debounce): Zwischen grünem Ergebnis und Absenden kann der Port anderweitig belegt werden; beim Installieren/Übernehmen prüft der Server erneut.
+- Basisport-Nummern gelten panelweit als reserviert (auch wenn ein anderer Server nur das andere Protokoll nutzt) – entspricht der bestehenden Regel beim Portwechsel; bei Offset-Ports zählt der Protokoll-Konflikt.
+- Browser-Test mit Terraria-Formular (grün bei freiem Port 45679 inkl. Toast, rot beim Panel-Port inkl. Toast, 3 Ziffern ohne Prüfung, 99999 als ungültig); die Einstellungen unter „Meine Server“ nutzen denselben Hook/Endpunkt, wurden aber nicht mit einem laufenden Server im Browser durchgeklickt.
+
 ## [0.34.0] – 2026-12-26
 
 ### Added

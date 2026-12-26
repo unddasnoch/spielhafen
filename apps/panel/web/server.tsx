@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
+import {usePortCheck} from "./port-check.tsx";
 import type {Instance} from "../../../packages/docker/paper.ts";
 import type {fields} from "../../../packages/config/properties.ts";
 import type {Conflict,Choice} from "../../../packages/config/merge.ts";
@@ -40,6 +41,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
   const [inputs,select]=useState<Record<string,string>>({});
   const [versions,list]=useState<string[]>([]);
   const [form,set]=useState({name:i.name,heap:i.heap,port:i.port,version:i.release.version,exposure:(i.exposure??"local") as Exposure});
+  const [portTouched,setPortTouched]=useState(false);
   const [changes,change]=useState<Record<string,string>>({});
   const [confirm,confirmName]=useState("");
   const [request,pending]=useState<{start:boolean;revision:string}>();
@@ -56,6 +58,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
   const kind=i.release.kind??"paper";
   const paper=kind==="paper";
   const typeName={paper:"Paper",purpur:"Purpur",vanilla:"Vanilla",fabric:"Fabric",quilt:"Quilt",forge:"Forge",neoforge:"NeoForge"}[kind];
+  const portCheck=usePortCheck({kind:"minecraft",owner:i.owner,port:form.port,enabled:portTouched&&stopped&&!busy&&!!data});
   const manage=(body:object)=>api(i.owner+"/manage",body);
   const read=()=>api(i.owner+"/files");
   useEffect(()=>{
@@ -84,7 +87,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
     if(tab!=="Spieler"&&tab!=="Einstellungen")return;
     upgrade(false);
     let active=true;
-    config(undefined);change({});notify("");write(null);
+    config(undefined);change({});notify("");write(null);setPortTouched(false);
     set({name:i.name,heap:i.heap,port:i.port,version:i.release.version,exposure:i.exposure??"local"});
     read().then(f=>{if(active)config(f);}).catch(()=>{if(active)notify("Dateien konnten nicht gelesen werden. Server einmal vollständig starten.");});
     if(tab==="Einstellungen"&&contact&&paper)api("versions").then(list).catch(()=>list([]));
@@ -216,7 +219,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
         <div className="grid">
           <label>Name<input value={form.name} maxLength={48} onChange={e=>set({...form,name:e.target.value})}/></label>
           <RamInput label="RAM (MiB)" value={form.heap} min={1024} max={65536} disabled={!stopped||busy||!data} onChange={heap=>set({...form,heap})}/>
-          <label>Port<input type="number" min={1024} max={65535} value={form.port||""} onChange={e=>set({...form,port:+e.target.value})}/></label>
+          <label>Port<input type="number" min={1024} max={65535} value={form.port||""} onChange={e=>{set({...form,port:+e.target.value});setPortTouched(true);}} className={portCheck.className} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
           <label>Minecraft-Version<select disabled={!paper} value={form.version} onChange={e=>set({...form,version:e.target.value})}>
             {[...new Set([i.release.version,...versions.filter(v=>v.localeCompare(i.release.version,"en",{numeric:true})>0)])].map(v=><option key={v}>{v}</option>)}</select></label>
         </div>

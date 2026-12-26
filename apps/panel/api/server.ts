@@ -47,6 +47,7 @@ import {parseResourceLimits,recommendedResources,recreateContainerWithLimits,set
 import {allowedHosts,classifyIpv4,evaluateChecks,isAllowedHost,normalizeHost,panelUrls,recommendPath,setupFileContent,type AccessMode,type CheckInput,type DomainCheck,type PublicIpInfo,type SetupPath,type SetupProfile,type SetupProfileDetails,type VpnProvider,type VpsCheck} from "../../../packages/setup/index.ts";
 import {HostMetrics} from "../../../packages/system/metrics.ts";
 import {ContainerNetworkTracker} from "../../../packages/system/network-usage.ts";
+import {buildCandidatePorts,checkPorts,rangeMessage,type PortCheckResult,type ReservedPort} from "../../../packages/system/port-check.ts";
 
 const gameBrands:Record<string,string>={
   palworld:"palworld",valheim:"valheim",satisfactory:"satisfactory","project-zomboid":"project-zomboid",
@@ -1695,6 +1696,56 @@ app.post("/api/my-servers/:kind/:owner/config",async req=>{
     await writeManagedConfig(target,body.path,body.changes,body.hash);
     return {ok:true,config:await readManagedConfig(target,body.path)};
   }finally{step="";}
+});
+// ---------- Automatische Portprüfung (Katalog-Formulare & Server-Einstellungen) ----------
+function portCandidateDefs(kind:string):{protocol:string;hostOffset?:number}[]{
+  if(kind==="minecraft") return [{protocol:"tcp"}];
+  if(kind==="fivem") return [{protocol:"tcp"},{protocol:"udp"}];
+  if(kind==="openmp"||kind==="enshrouded"||kind==="cs2") return [{protocol:"udp"}];
+  if(kind==="terraria") return terrariaTemplate.ports.map(p=>({protocol:p.protocol,hostOffset:(p as {hostOffset?:number}).hostOffset}));
+  if(kind==="venice-unleashed") return veniceTemplate.ports.map(p=>({protocol:p.protocol,hostOffset:(p as {hostOffset?:number}).hostOffset}));
+  if(isDirectGameId(kind)) return directAdapter(kind)!.template.ports.map(p=>({protocol:p.protocol,hostOffset:(p as {hostOffset?:number}).hostOffset}));
+  if(isGameId(kind)) return templateForGame(kind).ports.map(p=>({protocol:p.protocol,hostOffset:(p as {hostOffset?:number}).hostOffset}));
+  return [{protocol:"udp"}];
+}
+function allReservedPorts():ReservedPort[]{
+  const out:ReservedPort[]=[];
+  const add=(owner:string,kind:string,name:string,basePort:number,ports:{protocol:string;hostOffset?:number}[])=>{
+    for(const def of ports){
+      const protocol=String(def.protocol).toLowerCase();
+      if(protocol!=="tcp"&&protocol!=="udp") continue;
+      out.push({owner,kind,name,basePort,port:basePort+(def.hostOffset??0),protocol});
+    }
+  };
+  for(const w of servers()) add(w.owner,"minecraft",w.name,w.port,[{protocol:"tcp"}]);
+  for(const w of fiveMList()) add(w.owner,"fivem",w.name,w.port,[{protocol:"tcp"},{protocol:"udp"}]);
+  for(const w of get<Omp[]>("openmp")??[]) add(w.owner,"openmp",w.name,w.port,[{protocol:"udp"}]);
+  for(const w of get<TerrariaWorld[]>("terraria")??[]) add(w.owner,"terraria",w.name,w.port,terrariaTemplate.ports);
+  for(const w of get<VeniceWorld[]>("venice-unleashed")??[]) add(w.owner,"venice-unleashed",w.name,w.port,veniceTemplate.ports);
+  for(const adapter of DIRECT_GAMES) for(const w of get<DirectWorld[]>(adapter.id)??[]) add(w.owner,adapter.id,(w as {name?:string}).name??adapter.label,w.port,adapter.template.ports);
+  for(const kind of ["enshrouded","cs2"] as const) for(const w of get<World[]>(kind)??[]){
+    const fallback=kind==="cs2"?"Counter-Strike 2":"Enshrouded";
+    add(w.owner,kind,(w as {name?:string}).name??fallback,w.port,[{protocol:"udp"}]);
+  }
+  for(const kind of GAME_IDS) for(const w of get<GameWorld[]>(kind)??[]) add(w.owner,kind,(w as {name?:string}).name??templateForGame(kind).name,w.port,templateForGame(kind).ports);
+  return out;
+}
+app.post("/api/port-check",async req=>{
+  const body=z.strictObject({kind:z.enum(MANAGED_KINDS),owner:z.uuid().optional(),port:z.int().min(1024).max(65535)}).parse(req.body);
+  const built=buildCandidatePorts(body.port,portCandidateDefs(body.kind));
+  if(!built.ok){
+    const rangeResult:PortCheckResult={ok:false,port:body.port,code:"range",protocols:[],ports:[],message:rangeMessage(body.port,built.min,built.max)};
+    return rangeResult;
+  }
+  let unchanged=false;
+  if(body.owner){
+    let target:ManagedServer;
+    try{ target=managedServer(body.kind as ManagedKind,body.owner); }
+    catch{ throw userError("Server nicht gefunden.",{hint:"Die Serverübersicht neu laden und erneut versuchen."}); }
+    unchanged=target.server.port===body.port;
+  }
+  return await checkPorts({base:body.port,candidates:built.ports,reserved:allReservedPorts(),owner:body.owner,unchanged,panelPort:port,
+    isFree:(candidatePort,protocol)=>portFree(candidatePort,protocol)});
 });
 app.post("/api/my-servers",async req=>{
   const body=z.strictObject({action:z.enum(["port-check","port"]),kind:z.enum(MANAGED_KINDS),owner:z.uuid(),port:z.int().min(1024).max(65535)}).parse(req.body);

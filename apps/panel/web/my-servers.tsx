@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {api} from "./main.tsx";
+import {usePortCheck} from "./port-check.tsx";
 import type {Server} from "./server.tsx";
 import {BackupsTab,ConfigEditor,FilesTab,LogsTab} from "./server-tools.tsx";
 import {AddressBox,NetworkChoice,type Exposure} from "./network.tsx";
@@ -184,27 +185,22 @@ function ResourceMetric({label,value,percent}:{label:string;value:string;percent
 
 function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item;locked:boolean;error:string;run:(fn:()=>Promise<void>)=>Promise<void>;
   refresh:()=>Promise<void>;toggle:()=>Promise<void>;onBack:()=>void}){
-  const [port,setPort]=useState(item.port),[checked,setChecked]=useState(false),[checkedPort,setCheckedPort]=useState<number>(),[protocols,setProtocols]=useState<string[]>([]);
+  const [port,setPort]=useState(item.port),[portTouched,setPortTouched]=useState(false);
   const [name,setName]=useState(item.name),[maxClients,setMaxClients]=useState(item.maxClients??8);
   const limits=item.limits??{cpuCores:item.limitDefaults?.cpuCores??null,memoryMiB:item.limitDefaults?.memoryMiB??null,autoRestart:false};
   const [cpuLimit,setCpuLimit]=useState<number|null>(limits.cpuCores),[memoryLimit,setMemoryLimit]=useState<number|null>(limits.memoryMiB),[limitMsg,setLimitMsg]=useState("");
   const limitChoice:ResourceChoice={cpuCores:cpuLimit,memoryMiB:memoryLimit};
   const limitsChanged=cpuLimit!==limits.cpuCores||memoryLimit!==limits.memoryMiB;
   const [tab,setTab]=useState<"Übersicht"|"Einstellungen"|"Konfiguration"|"Mods"|"Dateien"|"Terminal"|"Backups"|"Automation">("Übersicht");
-  useEffect(()=>{setPort(item.port);setChecked(false);setCheckedPort(undefined);setName(item.name);setMaxClients(item.maxClients??8);},[item.port,item.owner,item.name,item.maxClients]);
+  useEffect(()=>{setPort(item.port);setPortTouched(false);setName(item.name);setMaxClients(item.maxClients??8);},[item.port,item.owner,item.name,item.maxClients]);
   useEffect(()=>{setCpuLimit(limits.cpuCores);setMemoryLimit(limits.memoryMiB);setLimitMsg("");},[item.owner,limits.cpuCores,limits.memoryMiB]);
   useEffect(()=>{if(tab==="Mods"&&!item.modsSupported)setTab("Übersicht");},[item.owner,item.modsSupported,tab]);
   const isRunning=item.state==="running",unknown=item.state==="unknown";
+  const portCheck=usePortCheck({kind:item.kind,owner:item.owner,port,enabled:!locked&&!unknown&&!isRunning&&portTouched});
+  const portOk=portCheck.result?.ok===true;
   const addressList=(item.addresses??[]).map(address=>`${address}:${item.port}`);
-  async function checkPort(){
-    setChecked(false);
-    await run(async()=>{
-      const result=await api("my-servers",{action:"port-check",kind:item.kind,owner:item.owner,port});
-      setProtocols(result.protocols.map((p:string)=>p.toUpperCase()));setCheckedPort(port);setChecked(true);
-    });
-  }
   async function applyPort(){
-    if(item.state!=="stopped"||!checked||checkedPort!==port||port===item.port)return;
+    if(item.state!=="stopped"||!portOk||port===item.port)return;
     if(!window.confirm(`Port ${item.port} auf ${port} ändern? Der Server muss gestoppt sein. Docker erstellt die neue Portbindung; das Serverdaten-Volume bleibt erhalten.`))return;
     await run(async()=>{
       await api("my-servers",{action:"port",kind:item.kind,owner:item.owner,port});
@@ -280,15 +276,14 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
       <TabHeader title="Einstellungen" description="Spielport und Netzwerkzugriff. Änderungen sind nur bei gestopptem Server möglich."/>
       {isRunning&&<p role="status"><strong>Server läuft:</strong> Einstellungen sind gesperrt. Stoppe den Server in der Übersicht, um Änderungen vorzunehmen.</p>}
       <div className="settings-grid">
-        <SettingCard title="Spielport" description="Die Prüfung kontrolliert Panel-Portreservierungen und die lokale TCP/UDP-Belegung. Das Datenvolume bleibt erhalten." disabled={isRunning||unknown}>
+        <SettingCard title="Spielport" description="Der Port wird nach der Eingabe automatisch geprüft (Panel-Reservierungen und lokale TCP/UDP-Belegung). Das Datenvolume bleibt erhalten." disabled={isRunning||unknown}>
           <div className="current-value"><span>Aktueller Port</span><code>{item.port}</code></div>
           <label>Neuer Port<input type="number" min={1024} max={65535} value={port} disabled={locked||unknown||isRunning}
-            onChange={event=>{setPort(Number(event.target.value));setChecked(false);}}/></label>
+            onChange={event=>{setPort(Number(event.target.value));setPortTouched(true);}} className={portCheck.className} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
           <ActionBar align="center">
-            <button disabled={locked||unknown||isRunning||port===item.port||!Number.isInteger(port)||port<1024||port>65535} onClick={()=>void checkPort()}>Port prüfen</button>
-            <button disabled={locked||unknown||isRunning||!checked||checkedPort!==port||port===item.port} onClick={()=>void applyPort()}>Port übernehmen</button>
+            <button disabled={locked||unknown||isRunning||!portOk||port===item.port} onClick={()=>void applyPort()}>Port übernehmen</button>
           </ActionBar>
-          {checked&&checkedPort===port&&<p className="inline-success" role="status">Port {port} ist für {protocols.join(" und ")} frei. Vor dem Übernehmen wird erneut geprüft.</p>}
+          {portCheck.result&&<p className={portCheck.result.ok?"inline-success":"port-error-text"} role="status">{portCheck.result.message}</p>}
         </SettingCard>
         {item.kind!=="fivem"?<SettingCard title="Netzwerkzugriff" description="Standardmäßig ist der Server nur auf diesem PC erreichbar. Für andere Geräte im lokalen Netzwerk kannst du Netzwerkzugriff erlauben." disabled={isRunning||unknown}>
           <div className="current-value"><span>Aktueller Modus</span><code>{exposedLabel}</code></div>

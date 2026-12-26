@@ -379,6 +379,44 @@ test("Setup-API: Code-Refresh, weitere Wege, VPN-/Relay-Geheimnisse und Fix-Hinw
   assert.equal(r.status,200);
   assert.deepEqual(r.body.nodes,{count:0,online:0},"Node-Flotte zeigt Node-Anzahl (0, in Vorbereitung)");
 
+  // Automatische Portprüfung: frei, belegt (Prozess), Panel-Port, Bereich, Validierung.
+  const freeTestPort=await freePort();
+  r=await call(port,"/api/port-check",{method:"POST",cookie,body:{kind:"terraria",port:freeTestPort}});
+  assert.equal(r.status,200);
+  assert.equal(r.body.ok,true);
+  assert.equal(r.body.code,"free");
+  assert.equal(r.body.message,`${freeTestPort} ist frei (TCP).`);
+  r=await call(port,"/api/port-check",{method:"POST",cookie,body:{kind:"fivem",port:freeTestPort}});
+  assert.equal(r.body.ok,true,"fivem prüft TCP und UDP auf demselben Port");
+  assert.equal(r.body.message,`${freeTestPort} ist frei (TCP/UDP).`);
+
+  const blocker=createServer();
+  await new Promise<void>(resolve=>blocker.listen(0,"0.0.0.0",()=>resolve()));
+  const busyPort=(blocker.address() as any).port;
+  try{
+    r=await call(port,"/api/port-check",{method:"POST",cookie,body:{kind:"terraria",port:busyPort}});
+    assert.equal(r.status,200);
+    assert.equal(r.body.ok,false);
+    assert.equal(r.body.code,"host_conflict");
+    assert.equal(r.body.conflict?.type,"process");
+    assert.equal(r.body.message,`${busyPort} ist nicht frei: Ein anderes Programm oder ein Container belegt TCP ${busyPort} auf diesem Rechner.`);
+  }finally{ await new Promise<void>(resolve=>blocker.close(()=>resolve())); }
+
+  r=await call(port,"/api/port-check",{method:"POST",cookie,body:{kind:"minecraft",port}});
+  assert.equal(r.status,200);
+  assert.equal(r.body.ok,false);
+  assert.equal(r.body.conflict?.type,"panel");
+  assert.equal(r.body.message,`${port} ist nicht frei: Das Spielhafen-Panel selbst nutzt TCP ${port}.`);
+
+  r=await call(port,"/api/port-check",{method:"POST",cookie,body:{kind:"venice-unleashed",port:65535}});
+  assert.equal(r.status,200);
+  assert.equal(r.body.ok,false);
+  assert.equal(r.body.code,"range");
+  assert.match(r.body.message,/zu hoch/);
+
+  assert.equal((await call(port,"/api/port-check",{method:"POST",cookie,body:{kind:"unbekannt",port:25565}})).status,400);
+  assert.equal((await call(port,"/api/port-check",{method:"POST",body:{kind:"terraria",port:freeTestPort}})).status,401);
+
   // Reparatur-Aktion: ungültige Aktion wird verständlich abgelehnt; läuft Docker, meldet start-docker „läuft bereits“.
   r=await call(port,"/api/system/fix",{method:"POST",cookie,body:{action:"format-disk"}});
   assert.equal(r.status,400);

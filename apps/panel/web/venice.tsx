@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
+import {usePortCheck} from "./port-check.tsx";
 import {NetworkChoice,type Exposure} from "./network.tsx";
 import {KeyFileField,SecretField,type Entry} from "./secrets.tsx";
 import {SetupGuide,type SetupStage} from "./setup-guide.tsx";
@@ -15,9 +16,10 @@ export function VenicePanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()=>
   const [status,set]=useState<State>(),[name,rename]=useState("Mein Battlefield-3-Server"),[port,edit]=useState(25200);
   const [exposure,setExposure]=useState<Exposure>("local"),[terms,showTerms]=useState<Term[]>([]);
   const [folder,setFolder]=useState<Folder>(),[browsing,setBrowsing]=useState(false);
-  const [installing,setInstalling]=useState(false),[error,warn]=useState("");
+  const [installing,setInstalling]=useState(false),[error,warn]=useState(""),[portTouched,setPortTouched]=useState(false);
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults("venice-unleashed");
   const [resources,setResources]=useState<ResourceChoice>();
+  const portCheck=usePortCheck({kind:"venice-unleashed",port,enabled:portTouched&&!locked&&!installing});
   useEffect(()=>{
     if(resourceDefaults&&!resources){
       const p=status?.pending;
@@ -129,7 +131,7 @@ export function VenicePanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()=>
       <fieldset className="setup-form" disabled={locked||installing}>
         <div className="setup-fields">
           <label>Servername für das Panel<input value={name} maxLength={48} onChange={e=>rename(e.target.value)}/></label>
-          <label>UDP-Grundport<input type="number" min={1024} max={65535} value={port} onChange={e=>edit(+e.target.value)}/></label>
+          <label>UDP-Grundport<input type="number" min={1024} max={65535} value={port} onChange={e=>{edit(+e.target.value);setPortTouched(true);}} className={portCheck.className} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
         </div>
         {exposure==="network"&&<p className="setting-note">Der Server ist im lokalen Netzwerk erreichbar. Für die VU-Serverliste und Beitritte von außen müssen Ports und Join-Adresse passen; die echte Erreichbarkeit wird erst beim Clienttest bestätigt.</p>}

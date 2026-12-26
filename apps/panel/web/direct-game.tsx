@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
+import {usePortCheck} from "./port-check.tsx";
 import {NetworkChoice,type Exposure} from "./network.tsx";
 import {SetupGuide,type SetupStage} from "./setup-guide.tsx";
 import {ResourceFields,useResourceDefaults,validResourceChoice,type ResourceChoice} from "./resources.tsx";
@@ -14,9 +15,10 @@ type Props={id:string;title:string;kicker:string;intro:string;notes?:string[];fa
 export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],defaultName,locked,run,onNavigate}:Props){
   const [status,set]=useState<State>(),[name,rename]=useState(defaultName??`Mein ${title}-Server`),[port,edit]=useState(0);
   const [versionId,choose]=useState(""),[exposure,setExposure]=useState<Exposure>("local");
-  const [installing,setInstalling]=useState(false),[error,warn]=useState("");
+  const [installing,setInstalling]=useState(false),[error,warn]=useState(""),[portTouched,setPortTouched]=useState(false);
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults(id);
   const [resources,setResources]=useState<ResourceChoice>();
+  const portCheck=usePortCheck({kind:id,port,enabled:portTouched&&!locked&&!installing});
   const initialized=useRef(false);
   useEffect(()=>{
     if(resourceDefaults&&!resources){
@@ -85,7 +87,7 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
       <fieldset className="setup-form" disabled={locked||installing}>
         <div className="setup-fields">
           <label>Servername<input value={name} maxLength={48} onChange={e=>rename(e.target.value)}/></label>
-          <label>Spielport<input type="number" min={1024} max={65535} value={port||""} onChange={e=>edit(+e.target.value)}/></label>
+          <label>Spielport<input type="number" min={1024} max={65535} value={port||""} onChange={e=>{edit(+e.target.value);setPortTouched(true);}} className={portCheck.className} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
           {versions.length>1&&<label>Version<select value={versionId} onChange={e=>choose(e.target.value)}>
             {versions.map(version=><option key={version.id} value={version.id}>{version.label}</option>)}
           </select></label>}

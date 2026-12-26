@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
+import {usePortCheck} from "./port-check.tsx";
 import {SecretField,type Entry} from "./secrets.tsx";
 import {NetworkChoice,type Exposure} from "./network.tsx";
 import {SetupGuide} from "./setup-guide.tsx";
@@ -10,9 +11,10 @@ export function SteamGame({title,locked,run,onNavigate}:{title:string;locked:boo
   const cs=title==="Counter-Strike 2",path=cs?"cs2":"enshrouded",initialPort=cs?27015:15637;
   const [status,set]=useState<State>(),[port,edit]=useState(initialPort),[terms,show]=useState<Term[]>([]);
   const [exposure,setExposure]=useState<Exposure>("local");
-  const [installing,setInstalling]=useState(false);
+  const [installing,setInstalling]=useState(false),[portTouched,setPortTouched]=useState(false);
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults(path);
   const [resources,setResources]=useState<ResourceChoice>();
+  const portCheck=usePortCheck({kind:path,port,enabled:portTouched&&!locked&&!!status});
   useEffect(()=>{
     if(resourceDefaults&&!resources){
       const p=status?.pending;
@@ -53,7 +55,7 @@ export function SteamGame({title,locked,run,onNavigate}:{title:string;locked:boo
       {cs&&<p>Für jeden Server einen eigenen Steam-Token für App 730 erstellen. Bei Docker Desktop auch den freien Platz auf dem Windows-Laufwerk prüfen.</p>}
       <fieldset className="setup-form" disabled={locked||!status}>
         <div className="setup-fields">
-          <label>UDP-Port<input type="number" min={1024} max={65535} value={port} onChange={e=>edit(+e.target.value)}/></label>
+          <label>UDP-Port<input type="number" min={1024} max={65535} value={port} onChange={e=>{edit(+e.target.value);setPortTouched(true);}} className={portCheck.className} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
         </div>
         {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={locked||!status}/>
