@@ -903,6 +903,8 @@ button.dash-tile-button:hover .dash-more{text-decoration:underline}
   .detail-dialog-head h3{font-size:20px}
 }
 /* Automatische Portprüfung: grüner/roter Rahmen an der Port-Eingabe + Fehlertext in den Einstellungen */
+input.port-input{-moz-appearance:textfield;appearance:textfield}
+input.port-input::-webkit-outer-spin-button,input.port-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 input.port-input-ok{border-color:#3fd49b;box-shadow:0 0 0 2px #3fd49b33}
 input.port-input-bad{border-color:#ff6078;box-shadow:0 0 0 2px #ff607833}
 input.port-input-ok:focus-visible,input.port-input-bad:focus-visible{outline:2px solid #98ffe5;outline-offset:2px}

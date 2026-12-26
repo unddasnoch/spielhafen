@@ -30,10 +30,10 @@ export const KEYLESS_GAMES=[
 
 export function KeylessSteamGame({id,title,locked,run,onNavigate}:{id:string;title:string;locked:boolean;run:(fn:()=>Promise<void>)=>Promise<void>;onNavigate?:(page:string)=>void}){
   const [status,set]=useState<State>(),[port,edit]=useState(8211),[terms,show]=useState<Term[]>([]);
-  const [exposure,setExposure]=useState<Exposure>("local"),[installing,setInstalling]=useState(false),[portTouched,setPortTouched]=useState(false);
+  const [exposure,setExposure]=useState<Exposure>("local"),[installing,setInstalling]=useState(false);
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults(id);
   const [resources,setResources]=useState<ResourceChoice>();
-  const portCheck=usePortCheck({kind:id,port,enabled:portTouched&&!locked&&!!status});
+  const portCheck=usePortCheck({kind:id,port,enabled:!locked&&!!status});
   useEffect(()=>{
     if(resourceDefaults&&!resources){
       const p=status?.pending;
@@ -83,13 +83,13 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate}:{id:string;tit
       <p>{typeof disk!=="number"?"Speicherbedarf wird vom Anbieter ermittelt.":`${disk/1024} GiB freier Docker-Speicher und mindestens 8 GiB Docker-RAM erforderlich.`} Standardmäßig nur lokal erreichbar.{csgo?" CS:GO Legacy ist eingefroren und benötigt zur öffentlichen Anmeldung einen Steam-GSLT. Für direkte Verbindungen muss die passende Legacy-Clientvariante verwendet werden; der Stand wird ausdrücklich als experimentell behandelt.":wine?" "+wineNote:" Palworld empfiehlt Docker Desktop wegen möglicher Schreib-/Leseprobleme mit Spielständen nicht; vor dem Spielen Backups sichern."}</p>
       <fieldset className="setup-form" disabled={locked||!status}>
         <div className="setup-fields">
-          <label>UDP-Port<input type="number" min={1024} max={65535} value={port} onChange={e=>{edit(+e.target.value);setPortTouched(true);}} className={portCheck.className} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
+          <label>UDP-Port<input type="number" inputMode="numeric" className={`port-input${portCheck.className?` ${portCheck.className}`:""}`} min={1024} max={65535} value={port||""} onChange={e=>edit(+e.target.value)} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
         </div>
         {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={locked||!status}/>
           :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
         <div className="form-actions">
-          <button disabled={!validResourceChoice(resources)} onClick={()=>send({action:"prepare",port,exposure,
+          <button disabled={portCheck.state!=="ok"||!validResourceChoice(resources)} onClick={()=>send({action:"prepare",port,exposure,
             ...(resources?{cpuCores:resources.cpuCores,memoryMiB:resources.memoryMiB}:{})})}>{status?.pending?"Installation fortsetzen":"Lizenz prüfen"}</button>
           {status?.pending&&<button className="quiet" onClick={()=>send({action:"decline"})}>Entwurf verwerfen</button>}
         </div>

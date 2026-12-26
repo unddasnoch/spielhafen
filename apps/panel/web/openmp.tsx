@@ -12,10 +12,10 @@ type StartMode="gungame"|"amx"|"package";
 const mib=(bytes:number)=>(bytes/1048576).toFixed(1)+" MiB";
 export function OpenMP({busy,step,run,onNavigate}:{busy:boolean;step?:string;run:(fn:()=>Promise<void>)=>Promise<void>;onNavigate?:(page:string)=>void}){
   const [status,set]=useState<Status>(),[name,rename]=useState("Mein open.mp-Server"),[port,edit]=useState(7777),[exposure,setExposure]=useState<Exposure>("local"),[installing,setInstalling]=useState(false);
-  const [startMode,setStartMode]=useState<StartMode>("gungame"),[upload,selectUpload]=useState<File>(),[error,warn]=useState(""),[portTouched,setPortTouched]=useState(false);
+  const [startMode,setStartMode]=useState<StartMode>("gungame"),[upload,selectUpload]=useState<File>(),[error,warn]=useState("");
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults("openmp");
   const [resources,setResources]=useState<ResourceChoice>();
-  const portCheck=usePortCheck({kind:"openmp",port,enabled:portTouched&&!busy&&!installing&&!step});
+  const portCheck=usePortCheck({kind:"openmp",port,enabled:!busy&&!installing&&!step});
   useEffect(()=>{if(resourceDefaults&&!resources)setResources(resourceDefaults);},[resourceDefaults]);
   const refresh=async()=>{set(await api("openmp"));warn("");};
   useEffect(()=>{
@@ -69,7 +69,7 @@ export function OpenMP({busy,step,run,onNavigate}:{busy:boolean;step?:string;run
       <fieldset className="omp-setup" disabled={busy||!!step||installing}>
         <div className="setup-fields">
           <label>Servername<input value={name} maxLength={48} onChange={e=>rename(e.target.value)}/></label>
-          <label>UDP-Port<input type="number" min={1024} max={65535} value={port} onChange={e=>{edit(+e.target.value);setPortTouched(true);}} className={portCheck.className} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
+          <label>UDP-Port<input type="number" inputMode="numeric" className={`port-input${portCheck.className?` ${portCheck.className}`:""}`} min={1024} max={65535} value={port||""} onChange={e=>edit(+e.target.value)} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
         </div>
         <div className="start-options">
@@ -106,7 +106,7 @@ export function OpenMP({busy,step,run,onNavigate}:{busy:boolean;step?:string;run
         {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={busy||!!step||installing}/>
           :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
         <div className="form-actions">
-          <button disabled={busy||!!step||installing||!name.trim()||port<1024||port>65535||!fileOk||!validResourceChoice(resources)} onClick={()=>void install()}>{installing?"Wird installiert und gestartet …":"Installieren und starten"}</button>
+          <button disabled={busy||!!step||installing||portCheck.state!=="ok"||!name.trim()||port<1024||port>65535||!fileOk||!validResourceChoice(resources)} onClick={()=>void install()}>{installing?"Wird installiert und gestartet …":"Installieren und starten"}</button>
         </div>
       </fieldset>
     </section>

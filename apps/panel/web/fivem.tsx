@@ -14,10 +14,9 @@ export function FiveMPanel({locked,error,run,onNavigate=()=>{}}:{locked:boolean;
   const [status,setStatus]=useState<Status>(),[name,setName]=useState("Mein FiveM-Server"),[port,setPort]=useState(30120);
   const [edition,setEdition]=useState<Edition>("legacy"),[exposure,setExposure]=useState<Exposure>("local"),[terms,setTerms]=useState<Terms>(),[preflight,setPreflight]=useState<Preflight>();
   const [installing,setInstalling]=useState(false),dialog=useRef<HTMLDialogElement>(null),reopened=useRef(false);
-  const [portTouched,setPortTouched]=useState(false);
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults("fivem");
   const [resources,setResources]=useState<ResourceChoice>();
-  const portCheck=usePortCheck({kind:"fivem",port,enabled:portTouched&&!locked&&!installing});
+  const portCheck=usePortCheck({kind:"fivem",port,enabled:!locked&&!installing&&!!status});
   useEffect(()=>{
     if(resourceDefaults&&!resources){
       const p=status?.pending;
@@ -77,7 +76,7 @@ export function FiveMPanel({locked,error,run,onNavigate=()=>{}}:{locked:boolean;
           <label>GTA-V-Ausgabe<select value={edition} onChange={e=>setEdition(e.target.value as Edition)}>
             <option value="legacy">GTA V Legacy · empfohlen für diesen Test</option><option value="enhanced">GTA V Enhanced · Early Access</option>
           </select></label>
-          <label>TCP- und UDP-Port<input type="number" min={1024} max={65535} value={port} onChange={e=>{setPort(+e.target.value);setPortTouched(true);}} className={portCheck.className} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
+          <label>TCP- und UDP-Port<input type="number" inputMode="numeric" className={`port-input${portCheck.className?` ${portCheck.className}`:""}`} min={1024} max={65535} value={port||""} onChange={e=>setPort(+e.target.value)} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
         </div>
         <p>Legacy und Enhanced verwenden verschiedene FXServer-Artefakte. Enhanced hat zusätzliche Änderungen und ist laut Cfx noch Early Access. Linux wird von Cfx als Courtesy-Port bereitgestellt.</p>
@@ -85,7 +84,7 @@ export function FiveMPanel({locked,error,run,onNavigate=()=>{}}:{locked:boolean;
         {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={busy||!status}/>
           :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
         <div className="form-actions">
-          <button disabled={busy||!status||!name.trim()||port<1024||port>65535||!validResourceChoice(resources)} onClick={()=>void prepare()}>{pending?"Einrichtung fortsetzen":"FiveM installieren →"}</button>
+          <button disabled={busy||!status||portCheck.state!=="ok"||!name.trim()||port<1024||port>65535||!validResourceChoice(resources)} onClick={()=>void prepare()}>{pending?"Einrichtung fortsetzen":"FiveM installieren →"}</button>
         </div>
       </fieldset>
     </section>

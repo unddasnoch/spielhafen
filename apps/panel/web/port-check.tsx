@@ -54,7 +54,8 @@ export function usePortCheck({kind,owner,port,enabled=true,debounceMs=500}:{kind
         if(seq.current!==id) return;
         setResult(next);
         const key=`${next.port}|${next.code}|${next.message}`;
-        if(lastToast.current!==key){ lastToast.current=key; toast(next.message,next.ok?"success":"error"); }
+        // „aktueller Port“ (unverändert in den Einstellungen) nicht als Toast melden – nur Rahmen/Status.
+        if(next.code!=="unchanged"&&lastToast.current!==key){ lastToast.current=key; toast(next.message,next.ok?"success":"error"); }
       }catch(e){
         if(seq.current!==id) return;
         const message=e instanceof Error?e.message:"Portprüfung fehlgeschlagen.";

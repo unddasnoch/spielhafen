@@ -2,6 +2,25 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.36.0] – 2026-12-26
+
+### Added
+- **Portfelder ohne Hoch-/Runter-Pfeile:** Alle Port-Eingaben tragen die Klasse `port-input`; per CSS sind die nativen Number-Spinner entfernt (`appearance: textfield`, `::-webkit-inner/outer-spin-button` aus) und `inputMode="numeric"` gesetzt – saubere Eingabefelder ohne Vanilla-Pfeile.
+- **Installieren/Fortfahren erst bei verfügbarem Port:** Alle primären Aktionen in den Katalog-/Einrichtungsformularen (Bedrock, Factorio, Windrose, CoD-Profile, Keyless-Steam, CS2/Enshrouded, FiveM, open.mp, Terraria, Battlefield 3/VU) sind deaktiviert, solange die automatische Portprüfung nicht grün ist (`portCheck.state !== "ok"` – auch während Debounce/Prüfung und bei leerem Feld). In den Minecraft-Einstellungen sind „Speichern“ und „Speichern und starten“ ebenso gesperrt, bis der Port als verfügbar/aktuell bestätigt ist.
+
+### Changed
+- **Automatische Portprüfung läuft jetzt ohne vorherige Eingabe:** `portTouched` entfällt; vorbelegte Standardports werden beim Öffnen des Formulars nach 500 ms geprüft (Toast „7777 ist frei (TCP).“ bzw. rot + Toast bei Belegung). In den Einstellungen unter „Meine Server“/Minecraft läuft die Prüfung erst beim Öffnen des Reiters „Einstellungen“; der unveränderte aktuelle Port wird als grün/„aktueller Port“ markiert, aber ohne Toast gemeldet.
+- **Leeren lässt das Feld leer:** Alle Portfelder nutzen `value={port||""}`; nach dem Löschen ist die Box leer (kein „0“ mehr), Rahmen neutral und die Installations-/Fortfahren-Buttons deaktiviert, bis wieder ein freier Port eingegeben wurde.
+- Projektversion auf 0.36.0 erhöht; README, STATUS, DECISIONS und SETUP-INTERNALS (Abschnitt 9c) ergänzt.
+
+### Fixed
+- Leeren eines Portfelds zeigte zuvor „0“ (bzw. ließ sich nicht leer halten) und die Installation war auch bei belegtem/ungültigem Port möglich, solange die Prüfung noch lief oder nicht abgewartet wurde.
+- Port-Eingaben mit `value={port}` (FiveM, open.mp, Terraria, Venedig/VU, Steam-Spiele, „Meine Server“) zeigten beim Löschen „0“ statt eines leeren Feldes.
+
+### Known issues
+- Buttons bleiben kurz deaktiviert, solange die Prüfung läuft (500 ms Debounce + Antwort); die serverseitige Prüfung beim Installieren/Übernehmen bleibt als zweite Absicherung bestehen.
+- „Meine Server“- und Minecraft-Einstellungen nutzen denselben Hook/Endpunkt, wurden aber nicht mit laufendem Server im Browser durchgeklickt; Browser-Test mit dem Terraria-Formular (Spinner entfernt/`appearance: textfield`, 7777 automatisch grün + Toast, Feld geleert → leer + Button deaktiviert, Panel-Port 31897 → rot + Toast + Button deaktiviert, 45679 → grün + Toast + Button aktiv).
+
 ## [0.35.0] – 2026-12-26
 
 ### Added

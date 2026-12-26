@@ -16,10 +16,10 @@ export function VenicePanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()=>
   const [status,set]=useState<State>(),[name,rename]=useState("Mein Battlefield-3-Server"),[port,edit]=useState(25200);
   const [exposure,setExposure]=useState<Exposure>("local"),[terms,showTerms]=useState<Term[]>([]);
   const [folder,setFolder]=useState<Folder>(),[browsing,setBrowsing]=useState(false);
-  const [installing,setInstalling]=useState(false),[error,warn]=useState(""),[portTouched,setPortTouched]=useState(false);
+  const [installing,setInstalling]=useState(false),[error,warn]=useState("");
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults("venice-unleashed");
   const [resources,setResources]=useState<ResourceChoice>();
-  const portCheck=usePortCheck({kind:"venice-unleashed",port,enabled:portTouched&&!locked&&!installing});
+  const portCheck=usePortCheck({kind:"venice-unleashed",port,enabled:!locked&&!installing&&!!status});
   useEffect(()=>{
     if(resourceDefaults&&!resources){
       const p=status?.pending;
@@ -131,14 +131,14 @@ export function VenicePanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()=>
       <fieldset className="setup-form" disabled={locked||installing}>
         <div className="setup-fields">
           <label>Servername für das Panel<input value={name} maxLength={48} onChange={e=>rename(e.target.value)}/></label>
-          <label>UDP-Grundport<input type="number" min={1024} max={65535} value={port} onChange={e=>{edit(+e.target.value);setPortTouched(true);}} className={portCheck.className} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
+          <label>UDP-Grundport<input type="number" inputMode="numeric" className={`port-input${portCheck.className?` ${portCheck.className}`:""}`} min={1024} max={65535} value={port||""} onChange={e=>edit(+e.target.value)} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
         </div>
         {exposure==="network"&&<p className="setting-note">Der Server ist im lokalen Netzwerk erreichbar. Für die VU-Serverliste und Beitritte von außen müssen Ports und Join-Adresse passen; die echte Erreichbarkeit wird erst beim Clienttest bestätigt.</p>}
         {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={locked||installing}/>
           :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
         <div className="form-actions">
-          <button disabled={locked||!hostReady||!name.trim()||port<1024||port>65535||!validResourceChoice(resources)} onClick={()=>void prepare()}>{pending?"Einstellungen und Bedingungen aktualisieren":"Bedingungen laden und Entwurf anlegen"}</button>
+          <button disabled={locked||!hostReady||portCheck.state!=="ok"||!name.trim()||port<1024||port>65535||!validResourceChoice(resources)} onClick={()=>void prepare()}>{pending?"Einstellungen und Bedingungen aktualisieren":"Bedingungen laden und Entwurf anlegen"}</button>
           {pending&&<button className="quiet" disabled={locked||installing} onClick={()=>void decline()}>Entwurf und Zugangsdaten verwerfen</button>}
         </div>
       </fieldset>
