@@ -1,4 +1,8 @@
-# Arbeitsstand, Version 0.36.0, 26.12.2026
+# Arbeitsstand, Version 0.37.0, 26.12.2026
+
+**Spielekatalog:** Lokale Live-Suche über Namen, Kürzel, Profile und Beschreibungen. Statusfilter, Trefferzahl, Esc zum Leeren, Enter bei einem verfügbaren Treffer. Ein Tippfehler ab fünf Zeichen. Profile wie BO3 führen zur Spielauswahl.
+
+**Geprüft:** Typprüfung, Templates, Bundle und 145 Tests grün. Isolierter Chrome-Test der Katalogkomponente (390/1280): 33 Karten, „minecarft“ → 2, „BO3“ → Call of Duty inklusive Enter, unbekannter Begriff → 0. Filter und Navigation im angemeldeten Panel noch nicht live getestet.
 
 **Port-Eingaben: keine Spinner, leeren erlaubt, Installieren erst bei grünem Port (0.36.0):**
 - **Ohne Vanilla-Pfeile:** Alle 9 Portfelder (direct-game, steam-game, enshrouded, fivem, openmp, terraria, venice, server.tsx/Minecraft, my-servers.tsx) tragen `className="port-input …"`, `inputMode="numeric"`; CSS `input.port-input{appearance:textfield}` + `::-webkit-inner/outer-spin-button{-webkit-appearance:none;margin:0}`.

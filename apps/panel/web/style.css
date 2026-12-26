@@ -285,6 +285,19 @@ h3{margin:30px 0 12px}
 .brand:is(.quilt,.forge,.vanilla) img{border-radius:18px}
 .brand:is(.fabric,.neoforge,.vanilla) img{image-rendering:pixelated}
 .games .brand{height:auto;aspect-ratio:460/215}
+.game-search{display:flex;align-items:center;padding:0 8px 0 18px;border:1px solid #41616c;border-radius:16px;background:linear-gradient(110deg,#142c35,#101c28);color:#70edcd;box-shadow:0 8px 24px #040b1226}
+.game-search:focus-within{border-color:#70edcd;box-shadow:0 0 0 3px #70edcd24}
+.game-search input{flex:1;min-width:0;margin:0;padding:16px 12px;border:0;background:transparent;outline:none}
+.game-search input::placeholder{color:#a7bdc9;font-weight:400}
+.game-search input::-webkit-search-cancel-button{appearance:none}
+.game-search button{width:44px;background:transparent;color:inherit;border:0;font-size:24px}
+.game-filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 24px}
+.game-filters button{border-radius:24px;background:#15232f;border-color:#344d59;color:#bfd0da;font-size:14px;padding:8px 15px;min-height:38px}
+.game-filters button:hover,.game-filters button[aria-pressed=true]{background:#173c38;color:#85f3d4;border-color:#4db69e}
+.game-filters output{margin-left:auto;color:#adc2ce;font-size:14px;font-variant-numeric:tabular-nums}
+.game-empty{text-align:center}
+.game-empty p{margin:0 auto 20px}
+@media(max-width:520px){.game-filters button{flex:1;padding:8px 5px;font-size:13px}.game-filters output{width:100%}}
 .games .brand{overflow:hidden}
 .games .brand img{width:100%;height:100%;object-fit:cover;border-radius:0;box-shadow:none;filter:none}
 .games .planned-cover:after{content:"";position:absolute;inset:55% 0 0;background:linear-gradient(transparent,#071420aa);pointer-events:none}

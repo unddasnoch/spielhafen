@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {api} from "./main.tsx";
+import {catalogIndex} from "./catalog-search.ts";
 
 type GameCard={id:string;title:string;description:string;target?:string;planned?:boolean;image?:string};
 const games:GameCard[]=[
@@ -40,13 +41,37 @@ const plannedGames:GameCard[]=[
   {id:"arma-3",title:"Arma 3",description:"Welle 4 · SteamCMD · Konto und Mods prüfen",planned:true}
 ];
 games.push(...plannedGames);
+const searchGames=catalogIndex(games);
 function CardMain({onOpen,disabled=false,children}:{onOpen?:()=>void;disabled?:boolean;children:ReactNode}){
   if(!onOpen)return <div className="game-card-main">{children}</div>;
   return <button type="button" className="game-card-main" aria-disabled={disabled||undefined} onClick={()=>{if(!disabled)onOpen();}}>{children}</button>;
 }
 export function Games({go,busy}:{go:(page:string)=>void;busy:boolean}){
-  return <><h1>Spielekatalog</h1><div className="cards games">
-    {games.map(({id,title,description,target,planned,image})=><article key={id}>
+  const [query,setQuery]=useState(""),[filter,setFilter]=useState("Alle");
+  const input=useRef<HTMLInputElement>(null);
+  const matches=searchGames(query);
+  const results=matches.filter(g=>filter==="Alle"||!!g.planned===(filter==="Vorgemerkt"));
+  function clear(){setQuery("");input.current?.focus();}
+  return <><h1>Spielekatalog</h1>
+    <div role="search" className="game-search">
+      <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+      <input ref={input} type="search" aria-label="Spiele suchen" placeholder="Spiel suchen, z. B. Minecraft, FiveM oder BO3" value={query} maxLength={80}
+        onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{
+          if(e.nativeEvent.isComposing)return;
+          if(e.key==="Escape"){e.preventDefault();clear();}
+          if(e.key==="Enter"&&!busy&&results.length===1&&results[0].target)go(results[0].target);
+        }}/>
+      {query&&<button type="button" aria-label="Suche löschen" onClick={clear}>×</button>}
+    </div>
+    <div className="game-filters">
+      {["Alle","Verfügbar","Vorgemerkt"].map(f=><button key={f} aria-pressed={filter===f} onClick={()=>setFilter(f)}>{f}</button>)}
+      <output aria-live="polite">{results.length} von {games.length} Spielen</output>
+    </div>
+    {!results.length?<section className="game-empty"><h2>Kein passendes Spiel</h2>
+      <p>{matches.length?"In einem anderen Filter gibt es Treffer.":"Versuch einen kürzeren Namen oder ein Kürzel wie CS2."}</p>
+      <button className="quiet" onClick={()=>{setFilter("Alle");if(!matches.length)clear();}}>{matches.length?"Alle Treffer anzeigen":"Suche zurücksetzen"}</button>
+    </section>:<div className="cards games">
+    {results.map(({id,title,description,target,planned,image})=><article key={id}>
       <CardMain onOpen={target?()=>go(target):undefined} disabled={busy}>
         <div className={`cover brand ${id}${planned?" planned-cover":""}`}>
           <img loading="lazy" src={"/brands/"+(image??id)} alt=""/>
@@ -57,7 +82,7 @@ export function Games({go,busy}:{go:(page:string)=>void;busy:boolean}){
        <footer>{target?<button disabled={busy} onClick={()=>go(target)}>Weiter →</button>:
          planned?<small className="planned-label">Vorgemerkt · keine Installation</small>:<small>Noch nicht verfügbar</small>}</footer>
     </article>)}
-  </div></>;
+  </div>}</>;
 }
 export function Hosting({page}:{page:string}){
   if(page==="GTA V")return <><h1>GTA V · FiveM</h1>

@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.37.0] – 2026-12-26
+
+### Added
+- Live-Suche im Spielekatalog mit Trefferzahl und Filtern für verfügbare und vorgemerkte Spiele.
+
+### Changed
+- Passende Titel und Kürzel stehen vor Treffern aus Beschreibungen. Enter öffnet einen einzelnen verfügbaren Treffer, Esc leert die Suche.
+
+### Fixed
+- Auch Schreibweisen wie „GTA 5“, „CS 2“ und Profilnamen wie „BO3“ führen zur passenden Spielkarte.
+
+### Known issues
+- Die Tippfehlerkorrektur berücksichtigt einen Fehler ab fünf Zeichen. Profile öffnen über die Spielauswahl.
+
 ## [0.36.0] – 2026-12-26
 
 ### Added
