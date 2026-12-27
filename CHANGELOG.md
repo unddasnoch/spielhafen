@@ -2,6 +2,23 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.46.0] - 2026-12-27
+
+### Added
+- Verbindliches Typografie-System über CSS-Tokens in `:root` (`--text-xs` 12 px bis `--text-h1` clamp 32–46 px, Gewichte 400/500/600/700/800, einheitliche Textfarben); alle Schriftgrößen und -gewichte in `style.css` nutzen diese Tokens.
+- Neue Typografie-Regressionstests (`tests/typography.test.ts`): keine rohen Pixelgrößen oder Zwischengewichte, einheitliche Beschreibungsgröße sowie HeapField-/ResourceFields-Regeln.
+
+### Changed
+- Beschreibungen, Hinweise und Hilfssätze nutzen panelweit einheitlich 15 px mit Zeilenhöhe 1,55 und hellerer, gut lesbarer Textfarbe; Kartenüberschriften 20 px, Untertitel 18 px, Dialogtitel 24 px, Abschnittstitel bis 32 px.
+- Kleine Metadaten, Badges und Chips wurden auf mindestens 12–13 px angehoben; Buttons und Formularlabels bleiben bei 16 px, `strong` erbt die Textgröße und setzt nur noch das Gewicht.
+- Alle Minecraft-Loader (Paper, Purpur, Vanilla, Fabric, Quilt, Forge, NeoForge) nutzen im Assistenten und in den Servereinstellungen dieselbe Java-Heap-Karte mit transparentem Container-Puffer; Bedrock hat wie bisher genau eine RAM-Karte (Container-RAM = Server-RAM, kein Java-Heap) und wurde im Browser geprüft.
+
+### Fixed
+- Kreuz-und-quer-Schriftgrößen (10–36 px, Gewichte 650/750/900, unterschiedliche Beschreibungsgrößen) vereinheitlicht; alte RamInput-Regeln aus dem Styleguide entfernt.
+
+### Known issues
+- Keine funktionalen Einschränkungen bekannt; Live-Tests der Konsolenprofile und echte Clientbeitritte stehen weiterhin aus.
+
 ## [0.45.3] - 2026-12-27
 
 ### Added

@@ -29,10 +29,14 @@ Verbindliche Gestaltungsregeln für Oberfläche und Formulare. Ziel: alle Seiten
 
 ## Typografie
 
-- Systemschrift, Fließtext `16px`, Zeilenhöhe `1.5`.
-- `h1`: `clamp(32px, 5vw, 46px)`, `h2`: `31px`, Kartenüberschrift `24px`.
+- **Alle Schriftgrößen und Gewichte laufen über Tokens in `:root`** (`--text-*`, `--weight-*`). Keine rohen Pixelwerte in Komponenten, keinen Font-Shorthand mit festen Größen.
+- **Skala:** `--text-xs` 12px (nur kurze Overlines/Badges/Meta), `--text-sm` 13px (dichte Metadaten/Hilfstexte), `--text-caption` 14px (Chips, Labels, kleine Buttons), `--text-body` 15px (Beschreibungen und Hinweise), `--text-lead` 16px (Fließtext, Eingaben, Buttons), `--text-h4` 18px, `--text-h3` 20px (Karten/Abschnitte), `--text-dialog` 24px (Dialogtitel), `--text-h2` clamp(26–32px) (Seitenabschnitte), `--text-h1` clamp(32–46px), dazu `--text-display`, `--text-hero` und `--text-watermark` für Kennzahlen/Deko.
+- **Gewichte:** nur `--weight-regular` 400, `--weight-medium` 500, `--weight-semibold` 600, `--weight-bold` 700, `--weight-heavy` 800. Keine Zwischenwerte wie 650/750/900. `strong` erbt die Größe und setzt nur Gewicht 700.
+- **Beschreibungen** (Kartenbeschreibungen, Hinweise, Hilfssätze, Erklärungen) sind panelweit einheitlich `15px` mit Zeilenhöhe `1.55` und `--color-text-muted`; niemals 10–12px für längere Beschreibungen.
+- **Labels/Formulare:** Buttons und Eingaben 16px, Gewicht 600; Formularlabels 16px, Gewicht 500.
 - Textblöcke bleiben auf lesbarer Breite (`max-width: 60ch`).
-- Codes, Adressen und Logs nutzen Monospace-Schriften.
+- Codes, Adressen und Logs nutzen `--font-mono` (Monospace); Datei-/Editorzeilen nutzen `--text-sm`/`--text-caption` mit Monospace.
+- Überschriften: `h1` Hero, `h2` Seitenabschnitte, `h3` Karten/Abschnitte (20px), `h4` Unterpunkte (18px). Kartenüberschriften nicht größer als `--text-h3`.
 
 ## Buttons
 
@@ -66,8 +70,7 @@ Standardstruktur für neue Spieleseiten und Dialoge:
 - `.field-group`: umschließt zusammengehörige Auswahlfelder inklusive dynamischer Hinweise.
 - `.form-actions`: Aktionszeile; in `.setup-form` rechts neben `.setup-fields` und bündig mit der Unterkante, ansonsten mittig bzw. auf Mobil unter dem Inhalt.
 - Labels innerhalb von `.setup-fields` haben keinen zusätzlichen oberen Außenabstand.
-- RAM wird immer über `RamInput` eingegeben: freie MiB-Zahl plus Datalist-Presets von 1024 bis 16384 MiB mit sichtbarem GiB-Hinweis.
-- CPU-/RAM-Limits werden über `ResourceFields` als Karten mit Regler, „Eigen“ und „Unbegrenzt“ gewählt; Einheit (Threads bei SMT, sonst Kerne) und Reglerbereich kommen aus der Host-Erkennung.
+- CPU-/RAM-Limits werden über `ResourceFields` als Karten mit Regler, „Eigen“ und „Unbegrenzt“ gewählt; Einheit (Threads bei SMT, sonst Kerne) und Reglerbereich kommen aus der Host-Erkennung. Bei Minecraft-Loadern steuert stattdessen `HeapField` den Java-Heap und zeigt das automatische Container-Limit transparent mit an; Bedrock nutzt `ResourceFields` ohne Java-Heap (Container-RAM = Server-RAM).
 - Formularhinweise stehen als eigener Absatz zwischen Eingaben und Aktion.
 - Dialoge behalten ihre eigene Breite (`max. 490px` bzw. breite Review-Dialoge), Buttons nutzen dort eine gleichmäßige Zeile.
 
