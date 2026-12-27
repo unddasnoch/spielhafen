@@ -116,6 +116,7 @@ Neue Tabs oder Spiele binden diese Bausteine ein, statt eigenes Markup mit abwei
 - Die Aktivitätsanzeige bleibt sichtbar am unteren Rand; in Dialogen dockt sie sticky unten an.
 - Schließen/Ablehnen verwerfen oder pausieren klar beschriftet; keine stillen Löschungen.
 - Destruktive Server-Löschungen verwenden das zentrierte `.confirm-dialog`-Modal: Warnsymbol, Servername, irreversible Warnung, Löschcode als Slug des Servernamens (z. B. `mein-fivem-server`, ohne Port) nur im Modal sichtbar, Codeeingabe zur Bestätigung und deaktivierter Löschen-Button bis zur exakten Übereinstimmung. Keine `window.confirm`-/`window.prompt`-Dialoge.
+- Alle übrigen Bestätigungen (Kicken, Bannen mit Grund, Updates, Sicherungen, Verwerfen usw.) laufen über `confirmDialog` aus `.confirm.tsx` mit dem einmalig in `main.tsx` eingebundenen `ConfirmHost`: zentriert, Panel-Design, Abbrechen mit Anfangsfokus, Escape/Hintergrund bricht ab. `window.confirm`, `window.prompt` und `window.alert` sind im Panel unzulässig.
 
 ## Responsive Leitlinien
 

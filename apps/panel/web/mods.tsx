@@ -3,6 +3,8 @@ import {api} from "./main.tsx";
 import {ActionBar,EmptyState,SettingCard,TabHeader} from "./ui.tsx";
 import {toast} from "./toast.tsx";
 import {FilePicker} from "./file-picker.tsx";
+import {english} from "./language.ts";
+import {confirmDialog} from "./confirm.tsx";
 
 type Run=(fn:()=>Promise<void>)=>Promise<void>;
 type Entry={name:string;title:string;version?:string;size?:number;enabled?:boolean|null;kind?:string;description?:string;detail?:string};
@@ -46,7 +48,13 @@ export function ModsTab({kind,owner,state,locked,run}:{kind:string;owner:string;
   }
   async function remove(entry:Entry){
     if(!editable)return;
-    if(!window.confirm(document.documentElement.lang==="de"?`„${entry.title}“ endgültig vom Server entfernen?`:`Permanently remove "${entry.title}" from this server?`))return;
+    const ok=await confirmDialog({
+      tone:"danger",title:english?"Remove mod?":"Mod entfernen?",
+      message:english?<>Permanently remove <strong translate="no">{entry.title}</strong> from this server?</>:<>Möchtest du <strong translate="no">{entry.title}</strong> endgültig vom Server entfernen?</>,
+      detail:english?"The file is removed from the server volume.":"Die Datei wird aus dem Servervolume entfernt.",
+      confirmLabel:english?"Remove":"Entfernen",cancelLabel:english?"Cancel":"Abbrechen"
+    });
+    if(!ok)return;
     await run(async()=>{
       const result=await api(`${route}?action=remove&name=${encodeURIComponent(entry.name)}`,{});
       setOverview(result.overview);

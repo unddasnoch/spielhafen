@@ -45,4 +45,3 @@ export function translate(text:string){
   if(!english||!text.trim())return text;
   return text.replace(/^([^\S\n]*)(.*?)([^\S\n]*)$/gm,(_,left,body,right)=>left+line(body)+right);
 }
-export const confirmAction=(message:string)=>window.confirm(translate(message));

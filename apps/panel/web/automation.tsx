@@ -16,6 +16,7 @@ const weekdays=[{day:1,label:"Mo"},{day:2,label:"Di"},{day:3,label:"Mi"},{day:4,
 const MAX_STEPS=8;
 const pad=(value:number)=>String(value).padStart(2,"0");
 import {english,locale} from "./language.ts";
+import {confirmDialog} from "./confirm.tsx";
 const dateTime=(value:number)=>new Date(value).toLocaleString(locale,{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
 function toLocalInput(value:number){
   const d=new Date(value);
@@ -145,12 +146,24 @@ export function AutomationTab({kind,owner,locked,run}:Props){
     await run(async()=>{await apply({action:task.enabled?"disable":"enable",id:task.id});toast(task.enabled?"Aktion pausiert":"Aktion aktiviert");});
   }
   async function remove(task:Task){
-    if(!window.confirm(english?`Permanently delete "${task.label}"?`:`Aktion „${task.label}“ endgültig löschen?`))return;
+    const ok=await confirmDialog({
+      tone:"danger",title:english?"Delete action?":"Aktion löschen?",
+      message:english?<>Permanently delete <strong translate="no">{task.label}</strong>?</>:<>Aktion <strong translate="no">{task.label}</strong> endgültig löschen?</>,
+      detail:english?"The schedule and its steps are removed permanently.":"Zeitplan und Schritte werden dauerhaft gelöscht.",
+      confirmLabel:english?"Delete":"Löschen",cancelLabel:english?"Cancel":"Abbrechen"
+    });
+    if(!ok)return;
     await run(async()=>{await apply({action:"delete",id:task.id});if(draft?.id===task.id)setDraft(undefined);toast("Aktion gelöscht");});
   }
   async function execute(task:Task){
     const interrupts=task.steps.some(step=>step.action==="restart"||step.action==="stop");
-    if(!window.confirm(english?`Run "${task.label}" now?${interrupts?" This may stop or restart the server.":""}`:`Aktion „${task.label}“ jetzt ausführen?${interrupts?" Der Server kann dabei gestoppt oder neu gestartet werden.":""}`))return;
+    const ok=await confirmDialog({
+      tone:"warning",title:english?"Run action now?":"Aktion jetzt ausführen?",
+      message:english?<>Run <strong translate="no">{task.label}</strong> now?</>:<>Aktion <strong translate="no">{task.label}</strong> jetzt ausführen?</>,
+      detail:interrupts?(english?"This may stop or restart the server.":"Der Server kann dabei gestoppt oder neu gestartet werden."):(english?"The configured steps run immediately.":"Die konfigurierten Schritte werden sofort ausgeführt."),
+      confirmLabel:english?"Run now":"Jetzt ausführen",cancelLabel:english?"Cancel":"Abbrechen"
+    });
+    if(!ok)return;
     setBusyId(task.id);
     try{
       await run(async()=>{

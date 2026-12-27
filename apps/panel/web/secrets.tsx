@@ -3,6 +3,7 @@ import {api} from "./main.tsx";
 import {FilePicker} from "./file-picker.tsx";
 import {games} from "./catalog.tsx";
 import {kits} from "../../../packages/templates/server-kits.ts";
+import {confirmDialog} from "./confirm.tsx";
 export type Entry={kind:string;scope:string;gameId?:string;server?:string;title:string;description:string;purpose:string;url:string;status:string;verified:string|null};
 export function SecretField({entry:e,refresh}:{entry:Entry;refresh:()=>Promise<unknown>}){
   const [value,set]=useState("");
@@ -12,7 +13,16 @@ export function SecretField({entry:e,refresh}:{entry:Entry;refresh:()=>Promise<u
   const valid=e.kind==="steam-token"?/^[a-f0-9]{32}$/i.test(value)
     :e.kind==="ea-token"?/^[\x21-\x7e]{16,16384}$/.test(value):/^[\x21-\x7e]{8,16384}$/.test(value);
   async function submit(action:string){
-    if(action==="delete"&&!confirm(document.documentElement.lang==="de"?`„${e.title}“ wirklich löschen?`:`Delete "${e.title}"?`))return;
+    if(action==="delete"){
+      const de=document.documentElement.lang==="de";
+      const ok=await confirmDialog({
+        tone:"danger",title:de?"Schlüssel löschen?":"Delete key?",
+        message:de?<>Möchtest du <strong translate="no">{e.title}</strong> wirklich löschen?</>:<>Delete <strong translate="no">{e.title}</strong>?</>,
+        detail:de?"Der gespeicherte Wert wird dauerhaft aus dem Tresor entfernt.":"The saved value is permanently removed from the vault.",
+        confirmLabel:de?"Löschen":"Delete",cancelLabel:de?"Abbrechen":"Cancel"
+      });
+      if(!ok)return;
+    }
     wait(true);warn("");
     try{
       await api("secrets",{kind:e.kind,scope:e.scope,action,value:action==="save"?value:undefined});

@@ -14,6 +14,8 @@ import {AutomationTab} from "./automation.tsx";
 import {UpdateCard} from "./updates.tsx";
 import {ModrinthBrowser} from "./mods.tsx";
 import {FilePicker} from "./file-picker.tsx";
+import {english} from "./language.ts";
+import {confirmDialog} from "./confirm.tsx";
 
 export type Server=Instance&{status:string};
 type Files={fields:typeof fields;hash:string;values:Record<string,string>;ops:string[];whitelist:string[];bans:string[]};
@@ -115,6 +117,36 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
     }
     players((await api(i.owner+"/players",{})).names);
   });
+  async function moderate(name:string,action:"kick"|"ban"){
+    const kick=action==="kick";
+    const ok=await confirmDialog({
+      tone:kick?"kick":"danger",
+      title:kick?(english?"Kick player?":"Spieler kicken?"):(english?"Ban player?":"Spieler bannen?"),
+      message:kick
+        ?(english?<>Are you sure you want to kick <strong translate="no">{name}</strong> from the server?</>:<>Bist du sicher, dass du <strong translate="no">{name}</strong> wirklich vom Server kicken willst?</>)
+        :(english?<>Are you sure you want to ban <strong translate="no">{name}</strong>?</>:<>Bist du sicher, dass du <strong translate="no">{name}</strong> wirklich bannen willst?</>),
+      detail:kick
+        ?(english?"The player can rejoin immediately afterwards.":"Der Spieler kann danach sofort wieder beitreten.")
+        :(english?"The player is permanently banned and cannot rejoin.":"Der Spieler wird dauerhaft gebannt und kann nicht mehr beitreten."),
+      confirmLabel:kick?(english?"Kick":"Kicken"):(english?"Ban":"Bannen"),
+      cancelLabel:english?"Cancel":"Abbrechen"
+    });
+    if(ok)await send(action,name);
+  }
+  async function removeMod(entry:McModEntry){
+    const ok=await confirmDialog({
+      tone:"danger",
+      title:english?"Remove mod?":"Mod entfernen?",
+      message:english?<>Are you sure you want to remove <strong translate="no">{entry.name}</strong> from the server?</>:<>Möchtest du <strong translate="no">{entry.name}</strong> wirklich vom Server entfernen?</>,
+      detail:english?"The file is deleted from the server volume.":"Die Datei wird aus dem Servervolume gelöscht.",
+      confirmLabel:english?"Remove":"Entfernen",cancelLabel:english?"Cancel":"Abbrechen"
+    });
+    if(!ok)return;
+    await run(async()=>{
+      const result=await api(i.owner+"/mods?action=remove&name="+encodeURIComponent(entry.name),{});
+      listMods(result.entries);toast(`${entry.name} entfernt`);
+    });
+  }
   const names=roster??live?.ping?.names??[];
   const contains=(list:string[],name:string)=>list.some(v=>v.toLowerCase()===name.toLowerCase());
   const groups=["Allgemein","Gameplay","Welt","Netzwerk","Erweitert"];
@@ -187,12 +219,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
                 const result=await api(i.owner+"/mods?action=toggle&name="+encodeURIComponent(entry.name)+"&enabled="+(!entry.enabled),{});
                 listMods(result.entries);toast(`${entry.name}: ${entry.enabled?"deaktiviert":"aktiviert"}`);
               })}>{entry.enabled?"Deaktivieren":"Aktivieren"}</button>
-              <button className="danger" disabled={!stopped||busy} onClick={()=>{
-                if(window.confirm(document.documentElement.lang==="de"?`${entry.name} entfernen?`:`Remove ${entry.name}?`))run(async()=>{
-                  const result=await api(i.owner+"/mods?action=remove&name="+encodeURIComponent(entry.name),{});
-                  listMods(result.entries);toast(`${entry.name} entfernt`);
-                });
-              }}>Entfernen</button>
+              <button className="danger" disabled={!stopped||busy} onClick={()=>void removeMod(entry)}>Entfernen</button>
             </div>
           </article>)}</div>}
       </div>
@@ -269,8 +296,8 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
             <div className="actions">
               <button disabled={op} onClick={()=>send("op",n)}>Op</button>
               <button className="danger" disabled={!op} onClick={()=>send("deop",n)}>Deop</button>
-              <button className="moderation-kick" onClick={()=>send("kick",n)}>Kicken</button>
-              <button className="danger" disabled={contains(data.bans,n)} onClick={()=>send("ban",n)}>Bannen</button>
+              <button className="moderation-kick" onClick={()=>void moderate(n,"kick")}>Kicken</button>
+              <button className="danger" disabled={contains(data.bans,n)} onClick={()=>void moderate(n,"ban")}>Bannen</button>
             </div>
           </div>;
         })}

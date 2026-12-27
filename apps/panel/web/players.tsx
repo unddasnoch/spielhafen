@@ -3,6 +3,7 @@ import {api} from "./main.tsx";
 import {english,locale} from "./language.ts";
 import {EmptyState,TabHeader} from "./ui.tsx";
 import {toast} from "./toast.tsx";
+import {confirmDialog} from "./confirm.tsx";
 import type {ConsolePlayer,ConsoleSupport} from "../../../packages/docker/console-catalog.ts";
 
 type Answer={players:ConsolePlayer[];console:ConsoleSupport;at:number};
@@ -46,11 +47,22 @@ export function PlayersTab({kind,owner,state,locked}:{kind:string;owner:string;s
     if(!actions||locked||state!=="running"||busyId)return;
     if(action==="kick"&&!actions.kick||action==="ban"&&!actions.ban)return;
     const cleaned=reason.trim().slice(0,160);
-    const detail=cleaned?(english?`\nReason: ${cleaned}`:`\nGrund: ${cleaned}`):"";
-    const question=action==="kick"
-      ?(english?`Kick "${player.name}" from the server?${detail}`:`„${player.name}“ vom Server kicken?${detail}`)
-      :(english?`Ban "${player.name}"?${detail}`:`„${player.name}“ bannen?${detail}`);
-    if(!window.confirm(question))return;
+    const kick=action==="kick";
+    const ok=await confirmDialog({
+      tone:kick?"kick":"danger",
+      title:kick?(english?"Kick player?":"Spieler kicken?"):(english?"Ban player?":"Spieler bannen?"),
+      message:kick
+        ?(english?<>Are you sure you want to kick <strong translate="no">{player.name}</strong> from the server?</>:<>Bist du sicher, dass du <strong translate="no">{player.name}</strong> wirklich vom Server kicken willst?</>)
+        :(english?<>Are you sure you want to ban <strong translate="no">{player.name}</strong>?</>:<>Bist du sicher, dass du <strong translate="no">{player.name}</strong> wirklich bannen willst?</>),
+      reasonLabel:english?"Reason":"Grund",
+      reason:kick?(cleaned||undefined):(cleaned||(english?"No reason provided.":"Kein Grund angegeben.")),
+      detail:kick
+        ?(english?"The player can rejoin immediately afterwards.":"Der Spieler kann danach sofort wieder beitreten.")
+        :(english?"The ban is applied through the server console.":"Der Bann wird über die Serverkonsole ausgeführt."),
+      confirmLabel:kick?(english?"Kick":"Kicken"):(english?"Ban":"Bannen"),
+      cancelLabel:english?"Cancel":"Abbrechen"
+    });
+    if(!ok)return;
     wait(`${player.id}:${action}`);warn("");notify("");
     try{
       const result=await api(route,{action,id:player.id,reason:cleaned||undefined});

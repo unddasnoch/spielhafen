@@ -15,7 +15,8 @@ import {ServerLogDrawer} from "./server-log.tsx";
 import {consoleSupport} from "../../../packages/docker/console-catalog.ts";
 import {groupedPorts} from "../../../packages/templates/blueprint.ts";
 import {kits} from "../../../packages/templates/server-kits.ts";
-import {english,locale,confirmAction} from "./language.ts";
+import {english,locale} from "./language.ts";
+import {confirmDialog} from "./confirm.tsx";
 import {ResourceFields,validResourceChoice,type ResourceChoice} from "./resources.tsx";
 
 const STEAM_GAME_KINDS=new Set(["palworld","valheim","satisfactory","project-zomboid","seven-days-to-die","unturned","core-keeper","soulmask","rust","ark-se","conan-exiles","arma-reforger","csgo-legacy","v-rising","sons-of-the-forest"]);
@@ -66,7 +67,13 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
   }
   async function updateOne(item:Item){
     if(!item.update?.available||!item.update.canUpdate)return;
-    if(!window.confirm(english?`Update "${item.name}"?\n\nInstalled: ${item.update.current}\nAvailable: ${item.update.latest??"latest version"}\n\nThe panel will stop the server if needed, back it up and restart it if it was running.`:`Update für „${item.name}“ installieren?\n\nInstalliert: ${item.update.current}\nVerfügbar: ${item.update.latest??"neueste Version"}\n\nDer Server wird bei Bedarf gestoppt, automatisch gesichert und – falls er lief – danach neu gestartet.`))return;
+    const ok=await confirmDialog({
+      tone:"warning",title:english?"Install update?":"Update installieren?",
+      message:english?<><strong translate="no">{item.name}</strong> · Installed: {item.update.current} · Available: {item.update.latest??"latest version"}</>:<><strong translate="no">{item.name}</strong> · Installiert: {item.update.current} · Verfügbar: {item.update.latest??"neueste Version"}</>,
+      detail:english?"The panel will stop the server if needed, back it up automatically and restart it if it was running.":"Der Server wird bei Bedarf gestoppt, automatisch gesichert und – falls er lief – danach neu gestartet.",
+      confirmLabel:english?"Install update":"Update installieren",cancelLabel:english?"Cancel":"Abbrechen"
+    });
+    if(!ok)return;
     setBusyUpdate(`${item.kind}:${item.owner}`);
     try{
       await run(async()=>{
@@ -77,7 +84,13 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
   }
   async function updateAll(){
     if(!updatable.length)return;
-    if(!window.confirm(english?`Install all ${updatable.length} available updates?\n\nThe panel will stop each server if needed, back it up and restart it if it was running. This may take a few minutes.`:`Alle ${updatable.length} verfügbaren Updates installieren?\n\nJeder Server wird bei Bedarf gestoppt, automatisch gesichert und – falls er lief – danach neu gestartet. Das kann einige Minuten dauern.`))return;
+    const ok=await confirmDialog({
+      tone:"warning",title:english?"Install all updates?":"Alle Updates installieren?",
+      message:english?`Install all ${updatable.length} available updates?`:`Alle ${updatable.length} verfügbaren Updates installieren?`,
+      detail:english?"Each server will be stopped if needed, backed up automatically and restarted if it was running. This may take a few minutes.":"Jeder Server wird bei Bedarf gestoppt, automatisch gesichert und – falls er lief – danach neu gestartet. Das kann einige Minuten dauern.",
+      confirmLabel:english?"Install all":"Alle installieren",cancelLabel:english?"Cancel":"Abbrechen"
+    });
+    if(!ok)return;
     await run(async()=>{
       let done=0;
       try{
@@ -211,7 +224,13 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
   const addressList=(item.addresses??[]).map(address=>`${address}:${item.port}`);
   async function applyPort(){
     if(item.state!=="stopped"||!portOk||port===item.port)return;
-    if(!window.confirm(english?`Change port ${item.port} to ${port}? The server must be stopped. Docker will recreate the port binding and keep the data volume.`:`Port ${item.port} auf ${port} ändern? Der Server muss gestoppt sein. Docker erstellt die neue Portbindung; das Serverdaten-Volume bleibt erhalten.`))return;
+    const ok=await confirmDialog({
+      tone:"primary",title:english?"Change port?":"Port ändern?",
+      message:english?`Change port ${item.port} to ${port}?`:`Port ${item.port} auf ${port} ändern?`,
+      detail:english?"The server must be stopped. Docker will recreate the port binding and keep the data volume.":"Der Server muss gestoppt sein. Docker erstellt die neue Portbindung; das Serverdaten-Volume bleibt erhalten.",
+      confirmLabel:english?"Change port":"Port ändern",cancelLabel:english?"Cancel":"Abbrechen"
+    });
+    if(!ok)return;
     await run(async()=>{
       await api("my-servers",{action:"port",kind:item.kind,owner:item.owner,port});
       await refresh();onBack();
@@ -222,7 +241,13 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
   }
   async function applyExposure(next:Exposure){
     if(next===(item.exposure??"local"))return;
-    if(!confirmAction("Netzwerkzugriff umstellen? Der Server muss gestoppt sein. Das Datenvolume bleibt erhalten; der Container wird neu angebunden. Fortfahren?"))return;
+    const ok=await confirmDialog({
+      tone:"primary",title:english?"Change network access?":"Netzwerkzugriff umstellen?",
+      message:english?"Change the network mode for this server?":"Möchtest du den Netzwerkzugriff dieses Servers umstellen?",
+      detail:english?"The server must be stopped. The data volume is kept; the container is reconnected.":"Der Server muss gestoppt sein. Das Datenvolume bleibt erhalten; der Container wird neu angebunden.",
+      confirmLabel:english?"Change access":"Zugriff umstellen",cancelLabel:english?"Cancel":"Abbrechen"
+    });
+    if(!ok)return;
     await run(async()=>{
       await api(kindPath(item.kind),{action:"exposure",id:item.owner,exposure:next});
       await refresh();

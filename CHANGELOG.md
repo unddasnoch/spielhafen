@@ -2,7 +2,23 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
-## [0.42.2] – 2026-12-27
+## [0.43.0] - 2026-12-27
+
+### Added
+- Zentrierte Bestätigungsdialoge im Panel-Design für Kicken, Bannen, Updates, Sicherungen, Mods, Baupläne, Automationen, Tresor-Schlüssel und weitere kritische Aktionen.
+- Kicken und Bannen zeigen den Spielernamen; beim Bannen steht der eingegebene Grund (oder „Kein Grund angegeben.“) direkt in der Bestätigung.
+
+### Changed
+- Alle bisherigen nativen Browser-Abfragen (`window.confirm`) durch den einheitlichen Bestätigungsdialog (`confirmDialog`/`ConfirmHost`) ersetzt; Abbrechen erhält den Anfangsfokus, Escape und Klick auf den Hintergrund schließen ohne Aktion.
+- Kicken bleibt blau, Bannen rot; weitere Aktionen nutzen passende Symbole/Farben (Warnung, Hinweis, neutral).
+
+### Fixed
+- Keine versehentliche Ausführung mehr durch native Browser-Bestätigungen; eine statische Prüfung verhindert die Wiedereinführung von `window.confirm`/`prompt`/`alert` im Panel.
+
+### Known issues
+- Keine neuen funktionalen Einschränkungen; Live-Tests der Konsolenprofile und echte Clientbeitritte stehen weiterhin aus.
+
+## [0.42.2] - 2026-12-27
 
 ### Added
 - Eigene Blau-Darstellung für Kick-Buttons in der Spielerverwaltung (Panel-Spielerliste und Minecraft-Spieler-Tab).

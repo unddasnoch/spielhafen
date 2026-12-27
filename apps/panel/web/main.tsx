@@ -19,6 +19,7 @@ import {TerrariaPanel} from "./terraria.tsx";
 import {VenicePanel} from "./venice.tsx";
 import {DirectGamePanel} from "./direct-game.tsx";
 import {StartInfo} from "./start-info.tsx";
+import {ConfirmHost} from "./confirm.tsx";
 import {HomeDashboard} from "./dashboard.tsx";
 import {SetupWizard,SystemPage,type AuthState} from "./setup-wizard.tsx";
 import {ResourceFields,useResourceDefaults,validResourceChoice,type ResourceChoice} from "./resources.tsx";
@@ -327,4 +328,4 @@ function App(){
     </>}
   </main>;
 }
-createRoot(document.getElementById("root")!).render(<App/>);
+createRoot(document.getElementById("root")!).render(<><App/><ConfirmHost/></>);

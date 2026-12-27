@@ -4,7 +4,8 @@ import {toast} from "./toast.tsx";
 import {groupedPorts,planPorts,readPlan,type Blueprint,type StoredPlan} from "../../../packages/templates/blueprint.ts";
 import {kits,makeKit} from "../../../packages/templates/server-kits.ts";
 import {KEYLESS_GAMES} from "./steam-game.tsx";
-import {confirmAction as confirm} from "./language.ts";
+import {english} from "./language.ts";
+import {confirmDialog} from "./confirm.tsx";
 
 const empty:Blueprint={version:1,title:"",launcher:"Windows",cpu:2,ram:4,disk:20,ports:[{port:27015,protocol:"udp"}],steps:"Serverdateien und Skript in einen eigenen Ordner legen. Danach das Skript prüfen und starten.",format:"ps1",script:""};
 export function usePlans(){
@@ -64,8 +65,16 @@ export function PlanEditor({kitId,row,close,update,install}:{kitId?:string;row?:
   }
   let preview:Blueprint|undefined,problem="";
   try{preview=current();}catch(e){problem=(e as Error).message;}
-  function switchTo(next:string){
-    if(mode==="Skript"&&next!=="Skript"&&form.script&&next!=="Importieren"&&!confirm("Zurück zum Formular? Beim Wechsel wird das Skript aus den Formularwerten neu erzeugt. Eigene Skriptänderungen vorher kopieren."))return;
+  async function switchTo(next:string){
+    if(mode==="Skript"&&next!=="Skript"&&form.script&&next!=="Importieren"){
+      const ok=await confirmDialog({
+        tone:"warning",title:english?"Return to form?":"Zurück zum Formular?",
+        message:english?"Switching regenerates the script from the form values.":"Beim Wechsel wird das Skript aus den Formularwerten neu erzeugt.",
+        detail:english?"Copy your custom script changes first; they will be discarded.":"Eigene Skriptänderungen vorher kopieren, sie gehen sonst verloren.",
+        confirmLabel:english?"Return to form":"Zum Formular",cancelLabel:english?"Cancel":"Abbrechen"
+      });
+      if(!ok)return;
+    }
     if(next==="Skript"&&preview&&!importing)set(preview);
     warn("");show("");tab(next);
   }
@@ -73,7 +82,14 @@ export function PlanEditor({kitId,row,close,update,install}:{kitId?:string;row?:
     warn("");wait(true);
     try{
       if(action==="delete"){
-        if(!row||!confirm("Diesen Bauplan aus dem Katalog entfernen? Bereits heruntergeladene Serverdateien bleiben erhalten."))return;
+        if(!row)return;
+        const ok=await confirmDialog({
+          tone:"danger",title:english?"Remove blueprint?":"Bauplan entfernen?",
+          message:english?<>Remove <strong translate="no">{row.plan.title}</strong> from the catalog?</>:<>Den Bauplan <strong translate="no">{row.plan.title}</strong> aus dem Katalog entfernen?</>,
+          detail:english?"Already downloaded server files and running servers stay untouched.":"Bereits heruntergeladene Serverdateien und laufende Server bleiben erhalten.",
+          confirmLabel:english?"Remove":"Entfernen",cancelLabel:english?"Cancel":"Abbrechen"
+        });
+        if(!ok)return;
         update(await api("plans",{action,id:row.id}));close();return;
       }
       const plan=readPlan(current());
@@ -97,7 +113,7 @@ export function PlanEditor({kitId,row,close,update,install}:{kitId?:string;row?:
   return <dialog className="plan-editor" ref={dialog} onCancel={close} aria-label="Spielbauplan" onChangeCapture={()=>{show("");warn("");}}>
     <div className="plan-heading"><h2>{kit?.title??(row?<span translate="no">{row.plan.title}</span>:"Neues Spiel hinzufügen")}</h2><button className="quiet" onClick={close} aria-label="Schließen">×</button></div>
     <div className="game-filters">{(kit?["Spiel einrichten","Skript"]:row?builder?["Baukasten","Skript"]:["Skript"]:["Baukasten","Skript","Importieren"]).map(m=>
-      <button key={m} aria-pressed={mode===m} onClick={()=>switchTo(m)}>{m}</button>)}</div>
+      <button key={m} aria-pressed={mode===m} onClick={()=>void switchTo(m)}>{m}</button>)}</div>
     {!importing&&<div className="kit-review">
       <label>Docker-Profil für die Integration<select value={profile} disabled={!!kit} onChange={e=>selectProfile(e.target.value)}>
         <option value="">Passendes Spiel auswählen</option>

@@ -1054,3 +1054,29 @@ input.port-input-ok:focus-visible,input.port-input-bad:focus-visible{outline:2px
 .players-unavailable p{margin:3px 0 0;max-width:80ch;color:#9fb4c0;font-size:13px;overflow-wrap:anywhere}
 .players-unavailable button{flex:none;min-height:38px;padding:8px 12px;font-size:13px}
 @media(max-width:620px){.players-unavailable button{width:100%}}
+/* Zentrierter Bestätigungsdialog im Panel-Design */
+dialog.action-confirm{width:min(520px,calc(100vw - 28px));max-width:520px;max-height:calc(100vh - 28px);margin:auto;padding:26px 28px;border:1px solid #35515f;border-radius:20px;background:linear-gradient(160deg,#182c38,#0e1923 78%);box-shadow:0 28px 90px #000b;color:#f0f6fa;overflow:auto;overflow-wrap:anywhere}
+dialog.action-confirm::backdrop{background:#030910cc;backdrop-filter:blur(3px)}
+.action-confirm .confirm-head{display:flex;align-items:flex-start;gap:14px;margin:0 0 14px}
+.action-confirm .confirm-head small{display:block;margin:0 0 3px;color:#8fb0bf;font-size:10.5px;letter-spacing:.12em;font-weight:750}
+.action-confirm h2{margin:0;font-size:24px;line-height:1.2;letter-spacing:-.4px}
+.action-confirm .confirm-icon{display:grid;place-items:center;flex:0 0 46px;width:46px;height:46px;margin:0;border-width:1.5px;border-radius:14px;font-size:20px;font-weight:800;line-height:1}
+.action-confirm.tone-danger .confirm-icon{border-color:#a44555;background:#3b1c27;color:#ff9ba4}
+.action-confirm.tone-kick .confirm-icon{border-color:#3f88b8;background:#173a55;color:#d7ecff}
+.action-confirm.tone-warning .confirm-icon{border-color:#8a6a35;background:#302716;color:#ffe4ae}
+.action-confirm.tone-primary .confirm-icon{border-color:#3d8c7a;background:#15312f;color:#a9f0dd}
+.action-confirm .confirm-message{color:#dbe9f0;font-size:16px;line-height:1.55;overflow-wrap:anywhere}
+.action-confirm .confirm-message p{max-width:none;margin:0 0 8px;color:inherit;font-size:inherit}
+.action-confirm .confirm-message strong{color:#fff;font-size:inherit;font-weight:750;letter-spacing:0}
+.action-confirm .confirm-reason{margin:14px 0 0;padding:11px 14px;border:1px solid #35505c;border-left:4px solid #5c9fc7;border-radius:12px;background:#0b1720}
+.action-confirm.tone-danger .confirm-reason{border-left-color:#c25a6c}
+.action-confirm .confirm-reason small{display:block;margin:0 0 3px;color:#8fb0bf;font-size:10.5px;letter-spacing:.1em;font-weight:750;text-transform:uppercase}
+.action-confirm .confirm-reason p{max-width:none;margin:0;color:#e4f0f5;font-size:14.5px;line-height:1.45;overflow-wrap:anywhere}
+.action-confirm .confirm-detail{max-width:60ch;margin:12px 0 0;color:#95aeba;font-size:13.5px;line-height:1.55}
+.action-confirm .confirm-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin:22px 0 0}
+.action-confirm .confirm-actions button{min-width:132px;min-height:46px;padding:11px 18px}
+@media(max-width:600px){
+  dialog.action-confirm{padding:20px}
+  .action-confirm .confirm-actions{flex-direction:column-reverse}
+  .action-confirm .confirm-actions button{width:100%}
+}

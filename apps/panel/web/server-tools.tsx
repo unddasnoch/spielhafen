@@ -1,6 +1,7 @@
 import {useEffect,useState} from "react";
 import {api} from "./main.tsx";
-import {english,locale,confirmAction} from "./language.ts";
+import {english,locale} from "./language.ts";
+import {confirmDialog} from "./confirm.tsx";
 import {ActionBar,EmptyState,InfoTile,SettingCard,TabHeader} from "./ui.tsx";
 import {toast} from "./toast.tsx";
 import {ConsoleInput,type CommandInfo} from "./console.tsx";
@@ -47,8 +48,16 @@ export function FilesTab({kind,owner,state,locked}:Props){
   const parent=path.includes("/")?path.slice(0,path.lastIndexOf("/")):"";
   const dirty=!!selected&&draft!==selected.text;
   const ext=(name:string)=>name.includes(".")?name.split(".").pop()!.toUpperCase().slice(0,4):"TXT";
-  function backToFiles(){
-    if(dirty&&!confirmAction("Ungespeicherte Änderungen verwerfen und zu den Dateien zurückkehren?"))return;
+  async function backToFiles(){
+    if(dirty){
+      const ok=await confirmDialog({
+        tone:"warning",title:english?"Discard changes?":"Änderungen verwerfen?",
+        message:english?"Discard unsaved changes and return to the files?":"Ungespeicherte Änderungen verwerfen und zu den Dateien zurückkehren?",
+        detail:english?"Unsaved edits to this file will be lost.":"Nicht gespeicherte Änderungen an dieser Datei gehen verloren.",
+        confirmLabel:english?"Discard changes":"Änderungen verwerfen",cancelLabel:english?"Cancel":"Abbrechen"
+      });
+      if(!ok)return;
+    }
     setSelected(undefined);setDraft("");setNote("");setError("");
   }
   return <section className="server-tab-panel">
@@ -58,7 +67,7 @@ export function FilesTab({kind,owner,state,locked}:Props){
     {error&&<p role="alert">{error}</p>}
     {state==="stopped"&&(selected?<div className="file-editor-panel file-editor-full">
       <header className="file-editor-topbar">
-        <button type="button" className="quiet file-back-button" disabled={saving} onClick={backToFiles}><span aria-hidden="true">←</span> Zurück zu den Dateien</button>
+        <button type="button" className="quiet file-back-button" disabled={saving} onClick={()=>void backToFiles()}><span aria-hidden="true">←</span> Zurück zu den Dateien</button>
         <div className="file-editor-title"><span className="file-kind-badge">{ext(selected.path)}</span><div><strong title={selected.path}>{selected.path}</strong><small>{size(selected.size)}</small></div></div>
         <div className="file-editor-top-actions">
           <span className={`file-edit-state${dirty?" is-dirty":""}${!selected.editable?" is-readonly":""}`}>{!selected.editable?"Nur Lesen":dirty?"Ungespeichert":"Gespeichert"}</span>
@@ -139,19 +148,37 @@ export function BackupsTab({kind,owner,state,locked,run}:Props&{run:(fn:()=>Prom
   }
   useEffect(()=>{void refresh();},[kind,owner]);
   async function create(){
-    if(!confirmAction("Vollständiges Server-Volume sichern? Das kann fast so viel zusätzlichen Speicher wie die vorhandenen Serverdaten benötigen. Die Kopie bleibt auf diesem Rechner."))return;
+    const ok=await confirmDialog({
+      tone:"warning",title:english?"Create backup?":"Backup erstellen?",
+      message:english?"Back up the complete server volume?":"Vollständiges Server-Volume sichern?",
+      detail:english?"This may need almost as much additional disk space as the existing server data. The copy stays on this computer.":"Das kann fast so viel zusätzlichen Speicher wie die vorhandenen Serverdaten benötigen. Die Kopie bleibt auf diesem Rechner.",
+      confirmLabel:english?"Create backup":"Backup erstellen",cancelLabel:english?"Cancel":"Abbrechen"
+    });
+    if(!ok)return;
     let success=false;
     await run(async()=>{await api(route(kind,owner,"backups"),{action:"create"});await refresh();success=true;});
     if(success)setNote("Sicherung kopiert und Dateivergleich erfolgreich.");
   }
   async function remove(backup:Backup){
     const date=new Date(backup.at).toLocaleString(locale);
-    if(!window.confirm(english?`Permanently delete the backup from ${date}?`:`Sicherung vom ${date} endgültig löschen?`))return;
+    const ok=await confirmDialog({
+      tone:"danger",title:english?"Delete backup?":"Sicherung löschen?",
+      message:english?`Permanently delete the backup from ${date}?`:`Sicherung vom ${date} endgültig löschen?`,
+      detail:english?"This cannot be undone.":"Dieser Vorgang kann nicht rückgängig gemacht werden.",
+      confirmLabel:english?"Delete":"Löschen",cancelLabel:english?"Cancel":"Abbrechen"
+    });
+    if(!ok)return;
     await run(async()=>{await api(route(kind,owner,"backups"),{action:"delete",id:backup.id});await refresh();});
   }
   async function restore(backup:Backup){
     const date=new Date(backup.at).toLocaleString(locale);
-    if(!window.confirm(english?`Restore the backup from ${date}? The panel will first back up the current state and restore it automatically if anything goes wrong. The server will stay stopped.`:`Sicherung vom ${date} wiederherstellen? Der aktuelle Serverstand wird dabei vorher gesichert und bei einem Fehler automatisch zurückgespielt. Der Server bleibt danach gestoppt.`))return;
+    const ok=await confirmDialog({
+      tone:"warning",title:english?"Restore backup?":"Sicherung wiederherstellen?",
+      message:english?`Restore the backup from ${date}?`:`Sicherung vom ${date} wiederherstellen?`,
+      detail:english?"The current server state is backed up first and restored automatically if anything goes wrong. The server stays stopped afterwards.":"Der aktuelle Serverstand wird vorher gesichert und bei einem Fehler automatisch zurückgespielt. Der Server bleibt danach gestoppt.",
+      confirmLabel:english?"Restore":"Wiederherstellen",cancelLabel:english?"Cancel":"Abbrechen"
+    });
+    if(!ok)return;
     let success=false;
     await run(async()=>{await api(route(kind,owner,"backups"),{action:"restore",id:backup.id});await refresh();success=true;});
     if(success)setNote("Sicherung wiederhergestellt und mit der Quelle verglichen. Server danach neu starten.");

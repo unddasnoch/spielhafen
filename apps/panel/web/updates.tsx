@@ -3,6 +3,7 @@ import {api} from "./main.tsx";
 import {english,locale} from "./language.ts";
 import {ActionBar,SettingCard} from "./ui.tsx";
 import {toast} from "./toast.tsx";
+import {confirmDialog} from "./confirm.tsx";
 
 type Check={at:number;available:boolean|null;current:string;latest?:string;canUpdate?:boolean;detail?:string;error?:string};
 type AutoState={attemptAt:number;target:string;ok:boolean;error?:string};
@@ -30,7 +31,14 @@ export function UpdateCard({kind,owner,locked,run,onChanged}:Props){
   }
   async function updateNow(){
     if(!data?.check?.available||!data.check.canUpdate)return;
-    if(!window.confirm(english?`Update this server?\n\nInstalled: ${data.check.current}\nAvailable: ${data.check.latest??"latest version"}\n\nThe panel will stop the server if needed, back it up and restart it if it was running.`:`Update für diesen Server installieren?\n\nInstalliert: ${data.check.current}\nVerfügbar: ${data.check.latest??"neueste Version"}\n\nDer Server wird bei Bedarf gestoppt, vorher automatisch gesichert und – falls er lief – danach neu gestartet.`))return;
+    const ok=await confirmDialog({
+      tone:"warning",
+      title:english?"Install update?":"Update installieren?",
+      message:english?`Installed: ${data.check.current} · Available: ${data.check.latest??"latest version"}`:`Installiert: ${data.check.current} · Verfügbar: ${data.check.latest??"neueste Version"}`,
+      detail:english?"The server will be stopped if needed, backed up automatically and restarted if it was running.":"Der Server wird bei Bedarf gestoppt, vorher automatisch gesichert und – falls er lief – danach neu gestartet.",
+      confirmLabel:english?"Install update":"Update installieren",cancelLabel:english?"Cancel":"Abbrechen"
+    });
+    if(!ok)return;
     setBusy("update");setError("");
     try{
       await run(async()=>{
