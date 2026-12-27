@@ -11,10 +11,11 @@ import {ModsTab} from "./mods.tsx";
 import {FilePicker} from "./file-picker.tsx";
 import {toast} from "./toast.tsx";
 import {groupedPorts} from "../../../packages/templates/blueprint.ts";
+import {kits} from "../../../packages/templates/server-kits.ts";
 import {ResourceFields,validResourceChoice,type ResourceChoice} from "./resources.tsx";
 
 const STEAM_GAME_KINDS=new Set(["palworld","valheim","satisfactory","project-zomboid","seven-days-to-die","unturned","core-keeper","soulmask","rust","ark-se","conan-exiles","arma-reforger","csgo-legacy","v-rising","sons-of-the-forest"]);
-const kindPath=(kind:string)=>kind==="venice-unleashed"?"venice":STEAM_GAME_KINDS.has(kind)?`game/${kind}`:kind;
+const kindPath=(kind:string)=>kind==="venice-unleashed"?"venice":STEAM_GAME_KINDS.has(kind)||Object.hasOwn(kits,kind)?`game/${kind}`:kind;
 
 type UpdateInfo={at:number;available:boolean|null;current:string;latest?:string;canUpdate?:boolean;detail?:string;error?:string};
 type Item={owner:string;kind:string;game:string;brand?:string;name:string;port:number;

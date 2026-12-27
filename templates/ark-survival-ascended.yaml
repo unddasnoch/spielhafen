@@ -1,0 +1,23 @@
+schema: 2
+id: ark-survival-ascended
+name: "ARK: Survival Ascended"
+experimental: true
+source: {kind: steamcmd, appId: 2430930}
+runtime: wine
+start: ark-survival-ascended
+diskMiB: 61440
+ports:
+  - {id: game, container: 7777, protocol: udp}
+  - {id: peer, container: 7778, protocol: udp, hostOffset: 1}
+  - {id: query, container: 27015, protocol: udp, hostOffset: 19238}
+requirements:
+  - {type: eula, id: steam, label: Steam-Nutzungsvertrag, purpose: SteamCMD, url: "https://store.steampowered.com/subscriber_agreement/?l=german", revision: content-sha256}
+protected: [ShooterGame/Binaries, Engine, steamapps]
+configs:
+  - path: panel/server.properties
+    format: properties
+    options:
+      - {key: [Karte], type: text, maxLength: 64, label: {de: Karte}}
+      - {key: [Sitzung], type: text, maxLength: 64, label: {de: Sitzungsname}}
+      - {key: [Spieler], type: integer, min: 1, max: 128, label: {de: Spielerlimit}}
+      - {key: [Mods], type: text, maxLength: 100, label: {de: Mod-IDs (Komma)}}

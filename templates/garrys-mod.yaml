@@ -1,0 +1,23 @@
+schema: 2
+id: garrys-mod
+name: Garry's Mod
+experimental: true
+source: {kind: steamcmd, appId: 4020}
+runtime: linux
+start: garrys-mod
+diskMiB: 20480
+ports:
+  - {id: game, container: 27015, protocol: udp}
+  - {id: rcon, container: 27015, protocol: tcp}
+requirements:
+  - {type: eula, id: steam, label: Steam-Nutzungsvertrag, purpose: SteamCMD, url: "https://store.steampowered.com/subscriber_agreement/?l=german", revision: content-sha256}
+  - {type: secret, id: gslt, validator: steam-token, label: Steam-Token (App 4000), purpose: Für diesen Server einen eigenen Token erstellen., url: "https://steamcommunity.com/dev/managegameservers"}
+protected: [bin, steamapps, garrysmod]
+configs:
+  - path: panel/server.properties
+    format: properties
+    options:
+      - {key: [Karte], type: text, maxLength: 80, label: {de: Karte}}
+      - {key: [Spielmodus], type: text, maxLength: 80, label: {de: Spielmodus}}
+      - {key: [Spieler], type: integer, min: 1, max: 128, label: {de: Spielerlimit}}
+      - {key: [Workshop], type: text, maxLength: 20, label: {de: Workshop-Sammlung (ID)}}

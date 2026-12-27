@@ -1,0 +1,26 @@
+schema: 2
+id: dont-starve-together
+name: Don't Starve Together
+experimental: true
+source: {kind: steamcmd, appId: 343050}
+runtime: linux
+start: dont-starve-together
+diskMiB: 12288
+ports:
+  - {id: master, container: 10999, protocol: udp}
+  - {id: caves, container: 10998, protocol: udp, hostOffset: 1}
+  - {id: master-steam, container: 27016, protocol: udp, hostOffset: 16017}
+  - {id: caves-steam, container: 27017, protocol: udp, hostOffset: 16018}
+  - {id: master-auth, container: 8766, protocol: udp, hostOffset: 2}
+  - {id: caves-auth, container: 8767, protocol: udp, hostOffset: 3}
+requirements:
+  - {type: eula, id: steam, label: Steam-Nutzungsvertrag, purpose: SteamCMD, url: "https://store.steampowered.com/subscriber_agreement/?l=german", revision: content-sha256}
+  - {type: secret, id: klei, validator: klei-token, label: Klei-Cluster-Token, purpose: Inhalt von cluster_token.txt, url: "https://accounts.klei.com/account/game/servers?game=DontStarveTogether"}
+protected: [bin64, steamapps, worlds]
+configs:
+  - path: panel/server.properties
+    format: properties
+    options:
+      - {key: [Cluster], type: text, maxLength: 48, label: {de: Clustername}}
+      - {key: [Spieler], type: integer, min: 1, max: 64, label: {de: Spielerlimit}}
+      - {key: [Hoehlen], type: choice, values: [ja, nein], label: {de: Höhlen}}

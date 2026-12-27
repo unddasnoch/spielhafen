@@ -7,7 +7,8 @@ type PortDef={id?:string;protocol:string;hostOffset?:number;container?:number};
 const purposes:Record<string,string>={
   query:"Serverabfrage",reliable:"Datenverbindung",direct:"Direktverbindung",peer:"Spielverbindung",
   pinger:"Statusabfrage",blob:"Datensynchronisation",harmony:"Harmony",rcon:"Fernverwaltung (RCON)",
-  "game-query":"Spiel und Abfrage"
+  "game-query":"Spiel und Abfrage",master:"Oberfläche",caves:"Höhlen","master-steam":"Steam (Oberfläche)","caves-steam":"Steam (Höhlen)",
+  "master-auth":"Anmeldung (Oberfläche)","caves-auth":"Anmeldung (Höhlen)",steam:"Steam","steam-extra":"Steam-Zusatzport",battleye:"BattlEye",voice:"Sprachchat"
 };
 
 export type PortCheckResponse={

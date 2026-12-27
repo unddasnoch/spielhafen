@@ -4,7 +4,7 @@ import {FilePicker} from "./file-picker.tsx";
 import {games} from "./catalog.tsx";
 import {usePlans} from "./blueprints.tsx";
 import {kits} from "../../../packages/templates/server-kits.ts";
-export type Entry={kind:string;scope:string;server?:string;title:string;description:string;purpose:string;url:string;status:string;verified:string|null};
+export type Entry={kind:string;scope:string;gameId?:string;server?:string;title:string;description:string;purpose:string;url:string;status:string;verified:string|null};
 export function SecretField({entry:e,refresh}:{entry:Entry;refresh:()=>Promise<unknown>}){
   const [value,set]=useState("");
   const [busy,wait]=useState(false);
@@ -79,6 +79,7 @@ const launchers:Record<string,string>={
   factorio:"Factorio Headless",windrose:"Offizielles Docker-Image","v-rising":"SteamCMD · Wine","sons-of-the-forest":"SteamCMD · Wine"
 };
 function entryGame(e:Entry){
+  if(e.gameId)return e.gameId;
   if(e.kind==="cfx-registration-key")return "gtav";
   if(e.kind==="steam-token")return e.server?.startsWith("CS:GO")?"csgo":"cs2";
   if(e.kind==="server-key"||e.kind==="ea-token")return "bf3";

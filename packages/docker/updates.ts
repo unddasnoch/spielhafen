@@ -17,6 +17,7 @@ export const UPDATE_UNSUPPORTED_REASON="Für dieses Spiel ist keine automatische
 const steamTemplates:Partial<Record<ManagedKind,Template>>={};
 for(const kind of [...GAME_IDS,"cs2","enshrouded"] as const)steamTemplates[kind]=parseTemplate(readFileSync(`templates/${kind}.yaml`,"utf8"));
 export function steamInfo(kind:ManagedKind):{appId:number;name:string}|null{
+  if(kind==="dayz"||kind==="arma-3")return null;
   const template=steamTemplates[kind];
   if(!template||template.source.kind!=="steamcmd")return null;
   return {appId:template.source.appId,name:template.name};

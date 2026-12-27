@@ -1,0 +1,24 @@
+schema: 2
+id: dayz
+name: DayZ
+experimental: true
+source: {kind: steamcmd, appId: 223350}
+runtime: linux
+start: dayz
+diskMiB: 35840
+ports:
+  - {id: game, container: 2302, protocol: udp}
+  - {id: steam, container: 2303, protocol: udp, hostOffset: 1}
+  - {id: steam-extra, container: 2304, protocol: udp, hostOffset: 2}
+  - {id: battleye, container: 2305, protocol: udp, hostOffset: 3}
+  - {id: query, container: 27016, protocol: udp, hostOffset: 24714}
+requirements:
+  - {type: eula, id: steam, label: Steam-Nutzungsvertrag, purpose: Serverdateien, url: "https://store.steampowered.com/subscriber_agreement/?l=german", revision: content-sha256}
+protected: [DayZServer, steamapps, addons]
+configs:
+  - path: panel/server.properties
+    format: properties
+    options:
+      - {key: [Mission], type: text, maxLength: 64, label: {de: Mission}}
+      - {key: [Spieler], type: integer, min: 1, max: 128, label: {de: Spielerlimit}}
+      - {key: [Mods], type: text, maxLength: 100, label: {de: Mod-Ordner (Semikolon)}}

@@ -66,7 +66,9 @@ export async function api(path:string,body?:object){
 }
 function App(){
   const [page,go]=useState("Start");
-  const keyless=KEYLESS_GAMES.find(g=>g.title===page);
+  const [selected,selectPlan]=useState<import("../../../packages/templates/blueprint.ts").StoredPlan>();
+  const plan=page===`plan:${selected?.id}`?selected:undefined;
+  const keyless=KEYLESS_GAMES.find(g=>plan?g.id===plan.integration:g.title===page);
   const inCatalog=page==="Battlefield 3"||page==="Terraria"||page==="Minecraft Bedrock"||page==="Factorio"||page==="Windrose"||page==="Call of Duty"||["Katalog","Minecraft","Modpacks","open.mp","GTA V","Enshrouded","Counter-Strike 2",...KEYLESS_GAMES.map(g=>g.title)].includes(page);
   const path=page==="Modpacks"?["Katalog","Minecraft","Modpacks"]:["Katalog",page];
   const [loader,change]=useState("");
@@ -186,8 +188,8 @@ function App(){
         <button key={v} disabled={busy} aria-current={(inCatalog?"Katalog":page)===v?"page":undefined} onClick={()=>go(v)}>{v}</button>)}</nav>}
       {auth?.authenticated&&auth.onboarded&&<button className="quiet" onClick={()=>run(async()=>{await api("logout",{});location.reload();})}>Abmelden</button>}
     </header>
-    {auth?.authenticated&&inCatalog&&page!=="Katalog"&&<nav className="crumbs" aria-label="Katalogpfad">
-      {path.map(v=>v===page?<span key={v} aria-current="page">{v}</span>:<button key={v} disabled={busy} onClick={()=>go(v)}>{v}</button>)}
+    {auth?.authenticated&&(inCatalog||plan)&&page!=="Katalog"&&<nav className="crumbs" aria-label="Katalogpfad">
+      {path.map(v=>v===page?<span key={v} aria-current="page">{plan?.plan.title??v}</span>:<button key={v} disabled={busy} onClick={()=>go(v)}>{v}</button>)}
     </nav>}
     {auth&&!auth.onboarded ? <SetupWizard auth={auth} onAuth={setAuth} onDone={goCatalog=>{setAuth({setup:false,authenticated:true,onboarded:true});go(goCatalog?"Katalog":"Start");}}/> :
      !auth?.authenticated ? <section className="login">
@@ -209,7 +211,7 @@ function App(){
          <HomeDashboard go={go}/>
          <div className="shortcuts">{[["Katalog","Spiel auswählen und Server einrichten"],["Meine Server","Alle Spiele · Status und Verwaltung"]].map(([title,text])=>
           <button key={title} onClick={()=>go(title)}>{title} ↗<em>{text}</em></button>)}</div></>}
-      {page==="Katalog"&&<Games go={go} busy={busy}/>}
+      {page==="Katalog"&&<Games go={go} busy={busy} install={row=>{selectPlan(row);go(`plan:${row.id}`);}}/>}
       {page==="Terraria"&&<TerrariaPanel locked={busy||!!s?.step} run={run} onNavigate={go}/>}
       {page==="Call of Duty"&&<CallOfDutyPanel locked={busy||!!s?.step} run={run} onNavigate={go}/>}
       {page==="Battlefield 3"&&<VenicePanel locked={busy||!!s?.step} run={run} onNavigate={go}/>}
@@ -227,7 +229,7 @@ function App(){
         locked={busy||!!s?.step} run={run} onNavigate={go}/>}
       {page==="GTA V"&&<FiveMPanel locked={busy||!!s?.step} error={error} run={run} onNavigate={go}/>}
       {(page==="Enshrouded"||page==="Counter-Strike 2")&&<SteamGame key={page} title={page} locked={busy||!!s?.step} run={run} onNavigate={go}/>}
-      {keyless&&<KeylessSteamGame key={keyless.id} id={keyless.id} title={keyless.title} locked={busy||!!s?.step} run={run} onNavigate={go}/>}
+      {keyless&&<KeylessSteamGame key={page} plan={plan} id={keyless.id} title={plan?.plan.title??keyless.title} locked={busy||!!s?.step} run={run} onNavigate={go}/>}
       {page==="Meine Server"&&s&&<><div className="server-page-heading"><div><small>SERVERVERWALTUNG</small><h2>Meine Server</h2>
           <p>Status und Live-Auslastung deiner installierten Spielserver auf einen Blick.</p></div>
         <button disabled={busy||!!s.step} onClick={()=>go("Katalog")}>+ Server anlegen</button></div>

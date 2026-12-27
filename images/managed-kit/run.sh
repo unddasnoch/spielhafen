@@ -1,0 +1,120 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+cd /data
+steam=/home/game/steam/steamcmd.sh
+cfg=/data/panel/server.properties
+tmp=/run/spielhafen
+if [[ $1 == token ]]; then
+  IFS= read -r first
+  case "$GAME" in
+    garrys-mod) [[ $first =~ ^[A-Fa-f0-9]{32}$ ]]; printf 'sv_setsteamaccount "%s"\n' "$first" > "$tmp/new" ;;
+    dont-starve-together) [[ $first == pds-* ]]; printf '%s\n' "$first" > "$tmp/new" ;;
+    hytale) IFS= read -r second; printf '%s\n%s\n' "$first" "$second" > "$tmp/new" ;;
+    *) exit 40 ;;
+  esac
+  mv "$tmp/new" "$tmp/ready"
+  exit
+fi
+if [[ $1 == install ]]; then
+  case "$GAME" in
+    garrys-mod) "$steam" +force_install_dir /data +login anonymous +app_update 4020 validate +quit; test -s srcds_run || exit 41; chmod +x srcds_run srcds_linux ;;
+    dont-starve-together) "$steam" +force_install_dir /data +login anonymous +app_update 343050 validate +quit; test -s bin64/dontstarve_dedicated_server_nullrenderer_x64 || exit 42 ;;
+    ark-survival-ascended) "$steam" +@sSteamCmdForcePlatformType windows +force_install_dir /data +login anonymous +app_update 2430930 validate +quit; test -s ShooterGame/Binaries/Win64/ArkAscendedServer.exe || exit 42 ;;
+    space-engineers)
+      "$steam" +@sSteamCmdForcePlatformType windows +force_install_dir /data +login anonymous +app_update 298740 validate +quit
+      test -s DedicatedServer64/SpaceEngineersDedicated.exe || exit 42
+      if [[ ! -d Instance ]]; then cp -R /input/Instance /input/wine /data/; fi
+      mkdir -p wine/dosdevices
+      ln -sfn ../drive_c wine/dosdevices/c:
+      ln -sfn / wine/dosdevices/z: ;;
+    hytale) cp -R /input/Server /input/Assets.zip /data/ ;;
+    arma-3) cp -R /input/. /data/; chmod +x arma3server_x64 ;;
+    dayz) cp -R /input/. /data/; chmod +x DayZServer ;;
+    *) exit 40 ;;
+  esac
+  mkdir -p panel
+  if [[ ! -s $cfg ]]; then
+    env | sed -n 's/^OPTION_//p' > "$cfg"
+  fi
+  exit
+fi
+[[ $1 == start ]]
+if [[ $GAME == garrys-mod || $GAME == dont-starve-together || $GAME == hytale ]]; then
+  for ((n=0;n<300;n++)); do [[ ! -s "$tmp/ready" ]] || break; sleep 0.1; done
+  test -s "$tmp/ready" || exit 43
+fi
+# No evaluation or sourcing of user-controlled configuration.
+while IFS='=' read -r key value || [[ -n $key ]]; do
+  value=${value%$'\r'}
+  case "$key" in
+    Karte|Spielmodus|Mission) [[ $value =~ ^[a-zA-Z0-9_.-]+$ && $value != -* && $value != *..* ]] || exit 44 ;;
+    Spieler|HeapGiB|BackupMinuten) [[ $value =~ ^[1-9][0-9]{0,3}$ ]] || exit 44 ;;
+    Workshop) [[ $value =~ ^[0-9]*$ ]] || exit 44 ;;
+    Mods|ServerMods|Servername|Sitzung|Cluster|Welt|Plattform|Hoehlen) [[ $value =~ ^[a-zA-Z0-9_@.,\;\ -]*$ && $value != *..* ]] || exit 44 ;;
+    *) continue ;;
+  esac
+  printf -v "$key" '%s' "$value"
+done < "$cfg"
+extra=()
+case "$GAME" in
+  garrys-mod)
+    mkdir -p garrysmod/cfg
+    ln -sfn "$tmp/ready" garrysmod/cfg/spielhafen-login.cfg
+    [[ -z ${Workshop:-} ]] || extra+=(+host_workshop_collection "$Workshop")
+    exec ./srcds_run -game garrysmod -console -port 27015 +map "$Karte" +gamemode "$Spielmodus" +maxplayers "$Spieler" +exec spielhafen-login.cfg "${extra[@]}" ;;
+  dont-starve-together)
+    root=/data/worlds/Spielhafen
+    mkdir -p "$root"/{Master,Caves}
+    ln -sfn "$tmp/ready" "$root/cluster_token.txt"
+    enabled=false
+    [[ $Hoehlen != ja ]] || enabled=true
+    printf '[GAMEPLAY]\nmax_players = %s\n[NETWORK]\ncluster_name = %s\n[SHARD]\nshard_enabled = %s\nbind_ip = 127.0.0.1\nmaster_ip = 127.0.0.1\nmaster_port = 10888\ncluster_key = local\n' "$Spieler" "$Cluster" "$enabled" > "$root/cluster.ini"
+    printf '[NETWORK]\nserver_port = 10999\n[SHARD]\nis_master = true\n[STEAM]\nmaster_server_port = 27016\nauthentication_port = 8766\n' > "$root/Master/server.ini"
+    cd bin64
+    cmd=(./dontstarve_dedicated_server_nullrenderer_x64 -persistent_storage_root /data -conf_dir worlds -cluster Spielhafen)
+    if [[ $enabled == true ]]; then
+      printf '[NETWORK]\nserver_port = 10998\n[SHARD]\nis_master = false\nname = Caves\nid = 2\n[STEAM]\nmaster_server_port = 27017\nauthentication_port = 8767\n' > "$root/Caves/server.ini"
+      [[ -f $root/Caves/worldgenoverride.lua ]] || echo 'return { override_enabled = true, preset = "DST_CAVE" }' > "$root/Caves/worldgenoverride.lua"
+      "${cmd[@]}" -shard Caves &
+      caves=$!
+      "${cmd[@]}" -shard Master &
+      master=$!
+      trap 'kill -TERM "$master" "$caves" 2>/dev/null || true; wait' TERM INT EXIT
+      wait -n
+    else exec "${cmd[@]}" -shard Master; fi ;;
+  hytale)
+    { IFS= read -r HYTALE_SERVER_SESSION_TOKEN; IFS= read -r HYTALE_SERVER_IDENTITY_TOKEN; } < "$tmp/ready"
+    rm "$tmp/ready"
+    export HYTALE_SERVER_SESSION_TOKEN HYTALE_SERVER_IDENTITY_TOKEN
+    cd Server
+    exec /opt/java/openjdk/bin/java "-Xmx${HeapGiB}G" -jar HytaleServer.jar --assets ../Assets.zip --bind 0.0.0.0:5520 --backup --backup-dir backups --backup-frequency "$BackupMinuten" ;;
+  arma-3)
+    printf 'hostname = "%s";\nmaxPlayers = %s;\nverifySignatures = 2;\nBattlEye = 1;\n' "$Servername" "$Spieler" > panel/arma.cfg
+    [[ -z ${Mods:-} ]] || extra+=("-mod=$Mods")
+    [[ -z ${ServerMods:-} ]] || extra+=("-serverMod=$ServerMods")
+    [[ ! -f basic.cfg ]] || extra+=(-cfg=basic.cfg)
+    exec ./arma3server_x64 -port=2302 -config=panel/arma.cfg -profiles=profiles -name=Spielhafen "${extra[@]}" ;;
+  dayz)
+    sed -E "s/^[[:space:]]*maxPlayers[[:space:]]*=.*/maxPlayers = $Spieler;/;s/^[[:space:]]*template[[:space:]]*=.*/template = \"$Mission\";/;/^[[:space:]]*steamQueryPort[[:space:]]*=/d" serverDZ.cfg > panel/dayz.cfg
+    printf '\nsteamQueryPort = 27016;\n' >> panel/dayz.cfg
+    [[ -z ${Mods:-} ]] || extra+=("-mod=$Mods")
+    exec ./DayZServer -config=panel/dayz.cfg -port=2302 -profiles=profiles -adminlog -dologs "${extra[@]}" ;;
+  ark-survival-ascended)
+    export WINEPREFIX=/data/wine
+    [[ -z ${Mods:-} ]] || extra+=("-mods=$Mods")
+    cd ShooterGame/Binaries/Win64
+    exec xvfb-run -a wine ArkAscendedServer.exe "${Karte}?listen?SessionName=$Sitzung" -Port=7777 -QueryPort=27015 "-WinLiveMaxPlayers=$Spieler" -server -log "${extra[@]}" ;;
+  space-engineers)
+    export WINEPREFIX=/data/wine
+    python3 - "$Welt" "$Spieler" "$Plattform" <<'PY'
+import sys, xml.etree.ElementTree as ET
+file="Instance/SpaceEngineers-Dedicated.cfg"
+doc=ET.parse(file)
+for key,val in zip(["WorldName","SessionSettings/MaxPlayers","NetworkType","ServerPort"],sys.argv[1:]+["27016"]):
+    node=doc.find(key)
+    if node is not None: node.text=val
+doc.write(file,encoding="utf-8",xml_declaration=True)
+PY
+    exec xvfb-run -a wine DedicatedServer64/SpaceEngineersDedicated.exe -console -path 'Z:\data\Instance' ;;
+esac

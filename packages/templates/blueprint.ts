@@ -15,7 +15,7 @@ export const blueprint=z.strictObject({
   ]).optional()
 });
 export type Blueprint=z.infer<typeof blueprint>;
-export type StoredPlan={id:string;plan:Blueprint};
+export type StoredPlan={id:string;plan:Blueprint;integration?:string};
 export function readPlan(value:unknown){
   const parsed=blueprint.safeParse(value);
   if(!parsed.success){

@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.40.0] – 2026-12-27
+
+### Added
+- Sechs experimentelle Docker-Profile mit Spieloptionen, Dateiprüfung und Pflichtzugängen. Space Engineers bleibt als integrierbarer Testbauplan verfügbar.
+
+### Changed
+- Getrennte Reiter für Spiele und Baupläne. Integrierte Profile öffnen die Servereinrichtung.
+
+### Fixed
+- Die Installation prüft erforderliche Tokens und Importdateien auch auf dem Server.
+
+### Known issues
+- Live-Starts und Clientbeitritte stehen aus. Eigene Skripte bleiben Downloads. DayZ, Arma 3, Hytale und Space Engineers benötigen vorbereitete Dateien.
+
 ## [0.39.0] – 2026-12-27
 
 ### Added

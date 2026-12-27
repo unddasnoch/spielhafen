@@ -1,0 +1,20 @@
+schema: 2
+id: space-engineers
+name: Space Engineers
+experimental: true
+source: {kind: steamcmd, appId: 298740}
+runtime: wine
+start: space-engineers
+diskMiB: 35840
+ports:
+  - {id: game, container: 27016, protocol: udp}
+requirements:
+  - {type: eula, id: steam, label: Steam-Nutzungsvertrag, purpose: SteamCMD, url: "https://store.steampowered.com/subscriber_agreement/?l=german", revision: content-sha256}
+protected: [DedicatedServer64, steamapps]
+configs:
+  - path: panel/server.properties
+    format: properties
+    options:
+      - {key: [Welt], type: text, maxLength: 64, label: {de: Weltname}}
+      - {key: [Spieler], type: integer, min: 1, max: 64, label: {de: Spielerlimit}}
+      - {key: [Plattform], type: choice, values: [Steam, EOS], label: {de: Netzwerk}}

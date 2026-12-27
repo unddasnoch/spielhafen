@@ -1,4 +1,10 @@
-# Arbeitsstand, Version 0.39.0, 27.12.2026
+# Arbeitsstand, Version 0.40.0, 27.12.2026
+
+**Aktuell:** Sechs experimentelle Docker-Profile in Spiele. Space Engineers als Test unter Baupläne → Integrieren. `kit-install.ts` prüft Optionen und Importordner, `images/managed-kit` enthält Linux-, Java- und Wine-Laufzeiten. GSLT, Klei und Hytale-Zugangsdaten über Tresor und temporäre Übergabe. Anbieter prüft Echtheit erst beim Start. Hytale-Token vor Neustart ggf. erneuern. Eigene Skripte bleiben Downloads; Integration setzt ein unterstütztes Profil voraus.
+
+**Tests und nächste Schritte:** Typprüfung, Vorlagen, Bash-Syntax, API-Profilprüfung und Java 25 im Container geprüft. Echte Installationen, Spielbeitritte, vollständige Spieloptionen und Updates für manuelle Importe offen.
+
+## Rückblick 0.39.0
 
 **Katalog:** „Neues Spiel hinzufügen“ öffnet Baukasten, Skripteditor und JSON-Import. Spielbaupläne werden per `/api/plans` gespeichert, geteilt und bearbeitet. `/api/plans/check` prüft die Ports auf dem Panel-Rechner. Schema und Vorlagen: `packages/templates/blueprint.ts`, `server-kits.ts`. Kein Zugriff auf Shell oder Tresor beim Import. Keine Geheimnisse in den Klartext schreiben.
 

@@ -1,0 +1,21 @@
+schema: 2
+id: hytale
+name: Hytale
+experimental: true
+source: {kind: hytale}
+runtime: linux
+start: hytale
+diskMiB: 20480
+ports:
+  - {id: game, container: 5520, protocol: udp}
+requirements:
+  - {type: eula, id: hytale, label: Hytale EULA, purpose: Serverbetrieb, url: "https://hytale.com/eula", revision: content-sha256}
+  - {type: secret, id: session, validator: hytale-session, label: Hytale Session-Token, purpose: Aktuelle Server-Sitzung, url: "https://support.hytale.com/hc/en-us/articles/45328341414043"}
+  - {type: secret, id: identity, validator: hytale-identity, label: Hytale Identity-Token, purpose: Identität derselben Sitzung, url: "https://support.hytale.com/hc/en-us/articles/45328341414043"}
+protected: [Server, Assets.zip]
+configs:
+  - path: panel/server.properties
+    format: properties
+    options:
+      - {key: [HeapGiB], type: integer, min: 2, max: 128, label: {de: Java-Speicher (GiB)}}
+      - {key: [BackupMinuten], type: integer, min: 1, max: 1440, label: {de: Backup-Intervall (Minuten)}}

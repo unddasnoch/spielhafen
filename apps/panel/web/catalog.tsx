@@ -34,25 +34,27 @@ export const games:GameCard[]=[
   {id:"v-rising",title:"V Rising",description:"Experimentell · SteamCMD Windows · Wine · ohne API-Key",target:"V Rising"},
   {id:"sons-of-the-forest",title:"Sons of the Forest",description:"Experimentell · SteamCMD Windows · Wine · ohne API-Key",target:"Sons of the Forest"}
 ];
-games.push(...Object.entries(kits).map(([id,k])=>({id,title:k.title,description:`${k.launcher} · Windows · ${k.cpu} Kerne · ${k.ram} GiB RAM`,planned:true})));
+games.push(...Object.entries(kits).map(([id,k])=>({id,title:k.title,description:`${k.launcher} · ${k.cpu} Kerne · ${k.ram} GiB RAM`,planned:id==="space-engineers",target:id==="space-engineers"?undefined:k.title})));
 const searchGames=catalogIndex(games);
 function CardMain({onOpen,disabled=false,children}:{onOpen?:()=>void;disabled?:boolean;children:ReactNode}){
   if(!onOpen)return <div className="game-card-main">{children}</div>;
   return <button type="button" className="game-card-main" aria-disabled={disabled||undefined} onClick={()=>{if(!disabled)onOpen();}}>{children}</button>;
 }
-export function Games({go,busy}:{go:(page:string)=>void;busy:boolean}){
-  const [query,setQuery]=useState(""),[filter,setFilter]=useState("Alle");
+export function Games({go,busy,install}:{go:(page:string)=>void;busy:boolean;install:(row:StoredPlan)=>void}){
+  const [query,setQuery]=useState(""),[filter,setFilter]=useState("Spiele");
   const input=useRef<HTMLInputElement>(null);
   const {rows,set,error}=usePlans();
   const [editor,open]=useState<{row?:StoredPlan;kitId?:string}>();
   const matches=searchGames(query);
-  const results=matches.filter(g=>filter==="Alle"||filter==="Im Panel"&&!g.planned||filter==="Baupläne"&&g.planned);
-  const own=filter==="Im Panel"?[]:catalogIndex(rows.map(row=>({...row,title:row.plan.title,description:row.plan.launcher})))(query);
+  const plans=filter==="Baupläne";
+  const results=matches.filter(g=>!!g.planned===plans&&(!g.planned||!rows.some(r=>r.plan.editor?.type==="kit"&&r.plan.editor.id===g.id&&r.plan.title===g.title)));
+  const own=catalogIndex(rows.filter(r=>plans||r.integration).map(row=>({...row,title:row.plan.title,description:row.plan.launcher})))(query);
+  function chooseOwn(row:StoredPlan){if(plans)open({row});else install(row);}
   const count=results.length+own.length;
   function choose(g:GameCard){if(g.target)go(g.target);else open({kitId:g.id});}
   function clear(){setQuery("");input.current?.focus();}
   return <><div className="plan-heading"><h1>Spielekatalog</h1><button disabled={busy} onClick={()=>open({})}>+ Neues Spiel hinzufügen</button></div>
-    {editor&&<PlanEditor {...editor} close={()=>open(undefined)} update={next=>{set(next);setFilter("Alle");clear();}}/>}
+    {editor&&<PlanEditor {...editor} install={install} close={()=>open(undefined)} update={next=>{set(next);setFilter("Baupläne");clear();}}/>}
     {error&&<p role="alert">{error}</p>}
     <div role="search" className="game-search">
       <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
@@ -60,19 +62,19 @@ export function Games({go,busy}:{go:(page:string)=>void;busy:boolean}){
         onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{
           if(e.nativeEvent.isComposing)return;
           if(e.key==="Escape"){e.preventDefault();clear();}
-          if(e.key==="Enter"&&!busy&&count===1){if(own[0])open({row:own[0]});else choose(results[0]);}
+          if(e.key==="Enter"&&!busy&&count===1){if(own[0])chooseOwn(own[0]);else choose(results[0]);}
         }}/>
       {query&&<button type="button" aria-label="Suche löschen" onClick={clear}>×</button>}
     </div>
     <div className="game-filters">
-      {["Alle","Im Panel","Baupläne"].map(f=><button key={f} aria-pressed={filter===f} onClick={()=>setFilter(f)}>{f}</button>)}
-      <output aria-live="polite">{count} von {games.length+rows.length} Spielen</output>
+      {["Spiele","Baupläne"].map(f=><button key={f} aria-pressed={filter===f} onClick={()=>{setFilter(f);clear();}}>{f}</button>)}
+      <output aria-live="polite">{count} {filter}</output>
     </div>
-    {own.length>0&&<div className="own-plans">{own.map(row=><button className="quiet" key={row.id} disabled={busy} onClick={()=>open({row})}>
-      <div>{row.plan.title}<div>{row.plan.launcher} · Eigener Bauplan</div></div><span>Öffnen →</span></button>)}</div>}
+    {own.length>0&&<div className="own-plans">{own.map(row=><button className="quiet" key={row.id} disabled={busy} onClick={()=>chooseOwn(row)}>
+      <div>{row.plan.title}<div>{row.plan.launcher} · {row.integration?"Integriert":"Eigener Bauplan"}</div></div><span>{plans?"Öffnen":"Einrichten"} →</span></button>)}</div>}
     {!count?<section className="game-empty"><h2>Kein passendes Spiel</h2>
       <p>{matches.length?"In einem anderen Filter gibt es Treffer.":"Versuch einen kürzeren Namen oder ein Kürzel wie CS2."}</p>
-      <button className="quiet" onClick={()=>{setFilter("Alle");if(!matches.length)clear();}}>{matches.length?"Alle Treffer anzeigen":"Suche zurücksetzen"}</button>
+      <button className="quiet" onClick={()=>{if(matches.length)setFilter(plans?"Spiele":"Baupläne");else clear();}}>{matches.length?"Reiter wechseln":"Suche zurücksetzen"}</button>
     </section>:<div className="cards games">
     {results.map(({id,title,description,target,planned,image})=><article key={id}>
       <CardMain onOpen={()=>choose({id,title,description,target})} disabled={busy}>

@@ -3,6 +3,7 @@ import {api} from "./main.tsx";
 import {toast} from "./toast.tsx";
 import {groupedPorts,planPorts,readPlan,type Blueprint,type StoredPlan} from "../../../packages/templates/blueprint.ts";
 import {kits,makeKit} from "../../../packages/templates/server-kits.ts";
+import {KEYLESS_GAMES} from "./steam-game.tsx";
 
 const empty:Blueprint={version:1,title:"",launcher:"Windows",cpu:2,ram:4,disk:20,ports:[{port:27015,protocol:"udp"}],steps:"Serverdateien und Skript in einen eigenen Ordner legen. Danach das Skript prüfen und starten.",format:"ps1",script:""};
 export function usePlans(){
@@ -28,13 +29,14 @@ function PortReview({ports}:{ports:Blueprint["ports"]}){
   </div>;
 }
 
-export function PlanEditor({kitId,row,close,update}:{kitId?:string;row?:StoredPlan;close:()=>void;update:(rows:StoredPlan[])=>void}){
+export function PlanEditor({kitId,row,close,update,install}:{kitId?:string;row?:StoredPlan;close:()=>void;update:(rows:StoredPlan[])=>void;install:(row:StoredPlan)=>void}){
   const dialog=useRef<HTMLDialogElement>(null);
   const saved=row?.plan.editor;
   const builder=saved?.type==="builder"?saved:undefined;
   const preset=saved?.type==="kit"&&Object.hasOwn(kits,saved.id)?saved:undefined;
   kitId??=preset?.id;
   const kit=kitId?kits[kitId]:undefined;
+  const [profile,selectProfile]=useState(kitId??row?.integration??"");
   const [mode,tab]=useState(kit?"Spiel einrichten":row&&!builder?"Skript":"Baukasten");
   const [form,set]=useState<Blueprint>(()=>row?.plan??(kit&&kitId?makeKit(kitId,kit.options):empty));
   const [options,change]=useState({...kit?.options,...preset?.options}),[base,adjust]=useState(preset?.base??kit?.udp[0]??0);
@@ -66,7 +68,7 @@ export function PlanEditor({kitId,row,close,update}:{kitId?:string;row?:StoredPl
     if(next==="Skript"&&preview&&!importing)set(preview);
     warn("");show("");tab(next);
   }
-  async function act(action:"save"|"delete"|"share"|"download"){
+  async function act(action:"save"|"delete"|"share"|"download"|"integrate"){
     warn("");wait(true);
     try{
       if(action==="delete"){
@@ -84,7 +86,10 @@ export function PlanEditor({kitId,row,close,update}:{kitId?:string;row?:StoredPl
         a.href=URL.createObjectURL(new Blob([plan.format==="ps1"?"\ufeff":"",plan.script+"\n"],{type:"text/plain"}));
         a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
       }else{
-        update(await api("plans",{action,id:row?.id,plan}));toast("Bauplan im Katalog gespeichert.");close();
+        const next:StoredPlan[]=await api("plans",{action:"save",id:row?.id,plan,kind:action==="integrate"?profile:row?.integration});
+        update(next);close();
+        if(action==="integrate"){toast("Spiel integriert. Jetzt den Server einrichten.");install(next[0]);}
+        else toast("Unter Baupläne gespeichert.");
       }
     }catch(e){warn((e as Error).message);}finally{wait(false);}
   }
@@ -92,7 +97,15 @@ export function PlanEditor({kitId,row,close,update}:{kitId?:string;row?:StoredPl
     <div className="plan-heading"><h2>{kit?.title??row?.plan.title??"Neues Spiel hinzufügen"}</h2><button className="quiet" onClick={close} aria-label="Schließen">×</button></div>
     <div className="game-filters">{(kit?["Spiel einrichten","Skript"]:row?builder?["Baukasten","Skript"]:["Skript"]:["Baukasten","Skript","Importieren"]).map(m=>
       <button key={m} aria-pressed={mode===m} onClick={()=>switchTo(m)}>{m}</button>)}</div>
-    {kit&&<><b>{kit.launcher} · Windows x64</b>
+    {!importing&&<div className="kit-review">
+      <label>Docker-Profil für die Integration<select value={profile} disabled={!!kit} onChange={e=>selectProfile(e.target.value)}>
+        <option value="">Passendes Spiel auswählen</option>
+        {KEYLESS_GAMES.map(g=><option key={g.id} value={g.id}>{g.title}</option>)}
+      </select></label>
+      <p>Übernimmt Grundport, CPU und RAM sowie passende Spieloptionen. Das Profil legt Startbefehl, Zusatzports und Pflichtzugänge fest. Eigene Skripte bleiben externe Downloads.</p>
+      <button disabled={busy||!profile||!preview} onClick={()=>act("integrate")}>{row?.integration?"Speichern und Server einrichten":"Integrieren und Server einrichten"}</button>
+    </div>}
+    {kit&&<><b>{kit.launcher} · Windows-Export</b>
       <p>{kit.access}</p><p>{kit.steps}</p>
       <a target="_blank" rel="noreferrer" href={kit.url}>Serveranleitung ↗</a>
       <p>Empfohlener Startwert: {kit.cpu} Kerne · {kit.ram} GiB RAM · {kit.disk} GiB Speicher. Je nach Karte, Mods und Spielerzahl mehr einplanen.</p></>}
@@ -123,7 +136,7 @@ export function PlanEditor({kitId,row,close,update}:{kitId?:string;row?:StoredPl
     </>}
     {preview&&!importing&&<PortReview ports={preview.ports}/>}
     {preview&&<label>{mode==="Skript"?"Eigenes Skript":"Skriptvorschau"}<textarea spellCheck={false} rows={8} readOnly={mode!=="Skript"} value={preview.script} onChange={e=>set({...form,script:e.target.value})}/></label>}
-    <p>Nur der Bauplan wird gespeichert. Er läuft außerhalb des Panels und wird hier nicht gestartet oder verwaltet. Ressourcen sind Richtwerte. Keine Passwörter oder Tokens einfügen: Der gesamte Text wird geteilt.</p>
+    <p>Beim Import wird kein Skript gestartet. Keine Passwörter oder Tokens einfügen: Der gesamte Text wird geteilt.</p>
     {!importing&&preview&&<>
       <p>{kit?.app?"SteamCMD neben die Datei legen oder im PATH bereitstellen. ":""}Für jede Instanz einen eigenen Ordner verwenden. Bedingungen des Anbieters prüfen. Das Skript kann Programme starten und Dateien ändern. {preview.format==="ps1"?"Unter Windows im Zielordner mit PowerShell starten.":"Unter Linux mit der passenden Shell starten."}</p>
       <label className="plan-check"><input type="checkbox" checked={reviewed===preview.script&&!!reviewed} onChange={e=>review(e.target.checked?preview!.script:"")}/> Ich habe das Skript geprüft und vertraue der Quelle.</label>
@@ -131,7 +144,7 @@ export function PlanEditor({kitId,row,close,update}:{kitId?:string;row?:StoredPl
     {(error||problem&&(!importing||raw))&&<p role="alert">{error||problem}</p>}
     {share&&<label>Zum Teilen kopieren<textarea readOnly rows={5} value={share} onFocus={e=>e.target.select()}/></label>}
     <div className="plan-actions">
-      <button disabled={busy||!preview} onClick={()=>act("save")}>{importing?"Jetzt importieren":row?"Änderungen speichern":"Im Katalog speichern"}</button>
+      <button disabled={busy||!preview} onClick={()=>act("save")}>{importing?"Jetzt importieren":row?"Änderungen speichern":"Bauplan speichern"}</button>
       {!importing&&<><button className="quiet" disabled={busy} onClick={()=>act("share")}>Bauplan kopieren</button>
         <button className="quiet" disabled={busy||!reviewed||reviewed!==preview?.script} onClick={()=>act("download")}>Skript herunterladen</button></>}
       {row&&<button className="danger" disabled={busy} onClick={()=>act("delete")}>Löschen</button>}

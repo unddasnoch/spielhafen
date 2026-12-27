@@ -6,9 +6,12 @@ import type {DatabaseSync} from "node:sqlite";
 import type {Template} from "../templates/index.ts";
 import {z} from "zod";
 
-export const kinds=z.enum(["curseforge-api-key","steam-token","cfx-registration-key","server-key","game-key","ea-token","playit-agent-secret","tailscale-auth-key"]);
+export const kinds=z.enum(["curseforge-api-key","steam-token","cfx-registration-key","server-key","game-key","ea-token","playit-agent-secret","tailscale-auth-key","klei-token","hytale-session","hytale-identity"]);
 type Kind=z.infer<typeof kinds>;
 export const catalog={
+  "klei-token":{title:"Klei-Cluster-Token",description:"Inhalt der Datei cluster_token.txt.",purpose:"Ein Token je Cluster.",url:"https://accounts.klei.com/account/game/servers?game=DontStarveTogether"},
+  "hytale-session":{title:"Hytale Session-Token",description:"Server-Sitzung aus der Hytale-Serveranmeldung.",purpose:"Aktuellen Sitzungstoken verwenden.",url:"https://support.hytale.com/hc/en-us/articles/45328341414043"},
+  "hytale-identity":{title:"Hytale Identity-Token",description:"Identität derselben Server-Sitzung.",purpose:"Beide Tokens zusammen erneuern.",url:"https://support.hytale.com/hc/en-us/articles/45328341414043"},
   "curseforge-api-key":{title:"CurseForge-API-Key",description:"Zugang zur Drittanbieter-API für Minecraft.",purpose:"„Prüfen“ testet die Modpack-Suche mit dem gespeicherten Key.",url:"https://support.curseforge.com/en/support/solutions/articles/9000208346-about-the-curseforge-api-and-how-to-apply-for-a-key"},
   "steam-token":{title:"Steam-Server-Token (GSLT)",description:"Verknüpft einen Spielserver mit deinem Steam-Konto.",purpose:"Für jeden Server einen eigenen Token erstellen.",url:"https://steamcommunity.com/dev/managegameservers"},
   "cfx-registration-key":{title:"Cfx-Registrierungsschlüssel",description:"Cfx-Schlüssel für FXServer.",purpose:"Wird beim FXServer-Start als sv_licenseKey verwendet und gilt panelweit für alle FiveM-Server. Das Panel kann ihn nicht separat beim Anbieter prüfen.",url:"https://portal.cfx.re/servers/registration-keys"},
@@ -39,6 +42,14 @@ export class Vault{
     for(const row of db.prepare("SELECT kind,scope FROM secrets").all())this.read(row.kind as Kind,String(row.scope));
   }
   save(kind:Kind,scope:string,value:string){
+    if(kind==="klei-token"&&!/^pds-[\x21-\x7e]{12,1024}$/.test(value))throw Error("Klei-Token ungültig. Den vollständigen Inhalt von cluster_token.txt ohne Zeilenumbruch einfügen.");
+    if(kind.startsWith("hytale-")){
+      try{
+        if(!/^[\w-]+\.[\w-]+\.[\w-]+$/.test(value))throw Error();
+        const payload=JSON.parse(Buffer.from(value.split(".")[1],"base64url").toString());
+        if(!Number.isFinite(payload.exp)||payload.exp*1000<=Date.now())throw Error();
+      }catch{throw Error("Hytale-Token ungültig oder abgelaufen. Einen aktuellen Server-Token einfügen.");}
+    }
     const valid=kind==="steam-token"?/^[a-f0-9]{32}$/i.test(value)
       :kind==="ea-token"?/^[\x21-\x7e]{16,16384}$/.test(value)
       :/^[\x21-\x7e]{8,16384}$/.test(value);
@@ -83,7 +94,12 @@ export class Vault{
     const row=this.db.prepare("SELECT verified FROM secrets WHERE kind=? AND scope=?").get(kind,scope);
     const stamp=String(row?.verified??"");
     const verified=kind==="curseforge-api-key"?(stamp.startsWith("search:")?stamp.slice(7):null):row?.verified??null;
-    return {...catalog[kind],kind,scope,status:!row?"fehlt":verified?"geprüft":"gespeichert",verified};
+    let expired=false;
+    if(row&&kind.startsWith("hytale-")){
+      const value=this.read(kind,scope)!;
+      try{expired=!(JSON.parse(Buffer.from(value.split(".")[1],"base64url").toString()).exp*1000>Date.now());}catch{expired=true;}
+    }
+    return {...catalog[kind],kind,scope,status:!row?"fehlt":expired?"abgelaufen":verified?"geprüft":"gespeichert",verified};
   }
   requirements(t:Template,owner:string){
     return t.requirements.flatMap(r=>{

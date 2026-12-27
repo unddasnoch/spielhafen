@@ -23,6 +23,7 @@ import {cloneBackup,dropBackup,generateDefaults,rollback,snapshot,type Backup} f
 import {consoleLine,consoleOutput,sendConsole} from "../../../packages/docker/paper.ts";
 import {Vault,keyPath,kinds} from "../../../packages/secrets/vault.ts";
 import {readPlan,planPorts,type StoredPlan} from "../../../packages/templates/blueprint.ts";
+import {isKit,kitIds,kitImport,kitSettings} from "../../../packages/docker/kit-install.ts";
 import {choice,packVersions,plan,ManualArchive} from "../../../packages/sources/packs.ts";
 import {localPlan} from "../../../packages/sources/local-pack.ts";
 import {applyOverlayZip,applyPack,minecraftModContext,mods,packContainer,packSpace,removeMod,removeOverlay,toggleMod} from "../../../packages/docker/paper.ts";
@@ -51,6 +52,7 @@ import {ContainerNetworkTracker} from "../../../packages/system/network-usage.ts
 import {buildCandidatePorts,checkPorts,rangeMessage,type PortCheckResult,type ReservedPort} from "../../../packages/system/port-check.ts";
 
 const gameBrands:Record<string,string>={
+  ...Object.fromEntries(kitIds.map(id=>[id,id])),
   palworld:"palworld",valheim:"valheim",satisfactory:"satisfactory","project-zomboid":"project-zomboid",
   "seven-days-to-die":"7-days-to-die",unturned:"unturned","core-keeper":"core-keeper",soulmask:"soulmask",
   rust:"rust","ark-se":"ark-survival-evolved","conan-exiles":"conan-exiles","arma-reforger":"arma-reforger","csgo-legacy":"csgo",
@@ -678,6 +680,12 @@ function entries(){
   return [vault.status("curseforge-api-key","global"),
     vault.status("cfx-registration-key","global"),
     ...csEntries(),
+    ...kitIds.flatMap(id=>{
+      const draft=get<SteamDraft>(id+"Draft");
+      const t=templateForGame(id);
+      return [...(get<GameWorld[]>(id)??[]),...(draft?[draft]:[])].flatMap(w=>
+        vault.requirements(t,w.owner).map(e=>({...e,gameId:id,server:`${t.name} · ${w.port}${w===draft?" (Installation)":""}`})));
+    }),
     ...[...(get<GameWorld[]>("csgo-legacy")??[]),...(legacy?[legacy]:[])].map(w=>({...vault.status("steam-token",w.owner),
       server:`CS:GO Legacy · ${w.port}${w===legacy?" (Installation)":""}`})),
     ...veniceEntries(),
@@ -688,7 +696,7 @@ const plans=()=>get<StoredPlan[]>("catalogPlans")??[];
 app.get("/api/plans",async()=>plans());
 app.post("/api/plans",async req=>{
   const body=z.discriminatedUnion("action",[
-    z.strictObject({action:z.literal("save"),id:z.uuid().optional(),plan:z.unknown()}),
+    z.strictObject({action:z.literal("save"),id:z.uuid().optional(),plan:z.unknown(),kind:z.enum(GAME_IDS).optional()}),
     z.strictObject({action:z.literal("delete"),id:z.uuid()})
   ]).parse(req.body);
   const rows=plans();
@@ -701,7 +709,15 @@ app.post("/api/plans",async req=>{
   try{plan=readPlan(body.plan);}catch(e){throw userError((e as Error).message);}
   if(rows.some(row=>row.id!==body.id&&row.plan.title.toLowerCase()===plan.title.toLowerCase()))throw userError("Dieser Bauplan existiert schon. Bitte einen anderen Namen wählen.");
   if(!body.id&&rows.length>=100)throw userError("100 Baupläne gespeichert. Bitte zuerst einen alten Bauplan löschen.");
-  const next=[{id:body.id??randomUUID(),plan},...rows.filter(row=>row.id!==body.id)];
+  if(body.kind){
+    const editor=plan.editor,t=templateForGame(body.kind);
+    if(editor?.type==="kit"&&editor.id!==body.kind)throw userError("Das Spiel passt nicht zum Bauplan. Bitte das passende Profil auswählen.");
+    if(editor?.type==="builder"&&editor.app&&(t.source.kind!=="steamcmd"||t.source.appId!==Number(editor.app)))throw userError("Steam-App-ID und Panel-Profil passen nicht zusammen. Bitte die App-ID prüfen.");
+    if(editor?.type==="kit")kitSettings(t,editor.options);
+    const built=buildCandidatePorts(plan.ports[0].port,t.ports);
+    if(!built.ok)throw userError("Grundport zu hoch. Bitte die Zusatzports berücksichtigen.");
+  }
+  const next=[{id:body.id??randomUUID(),plan,integration:body.kind},...rows.filter(row=>row.id!==body.id)];
   set("catalogPlans",next);return next;
 });
 app.post("/api/plans/check",async req=>{
@@ -1481,7 +1497,7 @@ async function controlManaged(kind:ManagedKind,owner:string,action:"start"|"stop
       default:
         if(isDirectGameId(target.kind)){await directAdapter(target.kind)!.control(target.server as DirectWorld,"start");return;}
         if(await gameStatus(target.server as GameWorld)==="running")return;
-        await gameControl(target.server as GameWorld,"start",target.kind==="csgo-legacy"?vault.read("steam-token",target.server.owner):null);return;
+        await gameControl(target.server as GameWorld,"start",gameCredentials((target.server as GameWorld).game,target.server.owner));return;
     }
   };
   if(action==="stop"||action==="restart")await doStop();
@@ -1859,7 +1875,15 @@ app.post("/api/my-servers",async req=>{
     return {ok:true,port:body.port};
   }finally{step="";}
 });
-type SteamDraft={port:number;owner:string;exposure?:Exposure;cpuCores?:number|null;memoryMiB?:number|null};
+type SteamDraft={port:number;owner:string;exposure?:Exposure;cpuCores?:number|null;memoryMiB?:number|null;options?:Record<string,string>;planId?:string};
+function gameCredentials(id:GameId,owner:string){
+  return vault.requirements(templateForGame(id),owner).map(e=>{
+    if(e.status==="fehlt"||e.status==="abgelaufen")throw userError(`${e.title} ${e.status==="fehlt"?"fehlt":"ist abgelaufen"}.`,{hint:"Bitte im Lizenzdialog oder im Tresor einen aktuellen Token speichern."});
+    const value=vault.read(e.kind,e.scope);
+    if(!value)throw userError(`${e.title} fehlt. Bitte im Tresor speichern.`);
+    return value;
+  }).join("\n");
+}
 function csEntries(){
   const d=get<SteamDraft>("cs2Draft");
   return [...(get<World[]>("cs2")??[]),...(d?[d]:[])].map(w=>({...vault.status("steam-token",w.owner),
@@ -1947,10 +1971,10 @@ app.get("/api/game/:id",async req=>{
   const id=z.strictObject({id:z.string()}).parse(req.params).id;
   if(!isGameId(id))throw Error("Dieses Spiel ist noch nicht integriert.");
   const t=templateForGame(id),pending=get<SteamDraft>(id+"Draft")??null;
-  return {pending,
-    token:id==="csgo-legacy"&&pending?vault.status("steam-token",pending.owner):null,
+  const credentials=pending?vault.requirements(t,pending.owner):[];
+  return {pending,credentials,token:credentials[0]??null,files:kitImport(id,data),
     list:await Promise.all((get<GameWorld[]>(id)??[]).map(async w=>({owner:w.owner,port:w.port,exposure:w.exposure??"local",state:await gameDisplay(w).catch(()=>"unknown")}))),
-    template:{id,name:t.name,diskMiB:t.diskMiB,ports:t.ports,requiresToken:t.requirements.some(r=>r.type==="secret"&&r.validator==="steam-token")}};
+    template:{id,name:t.name,diskMiB:t.diskMiB,ports:t.ports,requiresToken:t.requirements.some(r=>r.type==="secret"),options:isKit(id)?t.configs[0].options:[]}};
 });
 app.post("/api/game/:id",async req=>{
   if(step)throw Error("Ein Vorgang läuft bereits.");
@@ -1958,7 +1982,7 @@ app.post("/api/game/:id",async req=>{
   if(!isGameId(id))throw Error("Dieses Spiel ist noch nicht integriert.");
   const t=templateForGame(id),name=t.name;
   const body=z.discriminatedUnion("action",[
-    z.strictObject({action:z.literal("prepare"),port:z.int().min(1024).max(65535),exposure:exposureSchema,cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional()}),
+    z.strictObject({action:z.literal("prepare"),port:z.int().min(1024).max(65535),exposure:exposureSchema,cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional(),options:z.record(z.string(),z.string().max(100)).optional(),planId:z.uuid().optional()}),
     z.strictObject({action:z.literal("decline")}),
     z.strictObject({action:z.literal("install"),owner:z.uuid(),revisions:z.array(z.hash("sha256")).length(t.requirements.filter(r=>r.type==="eula").length)}),
     z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
@@ -1970,27 +1994,32 @@ app.post("/api/game/:id",async req=>{
   try{
     const list=()=>get<GameWorld[]>(id)??[], pending=get<SteamDraft>(id+"Draft");
     if(body.action==="decline"){
-      if(id==="csgo-legacy"&&pending)vault.forget(pending.owner);
+      if(pending)vault.forget(pending.owner);
       set(id+"Draft",null);return {ok:true};
     }
     if(body.action==="prepare"||body.action==="install"){
       if(body.action==="prepare"){
+        if(body.planId&&!plans().some(p=>p.id===body.planId&&p.integration===id))throw userError("Bauplan nicht integriert. Im Reiter Baupläne zuerst integrieren.");
+        if(id==="space-engineers"&&!body.planId)throw userError("Space Engineers zuerst über den Reiter Baupläne integrieren.");
+        const options=kitSettings(t,body.options);
+        const limits=parseResourceLimits(body.cpuCores,body.memoryMiB,recommendedResources(id));
+        if(id==="hytale"&&limits.memoryMiB&&Number(options.HeapGiB)*1024>=limits.memoryMiB)throw userError("Java benötigt Platz neben dem Heap. Bitte mehr RAM oder einen kleineren Heap wählen.");
         await requirePorts(id,body.port);
         const terms=await cancellableInstall(()=>gameAgreements(id));
-        set(id+"Draft",{port:body.port,owner:pending?.owner??randomUUID(),exposure:body.exposure,cpuCores:body.cpuCores,memoryMiB:body.memoryMiB});
+        set(id+"Draft",{port:body.port,owner:pending?.owner??randomUUID(),exposure:body.exposure,...limits,options,planId:body.planId});
         return {terms};
       }
       if(!pending||pending.owner!==body.owner)throw Error("Entwurf fehlt oder wurde geändert. Bitte Lizenzdialog neu öffnen.");
+      const gslt=gameCredentials(id,pending.owner);
+      const source=kitImport(id,data,true);
       await requirePorts(id,pending.port);
       const terms=await cancellableInstall(()=>gameAgreements(id));
       if(terms.some((v,n)=>v.revision!==body.revisions[n]))throw Error("Lizenztext hat sich geändert. Bitte erneut lesen.");
-      const gslt=id==="csgo-legacy"?vault.read("steam-token",pending.owner):null;
-      if(id==="csgo-legacy"&&!gslt)throw Error("Steam-Token für CS:GO Legacy zuerst im Dialog oder im Tresor speichern.");
       for(const term of terms)db.prepare("INSERT INTO consents VALUES(?,?,?,?)").run("admin",term.url,term.revision,new Date().toISOString());
       let created:GameWorld|undefined;
       try{
         await cancellableInstall(async()=>{
-          created=await createGame(id,pending.port,reportStep,pending.owner,pending.exposure);
+          created=await createGame(id,pending.port,reportStep,pending.owner,pending.exposure,pending.options,source?.folder);
           created=await applyCreateResources(id,pending.owner,created,parseResourceLimits(pending.cpuCores,pending.memoryMiB,recommendedResources(id)));
           set(id,[...list(),created]);set(id+"Draft",null);
           reportStep(name+" · Server starten");
@@ -2012,11 +2041,11 @@ app.post("/api/game/:id",async req=>{
       const next=await changeGameExposure(w,body.exposure);
       set(id,list().map(v=>v.owner===w.owner?next:v));return {ok:true};
     }
-    const gslt=id==="csgo-legacy"&&body.action==="start"?vault.read("steam-token",w.owner):null;
+    const gslt=body.action==="start"?gameCredentials(id,w.owner):null;
     await gameControl(w,body.action,gslt);
     if(body.action==="delete"){
       set(id,list().filter(v=>v.owner!==w.owner));
-      if(id==="csgo-legacy")vault.forget(w.owner);
+      vault.forget(w.owner);
       removeAutomation(id,w.owner);await purgeManagedBackups(id,w.owner);
       await removeImageIfUnused(`spielhafen-${id}:1`);
     }

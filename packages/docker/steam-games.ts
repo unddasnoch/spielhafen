@@ -6,11 +6,13 @@ import {parseTemplate, type Template} from "../templates/index.ts";
 import {sha} from "../sources/paper.ts";
 import {followSteam, type Transfer} from "./progress.ts";
 import {portFree, portMapping, type Exposure} from "./network.ts";
+import {kitIds,isKit,kitSettings} from "./kit-install.ts";
+import {recommendedResources} from "./resources.ts";
 import {installSignal, nextInstallContainerName, registerInstallCleanup, timeoutSignal, withoutInstallCancellation} from "./cancellation.ts";
 
 export const GAME_IDS = ["palworld","valheim","satisfactory","project-zomboid","seven-days-to-die",
   "unturned","core-keeper","soulmask","rust","ark-se","conan-exiles","arma-reforger","csgo-legacy",
-  "v-rising","sons-of-the-forest"] as const;
+  "v-rising","sons-of-the-forest",...kitIds] as const;
 export type GameId = typeof GAME_IDS[number];
 const profiles = Object.fromEntries(GAME_IDS.map(id =>
   [id, parseTemplate(readFileSync(`templates/${id}.yaml`, "utf8"))])) as Record<GameId, Template>;
@@ -54,6 +56,11 @@ async function removeVolume(name: string, owner: string, game: GameId) {
 export async function gameAgreements(game: GameId) {
   return Promise.all(gameTemplate(game).requirements.filter(r => r.type === "eula").map(async ({id, url, label}) => {
     const r = await fetch(url, {signal: timeoutSignal(20000), redirect: "error"});
+    if(game==="hytale"){
+      const text=(await r.text()).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"").replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim();
+      if(!r.ok||!text.includes("Hytale")||!text.includes("End-User License Agreement")||text.length<2000)throw Error("Hytale-Lizenz nicht abrufbar. Verbindung prüfen und erneut versuchen.");
+      return {id,url,label,revision:sha(text)};
+    }
     const field = id === "steam" ? "ssa_body" : "eula_content";
     const content = (await r.text()).split(`id="${field}"`)[1]?.split("</div>")[0];
     const text = content?.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
@@ -69,39 +76,54 @@ export function checkGameSpace(bytes: number, game: GameId) {
 }
 const guard = ["--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--pids-limit", "1024", "--memory", "8g"];
 const volumeOf = (w: Pick<GameWorld, "game" | "owner">) => `${w.game}-${w.owner}`;
+async function buildGameImage(game:GameId,image:string){
+  if(!isKit(game))return docker("build","-q","-t",image,"images/"+game);
+  const target=game==="hytale"?"java":gameTemplate(game).runtime==="wine"?"wine":"linux";
+  return docker("build","-q","-t",image,"--target",target,"images/managed-kit");
+}
+const gameEnv=(game:GameId)=>isKit(game)?["-e",`GAME=${game}`]:[];
 async function createContainer(w: GameWorld, name = volumeOf(w)) {
   const t = gameTemplate(w.game);
   const args = ["create", "--init", "--label", `${gameLabel(w.game)}=${w.owner}`, "--name", name, ...guard,
     "-v", `${volumeOf(w)}:/data`, "--log-opt", "max-size=5m", "--log-opt", "max-file=2"];
-  if (w.game === "csgo-legacy") args.push("--tmpfs", "/run/spielhafen:rw,noexec,nosuid,nodev,size=1m,uid=1000,gid=1000,mode=0700", "--ulimit", "core=0");
+  if(isKit(w.game)){
+    const limits=recommendedResources(w.game);
+    args[args.indexOf("--memory")+1]=`${limits.memoryMiB}m`;
+    args.push("--cpus",String(limits.cpuCores),...gameEnv(w.game));
+  }
+  if (t.requirements.some(r=>r.type==="secret")) args.push("--tmpfs", "/run/spielhafen:rw,noexec,nosuid,nodev,size=1m,uid=1000,gid=1000,mode=0700", "--ulimit", "core=0");
   for (const p of t.ports) args.push("-p", portMapping(w.port + p.hostOffset, p.container, p.protocol, w.exposure));
   args.push(`spielhafen-${w.game}:1`, "start");
   return docker(...args);
 }
 export async function createGame(game: GameId, port: number, progress: (s: string, t?: Transfer) => void,
-  owner: string = randomUUID(), exposure?: Exposure) {
+  owner: string = randomUUID(), exposure?: Exposure,options:Record<string,string>={},importFolder?:string) {
   const t = gameTemplate(game), image = `spielhafen-${game}:1`, tag = gameLabel(game), volume = `${game}-${owner}`;
+  const settings=kitSettings(t,options);
   const existing = await docker("volume", "ls", "--filter", `name=^${volume}$`, "-q");
   if (existing) throw Error("Zielvolume existiert bereits. Bitte vorherige Installation prüfen.");
   const [arch, ram] = (await docker("info", "--format", "{{.Architecture}} {{.MemTotal}}")).split(" ");
-  if (arch !== "x86_64" || Number(ram) < 8589934592) throw Error(`${t.name} benötigt hier x86-64 und mindestens 8 GiB Docker-RAM.`);
+  const required=isKit(game)?Math.min(8,recommendedResources(game).memoryMiB!/1024):8;
+  if (arch !== "x86_64" || Number(ram) < required*1073741824) throw Error(`${t.name} benötigt hier x86-64 und mindestens ${required} GiB Docker-RAM.`);
   for (const p of t.ports) if (!await portFree(port + p.hostOffset, p.protocol)) throw Error(`${p.protocol.toUpperCase()}-Port auf einer Netzwerkschnittstelle belegt.`);
   const releaseCleanup = registerInstallCleanup(async () => {
     await removeOwnedContainer(volume + "-setup", owner, game);
     await removeOwnedContainer(volume, owner, game);
     await removeVolume(volume, owner, game);
   });
-  progress(`${t.name} · Docker-Laufzeit und SteamCMD vorbereiten`);
-  await docker("build", "-q", "-t", image, "images/" + game);
+  progress(`${t.name} · Docker-Laufzeit vorbereiten`);
+  await buildGameImage(game,image);
   const mount = ["-v", `${volume}:/data`];
   try {
     await docker("volume", "create", "--label", `${tag}=${owner}`, volume);
     progress(`${t.name} · Freien Speicher prüfen`);
     const free = await docker("run", "--rm", "--network", "none", ...guard, ...mount, "--entrypoint", "df", image, "-B1", "--output=avail", "/data");
     checkGameSpace(Number(free.split("\n").at(-1)), game);
-    progress(`${t.name} über SteamCMD herunterladen und prüfen`);
-    const setup = await docker("create", "--name", volume + "-setup", "--label", `${tag}=${owner}`, ...guard, ...mount, image, "install");
+    progress(`${t.name} · ${importFolder?"Serverdateien importieren":"SteamCMD-Download"}`);
+    const env=Object.entries(settings).flatMap(([key,value])=>["-e",`OPTION_${key}=${value}`]);
+    const setup = await docker("create", "--name", volume + "-setup", "--label", `${tag}=${owner}`, ...guard, ...mount,...gameEnv(game),...env, image, "install");
     try {
+      if(importFolder)await docker("cp",`${importFolder}/.`,`${setup}:/input`);
       await docker("start", setup);
       const stop = followSteam(setup, x => progress(`${t.name} · ${x.phase}`, x), installSignal());
       const code = await docker("wait", setup).finally(stop);
@@ -168,14 +190,15 @@ export async function changeGamePort(w: GameWorld, port: number) {
   return {...next, container: replacement};
 }
 export async function updateGame(w: GameWorld, progress: (s: string, t?: Transfer) => void) {
+  if(["dayz","arma-3","hytale"].includes(w.game))throw Error("Dieses Profil benötigt einen manuellen Serverdatei-Import.");
   const state = await gameStatus(w);
   if (state !== "exited" && state !== "created") throw Error("Server zuerst stoppen.");
   const t = gameTemplate(w.game), volume = volumeOf(w), tag = gameLabel(w.game), image = `spielhafen-${w.game}:1`;
   if (await docker("volume", "inspect", "--format", `{{index .Labels "${tag}"}}`, volume) !== w.owner) throw Error("Volume-Zuordnung ungültig.");
   try { await docker("image", "inspect", image); }
-  catch { await docker("build", "-q", "-t", image, "images/" + w.game); }
+  catch { await buildGameImage(w.game,image); }
   progress(`${t.name} · SteamCMD-Update laden und prüfen`);
-  const setup = await docker("create", "--name", `${volume}-update-${randomUUID().slice(0, 8)}`, "--label", `${tag}=${w.owner}`, ...guard, "-v", `${volume}:/data`, image, "install");
+  const setup = await docker("create", "--name", `${volume}-update-${randomUUID().slice(0, 8)}`, "--label", `${tag}=${w.owner}`, ...guard, "-v", `${volume}:/data`, ...gameEnv(w.game),image, "install");
   try {
     await docker("start", setup);
     const stop = followSteam(setup, x => progress(`${t.name} · ${x.phase}`, x), installSignal());
@@ -204,17 +227,18 @@ export async function gameDisplay(w: GameWorld) {
 export async function gameControl(w: GameWorld, action: "start" | "stop" | "delete", token?: string | null) {
   const state = await gameStatus(w);
   if (action === "start" && state !== "running") {
-    if (w.game === "csgo-legacy" && !/^[a-f0-9]{32}$/i.test(token ?? ""))
-      throw Error("Steam-Token für den CS:GO-Legacy-Server fehlt oder ist ungültig.");
+    const needed=gameTemplate(w.game).requirements.filter(r=>r.type==="secret");
+    if(needed.length&&(!token||token.split("\n").length!==needed.length||token.split("\n").some((v,i)=>!v||needed[i].validator==="steam-token"&&!/^[a-f0-9]{32}$/i.test(v))))
+      throw Error("Zugangsdaten fehlen. Bitte die erforderlichen Tokens im Tresor speichern.");
     await docker("start", w.container);
-    if (w.game === "csgo-legacy") try {
+    if (needed.length) try {
       await new Promise<void>((ok, fail) => {
         const p = execFile("docker", ["exec", "-i", w.container, "/home/game/run.sh", "token"], {timeout: 15000, signal: installSignal()}, e => e ? fail(e) : ok());
         p.stdin!.on("error", fail).end(token + "\n");
       });
     } catch {
       await cleanup("stop", w.container).catch(() => {});
-      throw Error("Steam-Token konnte nicht an den CS:GO-Server übergeben werden.");
+      throw Error("Tokenübergabe fehlgeschlagen. Bitte die Zugangsdaten im Tresor prüfen.");
     }
   }
   if (action === "stop" && state === "running") await docker("stop", "--time", "90", w.container);
