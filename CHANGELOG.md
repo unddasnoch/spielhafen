@@ -2,6 +2,23 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.45.2] - 2026-12-27
+
+### Added
+- Minecraft-/NeoForge-Einstellungen zeigen den Java-Heap jetzt als eigene Karte mit Regler und eigenem Wert (1–64 GiB) statt des alten Zahlenfelds; der Java-Heap wird auch im Minecraft-Einrichtungsassistenten so gewählt.
+- Docker-Container-RAM steht bei Minecraft standardmäßig als klarer Automatikwert (Java-Heap + 1024 MiB) da und lässt sich nur bei Bedarf unter „Container-RAM separat anpassen“ auf einen eigenen Wert oder Unbegrenzt umstellen.
+
+### Changed
+- Die doppelte RAM-Darstellung (Java-Heap-Feld plus gleichwertiger Arbeitsspeicher-Slider) ist aufgeräumt: eine primäre RAM-Karte für den Spielspeicher, Container-RAM als nachrangige Docker-Option; die Speichern-Zeile nennt CPU, Java-Heap und Container-RAM.
+- Die CPU-Karte heißt bei Minecraft „CPU & Container-RAM“; „Container-Limits übernehmen“ speichert CPU und optionales Container-RAM, der Java-Heap weiterhin mit „Speichern“ bzw. „Speichern und starten“.
+
+### Fixed
+- Verwechslung zwischen Java-Heap (Spielspeicher) und Docker-Container-RAM behoben; Hinweise erklären die automatische Beziehung und die 1024-MiB-Overhead-Grenze.
+- Container-RAM-Validierung bleibt auch im eingeklappten Bereich wirksam; das alte RAM-Zahlenfeld wird für Minecraft nicht mehr verwendet.
+
+### Known issues
+- Bestehende Minecraft-Container müssen nicht neu erstellt werden; die angezeigten Werte kommen aus den gespeicherten Limits bzw. beim ersten Start aus den bisherigen Standardwerten. Live-Tests der Konsolenprofile und echte Clientbeitritte stehen weiterhin aus.
+
 ## [0.45.1] - 2026-12-27
 
 ### Added

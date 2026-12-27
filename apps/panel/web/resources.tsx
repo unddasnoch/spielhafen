@@ -11,6 +11,8 @@ const FALLBACK:ResourceChoice={cpuCores:2,memoryMiB:4096};
 export const MIN_CPU_CORES=0.1,MAX_CPU_CORES=256,MIN_MEMORY_MIB=128,MAX_MEMORY_MIB=1048576;
 const CPU_SLIDER_MIN=0.5,CPU_SLIDER_STEP=0.25;
 const RAM_SLIDER_MIN_GIB=0.5,RAM_SLIDER_STEP_GIB=0.25;
+const MIN_HEAP_MIB=1024,MAX_HEAP_MIB=65536;
+const HEAP_SLIDER_MIN_GIB=1,HEAP_SLIDER_STEP_GIB=0.25;
 let cache:Promise<ResourceInfo>|undefined;
 let cachedHost:HostResources|undefined;
 
@@ -108,12 +110,102 @@ function parseCustomInput(kind:ResourceKind,raw:string):number|null{
   return mib;
 }
 
+/** Java-Heap-Karte für Minecraft: Regler/Eigen in GiB, Umrechnung in MiB; kein „Unbegrenzt“ für den JVM-Heap. */
+export function HeapField({value,onChange,disabled=false,host}:{value:number;onChange:(mib:number)=>void;disabled?:boolean;host?:HostResources}){
+  const headingId=useId();
+  const hostUsableGiB=host&&host.memoryMiB>0?Math.max(2,Math.floor(host.memoryMiB/1024)-1):30;
+  const roundedValue=Math.ceil((Math.max(MIN_HEAP_MIB,value)/1024)/HEAP_SLIDER_STEP_GIB)*HEAP_SLIDER_STEP_GIB;
+  const sliderMax=Math.min(MAX_HEAP_MIB/1024,Math.max(HEAP_SLIDER_MIN_GIB+HEAP_SLIDER_STEP_GIB,hostUsableGiB,roundedValue));
+  const sliderValue=Math.min(sliderMax,Math.max(HEAP_SLIDER_MIN_GIB,value/1024));
+  const fill=sliderMax>HEAP_SLIDER_MIN_GIB?Math.max(0,Math.min(100,((sliderValue-HEAP_SLIDER_MIN_GIB)/(sliderMax-HEAP_SLIDER_MIN_GIB))*100)):100;
+  const [mode,setMode]=useState<"slider"|"custom">("slider");
+  const parseHeap=(raw:string)=>{
+    const text=raw.trim().replace(",",".");
+    if(!text)return null;
+    const gib=Number(text);
+    if(!Number.isFinite(gib))return null;
+    const mib=Math.round(gib*1024);
+    return mib>=MIN_HEAP_MIB&&mib<=MAX_HEAP_MIB?mib:null;
+  };
+  const [draft,setDraft]=useState(()=>formatCustomInput("memory",value));
+  const parsedDraft=parseHeap(draft);
+  const draftInvalid=draft.trim()!==""&&parsedDraft===null;
+  useEffect(()=>{
+    if(mode!=="custom")return;
+    if(parsedDraft!==value)setDraft(formatCustomInput("memory",value));
+  },[value,mode]);
+  function choose(next:"slider"|"custom"){
+    if(disabled||next===mode)return;
+    if(next==="slider"){
+      const gib=Math.max(HEAP_SLIDER_MIN_GIB,Math.min(sliderMax,value/1024));
+      const snapped=Math.max(MIN_HEAP_MIB,Math.min(MAX_HEAP_MIB,Math.round((Math.round((gib-HEAP_SLIDER_MIN_GIB)/HEAP_SLIDER_STEP_GIB)*HEAP_SLIDER_STEP_GIB+HEAP_SLIDER_MIN_GIB)*1024)));
+      if(snapped!==value)onChange(snapped);
+      setMode("slider");
+    }else{
+      setDraft(formatCustomInput("memory",value));
+      setMode("custom");
+    }
+  }
+  function handleSlider(raw:string){
+    const gib=Number(raw);
+    if(!Number.isFinite(gib))return;
+    const next=Math.max(HEAP_SLIDER_MIN_GIB,Math.min(sliderMax,gib));
+    onChange(Math.max(MIN_HEAP_MIB,Math.min(MAX_HEAP_MIB,Math.round(next*1024))));
+  }
+  function handleDraft(raw:string){
+    setDraft(raw);
+    const next=parseHeap(raw);
+    if(next!==null&&next!==value)onChange(next);
+  }
+  function blurDraft(){
+    const next=parseHeap(draft);
+    setDraft(formatCustomInput("memory",next??value));
+  }
+  const title=english?"Java heap (game memory)":"Java-Heap (Spielspeicher)";
+  const error=english?`Allowed: ${formatNumber(MIN_HEAP_MIB/1024)} to ${formatNumber(MAX_HEAP_MIB/1024)} GiB`:`Erlaubt: ${formatNumber(MIN_HEAP_MIB/1024)} bis ${formatNumber(MAX_HEAP_MIB/1024)} GiB`;
+  const note=english?"Java heap (-Xmx) is the memory Minecraft uses for the game; changes are saved with “Save” below. Docker container RAM automatically follows Java heap + 1024 MiB unless a custom container RAM value is set under “CPU & container RAM”.":"Der Java-Heap (-Xmx) ist der Speicher, den Minecraft für das Spiel nutzt; Änderungen werden unten mit „Speichern“ übernommen. Das Docker-Container-RAM folgt automatisch Java-Heap + 1024 MiB, sofern unter „CPU & Container-RAM“ kein eigener Wert gesetzt ist.";
+  return <section className={`resource-card${disabled?" is-disabled":""}`} aria-labelledby={headingId}>
+    <header className="resource-head">
+      <h4 id={headingId}>{title}</h4>
+      <span className="resource-recommended">{english?"Game memory":"Spielspeicher"}</span>
+    </header>
+    <div className="resource-value-row">
+      <strong className="resource-value">{memoryLabel(value)}</strong>
+      <span className="resource-value-detail">{value.toLocaleString(locale)} MiB</span>
+    </div>
+    <div className="resource-modes" role="group" aria-label={english?"Input mode":"Eingabeart"}>
+      <button type="button" className={`resource-mode${mode==="slider"?" is-active":""}`} aria-pressed={mode==="slider"} disabled={disabled} onClick={()=>choose("slider")}>{english?"Slider":"Regler"}</button>
+      <button type="button" className={`resource-mode${mode==="custom"?" is-active":""}`} aria-pressed={mode==="custom"} disabled={disabled} onClick={()=>choose("custom")}>{english?"Custom":"Eigen"}</button>
+    </div>
+    {mode==="slider"&&<div className="resource-slider-wrap">
+      <input type="range" className="resource-slider" min={HEAP_SLIDER_MIN_GIB} max={sliderMax} step={HEAP_SLIDER_STEP_GIB} value={sliderValue} disabled={disabled}
+        style={{"--fill":`${fill}%`} as CSSProperties} onChange={event=>handleSlider(event.target.value)} aria-label={english?"Java heap (GiB)":"Java-Heap (GiB)"}/>
+      <div className="resource-range"><span>{formatNumber(HEAP_SLIDER_MIN_GIB)} GiB</span><span>{formatNumber(sliderMax)} GiB</span></div>
+    </div>}
+    {mode==="custom"&&<div className="resource-custom">
+      <label>
+        <span>{english?"Custom value":"Eigener Wert"}</span>
+        <span className="resource-custom-box">
+          <input type="text" inputMode="decimal" autoComplete="off" spellCheck={false} value={draft} disabled={disabled}
+            aria-label={english?"Custom Java heap value in GiB":"Eigener Java-Heap-Wert in GiB"} aria-invalid={draftInvalid||undefined}
+            onChange={event=>handleDraft(event.target.value)}
+            onBlur={blurDraft}
+            onKeyDown={event=>{if(event.key==="Enter"){event.preventDefault();event.currentTarget.blur();}}}/>
+          <span>GiB</span>
+        </span>
+      </label>
+      {draftInvalid&&<p className="resource-custom-error" role="status">{error}</p>}
+    </div>}
+    <div className="resource-host"><p className="resource-note">{note}</p></div>
+  </section>;
+}
+
 /** CPU-/RAM-Karten mit Regler, eigenem Wert und „Unbegrenzt“; Einheit passt sich an SMT/Threads des Hosts an. */
-export function ResourceFields({defaults,value,onChange,disabled=false,cpuOnly=false}:{defaults:ResourceChoice;value:ResourceChoice;onChange:(value:ResourceChoice)=>void;disabled?:boolean;cpuOnly?:boolean}){
+export function ResourceFields({defaults,value,onChange,disabled=false,cpuOnly=false,memoryOnly=false}:{defaults:ResourceChoice;value:ResourceChoice;onChange:(value:ResourceChoice)=>void;disabled?:boolean;cpuOnly?:boolean;memoryOnly?:boolean}){
   const host=useResourceHost();
   return <div className="resource-fields">
-    <ResourceCard kind="cpu" value={value.cpuCores} recommended={defaults.cpuCores} host={host} disabled={disabled}
-      onChange={cpuCores=>onChange({...value,cpuCores})}/>
+    {!memoryOnly&&<ResourceCard kind="cpu" value={value.cpuCores} recommended={defaults.cpuCores} host={host} disabled={disabled}
+      onChange={cpuCores=>onChange({...value,cpuCores})}/>}
     {!cpuOnly&&<ResourceCard kind="memory" value={value.memoryMiB} recommended={defaults.memoryMiB} host={host} disabled={disabled}
       onChange={memoryMiB=>onChange({...value,memoryMiB})}/>}
   </div>;

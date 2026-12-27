@@ -23,10 +23,9 @@ import {StartInfo} from "./start-info.tsx";
 import {ConfirmHost} from "./confirm.tsx";
 import {HomeDashboard} from "./dashboard.tsx";
 import {SetupWizard,SystemPage,type AuthState} from "./setup-wizard.tsx";
-import {ResourceFields,useResourceDefaults,validResourceChoice,type ResourceChoice} from "./resources.tsx";
+import {HeapField,ResourceFields,useResourceDefaults,validResourceChoice,type ResourceChoice} from "./resources.tsx";
 import {CallOfDutyPanel} from "./cod.tsx";
 import {Toaster,toast} from "./toast.tsx";
-import {RamInput} from "./ui.tsx";
 import {FilePicker} from "./file-picker.tsx";
 // Temporäres Weihnachtstheme: läuft automatisch am 31.12.2026 ab.
 // Sofort entfernen: Datum in die Vergangenheit setzen oder CSS-Import und christmas.css löschen.
@@ -292,9 +291,9 @@ function App(){
                 run(async()=>{await api("action",{action:"save",version:next});await load();choose(next);});
               }}>
                 {[...new Set([d.release.version,...versions])].map(v=><option key={v}>{v}</option>)}</select></label>
-              <RamInput label={s.heap.label} value={ram} min={s.heap.min} max={s.heap.max} onChange={edit}/>
               <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
             </div>
+            <div className="resource-fields heap-fields"><HeapField value={ram} onChange={edit} disabled={busy}/></div>
             {resourceDefaults&&mcCpu?<ResourceFields cpuOnly defaults={resourceDefaults} value={mcCpu} onChange={setMcCpu} disabled={busy}/>
               :<p className="setting-note">{resourceError||"CPU-Auswahl wird geladen …"}</p>}
             {exposure==="network"&&<p className="setting-note">Der Spielport ist aus dem lokalen Netzwerk erreichbar. Host-Firewall prüfen; keine Router-Portweiterleitung einrichten.</p>}
