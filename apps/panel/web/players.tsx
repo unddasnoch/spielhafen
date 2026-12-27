@@ -92,7 +92,7 @@ export function PlayersTab({kind,owner,state,locked}:{kind:string;owner:string;s
           {player.detail&&<span translate="no" className="managed-player-detail">{player.detail}</span>}
         </div>
         <div className="actions">
-          <button type="button" disabled={locked||!!busyId||!actions?.kick} onClick={()=>void act(player,"kick")}>{busyId===`${player.id}:kick`?"Kickt …":actions?.kick?"Kicken":"Kicken nicht verfügbar"}</button>
+          <button type="button" className="moderation-kick" disabled={locked||!!busyId||!actions?.kick} onClick={()=>void act(player,"kick")}>{busyId===`${player.id}:kick`?"Kickt …":actions?.kick?"Kicken":"Kicken nicht verfügbar"}</button>
           <button type="button" className="danger" disabled={locked||!!busyId||!actions?.ban} onClick={()=>void act(player,"ban")}>{busyId===`${player.id}:ban`?"Bannt …":actions?.ban?"Bannen":"Bannen nicht verfügbar"}</button>
         </div>
       </article>)}</div>}

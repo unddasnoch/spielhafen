@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.42.2] – 2026-12-27
+
+### Added
+- Eigene Blau-Darstellung für Kick-Buttons in der Spielerverwaltung (Panel-Spielerliste und Minecraft-Spieler-Tab).
+
+### Changed
+- Kicken und Bannen sind farblich getrennt: Blau für den umkehrbaren Kick, Rot für den dauerhaften Bann.
+
+### Fixed
+- Der Kick-Button hob sich nicht mehr irrtümlich als grüne Hauptaktion von anderen Aktionen ab.
+
+### Known issues
+- Keine neuen funktionalen Einschränkungen; Live-Tests der Konsolenprofile stehen weiterhin aus.
+
 ## [0.42.1] – 2026-12-27
 
 ### Added

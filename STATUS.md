@@ -1,4 +1,6 @@
-# Arbeitsstand, Version 0.42.1, 27.12.2026
+# Arbeitsstand, Version 0.42.2, 27.12.2026
+
+**Farbe 0.42.2:** Kick-Buttons nutzen `.moderation-kick` (Blau, Hover heller, deaktiviert graublau) in `players.tsx` und im Minecraft-Spieler-Tab (`server.tsx`); Bann bleibt `.danger` (Rot).
 
 **Hotfix 0.42.1:** Konsolen-Helfer fehlten `-i` (Befehl kam leer an) und liefen mit entzogenen Root-Capabilities, konnten also 0600-Konfigurationsdateien nicht lesen. `consoleHelperDockerArgs` setzt jetzt `-i` und `--user 1000:1000`; Regressionstest vorhanden. Am laufenden open.mp-Server wurden `echo` und `cmdlist` über denselben Helferpfad geprüft, `players` ohne verbundene Spieler korrekt leer. Spieler-Reiter zeigt Fehler nur noch als kompakte Statusmeldung mit „Erneut versuchen“. 169 Tests erfolgreich (Chrome-Test mit simuliertem Teilfehler und Wiederherstellung).
 

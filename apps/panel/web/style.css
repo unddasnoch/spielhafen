@@ -1046,6 +1046,9 @@ input.port-input-ok:focus-visible,input.port-input-bad:focus-visible{outline:2px
   .command-suggestion{flex-direction:column;gap:3px}
   .command-suggestion code{max-width:100%}
 }
+.moderation-kick{color:#d7ecff;background:#173a55;border-color:#3f88b8}
+.moderation-kick:enabled:hover{color:#fff;background:#1e5a82;border-color:#72c2f0;filter:none}
+.moderation-kick:disabled{opacity:1;color:#8aa5b8;background:#1b2935;border-color:#3a4c59}
 .players-unavailable{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 12px;padding:12px 14px;border:1px solid #3e4f5a;border-radius:12px;background:#111e27}
 .players-unavailable strong{font-size:14px;letter-spacing:0;color:#dbe8ee}
 .players-unavailable p{margin:3px 0 0;max-width:80ch;color:#9fb4c0;font-size:13px;overflow-wrap:anywhere}

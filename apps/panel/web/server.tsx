@@ -269,7 +269,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
             <div className="actions">
               <button disabled={op} onClick={()=>send("op",n)}>Op</button>
               <button className="danger" disabled={!op} onClick={()=>send("deop",n)}>Deop</button>
-              <button className="danger" onClick={()=>send("kick",n)}>Kicken</button>
+              <button className="moderation-kick" onClick={()=>send("kick",n)}>Kicken</button>
               <button className="danger" disabled={contains(data.bans,n)} onClick={()=>send("ban",n)}>Bannen</button>
             </div>
           </div>;
