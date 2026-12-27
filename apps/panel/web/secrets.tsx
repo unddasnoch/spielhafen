@@ -12,7 +12,7 @@ export function SecretField({entry:e,refresh}:{entry:Entry;refresh:()=>Promise<u
   const valid=e.kind==="steam-token"?/^[a-f0-9]{32}$/i.test(value)
     :e.kind==="ea-token"?/^[\x21-\x7e]{16,16384}$/.test(value):/^[\x21-\x7e]{8,16384}$/.test(value);
   async function submit(action:string){
-    if(action==="delete"&&!confirm(`„${e.title}“ wirklich löschen?`))return;
+    if(action==="delete"&&!confirm(document.documentElement.lang==="de"?`„${e.title}“ wirklich löschen?`:`Delete "${e.title}"?`))return;
     wait(true);warn("");
     try{
       await api("secrets",{kind:e.kind,scope:e.scope,action,value:action==="save"?value:undefined});

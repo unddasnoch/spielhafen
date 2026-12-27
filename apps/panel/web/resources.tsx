@@ -30,7 +30,8 @@ export function validResourceChoice(value:ResourceChoice|undefined):value is Res
   const mem=value.memoryMiB===null||(Number.isInteger(value.memoryMiB)&&value.memoryMiB>=128&&value.memoryMiB<=1048576);
   return cpu&&mem;
 }
-export const formatGiB=(mib:number)=>`${(mib/1024).toLocaleString("de-DE",{maximumFractionDigits:2})} GiB`;
+import {locale} from "./language.ts";
+export const formatGiB=(mib:number)=>`${(mib/1024).toLocaleString(locale,{maximumFractionDigits:2})} GiB`;
 
 /** Eingabefelder für CPU-Kerne und Arbeitsspeicher mit „Unbegrenzt“-Schaltern; empfohlene Werte dienen als Startwert. */
 export function ResourceFields({defaults,value,onChange,disabled=false,cpuOnly=false}:{defaults:ResourceChoice;value:ResourceChoice;onChange:(value:ResourceChoice)=>void;disabled?:boolean;cpuOnly?:boolean}){

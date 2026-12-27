@@ -46,7 +46,7 @@ export function ModsTab({kind,owner,state,locked,run}:{kind:string;owner:string;
   }
   async function remove(entry:Entry){
     if(!editable)return;
-    if(!window.confirm(`„${entry.title}“ endgültig vom Server entfernen?`))return;
+    if(!window.confirm(document.documentElement.lang==="de"?`„${entry.title}“ endgültig vom Server entfernen?`:`Permanently remove "${entry.title}" from this server?`))return;
     await run(async()=>{
       const result=await api(`${route}?action=remove&name=${encodeURIComponent(entry.name)}`,{});
       setOverview(result.overview);
@@ -70,7 +70,7 @@ export function ModsTab({kind,owner,state,locked,run}:{kind:string;owner:string;
       {!overview.entries.length?<EmptyState icon="🧩" title="Noch keine Mods installiert" text="Lade eine Mod-Datei hoch, um sie in den Server aufzunehmen. Die Liste zeigt danach alle installierten Mods mit Version und Status."/>:
         <div className="mod-list">{overview.entries.map(entry=><article className="mod-item" key={entry.name}>
           <div className="mod-item-main">
-            <div className="mod-item-title"><h4>{entry.title}</h4>
+            <div className="mod-item-title"><h4 translate="no">{entry.title}</h4>
               {entry.version&&<span className="meta-chip">v{entry.version}</span>}
               {entry.kind&&<span className="meta-chip">{entry.kind}</span>}
               {entry.enabled===true&&<span className="mod-state on">Aktiv</span>}
@@ -141,7 +141,7 @@ export function ModrinthBrowser({owner,locked,run,context,onInstalled}:{owner:st
       <div className="modrinth-hit-body">
         <strong>{hit.title}</strong>
         <p>{hit.description}</p>
-        <span className="modrinth-meta">{hit.downloads.toLocaleString("de-DE")} Downloads{hit.categories.length?` · ${hit.categories.slice(0,4).join(", ")}`:""}</span>
+        <span className="modrinth-meta">{hit.downloads.toLocaleString(document.documentElement.lang)} Downloads{hit.categories.length?` · ${hit.categories.slice(0,4).join(", ")}`:""}</span>
       </div>
       <button disabled={locked||!!installing} onClick={()=>void install(hit)}>{installing===hit.projectId?"Wird installiert …":"Installieren"}</button>
     </article>)}</div>}

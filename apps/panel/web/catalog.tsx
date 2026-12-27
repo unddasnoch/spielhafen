@@ -71,7 +71,7 @@ export function Games({go,busy,install}:{go:(page:string)=>void;busy:boolean;ins
       <output aria-live="polite">{count} {filter}</output>
     </div>
     {own.length>0&&<div className="own-plans">{own.map(row=><button className="quiet" key={row.id} disabled={busy} onClick={()=>chooseOwn(row)}>
-      <div>{row.plan.title}<div>{row.plan.launcher} · {row.integration?"Integriert":"Eigener Bauplan"}</div></div><span>{plans?"Öffnen":"Einrichten"} →</span></button>)}</div>}
+      <div><span translate="no">{row.plan.title}</span><div>{row.plan.launcher} · {row.integration?"Integriert":"Eigener Bauplan"}</div></div><span>{plans?"Öffnen":"Einrichten"} →</span></button>)}</div>}
     {!count?<section className="game-empty"><h2>Kein passendes Spiel</h2>
       <p>{matches.length?"In einem anderen Filter gibt es Treffer.":"Versuch einen kürzeren Namen oder ein Kürzel wie CS2."}</p>
       <button className="quiet" onClick={()=>{if(matches.length)setFilter(plans?"Spiele":"Baupläne");else clear();}}>{matches.length?"Reiter wechseln":"Suche zurücksetzen"}</button>
@@ -218,7 +218,7 @@ export function Packs({loader,change,start,locked}:{loader:string;change:(v:stri
       <div className="cards">{packs.map(p=><article key={p.url}>
         <div className={"cover brand "+loader}><img loading="lazy" referrerPolicy="no-referrer" src={p.image&&/^https:\/\/(cdn\.modrinth\.com|media\.forgecdn\.net)\//.test(p.image)?p.image:"/brands/"+source.toLowerCase()} alt=""/></div>
         <h3>{p.title}</h3><p>{p.text}</p><a target="_blank" rel="noreferrer" href={p.url}>Auf {source} ansehen ↗</a>
-        <p>{p.loader} · MC {p.mc}<br/>{p.downloads.toLocaleString("de-DE")} Downloads</p>
+        <p>{p.loader} · MC {p.mc}<br/>{p.downloads.toLocaleString(document.documentElement.lang)} Downloads</p>
         <Versions project={p.project} source={source} locked={locked} start={start}/>
       </article>)}</div>}
   </>;

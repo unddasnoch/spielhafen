@@ -4,6 +4,7 @@ import {toast} from "./toast.tsx";
 import {groupedPorts,planPorts,readPlan,type Blueprint,type StoredPlan} from "../../../packages/templates/blueprint.ts";
 import {kits,makeKit} from "../../../packages/templates/server-kits.ts";
 import {KEYLESS_GAMES} from "./steam-game.tsx";
+import {confirmAction as confirm} from "./language.ts";
 
 const empty:Blueprint={version:1,title:"",launcher:"Windows",cpu:2,ram:4,disk:20,ports:[{port:27015,protocol:"udp"}],steps:"Serverdateien und Skript in einen eigenen Ordner legen. Danach das Skript prüfen und starten.",format:"ps1",script:""};
 export function usePlans(){

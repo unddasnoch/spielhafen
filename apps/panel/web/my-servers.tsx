@@ -12,6 +12,7 @@ import {FilePicker} from "./file-picker.tsx";
 import {toast} from "./toast.tsx";
 import {groupedPorts} from "../../../packages/templates/blueprint.ts";
 import {kits} from "../../../packages/templates/server-kits.ts";
+import {english,locale,confirmAction} from "./language.ts";
 import {ResourceFields,validResourceChoice,type ResourceChoice} from "./resources.tsx";
 
 const STEAM_GAME_KINDS=new Set(["palworld","valheim","satisfactory","project-zomboid","seven-days-to-die","unturned","core-keeper","soulmask","rust","ark-se","conan-exiles","arma-reforger","csgo-legacy","v-rising","sons-of-the-forest"]);
@@ -61,7 +62,7 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
   }
   async function updateOne(item:Item){
     if(!item.update?.available||!item.update.canUpdate)return;
-    if(!window.confirm(`Update für „${item.name}“ installieren?\n\nInstalliert: ${item.update.current}\nVerfügbar: ${item.update.latest??"neueste Version"}\n\nDer Server wird bei Bedarf gestoppt, automatisch gesichert und – falls er lief – danach neu gestartet.`))return;
+    if(!window.confirm(english?`Update "${item.name}"?\n\nInstalled: ${item.update.current}\nAvailable: ${item.update.latest??"latest version"}\n\nThe panel will stop the server if needed, back it up and restart it if it was running.`:`Update für „${item.name}“ installieren?\n\nInstalliert: ${item.update.current}\nVerfügbar: ${item.update.latest??"neueste Version"}\n\nDer Server wird bei Bedarf gestoppt, automatisch gesichert und – falls er lief – danach neu gestartet.`))return;
     setBusyUpdate(`${item.kind}:${item.owner}`);
     try{
       await run(async()=>{
@@ -72,7 +73,7 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
   }
   async function updateAll(){
     if(!updatable.length)return;
-    if(!window.confirm(`Alle ${updatable.length} verfügbaren Updates installieren?\n\nJeder Server wird bei Bedarf gestoppt, automatisch gesichert und – falls er lief – danach neu gestartet. Das kann einige Minuten dauern.`))return;
+    if(!window.confirm(english?`Install all ${updatable.length} available updates?\n\nThe panel will stop each server if needed, back it up and restart it if it was running. This may take a few minutes.`:`Alle ${updatable.length} verfügbaren Updates installieren?\n\nJeder Server wird bei Bedarf gestoppt, automatisch gesichert und – falls er lief – danach neu gestartet. Das kann einige Minuten dauern.`))return;
     await run(async()=>{
       let done=0;
       try{
@@ -115,7 +116,7 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
       <div className="updates-toolbar">
         <div className="updates-toolbar-text">
           <strong>{updatable.length?`${updatable.length} Update${updatable.length===1?"":"s"} verfügbar`:"Alle Server aktuell"}</strong>
-          <span>{inventory.updatesChecking?"Update-Prüfung läuft …":inventory.lastCheck?`Zuletzt geprüft: ${new Date(inventory.lastCheck).toLocaleString("de-DE")}`:"Noch nicht geprüft"}</span>
+          <span>{inventory.updatesChecking?"Update-Prüfung läuft …":inventory.lastCheck?`Zuletzt geprüft: ${new Date(inventory.lastCheck).toLocaleString(locale)}`:"Noch nicht geprüft"}</span>
         </div>
         <div className="updates-toolbar-actions">
           <button className="quiet" disabled={locked||inventory.updatesChecking} onClick={()=>void checkUpdates()}>{inventory.updatesChecking?"Prüfung läuft …":"Jetzt auf Updates prüfen"}</button>
@@ -138,7 +139,7 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
               {item.update?.available===true&&item.update.canUpdate&&<button className={`update-pill${busyUpdate===itemKey?" is-busy":""}`} disabled={locked||busyUpdate!==undefined} title={item.update.detail??"Update verfügbar"} onClick={()=>void updateOne(item)}>{busyUpdate===itemKey?"Update läuft …":"Update verfügbar"}</button>}
               <button className="quiet server-gear" aria-label={`${item.name} · Servereinstellungen`} title="Serverdetails und Einstellungen" onClick={()=>setDetailKey(itemKey)}>⚙</button>
             </div>
-            <div className="server-card-title-row"><h3>{item.name}</h3>
+            <div className="server-card-title-row"><h3 translate="no">{item.name}</h3>
               <div className="server-address-block"><span className="server-overline">ADRESSE</span>
                 <div className="server-addresses">{(item.addresses??[]).length?item.addresses!.map(address=><AddressBox key={address} address={`${address}:${item.port}`} compact/>):<span className="muted">Nicht verfügbar</span>}</div>
               </div>
@@ -203,7 +204,7 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
   const addressList=(item.addresses??[]).map(address=>`${address}:${item.port}`);
   async function applyPort(){
     if(item.state!=="stopped"||!portOk||port===item.port)return;
-    if(!window.confirm(`Port ${item.port} auf ${port} ändern? Der Server muss gestoppt sein. Docker erstellt die neue Portbindung; das Serverdaten-Volume bleibt erhalten.`))return;
+    if(!window.confirm(english?`Change port ${item.port} to ${port}? The server must be stopped. Docker will recreate the port binding and keep the data volume.`:`Port ${item.port} auf ${port} ändern? Der Server muss gestoppt sein. Docker erstellt die neue Portbindung; das Serverdaten-Volume bleibt erhalten.`))return;
     await run(async()=>{
       await api("my-servers",{action:"port",kind:item.kind,owner:item.owner,port});
       await refresh();onBack();
@@ -214,7 +215,7 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
   }
   async function applyExposure(next:Exposure){
     if(next===(item.exposure??"local"))return;
-    if(!window.confirm("Netzwerkzugriff umstellen? Der Server muss gestoppt sein. Das Datenvolume bleibt erhalten; der Container wird neu angebunden. Fortfahren?"))return;
+    if(!confirmAction("Netzwerkzugriff umstellen? Der Server muss gestoppt sein. Das Datenvolume bleibt erhalten; der Container wird neu angebunden. Fortfahren?"))return;
     await run(async()=>{
       await api(kindPath(item.kind),{action:"exposure",id:item.owner,exposure:next});
       await refresh();
@@ -241,7 +242,7 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
   }
   const statusLabel=unknown?"Unbekannt":isRunning?"Online":"Gestoppt";
   const exposedLabel=item.exposure==="network"?"LAN / Netzwerk":"Nur dieser PC";
-  return <><div className="server-detail-heading"><div><small>{item.game} · SERVERDETAILS</small><h1>{item.name}</h1></div>
+  return <><div className="server-detail-heading"><div><small>{item.game} · SERVERDETAILS</small><h1 translate="no">{item.name}</h1></div>
       <div className="server-detail-controls">
         <span className={`server-state ${isRunning?"online":unknown?"unknown":"offline"}`}><i/>{statusLabel}</span>
         <div className="power-controls" role="group" aria-label="Serversteuerung">

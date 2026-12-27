@@ -204,7 +204,13 @@ app.setErrorHandler((e:Error,req,reply)=>{
   reply.code(e instanceof InstallCancelled?409:400).send({error:message,...(hint?{hint}:{}),...(fix?{fix}:{}),...(detail?{detail}:{}),method:req.method,path:req.url.split("?")[0]});
 });
 const assetVersion=String((JSON.parse(readFileSync("package.json","utf8")) as {version?:string}).version??Date.now());
-app.get("/",async(_,reply)=>reply.type("text/html").send(`<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Spielhafen</title><link rel="stylesheet" href="/app.css?v=${encodeURIComponent(assetVersion)}"><div id="root"></div><script src="/app.js?v=${encodeURIComponent(assetVersion)}"></script></html>`));
+const panelLanguage=()=>get<string>("language")==="de"?"de":"en";
+app.post("/api/language",async req=>{
+  const {language}=z.strictObject({language:z.enum(["en","de"])}).parse(req.body);
+  set("language",language);
+  return {language};
+});
+app.get("/",async(_,reply)=>reply.type("text/html").send(`<!doctype html><html lang="${panelLanguage()}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Spielhafen</title><link rel="stylesheet" href="/app.css?v=${encodeURIComponent(assetVersion)}"><div id="root"></div><script src="/app.js?v=${encodeURIComponent(assetVersion)}"></script></html>`));
 for(const ext of ["js","css"]) app.get(`/app.${ext}`,async(_,reply)=>
   reply.type(ext==="js"?"application/javascript":"text/css").send(readFileSync(`dist/app.${ext}`)));
 app.get("/favicon.ico",async(_,reply)=>reply.code(204).send());

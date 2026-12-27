@@ -136,7 +136,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
   }
   return <section className="server">
     <small>{typeName} {i.release.version}{i.release.build?` · BUILD ${i.release.build}`:""}{i.release.loader?` · LOADER ${i.release.loader} · MODS`:paper||kind==="purpur"?" · PLUGINS":""}</small>
-    <h2>{i.name}</h2><p><span>{i.status}</span></p>
+    <h2 translate="no">{i.name}</h2><p><span>{i.status}</span></p>
     <fieldset disabled={busy}>
       {stopped?<button disabled={!!i.worldVersion&&i.worldVersion.localeCompare(i.release.version,"en",{numeric:true})>0} onClick={()=>action("start")}>Starten</button>:<>
         <button className="danger" onClick={()=>action("stop")}>Stoppen</button>
@@ -177,7 +177,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
         {!mods.length?<p className="setting-note">Noch keine Dateien installiert. Nutze den Modrinth-Katalog oder lade eine JAR-Datei hoch.</p>:
           <div className="mod-list">{mods.map(entry=><article className="mod-item" key={entry.name}>
             <div className="mod-item-main">
-              <div className="mod-item-title"><h4>{entry.name}</h4>
+              <div className="mod-item-title"><h4 translate="no">{entry.name}</h4>
                 {entry.enabled?<span className="mod-state on">Aktiv</span>:<span className="mod-state off">Deaktiviert</span>}
                 <span className="meta-chip">{entry.size<1048576?`${(entry.size/1024).toFixed(1)} KiB`:`${(entry.size/1048576).toFixed(1)} MiB`}</span>
               </div>
@@ -188,7 +188,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
                 listMods(result.entries);toast(`${entry.name}: ${entry.enabled?"deaktiviert":"aktiviert"}`);
               })}>{entry.enabled?"Deaktivieren":"Aktivieren"}</button>
               <button className="danger" disabled={!stopped||busy} onClick={()=>{
-                if(window.confirm(`${entry.name} entfernen?`))run(async()=>{
+                if(window.confirm(document.documentElement.lang==="de"?`${entry.name} entfernen?`:`Remove ${entry.name}?`))run(async()=>{
                   const result=await api(i.owner+"/mods?action=remove&name="+encodeURIComponent(entry.name),{});
                   listMods(result.entries);toast(`${entry.name} entfernt`);
                 });
@@ -309,7 +309,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
     <dialog ref={removal} className="confirm-dialog">
       <div className="confirm-icon" aria-hidden="true">!</div>
       <h2>Server löschen?</h2>
-      <p>Du bist dabei, den Server <strong>{i.name}</strong> dauerhaft zu löschen. Alle Serverdaten und das Server-Volume werden entfernt. Dieser Vorgang kann nicht rückgängig gemacht werden.</p>
+      <p>Du bist dabei, den Server <strong translate="no">{i.name}</strong> dauerhaft zu löschen. Alle Serverdaten und das Server-Volume werden entfernt. Dieser Vorgang kann nicht rückgängig gemacht werden.</p>
       <p className="delete-code-box">Löschcode: <code>{deleteConfirmName(i.name)}</code></p>
       <label>Zur Bestätigung den Löschcode eingeben<input autoFocus value={confirm} onChange={e=>confirmName(e.target.value)} placeholder="Löschcode eingeben" autoComplete="off" spellCheck={false}/></label>
       <p className="confirm-hint">{confirm&&confirm!==deleteConfirmName(i.name)?"Der Löschcode stimmt noch nicht überein.":"Der Code wird nur in diesem Löschfenster angezeigt."}</p>

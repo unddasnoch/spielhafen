@@ -740,6 +740,32 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
 
 // ---------- System & Zugriff (nach der Ersteinrichtung) ----------
 
+function LanguageSettings(){
+  const current=document.documentElement.lang;
+  const [language,choose]=useState(current);
+  const [saving,wait]=useState(false);
+  const [error,warn]=useState(false);
+  const de=current==="de";
+  async function save(){
+    wait(true);warn(false);
+    try{
+      await api("language",{language});
+      location.reload();
+    }catch{warn(true);wait(false);}
+  }
+  return <section className="system-section" translate="no">
+    <h2>{de?"Sprachen":"Languages"}</h2>
+    <p>{de?"Die Sprache gilt für das gesamte Panel, einschließlich Anmeldung. Beim Speichern wird die Seite neu geladen.":"This language applies to the entire panel, including sign-in. Saving reloads the page."}</p>
+    <div className="form-actions">
+      <label>{de?"Sprache":"Language"} <select value={language} disabled={saving} onChange={e=>choose(e.target.value)}>
+        <option value="en" lang="en">English</option>
+        <option value="de" lang="de">Deutsch</option>
+      </select></label>
+      <button disabled={saving||language===current} onClick={()=>void save()}>{de?"Sprache speichern":"Save language"}</button>
+    </div>
+    {error&&<p role="alert">{de?"Sprache konnte nicht gespeichert werden. Verbindung prüfen und erneut versuchen.":"Could not save the language. Check your connection and try again."}</p>}
+  </section>;
+}
 export function SystemPage(){
   const [path,setPath]=useState<SetupPath>("local");
   const [access,setAccess]=useState<AccessMode>("local");
@@ -831,6 +857,7 @@ export function SystemPage(){
       <button className="quiet" disabled={busy||loading||checking} onClick={()=>void refresh()}><SetupIcon name="refresh" size={16}/> {checking?"Prüfe …":"Prüfen"}</button>
     </div>
     {error&&<p role="alert">{error}</p>}
+    <LanguageSettings/>
     {loading?<p className="setting-note">System wird geprüft …</p>:<>
       <section className="system-section">
         <h2>Dein Weg</h2>

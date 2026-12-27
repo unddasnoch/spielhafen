@@ -1,5 +1,6 @@
 import {useEffect,useState} from "react";
 import {api} from "./main.tsx";
+import {english,locale} from "./language.ts";
 import {ActionBar,SettingCard} from "./ui.tsx";
 import {toast} from "./toast.tsx";
 
@@ -29,7 +30,7 @@ export function UpdateCard({kind,owner,locked,run,onChanged}:Props){
   }
   async function updateNow(){
     if(!data?.check?.available||!data.check.canUpdate)return;
-    if(!window.confirm(`Update für diesen Server installieren?\n\nInstalliert: ${data.check.current}\nVerfügbar: ${data.check.latest??"neueste Version"}\n\nDer Server wird bei Bedarf gestoppt, vorher automatisch gesichert und – falls er lief – danach neu gestartet.`))return;
+    if(!window.confirm(english?`Update this server?\n\nInstalled: ${data.check.current}\nAvailable: ${data.check.latest??"latest version"}\n\nThe panel will stop the server if needed, back it up and restart it if it was running.`:`Update für diesen Server installieren?\n\nInstalliert: ${data.check.current}\nVerfügbar: ${data.check.latest??"neueste Version"}\n\nDer Server wird bei Bedarf gestoppt, vorher automatisch gesichert und – falls er lief – danach neu gestartet.`))return;
     setBusy("update");setError("");
     try{
       await run(async()=>{
@@ -62,11 +63,11 @@ export function UpdateCard({kind,owner,locked,run,onChanged}:Props){
       <dl className="update-facts">
         <div><dt>Installiert</dt><dd>{check?.current??"–"}</dd></div>
         <div><dt>Verfügbar</dt><dd>{check?.latest??"–"}</dd></div>
-        <div><dt>Zuletzt geprüft</dt><dd>{check?new Date(check.at).toLocaleString("de-DE"):"–"}</dd></div>
+        <div><dt>Zuletzt geprüft</dt><dd>{check?new Date(check.at).toLocaleString(locale):"–"}</dd></div>
       </dl>
       {check?.error&&<p className="form-error">{check.error}</p>}
       {check?.detail&&!check.error&&<p className="setting-note">{check.detail}</p>}
-      {data?.autoUpdate&&state&&<p className="setting-note">Automatisches Update: {state.ok?`Zuletzt erfolgreich am ${new Date(state.attemptAt).toLocaleString("de-DE")} (Ziel: ${state.target}).`:`Letzter Versuch am ${new Date(state.attemptAt).toLocaleString("de-DE")} fehlgeschlagen${state.error?`: ${state.error}`:""}. Neuer Versuch frühestens nach 6 Stunden.`}</p>}
+      {data?.autoUpdate&&state&&<p className="setting-note">Automatisches Update: {state.ok?`Zuletzt erfolgreich am ${new Date(state.attemptAt).toLocaleString(locale)} (Ziel: ${state.target}).`:`Letzter Versuch am ${new Date(state.attemptAt).toLocaleString(locale)} fehlgeschlagen${state.error?`: ${state.error}`:""}. Neuer Versuch frühestens nach 6 Stunden.`}</p>}
       <label className="option update-auto">
         <div>Automatisch aktualisieren
           <small>Wenn eine neue Version erkannt wird, stoppt das Panel den Server, erstellt eine Sicherung, installiert das Update und startet den Server – falls er lief – wieder. Fehlgeschlagene Versuche werden nach 6 Stunden wiederholt.</small>

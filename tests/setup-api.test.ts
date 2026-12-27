@@ -380,6 +380,15 @@ test("Setup-API: Code-Refresh, weitere Wege, VPN-/Relay-Geheimnisse und Fix-Hinw
   assert.deepEqual(r.body.nodes,{count:0,online:0},"Node-Flotte zeigt Node-Anzahl (0, in Vorbereitung)");
 
   const plan=(await import("../packages/templates/server-kits.ts")).makeKit("hytale",{});
+  const htmlLanguage=async()=> (await (await fetch(`http://127.0.0.1:${port}/`)).text()).match(/<html lang="(\w+)"/)?.[1];
+  assert.equal(await htmlLanguage(),"en");
+  assert.equal((await call(port,"/api/language",{method:"POST",body:{language:"de"}})).status,401);
+  const language=(language:string)=>call(port,"/api/language",{method:"POST",cookie,body:{language}});
+  assert.equal((await language("fr")).status,400);
+  assert.equal((await language("de")).status,200);
+  assert.equal(await htmlLanguage(),"de");
+  assert.equal((await language("en")).status,200);
+  assert.equal(await htmlLanguage(),"en");
   assert.equal((await call(port,"/api/plans")).status,401);
   const savePlan=(body:object)=>call(port,"/api/plans",{method:"POST",cookie,body});
   assert.equal((await savePlan({action:"save",plan:{...plan,volume:"/"}})).status,400);

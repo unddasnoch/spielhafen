@@ -116,7 +116,7 @@ export function VenicePanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()=>
           <ul className="file-list">{folder.entries.map(entry=><li key={entry.path}>
             <button className="file-entry" disabled={locked} onClick={()=>void loadFolders(entry.path)}>
               <span className="file-entry-icon dir" aria-hidden="true">📁</span>
-              <span className="file-entry-name">{entry.name}</span>
+              <span translate="no" className="file-entry-name">{entry.name}</span>
               <span className="file-entry-meta">{entry.bf3?"bf3.exe gefunden":"Ordner"}</span>
             </button>
           </li>)}</ul>}

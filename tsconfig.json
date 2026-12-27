@@ -1,6 +1,8 @@
 {
   "compilerOptions": {
     "jsx": "react-jsx",
+    "jsxImportSource": "#panel",
+    "resolveJsonModule": true,
     "target": "ES2023",
     "module": "NodeNext",
     "strict": true,

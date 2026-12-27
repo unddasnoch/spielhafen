@@ -7,7 +7,8 @@ const clock=(ms:number)=>{
   const s=Math.floor(ms/1000);
   return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(n=>String(n).padStart(2,"0")).join(":");
 };
-const num=(n:number)=>n.toLocaleString("de-DE",{maximumFractionDigits:2});
+import {locale} from "./language.ts";
+const num=(n:number)=>n.toLocaleString(locale,{maximumFractionDigits:2});
 function details(t:Transfer){
   const unit=t.total>=1024**3?3:t.total>=1024**2?2:t.total>=1024?1:0;
   return `${num(t.done/1024**unit)} von ${num(t.total/1024**unit)} ${["B","KiB","MiB","GiB"][unit]}`;

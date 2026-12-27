@@ -31,7 +31,8 @@ function MetricIcon({name}:{name:MetricName}){
   return <svg className="dash-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{METRIC_ICONS[name]}</svg>;
 }
 
-const nf=(value:number,digits=1)=>value.toLocaleString("de-DE",{maximumFractionDigits:digits,minimumFractionDigits:0});
+import {locale} from "./language.ts";
+const nf=(value:number,digits=1)=>value.toLocaleString(locale,{maximumFractionDigits:digits,minimumFractionDigits:0});
 function formatPercent(value:number){ return `${nf(Math.max(0,Math.min(100,value)),1)} %`; }
 function formatBytes(bytes:number){
   if(!Number.isFinite(bytes)||bytes<=0) return "0 B";
@@ -43,7 +44,7 @@ function formatBytes(bytes:number){
 }
 function formatRate(bytesPerSecond:number){ return bytesPerSecond<=0?"0 B/s":`${formatBytes(bytesPerSecond)}/s`; }
 function formatTime(timestamp:number){
-  try{ return new Date(timestamp).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit",second:"2-digit"}); }catch{ return ""; }
+  try{ return new Date(timestamp).toLocaleTimeString(locale,{hour:"2-digit",minute:"2-digit",second:"2-digit"}); }catch{ return ""; }
 }
 
 /**

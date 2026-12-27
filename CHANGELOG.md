@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.41.0] – 2026-12-27
+
+### Added
+- Unter System → Sprachen lässt sich die Sprache des gesamten Panels dauerhaft ändern.
+
+### Changed
+- Englisch ist die Standardsprache für neue und bestehende Installationen ohne gespeicherte Auswahl.
+
+### Fixed
+- Die Sprache der Anmeldung und die Darstellung von Datum und Zahlen folgen der gespeicherten Auswahl.
+
+### Known issues
+- Einzelne dynamische Meldungen können noch deutsche Textteile enthalten. Protokolle und Skripte bleiben im Original.
+
 ## [0.40.1] – 2026-12-27
 
 ### Added

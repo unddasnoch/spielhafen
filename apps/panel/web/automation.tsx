@@ -15,7 +15,8 @@ const actionLabels:Record<Action,string>={command:"Konsolenbefehl senden",start:
 const weekdays=[{day:1,label:"Mo"},{day:2,label:"Di"},{day:3,label:"Mi"},{day:4,label:"Do"},{day:5,label:"Fr"},{day:6,label:"Sa"},{day:0,label:"So"}] as const;
 const MAX_STEPS=8;
 const pad=(value:number)=>String(value).padStart(2,"0");
-const dateTime=(value:number)=>`${new Date(value).toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit",year:"numeric"})}, ${new Date(value).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})} Uhr`;
+import {english,locale} from "./language.ts";
+const dateTime=(value:number)=>new Date(value).toLocaleString(locale,{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
 function toLocalInput(value:number){
   const d=new Date(value);
   return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -144,11 +145,12 @@ export function AutomationTab({kind,owner,locked,run}:Props){
     await run(async()=>{await apply({action:task.enabled?"disable":"enable",id:task.id});toast(task.enabled?"Aktion pausiert":"Aktion aktiviert");});
   }
   async function remove(task:Task){
-    if(!window.confirm(`Aktion „${task.label}“ endgültig löschen?`))return;
+    if(!window.confirm(english?`Permanently delete "${task.label}"?`:`Aktion „${task.label}“ endgültig löschen?`))return;
     await run(async()=>{await apply({action:"delete",id:task.id});if(draft?.id===task.id)setDraft(undefined);toast("Aktion gelöscht");});
   }
   async function execute(task:Task){
-    if(!window.confirm(`Aktion „${task.label}“ jetzt ausführen?${task.steps.some(step=>step.action==="restart"||step.action==="stop")?" Der Server kann dabei gestoppt oder neu gestartet werden.":""}`))return;
+    const interrupts=task.steps.some(step=>step.action==="restart"||step.action==="stop");
+    if(!window.confirm(english?`Run "${task.label}" now?${interrupts?" This may stop or restart the server.":""}`:`Aktion „${task.label}“ jetzt ausführen?${interrupts?" Der Server kann dabei gestoppt oder neu gestartet werden.":""}`))return;
     setBusyId(task.id);
     try{
       await run(async()=>{
@@ -167,7 +169,7 @@ export function AutomationTab({kind,owner,locked,run}:Props){
     {error&&<p role="alert">{error}</p>}
     <div className="info-grid">
       <InfoTile label="Aktive Aktionen" value={tasks===undefined?"…":String(active.length)} hint={`${list.length} insgesamt`} tone={active.length?"ok":"muted"}/>
-      <InfoTile label="Nächste Ausführung" value={upcoming&&upcoming.nextRun!==null?`${new Date(upcoming.nextRun).toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit"})} ${new Date(upcoming.nextRun).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})}`:"Keine"} hint={upcoming?upcoming.label:"Keine aktive Aktion"} tone={upcoming?"ok":"muted"}/>
+      <InfoTile label="Nächste Ausführung" value={upcoming&&upcoming.nextRun!==null?new Date(upcoming.nextRun).toLocaleString(locale,{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"Keine"} hint={upcoming?upcoming.label:"Keine aktive Aktion"} tone={upcoming?"ok":"muted"}/>
       <InfoTile label="Konsoleneingabe" value={consoleInfo.supported?"Verfügbar":"Nicht verfügbar"} hint={consoleInfo.supported?(consoleInfo.hint??""):(consoleInfo.reason??"")} tone={consoleInfo.supported?"ok":"muted"}/>
     </div>
     {draft&&<SettingCard title={draft.id?"Aktion bearbeiten":"Neue Aktion"} description="Zeitplan wählen und die Schritte festlegen. Schritte laufen von oben nach unten; die Wartezeit gilt jeweils nach einem Schritt.">
@@ -223,7 +225,7 @@ export function AutomationTab({kind,owner,locked,run}:Props){
     {tasks===undefined?<p role="status">Aktionen werden geladen …</p>:!list.length?<EmptyState icon="⏱" title="Noch keine automatisierten Aktionen" text="Lege eine Aktion an, um den Server regelmäßig neu zu starten, zu stoppen oder Konsolenbefehle senden zu lassen. Die Ausführung läuft im Panel und wird in der Datenbank gespeichert."/>:
       <div className="automation-list">{list.map(task=><article className={`automation-task${task.enabled?"":" is-paused"}`} key={task.id}>
         <div className="automation-task-head">
-          <div className="automation-task-title"><h3>{task.label}</h3><span className={`task-badge ${task.enabled?"on":"off"}`}>{task.enabled?"Aktiv":"Pausiert"}</span></div>
+          <div className="automation-task-title"><h3 translate="no">{task.label}</h3><span className={`task-badge ${task.enabled?"on":"off"}`}>{task.enabled?"Aktiv":"Pausiert"}</span></div>
           <div className="meta-chips"><span>{scheduleText(task.schedule)}</span>{task.enabled&&<span>Nächste Ausführung: {task.nextRun?dateTime(task.nextRun):"–"}</span>}</div>
         </div>
         <ol className="automation-task-steps">{task.steps.map((step,index)=><li key={index}>{stepText(step)}</li>)}</ol>

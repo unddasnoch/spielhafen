@@ -5,7 +5,8 @@ import type {Server} from "./server.tsx";
 type Summary={name:string;at:number;reason:"manual"|"scheduled"|"upgrade";version:string;build:number};
 type Overview={policy:{hours:number;keep:number;due:number;error?:string};backups:Summary[]};
 const labels={manual:"Manuell",scheduled:"Zeitplan",upgrade:"Vor Upgrade"};
-const date=(t:number)=>new Date(t).toLocaleString("de-DE");
+import {locale,confirmAction as confirm} from "./language.ts";
+const date=(t:number)=>new Date(t).toLocaleString(locale);
 export function Backups({i,busy,run,reload}:{i:Server;busy:boolean;run:(fn:()=>Promise<void>)=>Promise<void>;reload:()=>Promise<unknown>}){
   const path=i.owner+"/backups";
   const [state,set]=useState<Overview>();

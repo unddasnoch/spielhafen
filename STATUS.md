@@ -1,4 +1,6 @@
-# Arbeitsstand, Version 0.40.1, 27.12.2026
+# Arbeitsstand, Version 0.41.0, 27.12.2026
+
+**Sprache:** Standard `en`, System → Languages → Deutsch → Save language. `POST /api/language` speichert `en`/`de` zentral in SQLite. HTML setzt `lang` vor dem Laden des Bundles. Die JSX-Laufzeit übersetzt die Ausgabe über `english.json`. Neue Texte dort ergänzen. Unveränderte Daten mit `translate="no"` markieren. Isolierter Chrome-Test: Wechsel in beide Richtungen und Deutsch nach Neustart geprüft. Automatisch übersetzte Texte und zusammengesetzte Meldungen weiter redaktionell prüfen. Logs, Skripte und API-Rohdaten bleiben im Original.
 
 **Tresor:** Nur Spiele mit Zugangsdaten. Vor der Einrichtung zeigt `serverKeys` den Bedarf an. Keine separaten Bauplanzeilen und kein Aufruf von `/api/plans` im Tresor.
 

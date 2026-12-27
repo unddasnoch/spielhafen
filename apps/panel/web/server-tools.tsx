@@ -1,5 +1,6 @@
 import {useEffect,useState} from "react";
 import {api} from "./main.tsx";
+import {english,locale,confirmAction} from "./language.ts";
 import {ActionBar,EmptyState,InfoTile,SettingCard,TabHeader} from "./ui.tsx";
 import {toast} from "./toast.tsx";
 
@@ -46,7 +47,7 @@ export function FilesTab({kind,owner,state,locked}:Props){
   const dirty=!!selected&&draft!==selected.text;
   const ext=(name:string)=>name.includes(".")?name.split(".").pop()!.toUpperCase().slice(0,4):"TXT";
   function backToFiles(){
-    if(dirty&&!window.confirm("Ungespeicherte Änderungen verwerfen und zu den Dateien zurückkehren?"))return;
+    if(dirty&&!confirmAction("Ungespeicherte Änderungen verwerfen und zu den Dateien zurückkehren?"))return;
     setSelected(undefined);setDraft("");setNote("");setError("");
   }
   return <section className="server-tab-panel">
@@ -81,7 +82,7 @@ export function FilesTab({kind,owner,state,locked}:Props){
         <ul className="file-list">{[...entries].sort((a,b)=>Number(b.type==="directory")-Number(a.type==="directory")||a.name.localeCompare(b.name)).map(entry=><li key={entry.path}>
           <button className="file-entry" disabled={loading} onClick={()=>entry.type==="directory"?void browse(entry.path):void open(entry.path)}>
             <span className={`file-entry-icon ${entry.type==="directory"?"dir":"doc"}`} aria-hidden="true">{entry.type==="directory"?"📁":"📄"}</span>
-            <span className="file-entry-name">{entry.name}</span>
+            <span translate="no" className="file-entry-name">{entry.name}</span>
             <span className="file-entry-meta">{entry.type==="directory"?"Ordner":`${ext(entry.name)} · ${size(entry.size)}`}</span>
           </button>
         </li>)}</ul>}
@@ -138,17 +139,19 @@ export function BackupsTab({kind,owner,state,locked,run}:Props&{run:(fn:()=>Prom
   }
   useEffect(()=>{void refresh();},[kind,owner]);
   async function create(){
-    if(!window.confirm("Vollständiges Server-Volume sichern? Das kann fast so viel zusätzlichen Speicher wie die vorhandenen Serverdaten benötigen. Die Kopie bleibt auf diesem Rechner."))return;
+    if(!confirmAction("Vollständiges Server-Volume sichern? Das kann fast so viel zusätzlichen Speicher wie die vorhandenen Serverdaten benötigen. Die Kopie bleibt auf diesem Rechner."))return;
     let success=false;
     await run(async()=>{await api(route(kind,owner,"backups"),{action:"create"});await refresh();success=true;});
     if(success)setNote("Sicherung kopiert und Dateivergleich erfolgreich.");
   }
   async function remove(backup:Backup){
-    if(!window.confirm(`Sicherung vom ${new Date(backup.at).toLocaleString("de-DE")} endgültig löschen?`))return;
+    const date=new Date(backup.at).toLocaleString(locale);
+    if(!window.confirm(english?`Permanently delete the backup from ${date}?`:`Sicherung vom ${date} endgültig löschen?`))return;
     await run(async()=>{await api(route(kind,owner,"backups"),{action:"delete",id:backup.id});await refresh();});
   }
   async function restore(backup:Backup){
-    if(!window.confirm(`Sicherung vom ${new Date(backup.at).toLocaleString("de-DE")} wiederherstellen? Der aktuelle Serverstand wird dabei vorher gesichert und bei einem Fehler automatisch zurückgespielt. Der Server bleibt danach gestoppt.`))return;
+    const date=new Date(backup.at).toLocaleString(locale);
+    if(!window.confirm(english?`Restore the backup from ${date}? The panel will first back up the current state and restore it automatically if anything goes wrong. The server will stay stopped.`:`Sicherung vom ${date} wiederherstellen? Der aktuelle Serverstand wird dabei vorher gesichert und bei einem Fehler automatisch zurückgespielt. Der Server bleibt danach gestoppt.`))return;
     let success=false;
     await run(async()=>{await api(route(kind,owner,"backups"),{action:"restore",id:backup.id});await refresh();success=true;});
     if(success)setNote("Sicherung wiederhergestellt und mit der Quelle verglichen. Server danach neu starten.");
@@ -166,13 +169,13 @@ export function BackupsTab({kind,owner,state,locked,run}:Props&{run:(fn:()=>Prom
     <div className="info-grid">
       <InfoTile label="Sicherungen" value={String(backups.length)} hint="Maximal 10 pro Server" tone={backups.length?"ok":"muted"}/>
       <InfoTile label="Speicherort" value="Lokales Docker-Volume" hint="Nicht außerhalb des Hosts"/>
-      <InfoTile label="Letzte Sicherung" value={backups[0]?new Date(backups[0].at).toLocaleDateString("de-DE"):"Keine"} hint={backups[0]?new Date(backups[0].at).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})+" Uhr":"Noch kein Backup erstellt"}/>
+      <InfoTile label="Letzte Sicherung" value={backups[0]?new Date(backups[0].at).toLocaleDateString(locale):"Keine"} hint={backups[0]?new Date(backups[0].at).toLocaleTimeString(locale,{hour:"2-digit",minute:"2-digit"}):"Noch kein Backup erstellt"}/>
     </div>
     <h3 className="section-title">Vorhandene Sicherungen <span className="count-badge">{backups.length}</span></h3>
     {!loading&&!backups.length?<EmptyState icon="🗂" title="Noch keine Sicherungen" text="Erstelle ein vollständiges Backup, sobald der Server gestoppt ist. Die Sicherung wird nach dem Kopieren automatisch mit dem Original verglichen."/>:
       <div className="backup-list">{backups.map(backup=><article className="backup-card" key={backup.id}>
         <div className="backup-card-main">
-          <div className="backup-card-date"><span className="backup-icon" aria-hidden="true">▣</span><div><strong>{new Date(backup.at).toLocaleDateString("de-DE",{day:"2-digit",month:"long",year:"numeric"})}</strong><span>{new Date(backup.at).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})} Uhr</span></div></div>
+          <div className="backup-card-date"><span className="backup-icon" aria-hidden="true">▣</span><div><strong>{new Date(backup.at).toLocaleDateString(locale,{day:"2-digit",month:"long",year:"numeric"})}</strong><span>{new Date(backup.at).toLocaleTimeString(locale,{hour:"2-digit",minute:"2-digit"})}</span></div></div>
           <div className="meta-chips"><span>Vollständige Volume-Kopie</span><span>Dateivergleich bestanden</span></div>
         </div>
         <ActionBar align="start">

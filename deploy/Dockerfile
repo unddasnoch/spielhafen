@@ -1,7 +1,7 @@
 FROM node:24-bookworm-slim
 COPY --from=docker:27-cli /usr/local/bin/docker /usr/local/bin/docker
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json tsconfig.json ./
 RUN npm ci --omit=dev
 COPY apps ./apps
 COPY packages ./packages
