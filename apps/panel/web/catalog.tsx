@@ -107,64 +107,16 @@ export function Hosting({page}:{page:string}){
     <a href="https://docs.veniceunleashed.net/hosting/prereq/" target="_blank" rel="noreferrer">VU-Voraussetzungen ↗</a></section></>;
 }
 
-const scenes:Record<string,string[]>={
-  paper:["#316bd1","#ffd9a1","#245976","#143240","✈","Schnelle Welten mit Plugins und vielen Möglichkeiten für Communities."],
-  purpur:["#432287","#fe97cf","#6c3e9a","#241747","♛","Auf Paper aufgebaut, mit zusätzlichen Regeln für Mobs und Spielmechaniken."],
-  vanilla:["#348ed9","#ffe6ad","#438b55","#173d36","◆","Das originale Minecraft von Mojang. Ideal für eine gemeinsame Survival-Welt."],
-  fabric:["#ba553e","#ffdf89","#9a6337","#492c31","✦","Schlanker Loader für individuelle Mods und kleine, schnelle Modsammlungen."],
-  quilt:["#35439c","#fd92ad","#554588","#251f48","❖","Offener Mod-Loader für Quilt-Mods und viele Fabric-Erweiterungen."],
-  forge:["#501738","#ff8c39","#9e3a23","#291528","⚒","Der Klassiker für umfangreiche Technik-, Magie- und Abenteuerpacks."],
-  neoforge:["#123775","#68f7e0","#22618a","#122848","⚙","Moderne Plattform für große Modpacks und neue Minecraft-Versionen."],
-  home:["#183479","#ffbe86","#365577","#112644","⚓",""]
-};
-export function Landscape({id}:{id:string}){
-  const ref=useRef<HTMLCanvasElement>(null);
-  useEffect(()=>{
-    const c=ref.current!.getContext("2d")!;
-    const [sky,haze,mountain,tree]=scenes[id];
-    let seed=id.charCodeAt(0)*id.length;
-    const rand=()=>((seed=seed*16807%2147483647)/2147483647);
-    const rect=(color:string,x:number,y:number,w:number,h:number)=>{
-      c.fillStyle=color;c.fillRect(Math.floor(x),Math.floor(y),Math.ceil(w),Math.ceil(h));
-    };
-    const g=c.createLinearGradient(0,0,0,72);
-    g.addColorStop(0,sky);g.addColorStop(1,haze);c.fillStyle=g;c.fillRect(0,0,240,100);
-    const sun=id==="home"?184:60+Math.floor(rand()*125);
-    for(let i=0;i<80;i++)rect("#fff8",rand()*240,rand()*44,1,1);
-    for(let y=-15;y<=15;y++){
-      const w=Math.round(Math.sqrt(225-y*y));rect("#fff7ce",sun-w,39+y,2*w,1);
-    }
-    for(let i=0;i<23;i++)rect("#ffffff38",rand()*240,rand()*46+10,rand()*40,1+rand()*2);
-    for(let j=0;j<3;j++){
-      const phase=rand()*8;
-      for(let x=0;x<240;x+=2){
-        const y=52+j*9+Math.sin(x/17+phase)*8+Math.sin(x/7+phase)*4+rand()*3;
-        rect(mountain+["66","aa","ff"][j],x,y,2,80-y);
-      }
-    }
-    rect(sky,77,0,1,1);
-    rect(sky,0,76,240,24);
-    for(let i=0;i<170;i++)rect(haze+"55",rand()*240,76+rand()*24,rand()*16,1);
-    for(let y=76;y<100;y+=2)rect("#fff2bd99",sun-rand()*14,y,rand()*22,1);
-    for(let i=0;i<48;i++){
-      const x=rand()*240,edge=Math.abs(x-120)/120;
-      if(edge<.53)continue;
-      const h=10+rand()*42*edge,y=76+rand()*20;
-      rect(tree,x-9,y,18,4);rect(tree,x-1,y-h,3,h);
-      for(let n=0;n<5;n++)rect(tree,x-2-n,y-h+n*h/7,5+n*2,h/6);
-    }
-    const tower=id==="home"?153:rand()>.5?72:164;
-    rect(tree,tower-14,73,30,4);
-    for(let j=0;j<3;j++){
-      const x=tower+j*8-12,h=14+rand()*22;
-      rect(tree,x,74-h,9,h);rect(tree,x-1,74-h,11,3);
-      for(let k=0;k<3;k++)rect(tree,x-1+k*4,72-h,3,3);
-      for(let k=0;k<h-7;k+=6)rect("#ffd388",x+3,79-h+k,2,3);
-    }
-  },[id]);
-  return <canvas aria-hidden="true" ref={ref} width="240" height="100"/>;
-}
 import {SecretField,type Entry} from "./secrets.tsx";
+const profileDescriptions:Record<string,string>={
+  paper:"Schnelle Welten mit Plugins und vielen Möglichkeiten für Communities.",
+  purpur:"Auf Paper aufgebaut, mit zusätzlichen Regeln für Mobs und Spielmechaniken.",
+  vanilla:"Das originale Minecraft von Mojang. Ideal für eine gemeinsame Survival-Welt.",
+  fabric:"Schlanker Loader für individuelle Mods und kleine, schnelle Modsammlungen.",
+  quilt:"Offener Mod-Loader für Quilt-Mods und viele Fabric-Erweiterungen.",
+  forge:"Der Klassiker für umfangreiche Technik-, Magie- und Abenteuerpacks.",
+  neoforge:"Moderne Plattform für große Modpacks und neue Minecraft-Versionen."
+};
 type Pack={project:string;title:string;text:string;image?:string;url:string;downloads:number;mc:string;loader:string};
 export type StartPack=(source:string,project:string,file:string,update?:string)=>void;
 export function Versions({source,project,start,update,current,locked}:{source:string;project:string;start:StartPack;update?:string;current?:string;locked:boolean}){
@@ -227,7 +179,7 @@ export function Catalog({profiles,install,packs,locked}:{profiles:{id:string;lab
   return <div className="cards">{profiles.map(({id,label,content})=><article key={id}>
     <CardMain onOpen={()=>install(id)} disabled={locked}>
       <div className={"cover brand "+id}><img src={"/brands/"+id} alt={id==="fabric"?"Fabric API":label}/><b>{content==="mods"?"Mods":content==="plugins"?"Plugins":"Original"}</b></div>
-      <h3>{label}</h3><p>{scenes[id][5]}</p>
+      <h3>{label}</h3><p>{profileDescriptions[id]??""}</p>
     </CardMain>
     <footer><button disabled={locked} onClick={()=>install(id)}>Einrichten →</button>
       {content==="mods"&&<button className="quiet" onClick={()=>packs(id)}>Modpacks</button>}</footer>

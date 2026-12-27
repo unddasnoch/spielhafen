@@ -5,7 +5,8 @@ import "./christmas.css";
 import {ChristmasDecor} from "./christmas.tsx";
 import {ServerPanel,type Server} from "./server.tsx";
 import {Secrets,SecretField,type Entry} from "./secrets.tsx";
-import {Catalog,Games,Landscape,Packs,type StartPack} from "./catalog.tsx";
+import {Catalog,Games,Packs,type StartPack} from "./catalog.tsx";
+import {startHeroGame} from "./start-games.ts";
 import type {Pack} from "../../../packages/sources/packs.ts";
 import {OpenMP} from "./openmp.tsx";
 import {SteamGame} from "./enshrouded.tsx";
@@ -32,6 +33,7 @@ import {FilePicker} from "./file-picker.tsx";
 const CHRISTMAS_THEME_UNTIL="2026-12-31T23:59:59";
 const christmasActive=Date.now()<=Date.parse(CHRISTMAS_THEME_UNTIL);
 if(christmasActive)document.documentElement.classList.add("christmas");
+const startHero=startHeroGame();
 class ApiError extends Error{status:number;constructor(message:string,status:number){super(message);this.status=status;}}
 const requestLabel=(path:string)=>`/api/${path.split("?")[0]}`;
 
@@ -205,7 +207,9 @@ function App(){
     </section>:page==="System"?<SystemPage/>:page==="Patch Notes"?<><div className="server-page-heading"><div><small>AKTUELLES</small><h2>Patch Notes</h2><p>Was ist neu im Panel? Alle Änderungen seit Version 0.1.0 – die neueste Version steht oben.</p></div><button className="quiet" onClick={()=>go("Start")}>Zur Startseite</button></div><StartInfo/></>:page==="Tresor"?<Secrets/>:page==="open.mp"?<>{message}<OpenMP busy={busy} step={s?.step} run={run} onNavigate={go}/></>:<>
       {page==="Modpacks"?<>{importButton}<p>Lokales Serverpack oder Modrinth-Datei bis 128 MiB. Startskripte, Welt und Zugangsdaten vor dem Upload aus dem Archiv entfernen.</p>{message}<Packs loader={loader} change={change} locked={busy||!!d} start={startPack}/>
         {d&&<button onClick={()=>go("Minecraft")}>Installation fortsetzen</button>}</>:<>
-      {page==="Start"&&<><div className="harbor"><Landscape id="home"/><div><small>SPIELHAFEN / ÜBERSICHT</small>
+      {page==="Start"&&<><div className="harbor" data-game={startHero.title}>
+        <img className="harbor-bg" src={`/brands/${startHero.image}`} alt="" aria-hidden="true" draggable={false}/>
+        <div className="harbor-content"><small>SPIELHAFEN / ÜBERSICHT</small>
         <h1>Deine Spielwelten</h1>
         <p>Alle Server, Auslastung und Systemwerte auf einen Blick.</p>
          <button onClick={()=>go("Meine Server")}>Serverübersicht →</button></div></div>

@@ -85,7 +85,8 @@ Neue Tabs oder Spiele binden diese Bausteine ein, statt eigenes Markup mit abwei
 
 ## Karten und Listen
 
-- Karten nutzen Grid mit automatischer Spaltenanzahl, Radius `18–20px`, dunklen Verlauf und dezenten Rahmen.
+- Karten nutzen Grid mit automatischer Spaltenanzahl, Radius `18-20px`, dunklen Verlauf und dezenten Rahmen.
+- Der Startseiten-Hero nutzt ein zufälliges Spielcover aus `start-games.ts` (bei jedem Seitenaufruf neu, ohne direkte Wiederholung) mit dunklem Verlauf und Textschatten für gute Lesbarkeit; das Layout bleibt unverändert.
 - Gleiche Karten in einer Reihe haben gleiche Höhe; Footer/Aktionen werden mit `margin-top:auto` nach unten ausgerichtet.
 - Klickbare Karten besitzen einen eigenen oberen Klickbereich (`.game-card-main`) für Bild, Titel und Beschreibung; der Footer bleibt davon getrennt, damit Aktionsbuttons nie mit der Karten-Navigation kollidieren.
 - Serverübersicht: Keine dauerhafte farbige Statuskante oben an der Karte; Status zeigt das Badge. Beim Hover erhält die Karte eine vollständige Umrandung rundherum. Name links, Adresse rechts, Aktionen in einer Fußzeile. Maximal zwei Serverkarten pro Zeile; weitere Karten brechen darunter um, auf schmalen Bildschirmen eine Spalte.

@@ -2,6 +2,22 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.45.0] - 2026-12-27
+
+### Added
+- Zufälliges Spielcover aus dem Katalog als Hintergrund des Startseiten-Banners; alle 33 Katalogspiele mit eigenem Banner sind in `apps/panel/web/start-games.ts` hinterlegt.
+- Bei jedem Seitenaufruf bzw. Panel-Start wird ein neues Spiel gewählt; das zuletzt gezeigte wird ausgelassen und in `localStorage` gemerkt, damit direkt nacheinander nicht dasselbe Spiel erscheint.
+
+### Changed
+- Die pixelige Canvas-Landschaft auf der Startseite wurde entfernt; Hero-Layout, Überschrift, Text und Button bleiben unverändert.
+- Dunkler Verlauf und Textschatten über dem Cover halten die Überschrift auf hellen, dunklen und bunten Spielbildern gut lesbar; auf schmalen Bildschirmen ist der Verlauf stärker.
+
+### Fixed
+- Die Katalog-Beschreibungen der Minecraft-Profile bleiben unabhängig vom früheren Pixel-Hintergrund erhalten.
+
+### Known issues
+- Die Startseiten-Liste wird beim Hinzufügen neuer Katalogspiele manuell in `apps/panel/web/start-games.ts` ergänzt; Live-Tests der Konsolenprofile und echte Clientbeitritte stehen weiterhin aus.
+
 ## [0.44.0] - 2026-12-27
 
 ### Added
