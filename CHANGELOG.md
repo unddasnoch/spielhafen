@@ -2,6 +2,23 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.46.1] - 2026-12-27
+
+### Added
+- open.mp-Konsole bestätigt jetzt auch Befehle ohne Ausgabe wie `say`, `kick` oder `players` bei leerer Liste erfolgreich; der Helfer wartet kurz auf eine Antwort und wertet ein paketloses Ergebnis nach dem Senden als „Befehl gesendet“ (open.mp-RCON sendet für Befehle ohne Ausgabe kein Paket).
+- Regressionstest für stille open.mp-Befehle (`say`, leere `players`-Liste) ergänzt.
+
+### Changed
+- Konsolenfehler im Terminal bleiben sichtbar, bis der nächste Befehl gesendet wird; der 3-Sekunden-Log-Refresh löscht sie nicht mehr. Erfolgreiches Senden entfernt den Fehler.
+- Einrichtungshelfer erkennt neben `changeme` auch `changeme1`/`change-me` als open.mp-Standardplatzhalter und ersetzt sie durch ein zufälliges 32-Zeichen-Passwort; echte eigene Passwörter bleiben unverändert.
+
+### Fixed
+- Fehler „open.mp-RCON hat nicht geantwortet“ bei `say test` behoben; am laufenden open.mp-Container verifiziert: `echo test` und `cmdlist` liefern Ausgabe, `say test` und leeres `players` beenden mit Erfolg ohne Ausgabe.
+- Fehlermeldung im Terminal verschwand nach 1–3 Sekunden durch den Log-Refresh; behoben durch getrennte Fehlerzustände.
+
+### Known issues
+- open.mp-RCON sendet für Befehle ohne Ausgabe kein Paket; diese Befehle brauchen etwa 1,5 Sekunden bis zur Bestätigung. Falsches Passwort und fehlende RCON-Aktivierung werden weiterhin sofort gemeldet. Live-Tests weiterer Spiele und echte Clientbeitritte stehen weiterhin aus.
+
 ## [0.46.0] - 2026-12-27
 
 ### Added

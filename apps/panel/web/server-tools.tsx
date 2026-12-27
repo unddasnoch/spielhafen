@@ -102,28 +102,29 @@ export function FilesTab({kind,owner,state,locked}:Props){
 
 type ConsoleInfo={supported:boolean;reason?:string;hint?:string;commands?:CommandInfo[]};
 export function LogsTab({kind,owner}:Pick<Props,"kind"|"owner">){
-  const [log,setLog]=useState("Lade Serverprotokoll …"),[running,setRunning]=useState(false),[error,setError]=useState("");
+  const [log,setLog]=useState("Lade Serverprotokoll …"),[running,setRunning]=useState(false),[logError,setLogError]=useState(""),[commandError,setCommandError]=useState("");
   const [consoleInfo,setConsoleInfo]=useState<ConsoleInfo>(),[sending,setSending]=useState(false),[feedback,setFeedback]=useState("");
   useEffect(()=>{
     let active=true;
     const refresh=async()=>{
-      try{const result=await api(route(kind,owner,"logs"));if(active){setLog(result.log||"Noch keine Protokollausgabe.");setRunning(result.running);setConsoleInfo(result.console);setError("");}}
-      catch(e){if(active)setError(e instanceof Error?e.message:"Serverprotokoll nicht verfügbar.");}
+      try{const result=await api(route(kind,owner,"logs"));if(active){setLog(result.log||"Noch keine Protokollausgabe.");setRunning(result.running);setConsoleInfo(result.console);setLogError("");}}
+      catch(e){if(active)setLogError(e instanceof Error?e.message:"Serverprotokoll nicht verfügbar.");}
     };
     void refresh();const timer=setInterval(()=>void refresh(),3000);
     return()=>{active=false;clearInterval(timer);};
   },[kind,owner]);
   async function send(line:string){
     if(!line.trim()||sending)return false;
-    setSending(true);setError("");setFeedback("");
+    setSending(true);setCommandError("");setFeedback("");
     try{
       const result=await api(route(kind,owner,"console"),{line});
       setFeedback(result.output?`Antwort: ${result.output}`:"Befehl gesendet.");
       toast("Befehl gesendet");
       return true;
-    }catch(e){setError(e instanceof Error?e.message:"Befehl konnte nicht gesendet werden.");return false;}
+    }catch(e){setCommandError(e instanceof Error?e.message:"Befehl konnte nicht gesendet werden.");return false;}
     finally{setSending(false);}
   }
+  const error=commandError||logError;
   const firstExample=consoleInfo?.commands?.[0]?.usage;
   return <section className="server-tab-panel"><TabHeader title="Terminal · Serverprotokoll" description={`${running?"Laufender Server · letzte Ausgabe wird alle 3 Sekunden aktualisiert.":"Server gestoppt · zuletzt gespeicherte Docker-Ausgabe."} Nur echte Serverlogs und freigegebene Spielbefehle; es werden keine Shell-Befehle ausgeführt.`}/>
     {error&&<p role="alert">{error}</p>}<pre className="terminal-output" role="log" aria-label="Serverprotokoll">{log}</pre>

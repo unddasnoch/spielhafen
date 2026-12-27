@@ -109,7 +109,7 @@ test("Palworld-RCON liest Zugangsdaten aus der Serverkonfiguration",async()=>{
 test("open.mp-RCON sendet UDP-Pakete, sammelt Zeilen und meldet falsches Passwort",async()=>{
   const dir=tempDir();
   writeFileSync(join(dir,"config.json"),JSON.stringify({rcon:{enable:true,password:"omp-pass-123"}}));
-  const server=createSocket("udp4");const seen:string[]=[];
+  const server=createSocket("udp4");const seen:string[]=[];let playersOnline=true;
   server.on("message",(message,remote)=>{
     const passwordLength=message.readUInt16LE(11),password=message.subarray(13,13+passwordLength).toString();
     const commandLength=message.readUInt16LE(13+passwordLength),command=message.subarray(15+passwordLength,15+passwordLength+commandLength).toString();
@@ -117,9 +117,9 @@ test("open.mp-RCON sendet UDP-Pakete, sammelt Zeilen und meldet falsches Passwor
     const header=message.subarray(0,11);
     const send=(text:string)=>{const body=Buffer.from(text),length=Buffer.alloc(2);length.writeUInt16LE(body.length,0);server.send(Buffer.concat([header,length,body]),remote.port,remote.address);};
     if(password!=="omp-pass-123"){send("Invalid RCON password.");return;}
-    if(command==="players"){send("ID\tName\tPing\tIP");send("3\tAlice\t24\t10.0.0.2");send("7\tBob\t80\t10.0.0.3");}
+    if(command==="players"&&playersOnline){send("ID\tName\tPing\tIP");send("3\tAlice\t24\t10.0.0.2");send("7\tBob\t80\t10.0.0.3");}
     else if(command==="kick 3")send("Alice<# 3 - 10.0.0.2> has been kicked.");
-    // Bei "players" ohne Spieler sendet open.mp keine Antwort.
+    // open.mp sendet für Befehle ohne Ausgabe (say, players ohne Spieler) kein Paket.
   });
   await new Promise<void>(resolve=>server.bind(0,"127.0.0.1",resolve));
   const port=server.address().port;
@@ -129,6 +129,12 @@ test("open.mp-RCON sendet UDP-Pakete, sammelt Zeilen und meldet falsches Passwor
     assert.equal(seen[0],"omp-pass-123:players");
     result=await runScript(CONSOLE_HELPER_SCRIPT,"openmp",dir,port,"kick 3");
     assert.equal(result.code,0,result.stderr);assert.match(result.stdout,/has been kicked/);
+    result=await runScript(CONSOLE_HELPER_SCRIPT,"openmp",dir,port,"say test");
+    assert.equal(result.code,0,result.stderr);assert.equal(result.stdout,"");
+    playersOnline=false;
+    result=await runScript(CONSOLE_HELPER_SCRIPT,"openmp",dir,port,"players");
+    assert.equal(result.code,0,result.stderr);assert.equal(result.stdout,"");
+    playersOnline=true;
     writeFileSync(join(dir,"config.json"),JSON.stringify({rcon:{enable:true,password:"wrong-pass"}}));
     result=await runScript(CONSOLE_HELPER_SCRIPT,"openmp",dir,port,"players");
     assert.notEqual(result.code,0);assert.match(result.stderr,/Passwort ungültig/);
@@ -234,5 +240,9 @@ test("Einrichtungshelfer passt Palworld, V Rising, ARK, 7DTD und open.mp sicher 
     result=await runScript(PROVISION_HELPER_SCRIPT,"openmp",dir,0);assert.equal(result.code,0,result.stderr);
     const omp=JSON.parse(readFileSync(join(dir,"config.json"),"utf8"));
     assert.equal(omp.name,"OMP");assert.equal(omp.rcon.enable,true);assert.match(omp.rcon.password,/^[a-f0-9]{32}$/);
+    writeFileSync(join(dir,"config.json"),JSON.stringify({name:"OMP",rcon:{enable:false,password:"changeme1"},pawn:{}}));
+    result=await runScript(PROVISION_HELPER_SCRIPT,"openmp",dir,0);assert.equal(result.code,0,result.stderr);
+    const ompFixed=JSON.parse(readFileSync(join(dir,"config.json"),"utf8"));
+    assert.equal(ompFixed.rcon.enable,true);assert.match(ompFixed.rcon.password,/^[a-f0-9]{32}$/);assert.notEqual(ompFixed.rcon.password,"changeme1");
   }finally{rmSync(dir,{recursive:true,force:true});}
 });

@@ -101,7 +101,10 @@ function openMpRcon(password,command){
     if(output.length)process.stdout.write(output.join('\n'));
     process.exit(code);
   }
-  socket.on('error',()=>finish(1,'open.mp-RCON-Verbindung fehlgeschlagen.'));
+  socket.on('error',error=>{
+    if(error&&error.code==='ECONNREFUSED')return finish(1,'open.mp-RCON-Verbindung fehlgeschlagen. Läuft der Server?');
+    finish(1,'open.mp-RCON-Verbindung fehlgeschlagen.');
+  });
   socket.on('message',message=>{
     if(message.length<13||!message.subarray(0,11).equals(header))return;
     const textLength=message.readUInt16LE(11);
@@ -110,11 +113,13 @@ function openMpRcon(password,command){
     output.push(text);
     clearTimeout(settleTimer);settleTimer=setTimeout(()=>finish(0,''),350);
   });
-  socket.send(request,port,'127.0.0.1');
-  settleTimer=setTimeout(()=>{
-    if(command.trim().toLowerCase()==='players')finish(0,'');
-    finish(1,'open.mp-RCON hat nicht geantwortet. Läuft der Server und ist RCON in config.json aktiviert?');
-  },2200);
+  socket.connect(port,'127.0.0.1',()=>{
+    socket.send(request,error=>{
+      if(error)finish(1,'open.mp-RCON-Verbindung fehlgeschlagen.');
+    });
+    // open.mp sendet für Befehle ohne Ausgabe (z. B. say, kick, players ohne Spieler) kein Paket.
+    settleTimer=setTimeout(()=>finish(0,''),1500);
+  });
 }
 function rustRcon(password,command){
   if(typeof WebSocket!=='function')fail('WebSocket-Unterstützung fehlt in dieser Node-Laufzeit.');
@@ -309,7 +314,7 @@ function patchOpenMp(){
   if(!config||typeof config!=='object')return false;
   const rcon=config.rcon&&typeof config.rcon==='object'?config.rcon:{};
   const current=typeof rcon.password==='string'?rcon.password.trim():'';
-  if(!current||current==='changeme'){rcon.password=newSecret();rcon.enable=true;}
+  if(!current||/^change-?me\d*$/i.test(current)){rcon.password=newSecret();rcon.enable=true;}
   if(rcon.enable===undefined)rcon.enable=true;
   config.rcon=rcon;
   write(rel,JSON.stringify(config,null,2)+'\n',0o600);return true;
