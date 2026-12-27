@@ -2,6 +2,21 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.45.3] - 2026-12-27
+
+### Added
+- Bei Minecraft/NeoForge zeigt die Java-Heap-Karte jetzt direkt beim Einstellen des Reglers transparent das automatische Docker-Container-Limit inklusive 1024 MiB JVM-Extra-Puffer (z. B. 4 GiB Java-Heap → 5 GiB Container-Limit).
+
+### Changed
+- Die separate Container-RAM-Anpassung (eigener Wert/Unbegrenzt) entfällt in der Oberfläche; Minecraft verhält sich damit wie Pterodactyl/Crafty: genau eine RAM-Auswahl, der Docker-Puffer wird automatisch berechnet und offen angezeigt.
+- Die CPU-Karte heißt wieder „CPU-Limit“ mit „CPU-Limit übernehmen“; die Gespeichert-Zeile nennt CPU, Java-Heap und automatisches Container-Limit.
+
+### Fixed
+- Backend normalisiert beim Speichern bzw. bei Heap-Änderungen jedes Minecraft-Container-RAM immer auf Java-Heap + 1024 MiB; alte eigene Container-RAM-Werte werden nicht mehr versteckt weitergeführt.
+
+### Known issues
+- Bestehende Container müssen nicht neu erstellt werden; ein früher eventuell gesetzter eigener Container-RAM-Wert wird beim nächsten Speichern oder Container-Neuaufbau auf den Automatikwert gesetzt. Live-Tests der Konsolenprofile und echte Clientbeitritte stehen weiterhin aus.
+
 ## [0.45.2] - 2026-12-27
 
 ### Added

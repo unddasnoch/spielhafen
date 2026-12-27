@@ -52,38 +52,18 @@ export function parseResourceLimits(cpuCores:unknown,memoryMiB:unknown,fallback:
   return {cpuCores:cpu===null?null:Math.round(cpu*100)/100,memoryMiB:mem};
 }
 
-/** Mindestgröße des Container-RAM für Minecraft: Java-Heap plus 1024 MiB Overhead (wie beim Standard-Container). */
-export function minecraftMemoryMinimum(heapMiB:number){
-  return Math.max(MIN_MEMORY_MIB,Math.round(heapMiB)+1024);
-}
-
-/** Prüft ein endliches Minecraft-Container-RAM-Limit gegen den Java-Heap; `null` (unbegrenzt) ist immer gültig. */
-export function validateMinecraftMemoryLimit(memoryMiB:number|null,heapMiB:number){
-  if(memoryMiB===null)return;
-  const minimum=minecraftMemoryMinimum(heapMiB);
-  if(memoryMiB<minimum)
-    throw Error(`Container-Arbeitsspeicher muss mindestens Java-Heap + 1024 MiB betragen (mindestens ${minimum} MiB) oder unbegrenzt sein.`);
-}
-
 /**
- * Bestimmt die Minecraft-Ressourcenlimits nach einer Heap-Änderung: Ein noch auf dem alten Standardwert
- * (alter Heap + 1024 MiB) stehendes Container-RAM-Limit folgt dem neuen Heap; ein bewusst eigener Wert bleibt
- * erhalten und wird gegen den neuen Heap geprüft.
+ * Minecraft hat genau eine RAM-Auswahl: der Java-Heap. Das Docker-Container-RAM wird immer automatisch
+ * auf Java-Heap + 1024 MiB JVM-Overhead gesetzt (wie ein automatischer Overhead-Aufschlag bei Pterodactyl).
  */
-export function reconcileMinecraftResourceSettings(stored:Partial<ResourceSettings>|undefined,oldHeapMiB:number,newHeapMiB:number){
-  const oldDefault=recommendedResources("minecraft",oldHeapMiB);
-  const newDefault=recommendedResources("minecraft",newHeapMiB);
+export function reconcileMinecraftResourceSettings(stored:Partial<ResourceSettings>|undefined,newHeapMiB:number){
+  const defaults=recommendedResources("minecraft",newHeapMiB);
   const settings:ResourceSettings={
-    cpuCores:stored?.cpuCores===undefined?newDefault.cpuCores:stored.cpuCores,
-    memoryMiB:stored?.memoryMiB===undefined?newDefault.memoryMiB:stored.memoryMiB,
+    cpuCores:stored?.cpuCores===undefined?defaults.cpuCores:stored.cpuCores,
+    memoryMiB:defaults.memoryMiB,
     autoRestart:stored?.autoRestart===true
   };
-  let memoryAdjusted=false;
-  if(stored&&oldHeapMiB!==newHeapMiB&&settings.memoryMiB!==null&&settings.memoryMiB===oldDefault.memoryMiB){
-    settings.memoryMiB=newDefault.memoryMiB;
-    memoryAdjusted=true;
-  }
-  validateMinecraftMemoryLimit(settings.memoryMiB,newHeapMiB);
+  const memoryAdjusted=stored!==undefined&&stored.memoryMiB!==settings.memoryMiB;
   return {settings,memoryAdjusted};
 }
 

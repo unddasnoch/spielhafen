@@ -665,11 +665,11 @@ details.release .release-body{padding:0 2px 10px}
 /* CPU- und RAM-Auswahl: Regler, eigener Wert, Unbegrenzt; Karten im Panel-Design. */
 .resource-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin:16px 0 6px}
 .resource-fields.heap-fields{grid-template-columns:minmax(0,560px);margin-top:6px}
-.resource-advanced{margin:14px 0 0;padding:10px 12px;border:1px solid #2c4350;border-radius:12px;background:#0b1720}
-.resource-advanced summary{margin:0;padding:0;color:#b7d0dc;font-size:13px;font-weight:650;cursor:pointer}
-.resource-advanced[open] summary{margin-bottom:10px}
-.resource-advanced .resource-fields{margin:0}
-.resource-advanced .resource-card{padding:13px}
+.heap-container-preview{margin:12px 0 0;padding:10px 12px;border:1px solid #2c4350;border-radius:11px;background:#0b1720}
+.heap-container-preview>div{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.heap-container-preview span{color:#9eb9c6;font-size:11px;font-weight:750;letter-spacing:.08em;text-transform:uppercase}
+.heap-container-preview strong{color:#e9f7fb;font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
+.heap-container-preview small{display:block;margin:5px 0 0;color:#8fa8b6;font-size:11px;line-height:1.4;letter-spacing:0;font-weight:500}
 .resource-card{min-width:0;padding:16px;border:1px solid #2f4856;border-radius:16px;background:linear-gradient(155deg,#142631,#0d1820 78%);box-shadow:inset 0 1px 0 #ffffff08}
 .resource-card.is-disabled{opacity:.78}
 .resource-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 4px}

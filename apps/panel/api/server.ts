@@ -45,7 +45,7 @@ import {MAX_TASK_LABEL,MAX_TASK_STEPS,MAX_STEP_WAIT_SECONDS,isTaskDue,nextOccurr
 import {checkTerrariaUpdate,fetchSteamBuilds,formatSteamCheck,planMinecraftUpdate,readSteamBuilds,steamInfo,unsupportedUpdate} from "../../../packages/docker/updates.ts";
 import type {StoredUpdateCheck,UpdateCheck} from "../../../packages/docker/versions.ts";
 import {parseChangelog} from "../../../packages/changelog.ts";
-import {parseResourceLimits,recommendedResources,reconcileMinecraftResourceSettings,recreateContainerWithLimits,setContainerRestartPolicy,validateMinecraftMemoryLimit,type ResourceLimits,type ResourceSettings} from "../../../packages/docker/resources.ts";
+import {parseResourceLimits,recommendedResources,reconcileMinecraftResourceSettings,recreateContainerWithLimits,setContainerRestartPolicy,type ResourceLimits,type ResourceSettings} from "../../../packages/docker/resources.ts";
 import {allowedHosts,classifyIpv4,evaluateChecks,isAllowedHost,normalizeHost,panelUrls,recommendPath,setupFileContent,type AccessMode,type CheckInput,type DomainCheck,type PublicIpInfo,type SetupPath,type SetupProfile,type SetupProfileDetails,type VpnProvider,type VpsCheck} from "../../../packages/setup/index.ts";
 import {HostMetrics} from "../../../packages/system/metrics.ts";
 import {hostResources} from "../../../packages/system/host.ts";
@@ -1167,12 +1167,13 @@ const resourceKey=(kind:string,owner:string)=>`resources:${kind}:${owner}`;
 function serverResourceSettings(kind:string,owner:string,heap?:number):ResourceSettings{
   const stored=get<Partial<ResourceSettings>>(resourceKey(kind,owner));
   const defaults=recommendedResources(kind,heap);
-  return {cpuCores:stored?.cpuCores===undefined?defaults.cpuCores:stored.cpuCores,memoryMiB:stored?.memoryMiB===undefined?defaults.memoryMiB:stored.memoryMiB,autoRestart:stored?.autoRestart===true};
+  const memoryMiB=kind==="minecraft"?defaults.memoryMiB:(stored?.memoryMiB===undefined?defaults.memoryMiB:stored.memoryMiB);
+  return {cpuCores:stored?.cpuCores===undefined?defaults.cpuCores:stored.cpuCores,memoryMiB,autoRestart:stored?.autoRestart===true};
 }
 function saveResourceSettings(kind:string,owner:string,settings:ResourceSettings){set(resourceKey(kind,owner),settings);}
-/** Berechnet Minecraft-Limits für einen neuen Heap und prüft Container-RAM gegen Heap + 1024 MiB. */
-function minecraftLimitsForHeap(owner:string,oldHeap:number,newHeap:number){
-  return reconcileMinecraftResourceSettings(get<Partial<ResourceSettings>>(resourceKey("minecraft",owner))??undefined,oldHeap,newHeap);
+/** Minecraft-Limits für einen Heap: Container-RAM ist immer automatisch Heap + 1024 MiB. */
+function minecraftLimitsForHeap(owner:string,newHeap:number){
+  return reconcileMinecraftResourceSettings(get<Partial<ResourceSettings>>(resourceKey("minecraft",owner))??undefined,newHeap);
 }
 const containerStorageKey=(kind:string)=>kind==="minecraft"?"servers":kind;
 function persistContainerId(kind:string,owner:string,container:string){
@@ -1208,7 +1209,7 @@ async function performMinecraftUpdate(owner:string,progress:(s:string)=>void,was
   const plan=await planMinecraftUpdate(i);
   if(!plan.release||plan.check.available!==true)throw Error(plan.check.error??"Für diesen Server ist derzeit kein Update verfügbar.");
   const from=plan.check.current,to=plan.check.latest??plan.check.current;
-  const prepared=minecraftLimitsForHeap(owner,i.heap,i.heap);
+  const prepared=minecraftLimitsForHeap(owner,i.heap);
   progress("Sicherung vor Update erstellen");
   const b=await backup(i,"upgrade");
   let updated:Instance;
@@ -1487,7 +1488,7 @@ async function controlManaged(kind:ManagedKind,owner:string,action:"start"|"stop
         let i=target.server;
         if(await inspect(i))return;
         if(!i.console){
-          const prepared=minecraftLimitsForHeap(i.owner,i.heap,i.heap);
+          const prepared=minecraftLimitsForHeap(i.owner,i.heap);
           const updated=await reconfigure(template,i,{...i},{},undefined,undefined,prepared.settings);
           store(updated);await retire(i);i=updated;
         }
@@ -2476,7 +2477,7 @@ app.post("/api/:id/backups",async req=>{
     else{
       const b=copies(i).find(b=>b.name===body.name);
       if(!b)throw Error("Sicherung nicht gefunden. Bitte neu laden.");
-      const prepared=minecraftLimitsForHeap(i.owner,i.heap,i.heap);
+      const prepared=minecraftLimitsForHeap(i.owner,i.heap);
       if(body.action==="clone"){
         step="Sicherung in neues Volume kopieren";
         const clone=await cloneBackup(template,i,b,await portFor(allReservedPorts()),prepared.settings);
@@ -2527,8 +2528,7 @@ app.post("/api/my-servers/:kind/:owner/resources",async req=>{
     const target=managedServer(kind,owner);
     const heap=kind==="minecraft"?(target.server as unknown as {heap?:number}).heap:undefined;
     const current=serverResourceSettings(kind,owner,heap);
-    const limits=parseResourceLimits(body.cpuCores,body.memoryMiB,recommendedResources(kind,heap));
-    if(kind==="minecraft"&&heap!==undefined)validateMinecraftMemoryLimit(limits.memoryMiB,heap);
+    const limits=parseResourceLimits(body.cpuCores,kind==="minecraft"?undefined:body.memoryMiB,recommendedResources(kind,heap));
     const limitsChanged=limits.cpuCores!==current.cpuCores||limits.memoryMiB!==current.memoryMiB;
     const restartChanged=body.autoRestart!==current.autoRestart;
     if(!limitsChanged&&!restartChanged)return {ok:true,resources:current};
@@ -2610,7 +2610,7 @@ app.post("/api/:id/manage",async req=>{
       merge={text:result.text,backup:await backup(i,"upgrade")};
       step="Geprüftes Upgrade anwenden";
     }else step="Einstellungen speichern";
-    const prepared=minecraftLimitsForHeap(i.owner,i.heap,body.heap);
+    const prepared=minecraftLimitsForHeap(i.owner,body.heap);
     const updated=await reconfigure(template,i,{...i,name:body.name,heap:body.heap,port:body.port,exposure:body.exposure,release,
       backup:merge?.backup.name??i.backup},body.changes,body.hash,merge,prepared.settings);
     if(prepared.memoryAdjusted)saveResourceSettings("minecraft",i.owner,prepared.settings);
@@ -2650,7 +2650,7 @@ app.post("/api/action",async req=>{
       }
       if(action!=="stop"&&!await inspect(i)){
         if(!i.console){
-          const prepared=minecraftLimitsForHeap(i.owner,i.heap,i.heap);
+          const prepared=minecraftLimitsForHeap(i.owner,i.heap);
           const updated=await reconfigure(template,i,{...i},{},undefined,undefined,prepared.settings);
           set("servers",servers().map(s=>s.owner===i.owner?updated:s));
           await retire(i);i=updated;
@@ -2713,7 +2713,7 @@ app.post("/api/action",async req=>{
       if(d.update){
         const i=find(d.update);
         if(await inspect(i)||i.release.pack?.project!==pack.project)throw Error("Server zuerst stoppen.");
-        const preparedLimits=minecraftLimitsForHeap(i.owner,i.heap,d.heap);
+        const preparedLimits=minecraftLimitsForHeap(i.owner,d.heap);
         await backup(i,"upgrade");
         const runtime=await install(template,d.release,d.heap,s=>{step=s;},i.port,d.name,false);
         try{

@@ -70,7 +70,6 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
   const limits=i.limits??{cpuCores:null,memoryMiB:null,autoRestart:false};
   const limitDefaults=i.limitDefaults??{cpuCores:2,memoryMiB:Math.round(i.heap)+1024};
   const [cpuLimit,setCpuLimit]=useState<number|null>(limits.cpuCores);
-  const [memoryLimit,setMemoryLimit]=useState<number|null>(limits.memoryMiB);
   const [resourceMsg,setResourceMsg]=useState("");
   const [hostFallback,setHostFallback]=useState(false);
   const resourceHost=useResourceHost();
@@ -79,16 +78,13 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
     const timer=setTimeout(()=>setHostFallback(true),1500);
     return ()=>clearTimeout(timer);
   },[resourceHost]);
-  const limitChoice:ResourceChoice={cpuCores:cpuLimit,memoryMiB:memoryLimit};
-  const limitsChanged=cpuLimit!==limits.cpuCores||memoryLimit!==limits.memoryMiB;
-  const memoryMinimum=Math.round(i.heap)+1024;
-  const memoryTooSmall=memoryLimit!==null&&memoryLimit<memoryMinimum;
-  const containerRamAuto=limits.memoryMiB!==null&&limits.memoryMiB===memoryMinimum;
-  const containerRamLabel=formatMemoryLimit(limits.memoryMiB);
+  const containerMinimum=Math.round(i.heap)+1024;
+  const limitChoice:ResourceChoice={cpuCores:cpuLimit,memoryMiB:containerMinimum};
+  const limitsChanged=cpuLimit!==limits.cpuCores;
   const portCheck=usePortCheck({kind:"minecraft",owner:i.owner,port:form.port,enabled:tab==="Einstellungen"&&stopped&&!busy&&!!data});
   const manage=(body:object)=>api(i.owner+"/manage",body);
   const read=()=>api(i.owner+"/files");
-  useEffect(()=>{setCpuLimit(limits.cpuCores);setMemoryLimit(limits.memoryMiB);},[i.owner,limits.cpuCores,limits.memoryMiB]);
+  useEffect(()=>{setCpuLimit(limits.cpuCores);},[i.owner,limits.cpuCores]);
   useEffect(()=>{setResourceMsg("");},[i.owner]);
   useEffect(()=>{
     if(tab!=="Spieler"||!ready||!i.console){players(null);return;}
@@ -178,14 +174,14 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
   async function applyResources(){
     setResourceMsg("");
     await run(async()=>{
-      await api(`my-servers/minecraft/${i.owner}/resources`,{cpuCores:cpuLimit,memoryMiB:memoryLimit,autoRestart:limits.autoRestart});
+      await api(`my-servers/minecraft/${i.owner}/resources`,{cpuCores:cpuLimit,memoryMiB:containerMinimum,autoRestart:limits.autoRestart});
       await reload();
-      setResourceMsg(english?"CPU and RAM limits saved.":"CPU- und RAM-Limit gespeichert.");
+      setResourceMsg(english?"CPU limit saved.":"CPU-Limit gespeichert.");
     });
   }
   async function toggleAutoRestart(next:boolean){
     await run(async()=>{
-      await api(`my-servers/minecraft/${i.owner}/resources`,{cpuCores:limits.cpuCores,memoryMiB:limits.memoryMiB,autoRestart:next});
+      await api(`my-servers/minecraft/${i.owner}/resources`,{cpuCores:limits.cpuCores,memoryMiB:containerMinimum,autoRestart:next});
       await reload();
     });
   }
@@ -318,23 +314,14 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
         {(form.version!==i.release.version||updateBuild)&&<p>Das Panel vergleicht die Standarddateien, fragt bei Konflikten nach und sichert vor dem Upgrade das gesamte Volume. Ein Downgrade ist gesperrt.</p>}
       </fieldset>
       <div className="settings-grid">
-        <SettingCard title={english?"CPU & container RAM":"CPU & Container-RAM"} description={english?"Controls the container's CPU time and, if needed, a separate Docker RAM limit. By default container RAM follows Java heap + 1024 MiB; changes are only possible while the server is stopped.":"Steuert die CPU-Zeit des Containers und bei Bedarf ein eigenes Docker-RAM-Limit. Standardmäßig folgt das Container-RAM dem Java-Heap + 1024 MiB; Änderungen sind nur bei gestopptem Server möglich."} disabled={!stopped||unknown}>
+        <SettingCard title={english?"CPU limit":"CPU-Limit"} description={english?"Controls how much CPU time (threads or cores) the server container may use at most – as a hard Docker limit. Changes are only possible while the server is stopped; “Unlimited” removes the CPU limit.":"Legt fest, wie viel CPU-Zeit (Threads bzw. Kerne) der Server-Container maximal nutzen darf – als hartes Docker-Limit. Änderungen sind nur bei gestopptem Server möglich; „Unbegrenzt“ entfernt das CPU-Limit."} disabled={!stopped||unknown}>
           {resourceHost||hostFallback
-            ?<ResourceFields cpuOnly defaults={limitDefaults} value={limitChoice} onChange={value=>{setCpuLimit(value.cpuCores);setMemoryLimit(value.memoryMiB);setResourceMsg("");}} disabled={busy||unknown||!stopped}/>
+            ?<ResourceFields cpuOnly defaults={limitDefaults} value={limitChoice} onChange={value=>{setCpuLimit(value.cpuCores);setResourceMsg("");}} disabled={busy||unknown||!stopped}/>
             :<p className="setting-note">{english?"Detecting CPU and memory …":"CPU und Arbeitsspeicher werden erkannt …"}</p>}
-          <div className="current-value"><span>{english?"Docker container RAM":"Docker-Container-RAM"}</span><code>{containerRamLabel}</code></div>
-          <p className="setting-note">{limits.memoryMiB===null?(english?"No Docker memory cap. The Java heap above still applies.":"Kein Docker-Speicherlimit. Der Java-Heap oben gilt weiterhin."):containerRamAuto?(english?"Automatic: Java heap + 1024 MiB. It follows the heap automatically when saved.":"Automatisch: Java-Heap + 1024 MiB. Folgt beim Speichern automatisch dem Java-Heap."):(english?"Custom value; must be at least Java heap + 1024 MiB or unlimited.":"Eigener Wert; muss mindestens Java-Heap + 1024 MiB betragen oder unbegrenzt sein.")}</p>
-          <details className="resource-advanced">
-            <summary>{english?"Adjust container RAM separately":"Container-RAM separat anpassen"}</summary>
-            <div className="resource-advanced-body">
-              <ResourceFields memoryOnly defaults={limitDefaults} value={limitChoice} onChange={value=>{setCpuLimit(value.cpuCores);setMemoryLimit(value.memoryMiB);setResourceMsg("");}} disabled={busy||unknown||!stopped}/>
-              {memoryTooSmall&&<p role="alert">{english?`Container RAM must be at least Java heap + 1024 MiB (at least ${memoryMinimum} MiB).`:`Container-RAM muss mindestens Java-Heap + 1024 MiB betragen (mindestens ${memoryMinimum} MiB).`}</p>}
-            </div>
-          </details>
-          <p className="setting-note">{english?`Currently saved: CPU ${formatCpuLimit(limits.cpuCores,resourceHost)} · Java heap ${formatMemoryLimit(i.heap)} · Container RAM ${containerRamLabel}${containerRamAuto?" (automatic)":""}.`:`Aktuell gespeichert: CPU ${formatCpuLimit(limits.cpuCores,resourceHost)} · Java-Heap ${formatMemoryLimit(i.heap)} · Container-RAM ${containerRamLabel}${containerRamAuto?" (automatisch)":""}.`}</p>
+          <p className="setting-note">{english?`Currently saved: CPU ${formatCpuLimit(limits.cpuCores,resourceHost)} · Java heap ${formatMemoryLimit(i.heap)} · Container limit ${formatMemoryLimit(containerMinimum)} (automatic).`:`Aktuell gespeichert: CPU ${formatCpuLimit(limits.cpuCores,resourceHost)} · Java-Heap ${formatMemoryLimit(i.heap)} · Container-Limit ${formatMemoryLimit(containerMinimum)} (automatisch).`}</p>
           {resourceMsg&&<p className="inline-success" role="status">{resourceMsg}</p>}
           <ActionBar align="center">
-            <button disabled={busy||unknown||!stopped||!validResourceChoice(limitChoice)||!limitsChanged||memoryTooSmall} onClick={()=>void applyResources()}>{english?"Apply container limits":"Container-Limits übernehmen"}</button>
+            <button disabled={busy||unknown||!stopped||!limitsChanged} onClick={()=>void applyResources()}>{english?"Apply CPU limit":"CPU-Limit übernehmen"}</button>
           </ActionBar>
         </SettingCard>
         <SettingCard title="Automatischer Neustart" description="Startet den Server-Container nach einem Absturz automatisch neu (Docker-Restart-Policy on-failure). Ein manuelles Stoppen bleibt ein Stopp.">

@@ -163,7 +163,7 @@ export function HeapField({value,onChange,disabled=false,host}:{value:number;onC
   }
   const title=english?"Java heap (game memory)":"Java-Heap (Spielspeicher)";
   const error=english?`Allowed: ${formatNumber(MIN_HEAP_MIB/1024)} to ${formatNumber(MAX_HEAP_MIB/1024)} GiB`:`Erlaubt: ${formatNumber(MIN_HEAP_MIB/1024)} bis ${formatNumber(MAX_HEAP_MIB/1024)} GiB`;
-  const note=english?"Java heap (-Xmx) is the memory Minecraft uses for the game; changes are saved with “Save” below. Docker container RAM automatically follows Java heap + 1024 MiB unless a custom container RAM value is set under “CPU & container RAM”.":"Der Java-Heap (-Xmx) ist der Speicher, den Minecraft für das Spiel nutzt; Änderungen werden unten mit „Speichern“ übernommen. Das Docker-Container-RAM folgt automatisch Java-Heap + 1024 MiB, sofern unter „CPU & Container-RAM“ kein eigener Wert gesetzt ist.";
+  const note=english?"Java heap (-Xmx) is the memory Minecraft uses for the game; changes are saved with “Save” below. Docker automatically adds 1024 MiB JVM overhead as a buffer on top; there is no separate RAM setting to manage.":"Der Java-Heap (-Xmx) ist der Speicher, den Minecraft für das Spiel nutzt; Änderungen werden unten mit „Speichern“ übernommen. Docker gibt automatisch 1024 MiB JVM-Overhead als Puffer obendrauf – eine separate RAM-Einstellung gibt es nicht.";
   return <section className={`resource-card${disabled?" is-disabled":""}`} aria-labelledby={headingId}>
     <header className="resource-head">
       <h4 id={headingId}>{title}</h4>
@@ -196,16 +196,20 @@ export function HeapField({value,onChange,disabled=false,host}:{value:number;onC
       </label>
       {draftInvalid&&<p className="resource-custom-error" role="status">{error}</p>}
     </div>}
+    <div className="heap-container-preview">
+      <div><span>{english?"Docker container limit":"Docker-Container-Limit"}</span><strong>{memoryLabel(value+1024)}</strong></div>
+      <small>{english?`Automatic: ${memoryLabel(value)} Java heap + ${memoryLabel(1024)} JVM overhead (extra buffer).`:`Automatisch: ${memoryLabel(value)} Java-Heap + ${memoryLabel(1024)} Extra-Puffer für die JVM.`}</small>
+    </div>
     <div className="resource-host"><p className="resource-note">{note}</p></div>
   </section>;
 }
 
 /** CPU-/RAM-Karten mit Regler, eigenem Wert und „Unbegrenzt“; Einheit passt sich an SMT/Threads des Hosts an. */
-export function ResourceFields({defaults,value,onChange,disabled=false,cpuOnly=false,memoryOnly=false}:{defaults:ResourceChoice;value:ResourceChoice;onChange:(value:ResourceChoice)=>void;disabled?:boolean;cpuOnly?:boolean;memoryOnly?:boolean}){
+export function ResourceFields({defaults,value,onChange,disabled=false,cpuOnly=false}:{defaults:ResourceChoice;value:ResourceChoice;onChange:(value:ResourceChoice)=>void;disabled?:boolean;cpuOnly?:boolean}){
   const host=useResourceHost();
   return <div className="resource-fields">
-    {!memoryOnly&&<ResourceCard kind="cpu" value={value.cpuCores} recommended={defaults.cpuCores} host={host} disabled={disabled}
-      onChange={cpuCores=>onChange({...value,cpuCores})}/>}
+    <ResourceCard kind="cpu" value={value.cpuCores} recommended={defaults.cpuCores} host={host} disabled={disabled}
+      onChange={cpuCores=>onChange({...value,cpuCores})}/>
     {!cpuOnly&&<ResourceCard kind="memory" value={value.memoryMiB} recommended={defaults.memoryMiB} host={host} disabled={disabled}
       onChange={memoryMiB=>onChange({...value,memoryMiB})}/>}
   </div>;
