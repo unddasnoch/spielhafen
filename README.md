@@ -159,7 +159,7 @@ docker compose logs panel | grep Einrichtungscode
 
 Beim ersten Start führt ein Assistent in vier Schritten durch die Einrichtung:
 
-1. **Konto:** Einrichtungscode (aus dem Link `#setup=CODE`, aus dem Startfenster/Log oder aus `data/SETUP-CODE.txt`) und Admin-Passwort (mindestens 12 Zeichen) festlegen.
+1. **Konto:** Einrichtungscode (aus dem Link `#setup=CODE`, aus dem Startfenster/Log oder aus `data/SETUP-CODE.txt`) und Admin-Passwort (mindestens 12 Zeichen) festlegen. Passwort ändern, Zwei-Faktor-Authentifizierung und aktive Sitzungen findest du später unter **System → Sicherheit & Anmeldung**.
 2. **Dein Weg:** Drei große auswählbare Boxen mit Icon und Kurzbeschreibung – die passende ist bei erkannter Anschlussart mit „Passt zu dir“ markiert:
    - **LOKAL** – Panel + Spiele auf diesem PC (Docker). Zugriff lokal oder im Heimnetz.
    - **VPS-PANEL** – Panel im Internet (VPS + HTTPS), Spiele laufen zu Hause und verbinden sich per Tunnel.
@@ -233,7 +233,7 @@ Vor größeren Updates im Panel vollständige Server-Backups anlegen.
 
 ## Sicherheit und Grenzen
 
-- **Zugriffsschutz:** Nativ und mit manueller `docker-compose.yml` lauscht das Panel standardmäßig nur auf `127.0.0.1`. Das Installationsskript veröffentlicht den Port auf `0.0.0.0`, damit der Setup-Link auch im Heimnetz funktioniert; der Host-Filter des Panels lässt nach der Einrichtung nur Loopback, die gewählte Zugriffsart (LAN/Domain) und ausdrücklich konfigurierte Hosts zu – fremde Host-Header werden mit `403` abgelehnt. Für öffentlichen Zugriff einen TLS-Reverse-Proxy (HTTPS) davorsetzen; die automatische HTTPS-Einrichtung auf einem VPS folgt in der nächsten Etappe.
+- **Zugriffsschutz:** Anmeldung mit Argon2id-Passwort, optionaler Zwei-Faktor-Authentifizierung (Authenticator-App, zehn einmalige Wiederherstellungscodes) und widerrufbaren Sitzungen (12 Stunden). Fehlversuche werden dauerhaft je IP und Konto gebremst (ab 5 Fehlversuchen in 15 Minuten mit wachsender Wartezeit). Nativ und mit manueller `docker-compose.yml` lauscht das Panel standardmäßig nur auf `127.0.0.1`. Das Installationsskript veröffentlicht den Port auf `0.0.0.0`, damit der Setup-Link auch im Heimnetz funktioniert; der Host-Filter des Panels lässt nach der Einrichtung nur Loopback, die gewählte Zugriffsart (LAN/Domain) und ausdrücklich konfigurierte Hosts zu – fremde Host-Header werden mit `403` abgelehnt. Für öffentlichen Zugriff einen TLS-Reverse-Proxy (HTTPS) davorsetzen; die automatische HTTPS-Einrichtung auf einem VPS folgt in der nächsten Etappe.
 - Der Docker-Socket wird in den Panel-Container eingebunden. Ein kompromittierter Panel-Prozess kann damit den Host übernehmen. Nur vertrauenswürdige Quellen, Templates und Mods verwenden.
 - Spielserver laufen als unprivilegierte Benutzer ohne Capabilities in eigenen Containern und Volumes.
 - Geheimnisse gehören in den **Tresor**, nicht in Chat, Logs, URLs oder Prozessargumente.

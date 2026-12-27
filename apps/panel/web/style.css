@@ -1182,3 +1182,38 @@ dialog.action-confirm::backdrop{background:#030910cc;backdrop-filter:blur(3px)}
 .system-section>h2{font-size:var(--text-dialog);font-weight:var(--weight-bold)}
 .action-confirm h2{font-size:var(--text-dialog)}
 .action-confirm .confirm-message{font-size:var(--text-lead);line-height:1.55}
+/* Kontosicherheit: Passwort, Zwei-Faktor, Sitzungen */
+.account-security .inline-success{margin:8px 0 0}
+.security-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;align-items:start;margin-top:16px}
+.security-grid>.setting-card{margin-top:0}
+.security-sessions{grid-column:1/-1}
+.security-form>label:first-child{margin-top:0}
+.security-form .form-actions{justify-content:flex-start;margin-top:16px}
+.security-form .setting-note{margin:10px 0 0}
+.security-badge{display:inline-flex;align-items:center;padding:2px 9px;border:1px solid #2f6b59;border-radius:999px;background:#14352f;color:#8ef0cf;font-size:var(--text-xs);font-weight:var(--weight-bold);letter-spacing:.04em;vertical-align:middle;white-space:nowrap}
+.security-setup{border-top:1px solid #2a3e4b;padding-top:4px}
+.security-secret{display:grid;gap:12px;margin:14px 0}
+.security-secret>div{display:grid;gap:6px;min-width:0}
+.security-secret dt{color:#8fb0bf;font-size:var(--text-xs);font-weight:var(--weight-bold);letter-spacing:.08em;text-transform:uppercase}
+.security-secret dd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0;min-width:0}
+.security-secret code{display:inline-block;max-width:100%;padding:8px 10px;border:1px solid #2c4350;border-radius:8px;background:#0e1922;color:#eef8fb;font-family:var(--font-mono);font-size:var(--text-caption);line-height:1.5;overflow-wrap:anywhere;user-select:all}
+.security-secret .security-uri{font-size:var(--text-sm)}
+.security-secret button{min-height:36px;padding:8px 14px}
+.security-disable{margin-top:22px;padding-top:4px;border-top:1px solid #2a3e4b}
+.recovery-codes{margin:0 0 18px;padding:14px 16px;border:1px solid #6d5a2c;border-radius:14px;background:#221c10}
+.recovery-codes strong{display:block;color:#ffe3a3;font-size:var(--text-lead);font-weight:var(--weight-bold);margin-bottom:4px}
+.recovery-codes p{color:#e8d9b4;margin:0}
+.recovery-code-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:12px 0 0;padding:0;list-style:none}
+.recovery-code-list code{display:block;padding:7px 9px;border:1px solid #4a3f24;border-radius:8px;background:#17130b;color:#ffe9b8;font-family:var(--font-mono);font-size:var(--text-body);text-align:center;user-select:all}
+.recovery-codes .form-actions{justify-content:flex-start;margin-top:14px}
+.session-list{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.session-list>li{display:flex;align-items:center;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;padding:12px 14px;border:1px solid #2c4350;border-radius:12px;background:#0e1922}
+.session-list>li.is-current{border-color:#2f6b59}
+.session-main{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;flex:1 1 280px;min-width:0}
+.session-main strong{font-size:var(--text-lead);font-weight:var(--weight-semibold);color:#eef8fb}
+.session-meta{flex-basis:100%;color:#8fa7b4;font-size:var(--text-sm);line-height:1.5}
+.security-session-actions{justify-content:flex-start;margin-top:14px}
+@media(max-width:780px){
+  .security-grid{grid-template-columns:1fr}
+  .session-list>li button{width:100%}
+}

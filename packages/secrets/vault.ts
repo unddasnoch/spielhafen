@@ -6,9 +6,10 @@ import type {DatabaseSync} from "node:sqlite";
 import type {Template} from "../templates/index.ts";
 import {z} from "zod";
 
-export const kinds=z.enum(["curseforge-api-key","steam-token","cfx-registration-key","server-key","game-key","ea-token","playit-agent-secret","tailscale-auth-key","klei-token","hytale-session","hytale-identity"]);
+export const kinds=z.enum(["curseforge-api-key","steam-token","cfx-registration-key","server-key","game-key","ea-token","playit-agent-secret","tailscale-auth-key","klei-token","hytale-session","hytale-identity","panel-totp"]);
 type Kind=z.infer<typeof kinds>;
 export const catalog={
+  "panel-totp":{title:"Zwei-Faktor-Schlüssel",description:"Interner TOTP-Schlüssel des Admin-Kontos.",purpose:"Wird nur von der Anmeldung verwendet und nicht im Tresor angezeigt.",url:""},
   "klei-token":{title:"Klei-Cluster-Token",description:"Inhalt der Datei cluster_token.txt.",purpose:"Ein Token je Cluster.",url:"https://accounts.klei.com/account/game/servers?game=DontStarveTogether"},
   "hytale-session":{title:"Hytale Session-Token",description:"Server-Sitzung aus der Hytale-Serveranmeldung.",purpose:"Aktuellen Sitzungstoken verwenden.",url:"https://support.hytale.com/hc/en-us/articles/45328341414043"},
   "hytale-identity":{title:"Hytale Identity-Token",description:"Identität derselben Server-Sitzung.",purpose:"Beide Tokens zusammen erneuern.",url:"https://support.hytale.com/hc/en-us/articles/45328341414043"},
@@ -21,7 +22,7 @@ export const catalog={
   "playit-agent-secret":{title:"playit.gg Agent-Secret",description:"Verbindet den Relay-Agenten mit deinem playit.gg-Konto.",purpose:"Wird als Umgebungsvariable SECRET_KEY an den Relay-Agent-Container übergeben und verschlüsselt im Tresor gespeichert.",url:"https://playit.gg/account/agents"},
   "tailscale-auth-key":{title:"Tailscale Auth-Key",description:"Verbindet den Tailscale-Container mit deinem Tailnet.",purpose:"Wird als TS_AUTHKEY an den Tailscale-Container übergeben und verschlüsselt im Tresor gespeichert.",url:"https://login.tailscale.com/admin/settings/keys"}
 };
-const globalKinds=new Set<Kind>(["curseforge-api-key","cfx-registration-key","playit-agent-secret","tailscale-auth-key"]);
+const globalKinds=new Set<Kind>(["curseforge-api-key","cfx-registration-key","playit-agent-secret","tailscale-auth-key","panel-totp"]);
 export const scopeFor=(kind:Kind,owner:string)=>globalKinds.has(kind)?"global":owner;
 export function keyPath(data:string){
   return process.env.PANEL_KEY_FILE||join(homedir(),".spielhafen",createHash("sha256").update(resolve(data)).digest("hex")+".key");

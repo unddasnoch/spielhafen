@@ -2,6 +2,27 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.47.0] - 2026-12-27
+
+### Added
+- Kontosicherheit im Reiter „System“: Passwort ändern, Zwei-Faktor-Authentifizierung (TOTP, kompatibel mit gängigen Authenticator-Apps) mit zehn einmaligen Wiederherstellungscodes sowie eine Sitzungsliste, in der einzelne oder alle anderen Sitzungen abgemeldet werden können.
+- Anmeldung in zwei Schritten, sobald Zwei-Faktor aktiv ist: erst das Admin-Passwort, danach der 6-stellige App-Code oder ein Wiederherstellungscode. Der TOTP-Schlüssel liegt verschlüsselt im Tresor, Wiederherstellungscodes nur als Hash.
+- Persistente Anmelde-Bremse pro IP und Konto: Fünf Fehlversuche in 15 Minuten sperren mit wachsender Wartezeit (30 s bis 15 min); der Zustand überlebt Panel-Neustarts.
+- Mehrere gleichzeitige Sitzungen (bis 50, je 12 Stunden) mit Geräte-, IP- und Zeitangaben.
+
+### Changed
+- „Abmelden“ widerruft nur noch die aktuelle Sitzung; ein neuer Login wirft andere Geräte nicht mehr hinaus.
+- Ein erfolgreicher Passwortwechsel widerruft alle Sitzungen und stellt der aktuellen Sitzung ein neues Cookie aus.
+- Sitzungen, Zwei-Faktor-Daten und Anmeldeversuche liegen in SQLite (`settings.sessions`, `settings.twoFactor`, `settings.authThrottle`); die frühere Einzelsitzung wird automatisch übernommen.
+- Neue Oberflächentexte sind auf Deutsch und Englisch verfügbar; der TOTP-Schlüssel wird als Base32-Schlüssel und `otpauth://`-Link angezeigt, nicht als QR-Code.
+
+### Fixed
+- Die Login-Bremse war zuvor global, nur im Speicher und nach einem Panel-Neustart zurückgesetzt; jetzt gilt sie dauerhaft und getrennt für IP und Konto.
+
+### Known issues
+- Nur ein Admin-Konto; weitere Benutzer und Rollen folgen erst, wenn das Panel aus dem Internet erreichbar sein soll.
+- Kein QR-Code für die Authenticator-App; der Schlüssel wird zum Eintippen bzw. als Einrichtungs-Link angezeigt.
+
 ## [0.46.3] - 2026-12-27
 
 ### Added

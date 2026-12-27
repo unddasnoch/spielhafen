@@ -27,6 +27,7 @@ import {HeapField,ResourceFields,useResourceDefaults,validResourceChoice,type Re
 import {CallOfDutyPanel} from "./cod.tsx";
 import {Toaster,toast} from "./toast.tsx";
 import {FilePicker} from "./file-picker.tsx";
+import {LoginCard} from "./account.tsx";
 // Temporäres Weihnachtstheme: läuft automatisch am 31.12.2026 ab.
 // Sofort entfernen: Datum in die Vergangenheit setzen oder CSS-Import und christmas.css löschen.
 const CHRISTMAS_THEME_UNTIL="2026-12-31T23:59:59";
@@ -195,16 +196,7 @@ function App(){
       {path.map(v=>v===page?<span key={v} aria-current="page" translate={plan?"no":undefined}>{plan?.plan.title??v}</span>:<button key={v} disabled={busy} onClick={()=>go(v)}>{v}</button>)}
     </nav>}
     {auth&&!auth.onboarded ? <SetupWizard auth={auth} onAuth={setAuth} onDone={goCatalog=>{setAuth({setup:false,authenticated:true,onboarded:true});go(goCatalog?"Katalog":"Start");}}/> :
-     !auth?.authenticated ? <section className="login">
-      <small>SPIELHAFEN</small><h1>Anmelden</h1>
-      {auth&&<form onSubmit={e=>{e.preventDefault();const body=Object.fromEntries(new FormData(e.currentTarget));
-        run(async()=>{await api("login",body);setAuth(await api("auth"));});}}>
-        <label>Admin-Passwort
-          <input type="password" name="password" required minLength={12} maxLength={256}
-            autoComplete="current-password"/></label>
-        <button disabled={busy}>Anmelden</button>
-      </form>}{message}
-    </section>:page==="System"?<SystemPage/>:page==="Patch Notes"?<><div className="server-page-heading"><div><small>AKTUELLES</small><h2>Patch Notes</h2><p>Was ist neu im Panel? Alle Änderungen seit Version 0.1.0 – die neueste Version steht oben.</p></div><button className="quiet" onClick={()=>go("Start")}>Zur Startseite</button></div><StartInfo/></>:page==="Tresor"?<Secrets/>:page==="open.mp"?<>{message}<OpenMP busy={busy} step={s?.step} run={run} onNavigate={go}/></>:<>
+     !auth?.authenticated ? <LoginCard onAuthenticated={setAuth}/>:page==="System"?<SystemPage/>:page==="Patch Notes"?<><div className="server-page-heading"><div><small>AKTUELLES</small><h2>Patch Notes</h2><p>Was ist neu im Panel? Alle Änderungen seit Version 0.1.0 – die neueste Version steht oben.</p></div><button className="quiet" onClick={()=>go("Start")}>Zur Startseite</button></div><StartInfo/></>:page==="Tresor"?<Secrets/>:page==="open.mp"?<>{message}<OpenMP busy={busy} step={s?.step} run={run} onNavigate={go}/></>:<>
       {page==="Modpacks"?<>{importButton}<p>Lokales Serverpack oder Modrinth-Datei bis 128 MiB. Startskripte, Welt und Zugangsdaten vor dem Upload aus dem Archiv entfernen.</p>{message}<Packs loader={loader} change={change} locked={busy||!!d} start={startPack}/>
         {d&&<button onClick={()=>go("Minecraft")}>Installation fortsetzen</button>}</>:<>
       {page==="Start"&&<><div className="harbor" data-game={startHero.title}>

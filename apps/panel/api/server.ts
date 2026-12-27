@@ -22,6 +22,8 @@ import {mergeConfig} from "../../../packages/config/merge.ts";
 import {cloneBackup,dropBackup,generateDefaults,rollback,snapshot,type Backup} from "../../../packages/docker/paper.ts";
 import {consoleLine,consoleOutput,sendConsole} from "../../../packages/docker/paper.ts";
 import {Vault,keyPath,kinds} from "../../../packages/secrets/vault.ts";
+import {formatSecret,generateRecoveryCodes,generateTotpSecret,otpauthUrl,recoveryCodeHash,verifyTotp} from "../../../packages/auth/totp.ts";
+import {blockedFor,clearThrottle,recordFailure,type ThrottleState} from "../../../packages/auth/throttle.ts";
 import {readPlan,planPorts,type StoredPlan} from "../../../packages/templates/blueprint.ts";
 import {isKit,kitIds,kitImport,kitSettings} from "../../../packages/docker/kit-install.ts";
 import {choice,packVersions,plan,ManualArchive} from "../../../packages/sources/packs.ts";
@@ -91,7 +93,6 @@ function userError(message:string,options?:{hint?:string;fix?:string}):UserError
 }
 const hash = (message:string,salt:string) => argon2Sync("argon2id",
   {message,nonce:salt,memory:65536,passes:3,parallelism:1,tagLength:32});
-let attempts:number[] = [];
 const app = Fastify({bodyLimit:16384});
 await app.register(cookie);
 const port = Number(process.env.PANEL_PORT || 3000);
@@ -127,17 +128,123 @@ if (!get("admin")) {
 function isHttps(req:FastifyRequest) {
   return req.protocol === "https" || String(req.headers["x-forwarded-proto"] ?? "").split(",")[0].trim() === "https";
 }
+
+// ---------- Admin-Konto, Sitzungen, Anmeldeschutz und Zwei-Faktor ----------
+const SESSION_TTL_MS = 43200000;
+const MAX_SESSIONS = 50;
+type SessionRecord = {id:string;created:number;expires:number;lastSeen:number;ip:string;userAgent:string};
+type Sessions = Record<string,SessionRecord>;
+type TwoFactorRecord = {enabled:boolean;confirmedAt?:number;lastStep?:number;recovery:{hash:string;usedAt?:number}[]};
+const pendingTotpTtlMs = 10*60_000;
+let pendingTotp: {secret:string;expires:number} | null = null;
+const loginChallengeTtlMs = 5*60_000;
+const loginChallenges = new Map<string,{expiresAt:number;ip:string;attempts:number}>();
+function clientIp(req:FastifyRequest) {
+  const raw = String(req.ip || req.socket?.remoteAddress || "unknown");
+  return raw.startsWith("::ffff:") ? raw.slice(7) : raw;
+}
+function userAgentOf(req:FastifyRequest) {
+  return String(req.headers["user-agent"] ?? "").slice(0,200);
+}
+function sessionsState(): Sessions {
+  const stored = get<Sessions>("sessions") ?? {};
+  const legacy = get<{hash:string;expires:number}>("session");
+  if (legacy?.hash) {
+    // Einzelsitzung aus Versionen vor der Sitzungsverwaltung übernehmen.
+    if (legacy.expires > Date.now() && !stored[legacy.hash]) {
+      stored[legacy.hash] = {id:randomUUID(),created:legacy.expires-SESSION_TTL_MS,expires:legacy.expires,lastSeen:Date.now(),ip:"",userAgent:""};
+    }
+    set("session",null);
+    set("sessions",stored);
+  }
+  return stored;
+}
+function pruneSessions(sessions:Sessions, now=Date.now()){
+  let changed = false;
+  for (const [key,record] of Object.entries(sessions)) if (record.expires <= now) { delete sessions[key]; changed = true; }
+  return changed;
+}
+function currentSession(req:FastifyRequest) {
+  const sid = req.cookies?.sid;
+  if (!sid) return null;
+  const key = sha(sid), sessions = sessionsState(), record = sessions[key], now = Date.now();
+  if (!record || record.expires <= now) {
+    if (record) { delete sessions[key]; set("sessions",sessions); }
+    return null;
+  }
+  if (now - record.lastSeen > 60_000) { record.lastSeen = now; set("sessions",sessions); }
+  return {key,record,sessions};
+}
+function authenticated(req:FastifyRequest) { return Boolean(currentSession(req)); }
 function startSession(req:FastifyRequest, reply:FastifyReply) {
-  const sid = token();
-  set("session",{hash:sha(sid),expires:Date.now()+43200000});
-  reply.setCookie("sid",sid,{path:"/",httpOnly:true,sameSite:"strict",maxAge:43200,secure:isHttps(req)});
+  const sid = token(), now = Date.now(), sessions = sessionsState();
+  pruneSessions(sessions,now);
+  const ordered = Object.entries(sessions).sort((a,b)=>a[1].created-b[1].created);
+  while (ordered.length >= MAX_SESSIONS) { const [oldest] = ordered.shift()!; delete sessions[oldest]; }
+  const record:SessionRecord = {id:randomUUID(),created:now,expires:now+SESSION_TTL_MS,lastSeen:now,ip:clientIp(req),userAgent:userAgentOf(req)};
+  sessions[sha(sid)] = record;
+  set("sessions",sessions);
+  reply.setCookie("sid",sid,{path:"/",httpOnly:true,sameSite:"strict",maxAge:SESSION_TTL_MS/1000,secure:isHttps(req)});
+  return record;
+}
+function throttleState(){ return get<ThrottleState>("authThrottle") ?? {}; }
+function throttleKeys(req:FastifyRequest){ return [`ip:${clientIp(req)}`,"account:admin"]; }
+function throttleWait(keys:string[]){
+  const state = throttleState(), now = Date.now();
+  return keys.reduce((max,key)=>Math.max(max,blockedFor(state,key,now)),0);
+}
+function throttleFail(keys:string[]){
+  const state = throttleState(), now = Date.now();
+  for (const key of keys) recordFailure(state,key,now);
+  set("authThrottle",state);
+}
+function throttleClear(keys:string[]){
+  const state = throttleState();
+  clearThrottle(state,...keys);
+  set("authThrottle",state);
+}
+function tooManyAttempts(reply:FastifyReply, retryAfterSeconds:number){
+  return reply.header("Retry-After",String(retryAfterSeconds)).code(429).send({
+    error:"Zu viele Versuche – bitte kurz warten.",
+    hint:"Das Passwort oder der Code wurde zu oft falsch eingegeben. Warte kurz und versuche es dann erneut.",
+    retryAfterSeconds,
+  });
+}
+function adminRecord(){ return get<{salt:string;digest:string;changedAt?:number}>("admin"); }
+function checkAdminPassword(password:string){
+  const admin = adminRecord();
+  if (!admin) throw userError("Panel ist noch nicht eingerichtet.",{hint:"Schließe zuerst die Ersteinrichtung ab."});
+  if (!timingSafeEqual(hash(password,admin.salt),Buffer.from(admin.digest,"hex")))
+    throw userError("Aktuelles Passwort falsch.",{hint:"Gib dein Admin-Passwort erneut ein. Es wurde nichts geändert."});
+  return admin;
+}
+/** Prüft einen TOTP-Code oder einen noch nicht verwendeten Wiederherstellungscode und merkt die Verwendung. */
+function verifySecondFactor(record:TwoFactorRecord, input:string):{ok:boolean;recovery?:boolean} {
+  const code = String(input ?? "").trim();
+  if (/^\d{6}$/.test(code)) {
+    const secret = vault.read("panel-totp","global");
+    if (!secret) throw userError("Zwei-Faktor ist nicht verfügbar.",{hint:"Der gespeicherte Schlüssel fehlt. Stelle data/panel.db und die Schlüsseldatei wieder her oder verwende einen Wiederherstellungscode."});
+    const result = verifyTotp(secret, code, {lastStep: record.lastStep ?? null});
+    if (!result.ok) return {ok:false};
+    record.lastStep = result.step;
+    return {ok:true};
+  }
+  const digest = Buffer.from(recoveryCodeHash(code),"hex");
+  let matched: {hash:string;usedAt?:number} | undefined;
+  for (const entry of record.recovery) {
+    const stored = Buffer.from(entry.hash,"hex");
+    if (stored.length === digest.length && timingSafeEqual(stored,digest)) matched = entry;
+  }
+  if (!matched || matched.usedAt) return {ok:false};
+  matched.usedAt = Date.now();
+  return {ok:true,recovery:true};
 }
 function createAdmin(password:string, codeInput?:string) {
   if (get("admin")) throw userError("Panel ist bereits eingerichtet. Bitte anmelden.",{hint:"Melde dich mit deinem Admin-Passwort an."});
   if (Date.now() > expires) throw userError("Der Einrichtungscode ist abgelaufen.",{hint:"Klicke unter „Konto“ auf „Neuen Code erzeugen“ oder führe ./install.sh erneut aus – dann neuen Code aus data/SETUP-CODE.txt bzw. dem Startfenster eintragen."});
   if (codeInput !== code) throw userError("Einrichtungscode falsch.",{hint:"Der Code steht im Link vom Installationsskript, im Startfenster/Log des Panels und in der Datei data/SETUP-CODE.txt (im Container: /data/SETUP-CODE.txt)."});
   const salt = token();
-  set("admin",{salt,digest:hash(password,salt).toString("hex")});
+  set("admin",{salt,digest:hash(password,salt).toString("hex"),changedAt:Date.now()});
   code = ""; expires = 0;
   try { rmSync(setupCodeFile,{force:true}); } catch {}
 }
@@ -146,11 +253,7 @@ function allowedHostSet() {
   return allowedHosts({port, listenHost, configuredHost:process.env.PANEL_PUBLIC_HOST, lanIps:lanAddresses(),
     access:profile?.access ?? "local", setupMode:!get("admin"), publicHost:profile?.publicHost, vpnAddress:profile?.details?.vpnAddress});
 }
-const publicPaths = ["/","/app.js","/app.css","/favicon.ico","/api/auth","/api/login","/api/setup","/api/setup/account","/api/setup/code/refresh"];
-function authenticated(session?:string) {
-  const saved = get<{hash:string;expires:number}>("session");
-  return Boolean(session && saved && saved.expires>Date.now() && saved.hash===sha(session));
-}
+const publicPaths = ["/","/app.js","/app.css","/favicon.ico","/api/auth","/api/login","/api/login/2fa","/api/setup","/api/setup/account","/api/setup/code/refresh"];
 app.addHook("onRequest",async(req,reply)=>{
   reply.header("Cache-Control","no-store").header("Content-Security-Policy",
     "default-src 'self'; script-src 'self'; img-src 'self' https://cdn.modrinth.com https://media.forgecdn.net; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
@@ -173,7 +276,7 @@ app.addHook("onRequest",async(req,reply)=>{
     hint:`Öffne das Panel über eine erlaubte Adresse (z. B. http://127.0.0.1:${port}). Für LAN- oder Domain-Zugriff unter „System“ → Zugriff die passende Zugriffsart wählen bzw. die Domain eintragen.`,
     path:pathname,
   });
-  if(!publicPaths.includes(pathname) && !authenticated(req.cookies.sid))
+  if(!publicPaths.includes(pathname) && !authenticated(req))
     return reply.code(401).send({error:"Bitte erneut anmelden.",hint:"Deine Anmeldung ist abgelaufen oder du bist nicht angemeldet. Melde dich mit dem Admin-Passwort an."});
 });
 const safeErrorDetail=(value:unknown)=>{
@@ -215,7 +318,7 @@ app.get("/",async(_,reply)=>reply.type("text/html").send(`<!doctype html><html l
 for(const ext of ["js","css"]) app.get(`/app.${ext}`,async(_,reply)=>
   reply.type(ext==="js"?"application/javascript":"text/css").send(readFileSync(`dist/app.${ext}`)));
 app.get("/favicon.ico",async(_,reply)=>reply.code(204).send());
-app.get("/api/auth",async req=>({setup:!get("admin"),authenticated:authenticated(req.cookies.sid),onboarded:Boolean(get<SetupProfile>("setup")?.completed)}));
+app.get("/api/auth",async req=>({setup:!get("admin"),authenticated:authenticated(req),onboarded:Boolean(get<SetupProfile>("setup")?.completed)}));
 app.get("/api/setup",async()=>{
   if(get("admin")) return {required:false,expired:false};
   return {required:true,expired:Date.now()>expires};
@@ -227,32 +330,183 @@ app.post("/api/setup/code/refresh",async()=>{
   return {ok:true,expiresInSeconds:Math.max(1,Math.round(setupCodeTtlMs/1000)),hint:"Neuer Code steht in data/SETUP-CODE.txt (im Container /data/SETUP-CODE.txt) und im Startfenster/Log. Der alte Link ist ungültig."};
 });
 app.post("/api/setup/account",async(req,reply)=>{
-  attempts=attempts.filter(x=>Date.now()-x<60000);
-  if(attempts.length>=6) return reply.code(429).send({error:"Zu viele Versuche – bitte eine Minute warten.",hint:"Der Einrichtungscode oder das Passwort wurde zu oft falsch eingegeben. Warte 60 Sekunden und versuche es dann erneut."});
-  attempts.push(Date.now());
-  const body=z.strictObject({code:z.string().min(1).max(64),password:z.string().min(12).max(256)}).parse(req.body);
-  createAdmin(body.password, body.code);
-  attempts=[];
+  const keys=[`ip:${clientIp(req)}`];
+  const wait=throttleWait(keys);
+  if(wait) return tooManyAttempts(reply,wait);
+  try {
+    const body=z.strictObject({code:z.string().min(1).max(64),password:z.string().min(12).max(256)}).parse(req.body);
+    createAdmin(body.password, body.code);
+  } catch(error) { throttleFail(keys); throw error; }
+  throttleClear(keys);
   startSession(req,reply);
   return {ok:true,setup:false,authenticated:true,onboarded:false};
 });
 app.post("/api/login",async(req,reply)=>{
-  attempts=attempts.filter(x=>Date.now()-x<60000);
-  if(attempts.length>=6) return reply.code(429).send({error:"Zu viele Versuche – bitte eine Minute warten.",hint:"Das Passwort wurde zu oft falsch eingegeben. Warte 60 Sekunden und versuche es dann erneut."});
-  attempts.push(Date.now());
-  const body=z.strictObject({password:z.string().min(12).max(256),code:z.string().optional()}).parse(req.body);
-  const admin=get<{salt:string;digest:string}>("admin");
-  if(!admin) createAdmin(body.password, body.code);
-  else if(!timingSafeEqual(hash(body.password,admin.salt),Buffer.from(admin.digest,"hex")))
+  const keys=throttleKeys(req);
+  const wait=throttleWait(keys);
+  if(wait) return tooManyAttempts(reply,wait);
+  let body:{password:string;code?:string};
+  try { body=z.strictObject({password:z.string().min(12).max(256),code:z.string().optional()}).parse(req.body); }
+  catch(error) { throttleFail(keys); throw error; }
+  const admin=adminRecord();
+  if(!admin){
+    try { createAdmin(body.password, body.code); }
+    catch(error) { throttleFail(keys); throw error; }
+  } else if(!timingSafeEqual(hash(body.password,admin.salt),Buffer.from(admin.digest,"hex"))){
+    throttleFail(keys);
     throw userError("Passwort falsch.",{hint:"Gib das Admin-Passwort erneut ein. Passwort vergessen? Eine Wiederherstellung ist nicht vorgesehen – eine Sicherung von data/panel.db und panel.key zurückspielen."});
-  attempts=[];
+  }
+  const twoFactor=get<TwoFactorRecord>("twoFactor");
+  if(admin&&twoFactor?.enabled){
+    throttleClear(keys);
+    const now=Date.now();
+    for(const [key,value] of loginChallenges) if(value.expiresAt<=now) loginChallenges.delete(key);
+    const challenge=token();
+    loginChallenges.set(challenge,{expiresAt:now+loginChallengeTtlMs,ip:clientIp(req),attempts:0});
+    return {ok:false,twoFactorRequired:true,challenge,expiresInSeconds:Math.round(loginChallengeTtlMs/1000)};
+  }
+  throttleClear(keys);
   startSession(req,reply);
   return {ok:true};
 });
-app.post("/api/logout",async(_,reply)=>{
-  set("session",null);
+app.post("/api/login/2fa",async(req,reply)=>{
+  const keys=throttleKeys(req);
+  const wait=throttleWait(keys);
+  if(wait) return tooManyAttempts(reply,wait);
+  let body:{challenge:string;code:string};
+  try { body=z.strictObject({challenge:z.string().min(16).max(128),code:z.string().min(4).max(40)}).parse(req.body); }
+  catch(error) { throttleFail(keys); throw error; }
+  const pending=loginChallenges.get(body.challenge);
+  if(!pending||pending.expiresAt<=Date.now()||pending.ip!==clientIp(req)){
+    loginChallenges.delete(body.challenge);
+    throw userError("Der Anmeldeschritt ist abgelaufen.",{hint:"Gib das Admin-Passwort erneut ein, damit ein neuer Code angefordert wird."});
+  }
+  const twoFactor=get<TwoFactorRecord>("twoFactor");
+  if(!twoFactor?.enabled){
+    loginChallenges.delete(body.challenge);
+    throw userError("Zwei-Faktor ist nicht aktiv.",{hint:"Melde dich erneut mit dem Admin-Passwort an."});
+  }
+  const verified=verifySecondFactor(twoFactor,body.code);
+  if(!verified.ok){
+    throttleFail(keys);
+    pending.attempts+=1;
+    if(pending.attempts>=5) loginChallenges.delete(body.challenge);
+    throw userError("Code ungültig.",{hint:"Gib den aktuellen 6-stelligen Code aus der Authenticator-App oder einen Wiederherstellungscode ein. Prüfe auch die Uhrzeit des Geräts."});
+  }
+  set("twoFactor",twoFactor);
+  loginChallenges.delete(body.challenge);
+  throttleClear(keys);
+  startSession(req,reply);
+  return {ok:true,recoveryCodeUsed:Boolean(verified.recovery)};
+});
+app.post("/api/logout",async(req,reply)=>{
+  const sid=req.cookies?.sid;
+  if(sid){ const sessions=sessionsState(); delete sessions[sha(sid)]; set("sessions",sessions); }
   reply.clearCookie("sid",{path:"/"});
   return {ok:true};
+});
+
+// ---------- Kontosicherheit: Passwort, Zwei-Faktor, Sitzungen ----------
+app.get("/api/account",async req=>{
+  const session=currentSession(req)!;
+  const record=get<TwoFactorRecord>("twoFactor");
+  const admin=adminRecord();
+  const now=Date.now();
+  const sessions=Object.values(session.sessions).filter(entry=>entry.expires>now).sort((a,b)=>b.lastSeen-a.lastSeen);
+  return {
+    passwordChangedAt:admin?.changedAt??null,
+    twoFactorEnabled:Boolean(record?.enabled),
+    recoveryCodesRemaining:record?.enabled?record.recovery.filter(code=>!code.usedAt).length:0,
+    currentSessionId:session.record.id,
+    sessions:sessions.map(entry=>({id:entry.id,created:entry.created,expires:entry.expires,lastSeen:entry.lastSeen,ip:entry.ip,userAgent:entry.userAgent,current:entry.id===session.record.id})),
+  };
+});
+app.post("/api/account/password",async(req,reply)=>{
+  const body=z.strictObject({currentPassword:z.string().min(1).max(256),newPassword:z.string().min(12).max(256)}).parse(req.body);
+  checkAdminPassword(body.currentPassword);
+  if(body.newPassword===body.currentPassword)
+    throw userError("Das neue Passwort ist identisch mit dem bisherigen.",{hint:"Wähle ein neues, anderes Passwort mit mindestens 12 Zeichen."});
+  const salt=token();
+  set("admin",{salt,digest:hash(body.newPassword,salt).toString("hex"),changedAt:Date.now()});
+  // Alle Sitzungen widerrufen und die aktuelle mit neuem Cookie neu ausstellen.
+  set("sessions",{});
+  startSession(req,reply);
+  return {ok:true};
+});
+app.post("/api/account/sessions/revoke",async(req,reply)=>{
+  const session=currentSession(req)!;
+  const {id}=z.strictObject({id:z.string().min(1).max(64)}).parse(req.body);
+  const sessions=sessionsState();
+  let currentRevoked=false,removed=false;
+  for(const [key,record] of Object.entries(sessions)){
+    if(record.id!==id)continue;
+    delete sessions[key];
+    removed=true;
+    if(record.id===session.record.id)currentRevoked=true;
+  }
+  if(!removed)throw userError("Sitzung nicht gefunden.",{hint:"Lade die Sitzungsliste neu – vielleicht wurde sie bereits abgemeldet."});
+  set("sessions",sessions);
+  if(currentRevoked)reply.clearCookie("sid",{path:"/"});
+  return {ok:true,currentRevoked};
+});
+app.post("/api/account/sessions/revoke-others",async req=>{
+  const session=currentSession(req)!;
+  const sessions=sessionsState();
+  let removed=0;
+  for(const [key,record] of Object.entries(sessions)){
+    if(record.id===session.record.id)continue;
+    delete sessions[key];
+    removed++;
+  }
+  set("sessions",sessions);
+  return {ok:true,removed};
+});
+app.post("/api/account/2fa/setup",async req=>{
+  const {password}=z.strictObject({password:z.string().min(1).max(256)}).parse(req.body);
+  checkAdminPassword(password);
+  if(get<TwoFactorRecord>("twoFactor")?.enabled)
+    throw userError("Zwei-Faktor ist bereits aktiv.",{hint:"Deaktiviere Zwei-Faktor zuerst, bevor du einen neuen Schlüssel einrichtest."});
+  const secret=generateTotpSecret();
+  pendingTotp={secret,expires:Date.now()+pendingTotpTtlMs};
+  return {secret,formatted:formatSecret(secret),otpauth:otpauthUrl(secret),expiresInSeconds:Math.round(pendingTotpTtlMs/1000)};
+});
+app.post("/api/account/2fa/enable",async req=>{
+  const {code}=z.strictObject({code:z.string().min(1).max(40)}).parse(req.body);
+  if(!pendingTotp||pendingTotp.expires<=Date.now()){
+    pendingTotp=null;
+    throw userError("Die Einrichtung ist abgelaufen.",{hint:"Starte die Einrichtung erneut, um einen neuen Schlüssel zu erhalten."});
+  }
+  const result=verifyTotp(pendingTotp.secret,code,{lastStep:null});
+  if(!result.ok)
+    throw userError("Code ungültig.",{hint:"Gib den aktuellen 6-stelligen Code aus der Authenticator-App ein. Prüfe auch die Uhrzeit des Geräts."});
+  const codes=generateRecoveryCodes();
+  vault.save("panel-totp","global",pendingTotp.secret);
+  const record:TwoFactorRecord={enabled:true,confirmedAt:Date.now(),lastStep:result.step,recovery:codes.map(code=>({hash:recoveryCodeHash(code)}))};
+  set("twoFactor",record);
+  pendingTotp=null;
+  return {ok:true,recoveryCodes:codes};
+});
+app.post("/api/account/2fa/disable",async req=>{
+  const {password,code}=z.strictObject({password:z.string().min(1).max(256),code:z.string().min(1).max(40)}).parse(req.body);
+  checkAdminPassword(password);
+  const record=get<TwoFactorRecord>("twoFactor");
+  if(!record?.enabled)throw userError("Zwei-Faktor ist nicht aktiv.",{hint:"Es gibt nichts zu deaktivieren."});
+  if(!verifySecondFactor(record,code).ok)
+    throw userError("Code ungültig.",{hint:"Gib den aktuellen 6-stelligen Code aus der Authenticator-App oder einen Wiederherstellungscode ein."});
+  set("twoFactor",null);
+  vault.remove("panel-totp","global");
+  pendingTotp=null;
+  return {ok:true};
+});
+app.post("/api/account/2fa/recovery",async req=>{
+  const {password}=z.strictObject({password:z.string().min(1).max(256)}).parse(req.body);
+  checkAdminPassword(password);
+  const record=get<TwoFactorRecord>("twoFactor");
+  if(!record?.enabled)throw userError("Zwei-Faktor ist nicht aktiv.",{hint:"Richte zuerst die Zwei-Faktor-Authentifizierung ein."});
+  const codes=generateRecoveryCodes();
+  record.recovery=codes.map(code=>({hash:recoveryCodeHash(code)}));
+  set("twoFactor",record);
+  return {ok:true,recoveryCodes:codes};
 });
 
 // ---------- Ersteinrichtung: Profil, Systemcheck und Anschlusserkennung ----------

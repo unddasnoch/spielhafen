@@ -5,6 +5,7 @@ import {
 } from "../../../packages/setup/index.ts";
 import {api} from "./main.tsx";
 import {toast} from "./toast.tsx";
+import {AccountSecurity} from "./account.tsx";
 
 export type AuthState={setup:boolean;authenticated:boolean;onboarded?:boolean};
 type ProfileDetails={vpnProvider?:VpnProvider;vpnAddress?:string};
@@ -903,6 +904,7 @@ export function SystemPage(){
         </div>
       </div>
     </>}
+    <AccountSecurity/>
     <DockerFixDialog check={check} fix={dockerFix}/>
   </>;
 }
