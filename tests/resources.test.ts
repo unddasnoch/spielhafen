@@ -25,9 +25,9 @@ test("Ressourcen: Validierung, Fallback und unbegrenzt",()=>{
   assert.deepEqual(parseResourceLimits(1.5,2048,fallback),{cpuCores:1.5,memoryMiB:2048});
   assert.deepEqual(parseResourceLimits(0.333,1536,fallback),{cpuCores:0.33,memoryMiB:1536});
   assert.deepEqual(parseResourceLimits(null,2048,fallback),{cpuCores:null,memoryMiB:2048});
-  assert.throws(()=>parseResourceLimits(0,undefined,fallback),/CPU-Kerne/);
-  assert.throws(()=>parseResourceLimits(300,undefined,fallback),/CPU-Kerne/);
-  assert.throws(()=>parseResourceLimits("abc",undefined,fallback),/CPU-Kerne/);
+  assert.throws(()=>parseResourceLimits(0,undefined,fallback),/CPU-Limit/);
+  assert.throws(()=>parseResourceLimits(300,undefined,fallback),/CPU-Limit/);
+  assert.throws(()=>parseResourceLimits("abc",undefined,fallback),/CPU-Limit/);
   assert.throws(()=>parseResourceLimits(undefined,64,fallback),/Arbeitsspeicher/);
   assert.throws(()=>parseResourceLimits(undefined,1024.5,fallback),/Arbeitsspeicher/);
   assert.throws(()=>parseResourceLimits(undefined,2_000_000,fallback),/Arbeitsspeicher/);

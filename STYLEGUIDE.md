@@ -67,6 +67,7 @@ Standardstruktur für neue Spieleseiten und Dialoge:
 - `.form-actions`: Aktionszeile; in `.setup-form` rechts neben `.setup-fields` und bündig mit der Unterkante, ansonsten mittig bzw. auf Mobil unter dem Inhalt.
 - Labels innerhalb von `.setup-fields` haben keinen zusätzlichen oberen Außenabstand.
 - RAM wird immer über `RamInput` eingegeben: freie MiB-Zahl plus Datalist-Presets von 1024 bis 16384 MiB mit sichtbarem GiB-Hinweis.
+- CPU-/RAM-Limits werden über `ResourceFields` als Karten mit Regler, „Eigen“ und „Unbegrenzt“ gewählt; Einheit (Threads bei SMT, sonst Kerne) und Reglerbereich kommen aus der Host-Erkennung.
 - Formularhinweise stehen als eigener Absatz zwischen Eingaben und Aktion.
 - Dialoge behalten ihre eigene Breite (`max. 490px` bzw. breite Review-Dialoge), Buttons nutzen dort eine gleichmäßige Zeile.
 

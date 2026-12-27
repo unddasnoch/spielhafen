@@ -17,7 +17,7 @@ import {groupedPorts} from "../../../packages/templates/blueprint.ts";
 import {kits} from "../../../packages/templates/server-kits.ts";
 import {english,locale} from "./language.ts";
 import {confirmDialog} from "./confirm.tsx";
-import {ResourceFields,validResourceChoice,type ResourceChoice} from "./resources.tsx";
+import {ResourceFields,formatCpuLimit,formatMemoryLimit,useResourceHost,validResourceChoice,type ResourceChoice} from "./resources.tsx";
 
 const STEAM_GAME_KINDS=new Set(["palworld","valheim","satisfactory","project-zomboid","seven-days-to-die","unturned","core-keeper","soulmask","rust","ark-se","conan-exiles","arma-reforger","csgo-legacy","v-rising","sons-of-the-forest"]);
 const kindPath=(kind:string)=>kind==="venice-unleashed"?"venice":STEAM_GAME_KINDS.has(kind)||Object.hasOwn(kits,kind)?`game/${kind}`:kind;
@@ -211,6 +211,7 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
   const [name,setName]=useState(item.name),[maxClients,setMaxClients]=useState(item.maxClients??8);
   const limits=item.limits??{cpuCores:item.limitDefaults?.cpuCores??null,memoryMiB:item.limitDefaults?.memoryMiB??null,autoRestart:false};
   const [cpuLimit,setCpuLimit]=useState<number|null>(limits.cpuCores),[memoryLimit,setMemoryLimit]=useState<number|null>(limits.memoryMiB),[limitMsg,setLimitMsg]=useState("");
+  const resourceHost=useResourceHost();
   const limitChoice:ResourceChoice={cpuCores:cpuLimit,memoryMiB:memoryLimit};
   const limitsChanged=cpuLimit!==limits.cpuCores||memoryLimit!==limits.memoryMiB;
   const [tab,setTab]=useState<"Übersicht"|"Einstellungen"|"Konfiguration"|"Mods"|"Dateien"|"Spieler"|"Terminal"|"Backups"|"Automation">("Übersicht");
@@ -328,10 +329,10 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
         </SettingCard>:<SettingCard title="Netzwerkzugriff" description="FiveM nutzt TCP und UDP auf demselben Port. Die Netzwerkbindung wird beim Anlegen des Servers festgelegt." disabled={isRunning||unknown}>
           <div className="current-value"><span>Aktueller Modus</span><code>{exposedLabel}</code></div>
         </SettingCard>}
-        <SettingCard title="CPU & Arbeitsspeicher" description="Legt fest, wie viele CPU-Kerne und wie viel RAM der Server-Container maximal nutzen darf – als hartes Docker-Limit. Änderungen sind nur bei gestopptem Server möglich; „Unbegrenzt“ entfernt das jeweilige Limit." disabled={isRunning||unknown}>
+        <SettingCard title="CPU & Arbeitsspeicher" description="Legt fest, wie viel CPU-Zeit (Threads bzw. Kerne) und RAM der Server-Container maximal nutzen darf – als hartes Docker-Limit. Änderungen sind nur bei gestopptem Server möglich; „Unbegrenzt“ entfernt das jeweilige Limit." disabled={isRunning||unknown}>
           {item.limitDefaults?<ResourceFields defaults={item.limitDefaults} value={limitChoice} onChange={value=>{setCpuLimit(value.cpuCores);setMemoryLimit(value.memoryMiB);setLimitMsg("");}} disabled={locked||unknown||isRunning}/>
             :<p className="setting-note">Empfohlene Werte werden geladen …</p>}
-          <p className="setting-note">Aktuell gespeichert: {limits.cpuCores===null?"CPU unbegrenzt":`${limits.cpuCores} CPU-Kerne`} · {limits.memoryMiB===null?"RAM unbegrenzt":`${limits.memoryMiB} MiB RAM`}.</p>
+          <p className="setting-note">{english?`Currently saved: CPU ${formatCpuLimit(limits.cpuCores,resourceHost)} · RAM ${formatMemoryLimit(limits.memoryMiB)}.`:`Aktuell gespeichert: CPU ${formatCpuLimit(limits.cpuCores,resourceHost)} · RAM ${formatMemoryLimit(limits.memoryMiB)}.`}</p>
           {limitMsg&&<p className="inline-success" role="status">{limitMsg}</p>}
           <ActionBar align="center">
             <button disabled={locked||unknown||isRunning||!validResourceChoice(limitChoice)||!limitsChanged} onClick={()=>void applyLimits()}>CPU & RAM übernehmen</button>

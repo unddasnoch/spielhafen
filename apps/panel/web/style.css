@@ -655,16 +655,48 @@ details.release .release-body{padding:0 2px 10px}
 .version-box strong{color:#eef8fb;font-size:36px;line-height:1.05;letter-spacing:-.02em;font-weight:800;overflow-wrap:anywhere}
 .version-box span{color:#9eb6c3;font-size:13px}
 @media(max-width:780px){.start-info{grid-template-columns:1fr}.version-box strong{font-size:30px}}
-/* CPU- und RAM-Auswahl (Erstellung, Einstellungen): empfohlene Startwerte, „Unbegrenzt“-Schalter. */
-.resource-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin:14px 0 4px}
-.resource-field{border:1px solid #2c4350;border-radius:12px;background:#0e1922;padding:12px 14px;margin:0;min-width:0}
-.resource-field legend{padding:0 6px;color:#8fb0bf;font-size:11px;font-weight:750;letter-spacing:.08em;text-transform:uppercase}
-.resource-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
-.resource-row>label:not(.resource-check){display:flex;flex-direction:column;gap:5px;font-size:13px;color:#b9d0da}
-.resource-row input[type=number]{width:120px}
+/* CPU- und RAM-Auswahl: Regler, eigener Wert, Unbegrenzt; Karten im Panel-Design. */
+.resource-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin:16px 0 6px}
+.resource-card{min-width:0;padding:16px;border:1px solid #2f4856;border-radius:16px;background:linear-gradient(155deg,#142631,#0d1820 78%);box-shadow:inset 0 1px 0 #ffffff08}
+.resource-card.is-disabled{opacity:.78}
+.resource-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 4px}
+.resource-head h4{margin:0;color:#9eb9c6;font-size:11px;font-weight:750;letter-spacing:.1em;text-transform:uppercase}
+.resource-recommended{flex:none;padding:3px 8px;border:1px solid #2c4350;border-radius:999px;background:#0b1720;color:#8fb0bf;font-size:11.5px;font-weight:600;white-space:nowrap}
+.resource-value-row{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:4px 0 0}
+.resource-value{color:#f2fbfd;font-size:25px;line-height:1.15;font-weight:800;letter-spacing:-.4px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.resource-value-detail{color:#8fa8b6;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.resource-modes{display:inline-flex;flex-wrap:wrap;gap:3px;max-width:100%;margin:11px 0 0;padding:3px;border:1px solid #2c4350;border-radius:12px;background:#0a141c}
+.resource-mode{min-height:0;padding:6px 9px;border:0;border-radius:9px;background:transparent;color:#9eb6c3;font-size:12px;font-weight:650;line-height:1.15;box-shadow:none}
+.resource-mode:hover:enabled{filter:none;background:#142632;color:#dceaf0}
+.resource-mode.is-active{background:#173b44;color:#c9faee;box-shadow:inset 0 0 0 1px #3b837b}
+.resource-mode:disabled{opacity:.55;cursor:not-allowed}
+.resource-mode:focus-visible{outline:2px solid #98ffe5;outline-offset:2px}
+.resource-slider-wrap{margin:12px 0 0}
+.resource-slider{-webkit-appearance:none;appearance:none;display:block;width:100%;height:24px;margin:0;padding:0;border:0;border-radius:0;background:transparent;cursor:pointer}
+.resource-slider::-webkit-slider-runnable-track{height:7px;border-radius:999px;background:linear-gradient(90deg,#2fb97d 0%,#2fb97d var(--fill,0%),#243b48 var(--fill,0%),#243b48 100%)}
+.resource-slider::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-6.5px;border:4px solid #2fb97d;border-radius:50%;background:#effff9;box-shadow:0 2px 8px #000a;cursor:grab}
+.resource-slider:active::-webkit-slider-thumb{cursor:grabbing}
+.resource-slider::-moz-range-track{height:7px;border-radius:999px;background:#243b48}
+.resource-slider::-moz-range-progress{height:7px;border-radius:999px;background:#2fb97d}
+.resource-slider::-moz-range-thumb{width:12px;height:12px;border:4px solid #2fb97d;border-radius:50%;background:#effff9;box-shadow:0 2px 8px #000a;cursor:grab}
+.resource-slider:focus-visible{outline:2px solid #98ffe5;outline-offset:4px;border-radius:10px}
+.resource-slider:disabled{opacity:.5;cursor:not-allowed}
+.resource-range{display:flex;justify-content:space-between;gap:8px;margin:2px 0 0;color:#8fa8b6;font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.resource-custom{margin:12px 0 0}
+.resource-custom label{display:flex;align-items:center;gap:8px;margin:0;color:#9eb6c3;font-size:12.5px;font-weight:600}
+.resource-custom-box{display:inline-flex;align-items:center;gap:6px;flex:1;min-width:0;max-width:170px;padding:3px 10px;border:1px solid #35505c;border-radius:10px;background:#0a141c}
+.resource-custom-box:focus-within{border-color:#5cc7a8;box-shadow:0 0 0 2px #2fb97d33}
+.resource-custom-box input{width:100%;min-width:0;margin:0;padding:5px 0;border:0;outline:none;background:transparent;color:#f0f8fb;font-variant-numeric:tabular-nums;font-weight:700;text-align:right;box-shadow:none}
+.resource-custom-box input:focus-visible{outline:none}
+.resource-custom-box>span{flex:none;color:#9eb6c3;font-size:12.5px;font-weight:650}
+.resource-custom-error{margin:6px 0 0;color:#ff9ba4;font-size:11.5px;line-height:1.4;max-width:none}
+.resource-unlimited{display:flex;align-items:flex-start;gap:8px;margin:12px 0 0;padding:10px 11px;border:1px solid #2c4350;border-radius:11px;background:#0b1720;color:#c7dbe4;font-size:12.5px;line-height:1.45;max-width:none}
+.resource-unlimited span{flex:none;color:#7fe0c3;font-size:18px;line-height:1;font-weight:800}
+.resource-host{margin:12px 0 0;padding-top:9px;border-top:1px solid #233946}
+.resource-host strong{display:block;color:#c3d7e0;font-size:11.5px;line-height:1.45;font-weight:650}
+.resource-note{margin:4px 0 0;color:#7f99a9;font-size:11px;line-height:1.45;max-width:none}
 .resource-check{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:#dbe9f0;font-weight:600;cursor:pointer}
 .resource-check input{width:18px;height:18px;accent-color:#2fb97d;margin:0}
-.resource-field .setting-note{margin:8px 0 0;font-size:12.5px}
 /* Ersteinrichtung (First-Time-Setup) und Systemseite */
 .setup-icon{flex:none;display:block}
 .wizard{max-width:none}

@@ -48,6 +48,7 @@ import {parseChangelog} from "../../../packages/changelog.ts";
 import {parseResourceLimits,recommendedResources,recreateContainerWithLimits,setContainerRestartPolicy,type ResourceLimits,type ResourceSettings} from "../../../packages/docker/resources.ts";
 import {allowedHosts,classifyIpv4,evaluateChecks,isAllowedHost,normalizeHost,panelUrls,recommendPath,setupFileContent,type AccessMode,type CheckInput,type DomainCheck,type PublicIpInfo,type SetupPath,type SetupProfile,type SetupProfileDetails,type VpnProvider,type VpsCheck} from "../../../packages/setup/index.ts";
 import {HostMetrics} from "../../../packages/system/metrics.ts";
+import {hostResources} from "../../../packages/system/host.ts";
 import {ContainerNetworkTracker} from "../../../packages/system/network-usage.ts";
 import {buildCandidatePorts,checkPorts,rangeMessage,type PortCheckResult,type ReservedPort} from "../../../packages/system/port-check.ts";
 
@@ -2502,7 +2503,10 @@ async function scheduledDockerCleanup(){
 }
 setTimeout(()=>void scheduledDockerCleanup(),60000).unref();
 setInterval(()=>void scheduledDockerCleanup(),24*60*60*1000).unref();
-app.get("/api/resources",async()=>({defaults:Object.fromEntries((["minecraft",...MANAGED_KINDS] as string[]).filter((k,i,a)=>a.indexOf(k)===i).map(kind=>[kind,recommendedResources(kind)]))}));
+app.get("/api/resources",async()=>({
+  defaults:Object.fromEntries((["minecraft",...MANAGED_KINDS] as string[]).filter((k,i,a)=>a.indexOf(k)===i).map(kind=>[kind,recommendedResources(kind)])),
+  host:await hostResources()
+}));
 app.post("/api/my-servers/:kind/:owner/resources",async req=>{
   const {kind,owner}=managedParams(req);
   const body=z.strictObject({cpuCores:z.number().nullable(),memoryMiB:z.int().nullable(),autoRestart:z.boolean()}).parse(req.body);

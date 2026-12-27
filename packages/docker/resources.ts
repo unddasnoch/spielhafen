@@ -46,7 +46,7 @@ export function parseResourceLimits(cpuCores:unknown,memoryMiB:unknown,fallback:
   const cpu=cpuCores===undefined?fallback.cpuCores:cpuCores===null?null:Number(cpuCores);
   const mem=memoryMiB===undefined?fallback.memoryMiB:memoryMiB===null?null:Number(memoryMiB);
   if(cpu!==null&&(!Number.isFinite(cpu)||cpu<MIN_CPU_CORES||cpu>MAX_CPU_CORES))
-    throw Error(`CPU-Kerne müssen zwischen ${MIN_CPU_CORES} und ${MAX_CPU_CORES} liegen oder unbegrenzt sein.`);
+    throw Error(`CPU-Limit muss zwischen ${MIN_CPU_CORES} und ${MAX_CPU_CORES} liegen oder unbegrenzt sein.`);
   if(mem!==null&&(!Number.isInteger(mem)||mem<MIN_MEMORY_MIB||mem>MAX_MEMORY_MIB))
     throw Error(`Arbeitsspeicher muss zwischen ${MIN_MEMORY_MIB} MiB und ${MAX_MEMORY_MIB} MiB liegen oder unbegrenzt sein.`);
   return {cpuCores:cpu===null?null:Math.round(cpu*100)/100,memoryMiB:mem};

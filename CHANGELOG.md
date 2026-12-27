@@ -2,6 +2,24 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.44.0] - 2026-12-27
+
+### Added
+- Neue CPU-/RAM-Auswahl als Karten mit Regler, eigenem Wert und „Unbegrenzt“ für alle Erstellungsdialoge und die Servereinstellungen.
+- Host-Erkennung für CPU-Topologie (physische Kerne und logische Threads) und Gesamt-RAM; der Regler nennt „Threads“, wenn der Prozessor zusätzliche Threads hat, sonst „Kerne“, und endet an der Anzahl der verfügbaren Threads bzw. Kerne.
+- Eigene Werte mit Eingabevalidierung: CPU in Threads/Kernen (0,1–256), RAM in GiB (0,125–1024 GiB), inklusive Komma-Eingabe und Umrechnung in MiB.
+
+### Changed
+- CPU-Erklärung im Panel: Das Limit wird als Docker-CPU-Zeit (`--cpus`) gesetzt; 2 Threads entsprechen 2 logischen Prozessoren bzw. 200 % CPU-Zeit, nicht zwei fest gepinnten physischen Kernen. „Unbegrenzt“ entfernt das Limit.
+- RAM-Auswahl zeigt GiB mit zusätzlicher MiB-Angabe; die empfohlenen Startwerte bleiben vorausgewählt.
+- Fehlermeldung der Ressourcenprüfung nennt das CPU-Limit neutral statt „CPU-Kerne“.
+
+### Fixed
+- CPU- und RAM-Auswahl passt Einheiten und Reglerbereich an den tatsächlichen Host an (z. B. 8 Kerne/16 Threads → 16 Threads; 4 Kerne/4 Threads → 4 Kerne ohne zusätzliche Threads).
+
+### Known issues
+- Die Host-Erkennung für physische Kerne nutzt unter Linux `/proc/cpuinfo` und unter Windows PowerShell/CIM; auf anderen Plattformen oder ohne verwertbare Daten wird ohne SMT-Annahme mit Kernen = Threads gearbeitet. Live-Tests der Konsolenprofile und echte Clientbeitritte stehen weiterhin aus.
+
 ## [0.43.0] - 2026-12-27
 
 ### Added
