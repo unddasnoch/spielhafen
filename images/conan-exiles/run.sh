@@ -23,10 +23,12 @@ start)
     case "$k" in name) NAME="$v";; maxPlayers) MAX="$v";; esac
   done < /data/panel/conan.cfg
   cd /data
+  if [ ! -s /data/.panel-rcon ]; then (umask 077; od -An -N16 -tx1 /dev/urandom | tr -d ' \n' > /data/.panel-rcon); fi
+  RCON_PASS="$(cat /data/.panel-rcon)"
   if test -s /data/ConanSandboxServer.sh; then
-    exec ./ConanSandboxServer.sh -log -Port=7777 -QueryPort=27015 -MaxPlayers="$MAX" -ServerName="$NAME"
+    exec ./ConanSandboxServer.sh -log -Port=7777 -QueryPort=27015 -MaxPlayers="$MAX" -ServerName="$NAME" -RconEnabled=1 -RconPort=25575 -RconPassword="$RCON_PASS"
   fi
-  exec ./ConanSandbox/Binaries/Linux/ConanSandboxServer -log -Port=7777 -QueryPort=27015 -MaxPlayers="$MAX" -ServerName="$NAME"
+  exec ./ConanSandbox/Binaries/Linux/ConanSandboxServer -log -Port=7777 -QueryPort=27015 -MaxPlayers="$MAX" -ServerName="$NAME" -RconEnabled=1 -RconPort=25575 -RconPassword="$RCON_PASS"
   ;;
 *) exit 1 ;;
 esac

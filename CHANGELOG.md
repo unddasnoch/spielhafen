@@ -2,6 +2,27 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.42.0] – 2026-12-27
+
+### Added
+- Konsolenbefehle mit Autovervollständigung (Tab, Pfeiltasten, Enter) im Terminal für Minecraft, open.mp, Terraria, Bedrock, Factorio, CS2, CS:GO Legacy, Garry's Mod, ARK: Survival Evolved, ARK: Survival Ascended, Conan Exiles, Palworld, V Rising, 7 Days to Die, Rust und Soulmask. Dazu die fünf klassischen Call-of-Duty-Profile.
+- Neuer Reiter „Spieler“ mit automatischer Aktualisierung alle vier Sekunden, optionalem Grund sowie Kicken und Bannen für alle Spiele mit auslesbarer Spielerliste. Aktionen werden serverseitig gegen die aktuelle Liste geprüft.
+- Log-Fenster über „Log“ auf jeder Serverkarte: zeigt den Backlog, aktualisiert alle drei Sekunden, schließt per X, Klick daneben oder Escape.
+- Automatische lokale Konsolen-Einrichtung mit zufälligen Schlüsseln für open.mp, Palworld, V Rising, ARK: Survival Evolved und 7 Days to Die; neue Startskripte aktivieren Source-RCON, WebRCON oder Telnet für Factorio, CS2, CS:GO Legacy, Garry's Mod, Rust, Conan Exiles, Soulmask und ARK: Survival Ascended.
+
+### Changed
+- Terminal-Eingabe ist für alle Server einheitlich; Automationsbefehle nutzen dieselben geprüften Konsolenprofile.
+- V-Rising- und nicht unterstützte Spiele zeigen im Terminal eine klare Begründung statt einer wirkungslosen Eingabe.
+
+### Fixed
+- Palworld- und V-Rising-RCON wird nicht mehr durch fehlendes Admin-Passwort blockiert; die Konsole wird beim Start automatisch eingerichtet.
+- Kicken und Bannen sind für die unterstützten Spiele direkt im Panel möglich, ohne manuell IDs aus Logs in Befehle zu kopieren.
+
+### Known issues
+- Factorio, CS2, CS:GO Legacy, Garry's Mod, Rust, Conan Exiles, Soulmask und ARK: Survival Ascended benötigen für die neue Konsole ein aktualisiertes Image bzw. einen neu erstellten Container; bestehende Container mit altem Startskript können die Konsole noch nicht öffnen.
+- Für FiveM, Enshrouded, Windrose, Valheim, Satisfactory, Project Zomboid, Unturned, Core Keeper, Arma Reforger, Sons of the Forest, Don't Starve Together, Hytale, DayZ, Arma 3 und Space Engineers ist kein geprüftes Remote-Konsolenprofil eingerichtet (Begründung im Terminal).
+- Keine Live-Tests gegen echte Spielserver; Protokolle, Parser und Hilfsskripte wurden mit lokalen Mock-Servern getestet.
+
 ## [0.41.1] – 2026-12-27
 
 ### Added

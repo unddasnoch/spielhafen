@@ -40,7 +40,7 @@ import {VENICE_IMAGE,changeVeniceExposure,changeVenicePort,createVenice,discardV
 import {cleanupDocker,removeImageIfUnused} from "../../../packages/docker/cleanup.ts";
 import {DIRECT_GAMES,directAdapter,isDirectGameId,type DirectGameId} from "../../../packages/docker/direct-games.ts";
 import type {DirectTerm,DirectVersion,DirectWorld} from "../../../packages/docker/direct.ts";
-import {consoleSupport,sendManagedCommand} from "../../../packages/docker/console.ts";
+import {consoleSupport,listManagedPlayers,manageManagedPlayer,sendManagedCommand} from "../../../packages/docker/console.ts";
 import {MAX_TASK_LABEL,MAX_TASK_STEPS,MAX_STEP_WAIT_SECONDS,isTaskDue,nextOccurrence,normalizeTaskSteps,validateTaskSchedule,validateTaskShape,type ScheduledTask,type TaskSchedule,type TaskStep} from "../../../packages/docker/schedule.ts";
 import {checkTerrariaUpdate,fetchSteamBuilds,formatSteamCheck,planMinecraftUpdate,readSteamBuilds,steamInfo,unsupportedUpdate} from "../../../packages/docker/updates.ts";
 import type {StoredUpdateCheck,UpdateCheck} from "../../../packages/docker/versions.ts";
@@ -1687,6 +1687,21 @@ app.post("/api/my-servers/:kind/:owner/console",async req=>{
     return {ok:true,output:result.output};
   }finally{step="";}
 });
+app.get("/api/my-servers/:kind/:owner/players",async req=>{
+  const {kind,owner}=managedParams(req);
+  const target=managedServer(kind as ManagedKind,owner);
+  const players=await listManagedPlayers(target);
+  return {players,console:consoleSupport(kind),at:Date.now()};
+});
+app.post("/api/my-servers/:kind/:owner/players",async req=>{
+  const {kind,owner}=managedParams(req);
+  const body=z.strictObject({action:z.enum(["kick","ban"]),id:z.string().min(1).max(128),reason:z.string().max(200).optional()}).parse(req.body);
+  if(step)throw Error("Ein Vorgang läuft bereits. Bitte kurz warten.");
+  step=body.action==="kick"?"Spieler kicken":"Spieler bannen";
+  try{
+    return await manageManagedPlayer(managedServer(kind as ManagedKind,owner),body.action,body.id,body.reason);
+  }finally{step="";}
+});
 app.get("/api/my-servers/:kind/:owner/backups",async req=>{
   const {kind,owner}=managedParams(req);
   const backups=get<ManagedBackup[]>(`managed-backups:${kind}:${owner}`)??[];
@@ -2379,7 +2394,7 @@ app.post("/api/openmp",{bodyLimit:134217728},async req=>{
     return {ok:true};
   }finally{step="";installAborting=false;}
 });
-app.get("/api/:id/console",async req=>consoleOutput(selected(req)));
+app.get("/api/:id/console",async req=>({...await consoleOutput(selected(req)),console:consoleSupport("minecraft")}));
 app.post("/api/:id/console",async req=>{
   const i=selected(req);
   const {line}=z.strictObject({line:z.string()}).parse(req.body);

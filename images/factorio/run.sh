@@ -27,6 +27,8 @@ start)
   test -x /data/factorio/bin/x64/factorio || { echo 'Factorio-Serverdatei fehlt.' >&2; exit 41; }
   test -s /data/config/server-settings.json || { echo 'Factorio-Konfiguration fehlt.' >&2; exit 42; }
   mkdir -p /data/saves
+  if [ ! -s /data/.panel-rcon ]; then (umask 077; od -An -N16 -tx1 /dev/urandom | tr -d ' \n' > /data/.panel-rcon); fi
+  RCON_PASS="$(cat /data/.panel-rcon)"
   export HOME=/data
   cd /data
   if [ ! -s /data/saves/world.zip ]; then
@@ -38,7 +40,8 @@ start)
     }
   fi
   exec /data/factorio/bin/x64/factorio --start-server /data/saves/world.zip \
-    --server-settings /data/config/server-settings.json --port 34197
+    --server-settings /data/config/server-settings.json --port 34197 \
+    --rcon-bind 127.0.0.1:27015 --rcon-password "$RCON_PASS"
   ;;
 *) exit 1 ;;
 esac

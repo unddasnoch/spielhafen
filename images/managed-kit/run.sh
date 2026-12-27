@@ -61,8 +61,10 @@ case "$GAME" in
   garrys-mod)
     mkdir -p garrysmod/cfg
     ln -sfn "$tmp/ready" garrysmod/cfg/spielhafen-login.cfg
+    if [[ ! -s /data/.panel-rcon ]]; then (umask 077; od -An -N16 -tx1 /dev/urandom | tr -d ' \n' > /data/.panel-rcon); fi
+    RCON_PASS="$(cat /data/.panel-rcon)"
     [[ -z ${Workshop:-} ]] || extra+=(+host_workshop_collection "$Workshop")
-    exec ./srcds_run -game garrysmod -console -port 27015 +map "$Karte" +gamemode "$Spielmodus" +maxplayers "$Spieler" +exec spielhafen-login.cfg "${extra[@]}" ;;
+    exec ./srcds_run -game garrysmod -console -port 27015 +rcon_password "$RCON_PASS" +map "$Karte" +gamemode "$Spielmodus" +maxplayers "$Spieler" +exec spielhafen-login.cfg "${extra[@]}" ;;
   dont-starve-together)
     root=/data/worlds/Spielhafen
     mkdir -p "$root"/{Master,Caves}
@@ -102,9 +104,11 @@ case "$GAME" in
     exec ./DayZServer -config=panel/dayz.cfg -port=2302 -profiles=profiles -adminlog -dologs "${extra[@]}" ;;
   ark-survival-ascended)
     export WINEPREFIX=/data/wine
+    if [[ ! -s /data/.panel-rcon ]]; then (umask 077; od -An -N16 -tx1 /dev/urandom | tr -d ' \n' > /data/.panel-rcon); fi
+    RCON_PASS="$(cat /data/.panel-rcon)"
     [[ -z ${Mods:-} ]] || extra+=("-mods=$Mods")
     cd ShooterGame/Binaries/Win64
-    exec xvfb-run -a wine ArkAscendedServer.exe "${Karte}?listen?SessionName=$Sitzung" -Port=7777 -QueryPort=27015 "-WinLiveMaxPlayers=$Spieler" -server -log "${extra[@]}" ;;
+    exec xvfb-run -a wine ArkAscendedServer.exe "${Karte}?listen?SessionName=$Sitzung" -Port=7777 -QueryPort=27015 "-WinLiveMaxPlayers=$Spieler" -RconEnabled=True -RconPort=27020 "-ServerAdminPassword=$RCON_PASS" -server -log "${extra[@]}" ;;
   space-engineers)
     export WINEPREFIX=/data/wine
     python3 - "$Welt" "$Spieler" "$Plattform" <<'PY'

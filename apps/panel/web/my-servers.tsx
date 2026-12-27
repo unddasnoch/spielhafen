@@ -10,6 +10,9 @@ import {UpdateCard} from "./updates.tsx";
 import {ModsTab} from "./mods.tsx";
 import {FilePicker} from "./file-picker.tsx";
 import {toast} from "./toast.tsx";
+import {PlayersTab} from "./players.tsx";
+import {ServerLogDrawer} from "./server-log.tsx";
+import {consoleSupport} from "../../../packages/docker/console-catalog.ts";
 import {groupedPorts} from "../../../packages/templates/blueprint.ts";
 import {kits} from "../../../packages/templates/server-kits.ts";
 import {english,locale,confirmAction} from "./language.ts";
@@ -32,6 +35,7 @@ type Props={locked:boolean;error:string;run:(fn:()=>Promise<void>)=>Promise<void
 export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}:Props){
   const [inventory,setInventory]=useState<Inventory>(),[detailKey,setDetailKey]=useState("");
   const [deleting,setDeleting]=useState<Item>(),[deleteName,setDeleteName]=useState("");
+  const [logItem,setLogItem]=useState<Item>();
   const [busyUpdate,setBusyUpdate]=useState("");
   const deleteDialog=useRef<HTMLDialogElement>(null);
   function normalize(value:Inventory):Inventory{
@@ -137,6 +141,7 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
                 <span className={`server-state ${running?"online":unknown?"unknown":"offline"}`}><i/>{unknown?"Unbekannt":running?"Online":"Gestoppt"}</span>
               </div>
               {item.update?.available===true&&item.update.canUpdate&&<button className={`update-pill${busyUpdate===itemKey?" is-busy":""}`} disabled={locked||busyUpdate!==undefined} title={item.update.detail??"Update verfügbar"} onClick={()=>void updateOne(item)}>{busyUpdate===itemKey?"Update läuft …":"Update verfügbar"}</button>}
+              <button type="button" className="quiet server-log-trigger" aria-label={`${item.name} · Serverlog öffnen`} title="Serverlog im Fenster öffnen" onClick={()=>setLogItem(item)}><span aria-hidden="true">▤</span> Log</button>
               <button className="quiet server-gear" aria-label={`${item.name} · Servereinstellungen`} title="Serverdetails und Einstellungen" onClick={()=>setDetailKey(itemKey)}>⚙</button>
             </div>
             <div className="server-card-title-row"><h3 translate="no">{item.name}</h3>
@@ -174,6 +179,7 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
         </div>
       </>}
     </dialog>
+    {logItem&&<ServerLogDrawer kind={logItem.kind} owner={logItem.owner} name={logItem.name} close={()=>setLogItem(undefined)}/>}
   </>;
 }
 
@@ -194,7 +200,8 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
   const [cpuLimit,setCpuLimit]=useState<number|null>(limits.cpuCores),[memoryLimit,setMemoryLimit]=useState<number|null>(limits.memoryMiB),[limitMsg,setLimitMsg]=useState("");
   const limitChoice:ResourceChoice={cpuCores:cpuLimit,memoryMiB:memoryLimit};
   const limitsChanged=cpuLimit!==limits.cpuCores||memoryLimit!==limits.memoryMiB;
-  const [tab,setTab]=useState<"Übersicht"|"Einstellungen"|"Konfiguration"|"Mods"|"Dateien"|"Terminal"|"Backups"|"Automation">("Übersicht");
+  const [tab,setTab]=useState<"Übersicht"|"Einstellungen"|"Konfiguration"|"Mods"|"Dateien"|"Spieler"|"Terminal"|"Backups"|"Automation">("Übersicht");
+  const consoleProfile=consoleSupport(item.kind),playerManager=consoleProfile.players?.list?consoleProfile.players:undefined;
   useEffect(()=>{setPort(item.port);setName(item.name);setMaxClients(item.maxClients??8);},[item.port,item.owner,item.name,item.maxClients]);
   useEffect(()=>{setCpuLimit(limits.cpuCores);setMemoryLimit(limits.memoryMiB);setLimitMsg("");},[item.owner,limits.cpuCores,limits.memoryMiB]);
   useEffect(()=>{if(tab==="Mods"&&!item.modsSupported)setTab("Übersicht");},[item.owner,item.modsSupported,tab]);
@@ -256,7 +263,7 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
       </div></div>
     {error&&<p role="alert">{error}</p>}
     <nav className="server-tabs" aria-label="Serverdetails">
-      {(["Übersicht","Einstellungen","Konfiguration",...(item.modsSupported?["Mods" as const]:[]),"Dateien","Terminal","Backups","Automation"] as const).map(value=><button key={value} className={tab===value?"current":"quiet"} aria-pressed={tab===value} onClick={()=>setTab(value)}>{value}</button>)}
+      {(["Übersicht","Einstellungen","Konfiguration",...(item.modsSupported?["Mods" as const]:[]),"Dateien",...(playerManager?["Spieler" as const]:[]),"Terminal","Backups","Automation"] as const).map(value=><button key={value} className={tab===value?"current":"quiet"} aria-pressed={tab===value} onClick={()=>setTab(value)}>{value}</button>)}
     </nav>
     {tab==="Übersicht"&&<section className="server-tab-panel">
       <TabHeader title="Übersicht" description="Status, Erreichbarkeit und zentrale Serverdaten auf einen Blick."/>
@@ -336,6 +343,7 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
       </section>)}
     {tab==="Mods"&&item.modsSupported&&<ModsTab kind={item.kind} owner={item.owner} state={item.state} locked={locked} run={run}/>}
     {tab==="Dateien"&&<FilesTab kind={item.kind} owner={item.owner} state={item.state} locked={locked}/>}
+    {tab==="Spieler"&&playerManager&&<PlayersTab kind={item.kind} owner={item.owner} state={item.state} locked={locked}/>}
     {tab==="Terminal"&&<LogsTab kind={item.kind} owner={item.owner}/>}
     {tab==="Backups"&&<BackupsTab kind={item.kind} owner={item.owner} state={item.state} locked={locked} run={run}/>}
     {tab==="Automation"&&<AutomationTab kind={item.kind} owner={item.owner} locked={locked} run={run}/>}

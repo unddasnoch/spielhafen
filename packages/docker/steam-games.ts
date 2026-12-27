@@ -8,6 +8,7 @@ import {followSteam, type Transfer} from "./progress.ts";
 import {portFree, portMapping, type Exposure} from "./network.ts";
 import {kitIds,isKit,kitSettings} from "./kit-install.ts";
 import {recommendedResources} from "./resources.ts";
+import {prepareConsoleBeforeStart} from "./console-provision.ts";
 import {installSignal, nextInstallContainerName, registerInstallCleanup, timeoutSignal, withoutInstallCancellation} from "./cancellation.ts";
 
 export const GAME_IDS = ["palworld","valheim","satisfactory","project-zomboid","seven-days-to-die",
@@ -230,6 +231,7 @@ export async function gameControl(w: GameWorld, action: "start" | "stop" | "dele
     const needed=gameTemplate(w.game).requirements.filter(r=>r.type==="secret");
     if(needed.length&&(!token||token.split("\n").length!==needed.length||token.split("\n").some((v,i)=>!v||needed[i].validator==="steam-token"&&!/^[a-f0-9]{32}$/i.test(v))))
       throw Error("Zugangsdaten fehlen. Bitte die erforderlichen Tokens im Tresor speichern.");
+    await prepareConsoleBeforeStart(w.game,volumeOf(w));
     await docker("start", w.container);
     if (needed.length) try {
       await new Promise<void>((ok, fail) => {

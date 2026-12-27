@@ -19,9 +19,11 @@ start)
     case "$k" in hostname) HOSTNAME="$v";; description) DESC="$v";; maxplayers) MAX="$v";; worldsize) WORLD="$v";; seed) SEED="$v";; saveinterval) SAVE="$v";; tickrate) TICK="$v";; pve) PVE="$v";; esac
   done < /data/panel/rust.cfg
   EXTRA=""; [ "$PVE" = true ] && EXTRA="+server.pve true"
+  if [ ! -s /data/.panel-rcon ]; then (umask 077; od -An -N16 -tx1 /dev/urandom | tr -d ' \n' > /data/.panel-rcon); fi
+  RCON_PASS="$(cat /data/.panel-rcon)"
   cd /data
   export LD_LIBRARY_PATH=/data:/data/RustDedicated_Data/Plugins/x86_64:${LD_LIBRARY_PATH:-}
-  exec ./RustDedicated -batchmode -nographics +server.identity panel +server.hostname "$HOSTNAME" +server.description "$DESC" +server.maxplayers "$MAX" +server.level "Procedural Map" +server.worldsize "$WORLD" +server.seed "$SEED" +server.saveinterval "$SAVE" +server.tickrate "$TICK" $EXTRA +server.port 28015 +server.queryport 28017 -logfile /dev/stdout
+  exec ./RustDedicated -batchmode -nographics +server.identity panel +server.hostname "$HOSTNAME" +server.description "$DESC" +server.maxplayers "$MAX" +server.level "Procedural Map" +server.worldsize "$WORLD" +server.seed "$SEED" +server.saveinterval "$SAVE" +server.tickrate "$TICK" $EXTRA +server.port 28015 +server.queryport 28017 +rcon.web 1 +rcon.ip 127.0.0.1 +rcon.port 28016 +rcon.password "$RCON_PASS" -logfile /dev/stdout
   ;;
 *) exit 1 ;;
 esac

@@ -22,6 +22,8 @@ start)
   printf '730' > /data/steam_appid.txt
   sed -i -E 's/^appID=[0-9]+/appID=730/' /data/csgo/steam.inf
   ln -sf /run/spielhafen/login.cfg /data/csgo/cfg/spielhafen.cfg
+  if [ ! -s /data/.panel-rcon ]; then (umask 077; od -An -N16 -tx1 /dev/urandom | tr -d ' \n' > /data/.panel-rcon); fi
+  RCON_PASS="$(cat /data/.panel-rcon)"
   extra=""
   if test -s /data/panel/server.cfg; then
     cp /data/panel/server.cfg /data/csgo/cfg/panel.cfg
@@ -30,7 +32,7 @@ start)
   for ((n=0;n<300;n++)); do
     if test -s /run/spielhafen/login.cfg; then
       cd /data
-      exec ./srcds_run -game csgo -console -usercon -port 27015 -tickrate 128 +sv_lan 0 +game_type 0 +game_mode 1 +mapgroup mg_active +map de_dust2 +exec spielhafen.cfg $extra -net_port_try 1
+      exec ./srcds_run -game csgo -console -usercon -port 27015 +rcon_password "$RCON_PASS" -tickrate 128 +sv_lan 0 +game_type 0 +game_mode 1 +mapgroup mg_active +map de_dust2 +exec spielhafen.cfg $extra -net_port_try 1
     fi
     sleep 0.1
   done

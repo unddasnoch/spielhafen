@@ -13,6 +13,8 @@ start)
   mkdir -p "$HOME/.steam/sdk64"
   ln -sf /data/steamclient.so "$HOME/.steam/sdk64/steamclient.so"
   cd game
+  if [ ! -s /data/.panel-rcon ]; then (umask 077; od -An -N16 -tx1 /dev/urandom | tr -d ' \n' > /data/.panel-rcon); fi
+  RCON_PASS="$(cat /data/.panel-rcon)"
   ln -sf /run/spielhafen/login.cfg csgo/cfg/spielhafen.cfg
   extra=""
   if test -s /data/panel/server.cfg; then
@@ -22,7 +24,7 @@ start)
   fi
   for ((n=0;n<300;n++)); do
     if test -s /run/spielhafen/login.cfg; then
-      exec ./cs2.sh -dedicated -port 27015 +exec spielhafen.cfg $extra +map de_dust2 >/dev/null 2>&1
+      exec ./cs2.sh -dedicated -usercon -port 27015 +rcon_password "$RCON_PASS" +exec spielhafen.cfg $extra +map de_dust2 >/dev/null 2>&1
     fi
     sleep 0.1
   done

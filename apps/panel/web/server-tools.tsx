@@ -3,6 +3,7 @@ import {api} from "./main.tsx";
 import {english,locale,confirmAction} from "./language.ts";
 import {ActionBar,EmptyState,InfoTile,SettingCard,TabHeader} from "./ui.tsx";
 import {toast} from "./toast.tsx";
+import {ConsoleInput,type CommandInfo} from "./console.tsx";
 
 type Kind=string;
 type Props={kind:Kind;owner:string;state:"running"|"stopped"|"unknown";locked:boolean};
@@ -90,10 +91,10 @@ export function FilesTab({kind,owner,state,locked}:Props){
   </section>;
 }
 
-type ConsoleInfo={supported:boolean;reason?:string;hint?:string};
+type ConsoleInfo={supported:boolean;reason?:string;hint?:string;commands?:CommandInfo[]};
 export function LogsTab({kind,owner}:Pick<Props,"kind"|"owner">){
   const [log,setLog]=useState("Lade Serverprotokoll …"),[running,setRunning]=useState(false),[error,setError]=useState("");
-  const [consoleInfo,setConsoleInfo]=useState<ConsoleInfo>(),[line,setLine]=useState(""),[sending,setSending]=useState(false),[feedback,setFeedback]=useState("");
+  const [consoleInfo,setConsoleInfo]=useState<ConsoleInfo>(),[sending,setSending]=useState(false),[feedback,setFeedback]=useState("");
   useEffect(()=>{
     let active=true;
     const refresh=async()=>{
@@ -103,27 +104,26 @@ export function LogsTab({kind,owner}:Pick<Props,"kind"|"owner">){
     void refresh();const timer=setInterval(()=>void refresh(),3000);
     return()=>{active=false;clearInterval(timer);};
   },[kind,owner]);
-  async function send(){
-    if(!line.trim()||sending)return;
+  async function send(line:string){
+    if(!line.trim()||sending)return false;
     setSending(true);setError("");setFeedback("");
     try{
       const result=await api(route(kind,owner,"console"),{line});
-      setLine("");setFeedback(result.output?`Antwort: ${result.output}`:"Befehl gesendet.");
+      setFeedback(result.output?`Antwort: ${result.output}`:"Befehl gesendet.");
       toast("Befehl gesendet");
-    }catch(e){setError(e instanceof Error?e.message:"Befehl konnte nicht gesendet werden.");}
+      return true;
+    }catch(e){setError(e instanceof Error?e.message:"Befehl konnte nicht gesendet werden.");return false;}
     finally{setSending(false);}
   }
+  const firstExample=consoleInfo?.commands?.[0]?.usage;
   return <section className="server-tab-panel"><TabHeader title="Terminal · Serverprotokoll" description={`${running?"Laufender Server · letzte Ausgabe wird alle 3 Sekunden aktualisiert.":"Server gestoppt · zuletzt gespeicherte Docker-Ausgabe."} Nur echte Serverlogs und freigegebene Spielbefehle; es werden keine Shell-Befehle ausgeführt.`}/>
     {error&&<p role="alert">{error}</p>}<pre className="terminal-output" role="log" aria-label="Serverprotokoll">{log}</pre>
     {consoleInfo?.supported?
-      <form className="console-command" onSubmit={event=>{event.preventDefault();void send();}}>
-        <input aria-label="Konsolenbefehl" value={line} autoComplete="off" spellCheck={false} maxLength={2048} disabled={!running||sending}
-          placeholder={running?"Befehl an die Serverkonsole senden, z. B. save":"Server muss laufen, um Befehle zu senden"}
-          onChange={event=>setLine(event.target.value)}/>
-        <button disabled={!running||sending||!line.trim()}>{sending?"Sendet …":"Befehl senden"}</button>
-      </form>:
+      <ConsoleInput key={`${kind}:${owner}`} commands={consoleInfo.commands??[]} disabled={!running} sending={sending} label="Konsolenbefehl"
+        placeholder={running?(firstExample?`Befehl eingeben, z. B. ${firstExample}`:"Befehl an die Serverkonsole senden"):"Server muss laufen, um Befehle zu senden"}
+        onSend={send}/>:
       <p className="setting-note">Konsoleneingabe nicht verfügbar: {consoleInfo?.reason??"wird geprüft …"}</p>}
-    {consoleInfo?.supported&&<p className="setting-note">{consoleInfo.hint}</p>}
+    {consoleInfo?.supported&&<p className="setting-note">Tab vervollständigt Befehle · ↑/↓ blättert im Verlauf · Enter sendet. {consoleInfo.hint??""}</p>}
     {feedback&&<p className="inline-success" role="status">{feedback}</p>}
   </section>;
 }

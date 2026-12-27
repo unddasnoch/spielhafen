@@ -11,6 +11,7 @@ import {fromBufferPromise} from "yauzl";
 import {portFree,portMapping,type Exposure} from "./network.ts";
 import {sha} from "../sources/paper.ts";
 import {installSignal,registerInstallCleanup,timeoutSignal,withoutInstallCancellation} from "./cancellation.ts";
+import {ensureOpenMpConsole} from "./console-provision.ts";
 
 const exec=promisify(execFile);
 export const ompVersion="1.6.7.3218";
@@ -67,7 +68,7 @@ export async function ompRunning(i:Omp){
 export async function ompControl(i:Omp,action:"stop"|"start"|"delete"){
   const running=await ompRunning(i);
   if(action==="stop"&&running)await docker("stop","--time","30",i.container);
-  if(action==="start"&&!running)await docker("start",i.container);
+  if(action==="start"&&!running){await ensureOpenMpConsole(i.owner);await docker("start",i.container);}
   if(action==="delete"){
     if(running)throw Error("Server zuerst stoppen.");
     const volume=`omp-${i.owner}`;

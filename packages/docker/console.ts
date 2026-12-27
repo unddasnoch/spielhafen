@@ -1,36 +1,41 @@
 import {spawn} from "node:child_process";
 import type {ManagedKind,ManagedServer} from "./management.ts";
-import {managedVolume} from "./management.ts";
-import {consoleLine,sendConsole,type Instance} from "./paper.ts";
+import {managedRunningState,managedVolume} from "./management.ts";
+import {command as minecraftCommand,consoleLine,playerList,sendConsole,type Instance} from "./paper.ts";
 import {directAdapter} from "./direct-games.ts";
 import type {DirectWorld} from "./direct.ts";
 import {terrariaStatus,type TerrariaWorld} from "./terraria.ts";
-import {gameStatus,type GameWorld} from "./steam-games.ts";
 import {COD_CONSOLE_FIFO,isCodProfileId} from "./cod.ts";
+import {consoleSupport,type ConsolePlayer,type ConsoleSupport} from "./console-catalog.ts";
+import {CONSOLE_HELPER_SCRIPT} from "./console-helper-scripts.ts";
+import {CONSOLE_HELPER_IMAGE} from "./console-provision.ts";
+import {buildPlayerCommands,parse7dtdPlayers,parseArkPlayers,parseBedrockPlayers,parseCodStatus,parseConanPlayers,parseFactorioPlayers,parseOpenMpPlayers,parsePalworldPlayers,parseRustPlayers,parseSoulmaskPlayers,parseSourceStatus,parseTerrariaPlayers} from "./console-parsers.ts";
 
-export type ConsoleSupport={supported:boolean;reason?:string;hint?:string};
-const RCON_KINDS=new Set<ManagedKind>(["v-rising","palworld"]);
+export {consoleSupport};
+export type {ConsoleSupport,ConsoleCommand,ConsolePlayer,PlayerSupport} from "./console-catalog.ts";
+export type PlayerAction="kick"|"ban";
 
-export function consoleSupport(kind:ManagedKind):ConsoleSupport{
-  if(kind==="minecraft")return {supported:true,hint:"Minecraft-Befehle ohne führenden Slash, z. B. list oder say Hallo."};
-  if(kind==="terraria"||kind==="bedrock"||isCodProfileId(kind))return {supported:true,hint:"Befehle werden direkt an die laufende Serverkonsole gesendet. Der Server muss laufen."};
-  if(RCON_KINDS.has(kind))return {supported:true,hint:"RCON muss in der Serverkonfiguration aktiviert und ein Passwort gesetzt sein. Der Server muss laufen."};
-  return {supported:false,reason:"Für dieses Spiel ist keine sichere Konsoleneingabe über das Panel verfügbar."};
-}
+const FIFO_CONSOLE:Record<string,string>={terraria:"/tmp/terraria-console",bedrock:"/tmp/bedrock-console"};
+const PROTOCOL_KINDS=new Set(["openmp","factorio","cs2","csgo-legacy","garrys-mod","ark-se","ark-survival-ascended","conan-exiles","palworld","v-rising","seven-days-to-die","rust","soulmask"]);
+const LIST_COMMANDS:Record<string,string>={
+  openmp:"players",factorio:"/players online",cs2:"status","csgo-legacy":"status","garrys-mod":"status",
+  "ark-se":"ListPlayers","ark-survival-ascended":"ListPlayers","conan-exiles":"listplayers",palworld:"ShowPlayers",
+  "seven-days-to-die":"listplayers",rust:"playerlist",soulmask:"List_OnlinePlayers"
+};
 
-function runDockerInput(args:string[],input:string,timeoutMs=20000):Promise<string>{
+function runDocker(args:string[],input:string,timeoutMs=20000,collectStderr=false):Promise<string>{
   return new Promise((resolve,reject)=>{
     const child=spawn("docker",args,{windowsHide:true,stdio:["pipe","pipe","pipe"]});
     let stdout="",stderr="";
     const timer=setTimeout(()=>{child.kill();reject(Error("Konsolenbefehl: Zeitüberschreitung."));},timeoutMs);
-    child.stdout.on("data",chunk=>{if(stdout.length<131072)stdout+=chunk.toString();});
-    child.stderr.on("data",chunk=>{if(stderr.length<8192)stderr+=chunk.toString();});
+    child.stdout.on("data",chunk=>{if(stdout.length<262144)stdout+=chunk.toString();});
+    child.stderr.on("data",chunk=>{if(stderr.length<65536)stderr+=chunk.toString();});
     child.once("error",error=>{clearTimeout(timer);reject(error);});
     child.once("close",code=>{
       clearTimeout(timer);
-      if(code===0)return resolve(stdout);
+      if(code===0)return resolve(collectStderr?[stdout,stderr].filter(Boolean).join("\n"):stdout);
       const lines=stderr.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g,"").split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
-      reject(Error(lines.at(-1)?.slice(0,300)||"Konsolenbefehl konnte nicht gesendet werden."));
+      reject(Error(lines.at(-1)?.slice(0,400)||"Konsolenbefehl konnte nicht gesendet werden."));
     });
     child.stdin.on("error",()=>{});
     child.stdin.end(input);
@@ -39,83 +44,32 @@ function runDockerInput(args:string[],input:string,timeoutMs=20000):Promise<stri
 
 async function sendFifo(container:string,fifo:string,text:string){
   const line=consoleLine(text);
-  await runDockerInput(["exec","-i",container,"timeout","3","tee",fifo],line,12000);
+  await runDocker(["exec","-i",container,"timeout","3","tee",fifo],line,12000);
 }
 
-const RCON_SCRIPT=`
-const net=require("node:net"),fs=require("node:fs");
-function fail(message){process.stderr.write(message+"\\n");process.exit(1);}
-const kind=process.argv[1],command=process.argv[2];
-let host="127.0.0.1",port=25575,password="";
-if(kind==="v-rising"){
-  let config;
-  try{config=JSON.parse(fs.readFileSync("/data/save-data/Settings/ServerHostSettings.json","utf8"));}catch{fail("V-Rising-Konfiguration konnte nicht gelesen werden.");}
-  const rcon=config&&config.RCON||{};
-  if(rcon.Enabled!==true)fail("RCON ist in den V-Rising-Servereinstellungen nicht aktiviert (RCON.Enabled).");
-  if(typeof rcon.Password!=="string"||!rcon.Password)fail("Für RCON ist kein Passwort gesetzt (RCON.Password).");
-  port=Number(rcon.Port)||25575;password=rcon.Password;
-}else if(kind==="palworld"){
-  let text;
-  try{text=fs.readFileSync("/data/Pal/Saved/Config/LinuxServer/PalWorldSettings.ini","utf8");}catch{fail("Palworld-Konfiguration konnte nicht gelesen werden.");}
-  const match=/OptionSettings=\\((.*)\\)/.exec(text);
-  const inner=match?match[1]:text,parts=[];let current="",quoted=false;
-  for(const ch of inner){
-    if(ch==='"'){quoted=!quoted;current+=ch;}
-    else if(ch===","&&!quoted){parts.push(current);current="";}
-    else current+=ch;
-  }
-  parts.push(current);
-  const values={};
-  for(const part of parts){const i=part.indexOf("=");if(i<0)continue;let v=part.slice(i+1).trim();if(v.startsWith('"')&&v.endsWith('"'))v=v.slice(1,-1);values[part.slice(0,i).trim()]=v;}
-  if((values.RCONEnabled||"").toLowerCase()!=="true")fail("RCON ist in den Palworld-Servereinstellungen nicht aktiviert (RCONEnabled).");
-  if(!values.AdminPassword)fail("Für RCON ist kein AdminPassword gesetzt.");
-  port=Number(values.RCONPort)||25575;password=values.AdminPassword;
-}else fail("Unbekannte RCON-Konfiguration.");
-if(!Number.isInteger(port)||port<1||port>65535)fail("Ungültiger RCON-Port.");
-const packet=(id,type,body)=>{const b=Buffer.from(body,"utf8"),buf=Buffer.alloc(14+b.length);buf.writeInt32LE(10+b.length,0);buf.writeInt32LE(id,4);buf.writeInt32LE(type,8);b.copy(buf,12);return buf;};
-const socket=net.createConnection({host,port});
-let stage="auth",incoming=Buffer.alloc(0),output=[],done=false,timer;
-function finish(code,message){
-  if(done)return;done=true;clearTimeout(timer);try{socket.end();}catch{}
-  if(message)process.stderr.write(message+"\\n");
-  if(output.length)process.stdout.write(output.join(""));
-  process.exit(code);
+async function requireRunning(target:ManagedServer){
+  const state=await managedRunningState(target);
+  if(state!=="running")throw Error("Server muss laufen, um Konsolenbefehle zu empfangen.");
 }
-function resetTimer(ms){clearTimeout(timer);timer=setTimeout(()=>{
-  if(stage==="auth")finish(1,"RCON-Anmeldung ohne Antwort. RCON aktiviert und Server läuft?");
-  else finish(0,"");
-},ms);}
-socket.on("connect",()=>{resetTimer(8000);socket.write(packet(1,3,password));});
-socket.on("data",chunk=>{
-  incoming=Buffer.concat([incoming,chunk]);
-  while(incoming.length>=4){
-    const size=incoming.readInt32LE(0);
-    if(size<10||size>1048576)finish(1,"Ungültige RCON-Antwort.");
-    if(incoming.length<4+size)break;
-    const id=incoming.readInt32LE(4),type=incoming.readInt32LE(8),body=incoming.subarray(12,4+size-2).toString("utf8");
-    incoming=incoming.subarray(4+size);
-    if(stage==="auth"){
-      if(type===2){
-        if(id===-1)finish(1,"RCON-Anmeldung fehlgeschlagen. Passwort in der Serverkonfiguration prüfen.");
-        stage="command";output=[];resetTimer(8000);socket.write(packet(2,2,command));
-      }
-    }else if(stage==="command"){
-      if(id===2){if(body)output.push(body);resetTimer(350);}
-    }
-  }
-});
-socket.on("error",()=>finish(1,stage==="auth"?"RCON-Verbindung fehlgeschlagen. Ist RCON aktiviert und der Server gestartet?":"RCON-Verbindung unterbrochen."));
-socket.setTimeout(15000,()=>finish(1,"RCON-Zeitüberschreitung."));
-`;
 
-async function sendRcon(target:ManagedServer,kind:string,text:string){
-  const command=consoleLine(text).trimEnd();
+function validCommand(text:string,keepSlash:boolean){
+  if(/[\x00-\x1f\x7f-\x9f\u2028\u2029]/.test(text))throw Error("Nur ein einzeiliger Befehl ist erlaubt.");
+  let line=text.trim();
+  line=keepSlash?(line.startsWith("/")?line:"/"+line):line.replace(/^\//,"").trim();
+  if(!line||Buffer.byteLength(line)>2048)throw Error("Bitte einen Befehl mit höchstens 2048 Bytes eingeben.");
+  return line;
+}
+
+async function runProtocol(target:ManagedServer,kind:string,command:string){
   const s=managedVolume(target.kind,target.server.owner);
-  const output=await runDockerInput([
-    "run","--rm","--network",`container:${target.server.container}`,"--read-only","--cap-drop","ALL","--security-opt","no-new-privileges",
-    "--pids-limit","32","--memory","128m","--cpus","1","-v",`${s.volume}:/data:ro`,"node:24-alpine","node","-e",RCON_SCRIPT,kind,command
-  ],"",20000);
-  return output.replace(/\x00/g,"").trim();
+  const args=["run","--rm","--network",`container:${target.server.container}`,"--read-only","--cap-drop","ALL","--security-opt","no-new-privileges",
+    "--pids-limit","32","--memory","128m","--cpus","1","-v",`${s.volume}:/data:ro`,CONSOLE_HELPER_IMAGE,"node","-e",CONSOLE_HELPER_SCRIPT,kind];
+  const timeout=kind==="seven-days-to-die"?28000:25000;
+  const output=await runDocker(args,command,timeout).catch(error=>{
+    const message=error instanceof Error?error.message:"Konsolenbefehl fehlgeschlagen.";
+    throw Error(message);
+  });
+  return output.replace(/\x00/g,"").replace(/\r/g,"").trim().slice(0,16000);
 }
 
 /** Sendet einen einzeiligen Befehl an die laufende Spielkonsole. Wirft bei nicht unterstützten Spielen oder gestopptem Server. */
@@ -125,16 +79,18 @@ export async function sendManagedCommand(target:ManagedServer,text:string):Promi
     await sendConsole(target.server as Instance,text);
     return {ok:true,output:""};
   }
+  const support=consoleSupport(kind);
+  if(!support.supported)throw Error(support.reason??"Für dieses Spiel ist keine Konsoleneingabe verfügbar.");
   if(kind==="terraria"){
     const state=await terrariaStatus(target.server as TerrariaWorld);
     if(state!=="running")throw Error("Server muss laufen, um Konsolenbefehle zu empfangen.");
-    await sendFifo(target.server.container,"/tmp/terraria-console",text);
+    await sendFifo(target.server.container,FIFO_CONSOLE.terraria,text);
     return {ok:true,output:""};
   }
   if(kind==="bedrock"){
     const state=await directAdapter("bedrock")!.status(target.server as DirectWorld);
     if(state!=="running")throw Error("Server muss laufen, um Konsolenbefehle zu empfangen.");
-    await sendFifo(target.server.container,"/tmp/bedrock-console",text);
+    await sendFifo(target.server.container,FIFO_CONSOLE.bedrock,text);
     return {ok:true,output:""};
   }
   if(isCodProfileId(kind)){
@@ -143,10 +99,97 @@ export async function sendManagedCommand(target:ManagedServer,text:string):Promi
     await sendFifo(target.server.container,COD_CONSOLE_FIFO,text);
     return {ok:true,output:""};
   }
-  if(RCON_KINDS.has(kind)){
-    const state=await gameStatus(target.server as GameWorld);
-    if(state!=="running")throw Error("Server muss laufen, um Konsolenbefehle zu empfangen.");
-    return {ok:true,output:await sendRcon(target,kind,text)};
+  if(PROTOCOL_KINDS.has(kind)){
+    await requireRunning(target);
+    const command=validCommand(text,kind==="factorio");
+    return {ok:true,output:await runProtocol(target,kind,command)};
   }
-  throw Error(consoleSupport(kind).reason??"Für dieses Spiel ist keine Konsoleneingabe verfügbar.");
+  throw Error(support.reason??"Für dieses Spiel ist keine Konsoleneingabe verfügbar.");
+}
+
+async function recentContainerLogs(container:string,seconds=3){
+  const log=await runDocker(["logs","--since",`${seconds}s`,"--tail","120",container],"",12000,true);
+  return log.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g,"").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g,"").slice(-24000);
+}
+
+function parsePlayerList(kind:string,output:string):ConsolePlayer[]{
+  if(isCodProfileId(kind))return parseCodStatus(output);
+  switch(kind){
+    case "openmp":return parseOpenMpPlayers(output);
+    case "terraria":return parseTerrariaPlayers(output);
+    case "bedrock":return parseBedrockPlayers(output);
+    case "factorio":return parseFactorioPlayers(output);
+    case "cs2":case "csgo-legacy":case "garrys-mod":return parseSourceStatus(output);
+    case "ark-se":case "ark-survival-ascended":return parseArkPlayers(output);
+    case "conan-exiles":return parseConanPlayers(output);
+    case "palworld":return parsePalworldPlayers(output);
+    case "seven-days-to-die":return parse7dtdPlayers(output);
+    case "rust":return parseRustPlayers(output);
+    case "soulmask":return parseSoulmaskPlayers(output);
+    default:return [];
+  }
+}
+
+function cleanPlayers(players:ConsolePlayer[]){
+  const seen=new Set<string>();
+  const result:ConsolePlayer[]=[];
+  for(const player of players){
+    const id=String(player.id??"").trim(),name=String(player.name??"").trim();
+    if(!id||!name||id.length>100||name.length>100||/[\x00-\x1f\x7f]/.test(id+name)||seen.has(id))continue;
+    seen.add(id);
+    result.push({...player,id,name,ip:player.ip?.slice(0,80),detail:player.detail?.slice(0,220)});
+    if(result.length>=200)break;
+  }
+  return result;
+}
+
+/** Liest die aktuelle Spielerliste über die jeweilige lokale Konsole/RCON-Schnittstelle. */
+export async function listManagedPlayers(target:ManagedServer):Promise<ConsolePlayer[]>{
+  const kind=target.kind,support=consoleSupport(kind);
+  const actions=support.players;
+  if(!actions?.list)throw Error(actions?.note??support.reason??"Für dieses Spiel ist keine Spielerliste über das Panel verfügbar.");
+  if(kind==="minecraft"){
+    const names=await playerList(target.server as Instance);
+    if(!names)throw Error("Spielerliste konnte nicht gelesen werden. Läuft der Server und antwortet die Konsole?");
+    return cleanPlayers(names.map(name=>({id:name,name})));
+  }
+  if(kind==="terraria"||kind==="bedrock"||isCodProfileId(kind)){
+    const fifo=isCodProfileId(kind)?COD_CONSOLE_FIFO:FIFO_CONSOLE[kind];
+    const state=kind==="terraria"?await terrariaStatus(target.server as TerrariaWorld):await directAdapter(kind)!.status(target.server as DirectWorld);
+    if(state!=="running")throw Error("Server muss laufen, um Spieler anzuzeigen.");
+    const command=kind==="terraria"?"playing":kind==="bedrock"?"list":"status";
+    await sendFifo(target.server.container,fifo,command);
+    await new Promise(resolve=>setTimeout(resolve,350));
+    return cleanPlayers(parsePlayerList(kind,await recentContainerLogs(target.server.container,3)));
+  }
+  if(PROTOCOL_KINDS.has(kind)){
+    await requireRunning(target);
+    const command=LIST_COMMANDS[kind];
+    if(!command)throw Error("Spielerliste wird für dieses Spiel nicht unterstützt.");
+    const output=await runProtocol(target,kind,command);
+    return cleanPlayers(parsePlayerList(kind,output));
+  }
+  throw Error(support.reason??"Für dieses Spiel ist keine Spielerliste über das Panel verfügbar.");
+}
+
+/** Führt Kick oder Bann für einen aktuell online gefundenen Spieler aus. */
+export async function manageManagedPlayer(target:ManagedServer,action:PlayerAction,id:string,reason?:string):Promise<{ok:true;output:string}>{
+  const kind=target.kind,support=consoleSupport(kind),actions=support.players;
+  if(!support.supported||!actions?.list)throw Error(support.reason??"Für dieses Spiel ist keine Spielerverwaltung verfügbar.");
+  if(action==="kick"&&!actions.kick)throw Error("Kicken ist für dieses Spiel über die Remote-Konsole nicht verfügbar.");
+  if(action==="ban"&&!actions.ban)throw Error("Bannen ist für dieses Spiel über die Remote-Konsole nicht verfügbar.");
+  const players=await listManagedPlayers(target);
+  const player=players.find(entry=>entry.id===id);
+  if(!player)throw Error("Spieler ist nicht mehr online. Bitte die aktualisierte Liste prüfen.");
+  if(kind==="minecraft"){
+    await minecraftCommand(target.server as Instance,action,player.name);
+    return {ok:true,output:""};
+  }
+  const commands=buildPlayerCommands(kind,player,action,reason);
+  let output="";
+  for(const command of commands){
+    const result=await sendManagedCommand(target,command);
+    if(result.output)output=[output,result.output].filter(Boolean).join("\n");
+  }
+  return {ok:true,output:output.slice(0,16000)};
 }

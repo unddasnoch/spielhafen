@@ -5,6 +5,7 @@ import {parse} from "yaml";
 import {translate} from "../apps/panel/web/language.ts";
 import {jsx} from "../apps/panel/web/jsx-runtime.ts";
 import messages from "../apps/panel/web/english.json" with {type:"json"};
+import {consoleSupport} from "../packages/docker/console-catalog.ts";
 
 test("English navigation, status and dynamic port messages",()=>{
   assert.deepEqual(["Start","Meine Server","Katalog","Tresor","System","Anmelden"].map(translate),
@@ -27,6 +28,17 @@ test("Localized labels preserve option values, user content and logs",()=>{
   for(const tag of ["textarea","pre","code"] as const)assert.equal(props(tag).children,"Start");
   assert.equal(props("h3",{translate:"no"}).children,"Start");
   assert.equal(props("input",{value:"Start"}).value,"Start");
+});
+test("Console hints, command descriptions and player notes have English entries",()=>{
+  const dictionary:Record<string,string>=messages;
+  for(const kind of ["minecraft","openmp","terraria","bedrock","factorio","cs2","csgo-legacy","garrys-mod","ark-se","ark-survival-ascended","conan-exiles","palworld","v-rising","seven-days-to-die","rust","soulmask","cod","cod4x"]){
+    const support=consoleSupport(kind);
+    assert.equal(support.supported,true,kind);
+    assert.ok(support.hint&&Object.hasOwn(dictionary,support.hint),`${kind}: hint`);
+    if(support.players?.note)assert.ok(Object.hasOwn(dictionary,support.players.note),`${kind}: player note`);
+    for(const command of support.commands)assert.ok(Object.hasOwn(dictionary,command.description),`${kind}: ${command.description}`);
+  }
+  for(const kind of ["fivem","enshrouded","valheim","dayz","cod-bo3"])assert.ok(Object.hasOwn(dictionary,consoleSupport(kind).reason??""),`${kind}: reason`);
 });
 test("Every template configuration label has an English entry",()=>{
   for(const file of readdirSync("templates").filter(name=>name.endsWith(".yaml"))){
