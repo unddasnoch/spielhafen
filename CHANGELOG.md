@@ -2,6 +2,22 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.46.2] - 2026-12-27
+
+### Added
+- Pflichtfeld RCON-Passwort beim Anlegen eines open.mp-Servers (8–32 Zeichen, nur Buchstaben und Zahlen, kein Standardplatzhalter) mit Hinweis und sofortiger Validierung.
+- Das Passwort wird direkt in `config.json` des neuen Servers geschrieben und für die Panel-Konsole verwendet; bei späterem Gamemode-, AMX- oder Paketwechsel bleibt es erhalten.
+
+### Changed
+- API erwartet beim open.mp-Installieren `rconPassword` im JSON bzw. bei Uploads im Header `X-OpenMP-Rcon-Password` (nicht in der URL); `scripts/openmp.ts` erzeugt weiterhin ein zufälliges Passwort.
+- Bestehende open.mp-Server ohne eigenes Passwort werden beim nächsten Start weiterhin automatisch mit einem Zufallspasswort eingerichtet.
+
+### Fixed
+- Gamemode- oder Paketwechsel überschreibt ein vorhandenes RCON-Passwort nicht mehr; vorher wurde `rcon.enable`/`password` auf `false`/leer zurückgesetzt und beim nächsten Start neu generiert.
+
+### Known issues
+- Das RCON-Passwort wird derzeit nur beim Anlegen gesetzt; bestehende Server behalten ihr bisheriges Passwort bzw. erhalten beim Start ein automatisches. Live-Tests weiterer Spiele und echte Clientbeitritte stehen weiterhin aus.
+
 ## [0.46.1] - 2026-12-27
 
 ### Added

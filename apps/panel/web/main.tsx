@@ -41,13 +41,14 @@ type Profile={id:string;label:string;content:"none"|"mods"|"plugins"};
 type Status={profiles:Profile[];servers:Server[];contact:string;draft:null|{update?:string;scope?:string;secrets:Entry[];name:string;release:Release;revision:string;heap:number;accepted:boolean;exposure?:Exposure;cpuCores?:number|null};
   instance:null|{release:Release;heap:number};step:string;status:string;termsUrl:string;
   heap:{label:string;min:number;max:number}};
-export async function api(path:string,body?:object){
+export async function api(path:string,body?:object,extraHeaders?:Record<string,string>){
   const task=body instanceof File?"Datei hochladen und prüfen":body?"Anfrage wird bearbeitet":
     ({packs:"Modpacks suchen","pack-versions":"Pack-Versionen laden",versions:"Serverversionen laden",secrets:"Schlüsselstatus laden"} as Record<string,string>)[path.split("?")[0]];
   const id=Symbol(),method=body?"POST":"GET",target=`/api/${path}`;
+  const headers=(contentType?:string)=>({...(contentType?{"Content-Type":contentType}:{}),...(extraHeaders??{})});
   if(task)window.dispatchEvent(new CustomEvent("panel-task",{detail:{id,task}}));
   try{
-    const res=await fetch(target,body instanceof File?{method:"POST",headers:{"Content-Type":"application/octet-stream"},body}:body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});
+    const res=await fetch(target,body instanceof File?{method:"POST",headers:headers("application/octet-stream"),body}:body?{method:"POST",headers:headers("application/json"),body:JSON.stringify(body)}:{headers:headers()});
     let result:Record<string,unknown>={};
     try{result=await res.json();}catch{}
     if(res.status===401) location.reload();

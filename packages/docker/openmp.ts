@@ -4,7 +4,7 @@ import {randomUUID} from "node:crypto";
 import {createSocket} from "node:dgram";
 import {tmpdir} from "node:os";
 import {join,dirname} from "node:path";
-import {copyFile,mkdtemp,writeFile,rm,mkdir} from "node:fs/promises";
+import {copyFile,mkdtemp,writeFile,readFile,rm,mkdir} from "node:fs/promises";
 import {buffer} from "node:stream/consumers";
 import {crc32} from "node:zlib";
 import {fromBufferPromise} from "yauzl";
@@ -54,6 +54,27 @@ export async function buildOmp(){
   }finally{await rm(dir,{recursive:true,force:true});}
 }
 export type Omp={owner:string;container:string;name:string;port:number;mode:string;exposure?:Exposure};
+type RconConfig={enable?:boolean;password?:string;[key:string]:unknown};
+
+/** Prüft das vom Nutzer gesetzte open.mp-RCON-Passwort (Buchstaben/Zahlen, 8–32 Zeichen, kein Platzhalter). */
+export function validateOmpRconPassword(value:unknown):string{
+  if(typeof value!=="string"||value.length===0)throw Error("Bitte ein RCON-Passwort festlegen (8–32 Zeichen, nur Buchstaben und Zahlen).");
+  if(value.length<8||value.length>32||!/^[A-Za-z0-9]+$/.test(value))
+    throw Error("Das RCON-Passwort muss 8 bis 32 Zeichen lang sein und darf nur Buchstaben und Zahlen enthalten.");
+  if(/^change-?me\d*$/i.test(value))throw Error("Das RCON-Passwort darf kein Standardplatzhalter wie changeme sein.");
+  return value;
+}
+async function existingRcon(container:string,dir:string):Promise<RconConfig|undefined>{
+  try{
+    const file=join(dir,"existing-config.json");
+    await docker("cp",`${container}:/srv/Server/config.json`,file);
+    const parsed=JSON.parse(await readFile(file,"utf8"));
+    return parsed&&typeof parsed==="object"&&parsed.rcon&&typeof parsed.rcon==="object"?parsed.rcon as RconConfig:undefined;
+  }catch{return undefined;}
+}
+function rconConfig(existing:RconConfig|undefined,password?:string):RconConfig{
+  return password?{...(existing??{}),enable:true,password}:existing??{enable:false};
+}
 export function checkAmx(data:Buffer){
   const bad=()=>{throw Error("Keine gültige kompilierte Pawn-AMX-Datei (maximal 16 MiB).");};
   if(data.length<56||data.length>16777216||data.readUInt16LE(4)!==0xf1e0||data.readUInt16LE(10)!==8)bad();
@@ -76,7 +97,7 @@ export async function ompControl(i:Omp,action:"stop"|"start"|"delete"){
     await docker("rm",i.container);await docker("volume","rm",volume);
   }
 }
-export async function configureOmp(i:Omp,mode:string,bytes?:Buffer){
+export async function configureOmp(i:Omp,mode:string,bytes?:Buffer,rconPassword?:string){
   if(await ompRunning(i))throw Error("Server zuerst stoppen.");
   if(bytes)checkAmx(bytes);
   else if(!["gungame","derby","simpletdm"].includes(mode))throw Error("Gamemode fehlt.");
@@ -87,8 +108,9 @@ export async function configureOmp(i:Omp,mode:string,bytes?:Buffer){
       await writeFile(join(dir,"mode.amx"),bytes);
       await docker("cp",join(dir,"mode.amx"),`${i.container}:/srv/Server/gamemodes/${name}.amx`);
     }
+    const existing=await existingRcon(i.container,dir);
     const config={name:i.name,announce:false,enable_query:true,max_players:32,network:{port:7777},
-      rcon:{enable:false},pawn:{main_scripts:[`${name} 1`],legacy_plugins:[],side_scripts:[]}};
+      rcon:rconConfig(existing,rconPassword),pawn:{main_scripts:[`${name} 1`],legacy_plugins:[],side_scripts:[]}};
     await writeFile(join(dir,"config.json"),JSON.stringify(config));
     await docker("cp",join(dir,"config.json"),`${i.container}:/srv/Server/config.json`);
     return {...i,mode:name};
@@ -186,7 +208,7 @@ export async function inspectOmpPackage(bytes:Buffer):Promise<OmpPackage>{
   const mode=mainScripts[0].split(/\s+/)[0];
   return {files,skipped,mainScripts,sideScripts,legacyPlugins,mode};
 }
-async function applyOmpPackage(i:Omp,pkg:OmpPackage){
+async function applyOmpPackage(i:Omp,pkg:OmpPackage,rconPassword?:string){
   const dir=await mkdtemp(join(tmpdir(),"omp-package-"));
   try{
     const payload=join(dir,"payload");
@@ -196,18 +218,19 @@ async function applyOmpPackage(i:Omp,pkg:OmpPackage){
       await writeFile(target,data);
     }
     if(pkg.files.size)await docker("cp",join(payload).replaceAll("\\","/")+"/.",`${i.container}:/srv/Server/`);
+    const existing=await existingRcon(i.container,dir);
     const config={name:i.name,announce:false,enable_query:true,max_players:32,network:{port:7777},
-      rcon:{enable:false},pawn:{main_scripts:pkg.mainScripts,legacy_plugins:pkg.legacyPlugins,side_scripts:pkg.sideScripts}};
+      rcon:rconConfig(existing,rconPassword),pawn:{main_scripts:pkg.mainScripts,legacy_plugins:pkg.legacyPlugins,side_scripts:pkg.sideScripts}};
     await writeFile(join(dir,"config.json"),JSON.stringify(config));
     await docker("cp",join(dir,"config.json"),`${i.container}:/srv/Server/config.json`);
     await docker("run","--rm","--network","none","--read-only","--pids-limit","64","--memory","256m","--user","0:0","-v",`omp-${i.owner}:/target`,"node:24-alpine","chown","-R","1000:1000","/target");
     return {...i,mode:pkg.mode};
   }finally{await rm(dir,{recursive:true,force:true});}
 }
-export async function configureOmpPackage(i:Omp,bytes:Buffer){
+export async function configureOmpPackage(i:Omp,bytes:Buffer,rconPassword?:string){
   if(await ompRunning(i))throw Error("Server zuerst stoppen.");
   const pkg=await inspectOmpPackage(bytes);
-  return applyOmpPackage(i,pkg);
+  return applyOmpPackage(i,pkg,rconPassword);
 }
 async function createContainer(i:Omp,name=`omp-${i.owner}`){
   return docker("create","--name",name,"--label",`${label}=${i.owner}`,"--user","1000:1000","--cap-drop","ALL",
@@ -215,7 +238,8 @@ async function createContainer(i:Omp,name=`omp-${i.owner}`){
     "-v",`omp-${i.owner}:/srv/Server`,"-p",portMapping(i.port,7777,"udp",i.exposure),image);
 }
 export type OmpStart={mode:"gungame"|"custom"|"package";bytes?:Buffer};
-export async function installOmp(name:string,port:number,exposure?:Exposure,start:OmpStart={mode:"gungame"}){
+export async function installOmp(name:string,port:number,exposure?:Exposure,start:OmpStart={mode:"gungame"},rconPassword?:string){
+  const password=validateOmpRconPassword(rconPassword);
   if(await docker("info","--format","{{.Architecture}}")!=="x86_64")throw Error("open.mp benötigt Docker auf x86-64.");
   if(!await portFree(port,"udp"))throw Error("UDP-Port auf einer Netzwerkschnittstelle belegt.");
   if(start.mode!=="gungame"&&!start.bytes)throw Error("Für diese Startoption fehlt die hochgeladene Datei.");
@@ -230,7 +254,7 @@ export async function installOmp(name:string,port:number,exposure?:Exposure,star
     const initial={owner,container:"",name,port,mode:"gungame",exposure};
     container=await createContainer(initial,volume);
     const created={...initial,container};
-    const configured=pkg?await applyOmpPackage(created,pkg):start.mode==="custom"?await configureOmp(created,"custom",start.bytes):await configureOmp(created,"gungame");
+    const configured=pkg?await applyOmpPackage(created,pkg,password):start.mode==="custom"?await configureOmp(created,"custom",start.bytes,password):await configureOmp(created,"gungame",undefined,password);
     releaseCleanup();
     return {server:configured,...(pkg?{packageInfo:{imported:pkg.files.size,skipped:pkg.skipped.length,mode:pkg.mode}}:{})};
   }catch(e){

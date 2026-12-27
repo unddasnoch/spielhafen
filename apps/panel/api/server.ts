@@ -29,7 +29,7 @@ import {localPlan} from "../../../packages/sources/local-pack.ts";
 import {applyOverlayZip,applyPack,minecraftModContext,mods,packContainer,packSpace,removeMod,removeOverlay,toggleMod} from "../../../packages/docker/paper.ts";
 import {modsAdd,modsOverview,modsRemove,modsSupported,modsToggle} from "../../../packages/docker/mods.ts";
 import {downloadModrinthFile,planModrinthInstall,searchModrinthMods} from "../../../packages/sources/modrinth-mods.ts";
-import {changeOmpExposure,changeOmpPort,configureOmp,configureOmpPackage,discardOmp,installOmp,ompControl,ompPing,ompRunning,ompVersion,type Omp,type OmpStart} from "../../../packages/docker/openmp.ts";
+import {changeOmpExposure,changeOmpPort,configureOmp,configureOmpPackage,discardOmp,installOmp,ompControl,ompPing,ompRunning,ompVersion,validateOmpRconPassword,type Omp,type OmpStart} from "../../../packages/docker/openmp.ts";
 import {exposureSchema,portFree,privateIp,type Exposure} from "../../../packages/docker/network.ts";
 import {cancellableInstall,cancelInstall,installCancelable,installCancelling,InstallCancelled} from "../../../packages/docker/cancellation.ts";
 import {changeFivemPort,fivemAgreements,fivemControl,fivemInspect,fivemPreflight,fivemState,installFivem,type Edition,type FiveM} from "../../../packages/docker/fivem.ts";
@@ -2331,13 +2331,14 @@ app.post("/api/openmp",{bodyLimit:134217728},async req=>{
   try{
     const list=ompList();
     const upload=Buffer.isBuffer(req.body);
-    const install=async(name:string,port:number,exposure:Exposure|undefined,start:OmpStart,resources?:{cpuCores?:number|null;memoryMiB?:number|null})=>{
+    const install=async(name:string,port:number,exposure:Exposure|undefined,start:OmpStart,rconPassword:unknown,resources?:{cpuCores?:number|null;memoryMiB?:number|null})=>{
+      const password=validateOmpRconPassword(rconPassword);
       await requirePorts("openmp",port);
       step="Open.mp und Linux-Laufzeit installieren";
       let created:Omp|undefined,packageInfo:{imported:number;skipped:number;mode:string}|undefined;
       try{
         await cancellableInstall(async()=>{
-          const result=await installOmp(name,port,exposure,start);
+          const result=await installOmp(name,port,exposure,start,password);
           packageInfo=result.packageInfo;
           created=await applyCreateResources("openmp",result.server.owner,result.server,parseResourceLimits(resources?.cpuCores,resources?.memoryMiB,recommendedResources("openmp")));
           set("openmp",[...ompList(),created]);
@@ -2368,7 +2369,7 @@ app.post("/api/openmp",{bodyLimit:134217728},async req=>{
       };
       if(query.action==="install"){
         const name=serverName.parse(query.name),port=z.int().min(1024).max(65535).parse(query.port);
-        return await install(name,port,query.exposure,{mode:query.mode==="package"?"package":"custom",bytes:req.body as Buffer},{cpuCores:limitParam(query.cpuCores),memoryMiB:limitParam(query.memoryMiB)});
+        return await install(name,port,query.exposure,{mode:query.mode==="package"?"package":"custom",bytes:req.body as Buffer},req.headers["x-openmp-rcon-password"],{cpuCores:limitParam(query.cpuCores),memoryMiB:limitParam(query.memoryMiB)});
       }
       if(!query.id)throw Error("Server-ID für den Upload fehlt.");
       const i=list.find(v=>v.owner===query.id);
@@ -2378,13 +2379,13 @@ app.post("/api/openmp",{bodyLimit:134217728},async req=>{
       return {ok:true,...(query.mode==="package"?{packageInfo:{mode:next.mode}}:{})};
     }
     const body=z.discriminatedUnion("action",[
-      z.strictObject({action:z.literal("install"),name:serverName,port:z.int().min(1024).max(65535),exposure:exposureSchema,cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional()}),
+      z.strictObject({action:z.literal("install"),name:serverName,port:z.int().min(1024).max(65535),exposure:exposureSchema,rconPassword:z.string().max(128).optional(),cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional()}),
       z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
       z.strictObject({action:z.literal("exposure"),id:z.uuid(),exposure:exposureSchema}),
       z.strictObject({action:z.literal("delete"),id:z.uuid(),confirm:serverName}),
       z.strictObject({action:z.literal("mode"),id:z.uuid(),mode:z.enum(["gungame","derby","simpletdm"])})
     ]).parse(req.body);
-    if(body.action==="install")return await install(body.name,body.port,body.exposure,{mode:"gungame"},{cpuCores:body.cpuCores,memoryMiB:body.memoryMiB});
+    if(body.action==="install")return await install(body.name,body.port,body.exposure,{mode:"gungame"},body.rconPassword,{cpuCores:body.cpuCores,memoryMiB:body.memoryMiB});
     const i=list.find(v=>v.owner===body.id);
     if(!i)throw Error("Open.mp-Server fehlt.");
     if(body.action==="exposure"){

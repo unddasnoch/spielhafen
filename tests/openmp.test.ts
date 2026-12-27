@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {crc32} from "node:zlib";
-import {inspectOmpPackage} from "../packages/docker/openmp.ts";
+import {inspectOmpPackage,validateOmpRconPassword} from "../packages/docker/openmp.ts";
 
 function zip(files:{path:string;data:Buffer}[]){
   const locals:Buffer[]=[],centrals:Buffer[]=[];
@@ -55,4 +55,12 @@ test("open.mp-Paket: Pfadausbruch und ungültige AMX werden abgelehnt",async()=>
   await assert.rejects(inspectOmpPackage(zip([{path:"../gamemodes/x.amx",data:amx()}])));
   await assert.rejects(inspectOmpPackage(zip([{path:"gamemodes/x.amx",data:Buffer.from("not amx")}])),/AMX/);
   await assert.rejects(inspectOmpPackage(zip([{path:"gamemodes/a.amx",data:amx()},{path:"gamemodes/b.amx",data:amx()}])),/Mehrere Gamemodes/);
+});
+
+test("open.mp: RCON-Passwort ist Pflicht, 8 bis 32 alphanumerische Zeichen, kein Platzhalter",()=>{
+  assert.equal(validateOmpRconPassword("MeinPasswort123"),"MeinPasswort123");
+  assert.equal(validateOmpRconPassword("a".repeat(32)),"a".repeat(32));
+  for(const bad of [undefined,null,123,"","short1","a".repeat(33),"mit leerzeichen1","Sonder!zeichen1","changeme","changeme1","change-me","ChangeMe42"]){
+    assert.throws(()=>validateOmpRconPassword(bad),/RCON-Passwort/,String(bad));
+  }
 });
