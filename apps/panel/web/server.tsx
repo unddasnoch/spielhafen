@@ -9,7 +9,8 @@ import {GameConsole} from "./console.tsx";
 import {Versions,type StartPack} from "./catalog.tsx";
 import {NetworkAddress,NetworkChoice,type Exposure} from "./network.tsx";
 import {toast} from "./toast.tsx";
-import {deleteConfirmName,RamInput} from "./ui.tsx";
+import {ActionBar,deleteConfirmName,RamInput,SettingCard,TabHeader} from "./ui.tsx";
+import {ResourceFields,formatCpuLimit,formatMemoryLimit,useResourceHost,validResourceChoice,type ResourceChoice} from "./resources.tsx";
 import {AutomationTab} from "./automation.tsx";
 import {UpdateCard} from "./updates.tsx";
 import {ModrinthBrowser} from "./mods.tsx";
@@ -17,7 +18,8 @@ import {FilePicker} from "./file-picker.tsx";
 import {english} from "./language.ts";
 import {confirmDialog} from "./confirm.tsx";
 
-export type Server=Instance&{status:string};
+type ResourceSettings={cpuCores:number|null;memoryMiB:number|null;autoRestart:boolean};
+export type Server=Instance&{status:string;limits?:ResourceSettings;limitDefaults?:{cpuCores:number|null;memoryMiB:number|null}};
 type Files={fields:typeof fields;hash:string;values:Record<string,string>;ops:string[];whitelist:string[];bans:string[]};
 type Live={running:boolean;cpu?:string;memory?:string;log:string;ping?:{online:number;max:number;names:string[]}};
 type Props={i:Server;startPack:StartPack;action:(action:string)=>void;busy:boolean;run:(fn:()=>Promise<void>)=>Promise<void>;
@@ -56,12 +58,36 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
   const eula=useRef<HTMLDialogElement>(null);
   const stopped=i.status==="Gestoppt";
   const ready=i.status.startsWith("Online");
+  const starting=i.status.startsWith("Startet");
+  const online=ready||starting;
+  const unknown=!stopped&&!online;
+  const statusLabel=stopped?(english?"Stopped":"Gestoppt"):online?"Online":(english?"Unknown":"Unbekannt");
+  const statusClass=stopped?"offline":online?"online":"unknown";
+  const downgradeBlocked=!!i.worldVersion&&i.worldVersion.localeCompare(i.release.version,"en",{numeric:true})>0;
   const kind=i.release.kind??"paper";
   const paper=kind==="paper";
   const typeName={paper:"Paper",purpur:"Purpur",vanilla:"Vanilla",fabric:"Fabric",quilt:"Quilt",forge:"Forge",neoforge:"NeoForge"}[kind];
+  const limits=i.limits??{cpuCores:null,memoryMiB:null,autoRestart:false};
+  const limitDefaults=i.limitDefaults??{cpuCores:2,memoryMiB:Math.round(i.heap)+1024};
+  const [cpuLimit,setCpuLimit]=useState<number|null>(limits.cpuCores);
+  const [memoryLimit,setMemoryLimit]=useState<number|null>(limits.memoryMiB);
+  const [resourceMsg,setResourceMsg]=useState("");
+  const [hostFallback,setHostFallback]=useState(false);
+  const resourceHost=useResourceHost();
+  useEffect(()=>{
+    if(resourceHost){setHostFallback(false);return;}
+    const timer=setTimeout(()=>setHostFallback(true),1500);
+    return ()=>clearTimeout(timer);
+  },[resourceHost]);
+  const limitChoice:ResourceChoice={cpuCores:cpuLimit,memoryMiB:memoryLimit};
+  const limitsChanged=cpuLimit!==limits.cpuCores||memoryLimit!==limits.memoryMiB;
+  const memoryMinimum=Math.round(i.heap)+1024;
+  const memoryTooSmall=memoryLimit!==null&&memoryLimit<memoryMinimum;
   const portCheck=usePortCheck({kind:"minecraft",owner:i.owner,port:form.port,enabled:tab==="Einstellungen"&&stopped&&!busy&&!!data});
   const manage=(body:object)=>api(i.owner+"/manage",body);
   const read=()=>api(i.owner+"/files");
+  useEffect(()=>{setCpuLimit(limits.cpuCores);setMemoryLimit(limits.memoryMiB);},[i.owner,limits.cpuCores,limits.memoryMiB]);
+  useEffect(()=>{setResourceMsg("");},[i.owner]);
   useEffect(()=>{
     if(tab!=="Spieler"||!ready||!i.console){players(null);return;}
     let active=true;
@@ -147,6 +173,20 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
       listMods(result.entries);toast(`${entry.name} entfernt`);
     });
   }
+  async function applyResources(){
+    setResourceMsg("");
+    await run(async()=>{
+      await api(`my-servers/minecraft/${i.owner}/resources`,{cpuCores:cpuLimit,memoryMiB:memoryLimit,autoRestart:limits.autoRestart});
+      await reload();
+      setResourceMsg(english?"CPU and RAM limits saved.":"CPU- und RAM-Limit gespeichert.");
+    });
+  }
+  async function toggleAutoRestart(next:boolean){
+    await run(async()=>{
+      await api(`my-servers/minecraft/${i.owner}/resources`,{cpuCores:limits.cpuCores,memoryMiB:limits.memoryMiB,autoRestart:next});
+      await reload();
+    });
+  }
   const names=roster??live?.ping?.names??[];
   const contains=(list:string[],name:string)=>list.some(v=>v.toLowerCase()===name.toLowerCase());
   const groups=["Allgemein","Gameplay","Welt","Netzwerk","Erweitert"];
@@ -167,18 +207,31 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
     change(next);write(null);notify("Änderungen ins Formular übernommen. Bitte speichern.");
   }
   return <section className="server">
-    <small>{typeName} {i.release.version}{i.release.build?` · BUILD ${i.release.build}`:""}{i.release.loader?` · LOADER ${i.release.loader} · MODS`:paper||kind==="purpur"?" · PLUGINS":""}</small>
-    <h2 translate="no">{i.name}</h2><p><span>{i.status}</span></p>
-    <fieldset disabled={busy}>
-      {stopped?<button disabled={!!i.worldVersion&&i.worldVersion.localeCompare(i.release.version,"en",{numeric:true})>0} onClick={()=>action("start")}>Starten</button>:<>
-        <button className="danger" onClick={()=>action("stop")}>Stoppen</button>
-        <button className="quiet" onClick={()=>action("restart")}>Neu starten</button></>}
-    </fieldset>
-    {i.worldVersion&&i.worldVersion.localeCompare(i.release.version,"en",{numeric:true})>0&&<p role="alert">Diese Welt wurde mit {i.worldVersion} gestartet. Zum Schutz der Daten die passende Version installieren oder unter Backups eine separate Weltkopie anlegen.</p>}
+    <div className="server-detail-heading">
+      <div>
+        <small>{typeName} {i.release.version}{i.release.build?` · BUILD ${i.release.build}`:""}{i.release.loader?` · LOADER ${i.release.loader} · MODS`:paper||kind==="purpur"?" · PLUGINS":""} · SERVERDETAILS</small>
+        <h1 translate="no">{i.name}</h1>
+      </div>
+      <div className="server-detail-controls">
+        <span className={`server-state ${statusClass}`} title={i.status}><i/>{statusLabel}</span>
+        <div className="power-controls" role="group" aria-label="Serversteuerung">
+          <button type="button" className="power-button play" disabled={busy||unknown||!stopped||downgradeBlocked} onClick={()=>action("start")} aria-label="Server starten" title="Server starten">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 4.2 15.2 10l-8.7 5.8z"/></svg>
+          </button>
+          <button type="button" className="power-button pause" disabled={busy||unknown||stopped} onClick={()=>action("stop")} aria-label="Server stoppen" title="Server stoppen">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5.2" y="4.5" width="3.4" height="11" rx="1"/><rect x="11.4" y="4.5" width="3.4" height="11" rx="1"/></svg>
+          </button>
+          <button type="button" className="power-button restart" disabled={busy||unknown||stopped} onClick={()=>action("restart")} aria-label="Server neu starten" title="Server neu starten">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10a6 6 0 1 0 1.8-4.3L4 7.5M4 3.5v4h4"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+    {downgradeBlocked&&<p role="alert">Diese Welt wurde mit {i.worldVersion} gestartet. Zum Schutz der Daten die passende Version installieren oder unter Backups eine separate Weltkopie anlegen.</p>}
     {pack&&<><strong>{pack.title} · {pack.version}</strong>
       {!ready&&!stopped&&live?.running&&<><p>Große Packs benötigen beim ersten Start mehrere Minuten. Aktueller Stand im Serverlog:</p><progress/><pre>{live?.log.split("\n").slice(-3).join("\n")}</pre></>}
       {pack.skipped.length>0&&<details><summary>{pack.skipped.length} Client-Dateien und optionale Mods übersprungen</summary>{pack.skipped.map(f=><p key={f}>{f}</p>)}</details>}</>}
-    <nav>{["Übersicht","Einstellungen","Spieler","Konsole",...kind!=="vanilla"?["Mods"]:[],"Backups","Automation"].map(t=><button key={t} className={tab===t?"current":"quiet"} onClick={()=>{
+    <nav className="server-tabs" aria-label="Serverdetails">{["Übersicht","Einstellungen","Spieler","Konsole",...kind!=="vanilla"?["Mods"]:[],"Backups","Automation"].map(t=><button key={t} aria-pressed={tab===t} className={tab===t?"current":"quiet"} onClick={()=>{
       open(t);if(t==="Mods")run(async()=>{await readMods();});
     }}>{t}</button>)}</nav>
     {tab==="Mods"&&<>
@@ -239,12 +292,14 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
       <button className="danger" disabled={busy||!stopped} onClick={()=>{confirmName("");removal.current?.showModal();}}>Server löschen</button>
       {!stopped&&<p>Zum Löschen zuerst stoppen.</p>}
     </>}
-    {tab==="Einstellungen"&&<>
-      {!stopped&&<button className="danger" disabled={busy} onClick={()=>action("stop")}>Server stoppen und bearbeiten</button>}
+    {tab==="Einstellungen"&&<section className="server-tab-panel">
+      <TabHeader title="Einstellungen" description={english?"Name, Java heap, port, access and Docker limits for CPU and memory. Changes are only possible while the server is stopped.":"Name, Java-Heap, Port, Zugriff sowie Docker-Limits für CPU und Arbeitsspeicher. Änderungen sind nur bei gestopptem Server möglich."}/>
+      {!stopped&&!unknown&&<p role="status">{english?<><strong>Server running:</strong> Settings are locked. Stop the server using the pause button at the top to make changes.</>:<><strong>Server läuft:</strong> Einstellungen sind gesperrt. Stoppe den Server oben über die Pause-Schaltfläche, um Änderungen vorzunehmen.</>}</p>}
+      {unknown&&<p role="status">{english?"Server status unknown. Changes are locked as a precaution.":"Serverstatus ist unbekannt. Änderungen sind vorsorglich gesperrt."}</p>}
       <fieldset className="settings" disabled={!stopped||busy||!data}>
         <div className="grid">
           <label>Name<input value={form.name} maxLength={48} onChange={e=>set({...form,name:e.target.value})}/></label>
-          <RamInput label="RAM (MiB)" value={form.heap} min={1024} max={65536} disabled={!stopped||busy||!data} onChange={heap=>set({...form,heap})}/>
+          <RamInput label={english?"Java heap (MiB)":"Java-Heap (MiB)"} value={form.heap} min={1024} max={65536} disabled={!stopped||busy||!data} onChange={heap=>set({...form,heap})}/>
           <label>Port<input type="number" inputMode="numeric" className={`port-input${portCheck.className?` ${portCheck.className}`:""}`} min={1024} max={65535} value={form.port||""} onChange={e=>set({...form,port:+e.target.value})} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
           <label>Minecraft-Version<select disabled={!paper} value={form.version} onChange={e=>set({...form,version:e.target.value})}>
             {[...new Set([i.release.version,...versions.filter(v=>v.localeCompare(i.release.version,"en",{numeric:true})>0)])].map(v=><option key={v}>{v}</option>)}</select></label>
@@ -256,6 +311,24 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
         {paper&&form.version===i.release.version&&contact&&<label className="option">Auf neuesten stabilen Build dieser Version aktualisieren<input type="checkbox" role="switch" checked={updateBuild} onChange={e=>upgrade(e.target.checked)}/></label>}
         {(form.version!==i.release.version||updateBuild)&&<p>Das Panel vergleicht die Standarddateien, fragt bei Konflikten nach und sichert vor dem Upgrade das gesamte Volume. Ein Downgrade ist gesperrt.</p>}
       </fieldset>
+      <p className="setting-note">{english?"The Java heap is the JVM memory for the game. The Docker limit for CPU and container RAM is set below under “CPU & memory”.":"Der Java-Heap ist der JVM-Speicher für das Spiel. Das Docker-Limit für CPU und Container-RAM wird unten unter „CPU & Arbeitsspeicher“ eingestellt."}</p>
+      <div className="settings-grid">
+        <SettingCard title="CPU & Arbeitsspeicher" description="Legt fest, wie viel CPU-Zeit (Threads bzw. Kerne) und RAM der Server-Container maximal nutzen darf – als hartes Docker-Limit. Änderungen sind nur bei gestopptem Server möglich; „Unbegrenzt“ entfernt das jeweilige Limit." disabled={!stopped||unknown}>
+          {resourceHost||hostFallback
+            ?<ResourceFields defaults={limitDefaults} value={limitChoice} onChange={value=>{setCpuLimit(value.cpuCores);setMemoryLimit(value.memoryMiB);setResourceMsg("");}} disabled={busy||unknown||!stopped}/>
+            :<p className="setting-note">{english?"Detecting CPU and memory …":"CPU und Arbeitsspeicher werden erkannt …"}</p>}
+          {memoryTooSmall&&<p role="alert">{english?`Container RAM must be at least Java heap + 1024 MiB (at least ${memoryMinimum} MiB).`:`Container-RAM muss mindestens Java-Heap + 1024 MiB betragen (mindestens ${memoryMinimum} MiB).`}</p>}
+          <p className="setting-note">{english?`Currently saved: CPU ${formatCpuLimit(limits.cpuCores,resourceHost)} · RAM ${formatMemoryLimit(limits.memoryMiB)}.`:`Aktuell gespeichert: CPU ${formatCpuLimit(limits.cpuCores,resourceHost)} · RAM ${formatMemoryLimit(limits.memoryMiB)}.`}</p>
+          {resourceMsg&&<p className="inline-success" role="status">{resourceMsg}</p>}
+          <ActionBar align="center">
+            <button disabled={busy||unknown||!stopped||!validResourceChoice(limitChoice)||!limitsChanged||memoryTooSmall} onClick={()=>void applyResources()}>{english?"Apply CPU & RAM":"CPU & RAM übernehmen"}</button>
+          </ActionBar>
+        </SettingCard>
+        <SettingCard title="Automatischer Neustart" description="Startet den Server-Container nach einem Absturz automatisch neu (Docker-Restart-Policy on-failure). Ein manuelles Stoppen bleibt ein Stopp.">
+          <label className="resource-check"><input type="checkbox" checked={limits.autoRestart} disabled={busy||unknown} onChange={e=>void toggleAutoRestart(e.target.checked)}/> Bei Absturz automatisch neu starten</label>
+          <p className="setting-note">{limits.autoRestart?(english?"Enabled: after a crash Docker restarts the container automatically.":"Aktiv: Nach einem Absturz startet Docker den Container automatisch erneut."):(english?"Disabled: after a crash the server stays stopped until you start it manually.":"Aus: Nach einem Absturz bleibt der Server gestoppt, bis du ihn manuell startest.")}</p>
+        </SettingCard>
+      </div>
       <h3>server.properties</h3>
       {data&&<details onToggle={e=>{if(!e.currentTarget.open)write(null);}}>
         <summary>Texteditor für freigegebene Schlüssel</summary>
@@ -283,7 +356,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
         })}
         <div className="save"><button className="quiet" disabled={portCheck.state!=="ok"} onClick={()=>save(false)}>Speichern</button> <button disabled={portCheck.state!=="ok"} onClick={()=>save(true)}>Speichern und starten</button></div>
       </fieldset>}
-    </>}
+    </section>}
     {tab==="Spieler"&&<>
       {!i.console&&<p>Einmal „Neu starten“ wählen, um die Spielersteuerung für diesen bestehenden Server zu aktivieren.</p>}
       {!ready&&<p>Zum Verwalten der Spieler muss der Server online sein.</p>}

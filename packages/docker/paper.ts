@@ -5,6 +5,7 @@ import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
+import type {ResourceSettings} from "./resources.ts";
 import { download,sha, type Release } from "../sources/paper.ts";
 import {artifact} from "../sources/minecraft.ts";
 import {clientJar,downloadItem,verify,type Pack,type Item} from "../sources/packs.ts";
@@ -125,15 +126,21 @@ export function minecraftArgs(t:Template,i:Instance){
     neoLegacy?`net/neoforged/forge/${r.loader}`:`net/neoforged/neoforge/${r.loader}`;
   return [...args.slice(0,2),`@libraries/${path}/unix_args.txt`,"nogui"];
 }
-async function create(t:Template,i:Instance,defaults=false,name=`panel-${i.owner}-${randomUUID().slice(0,8)}`){
+async function create(t:Template,i:Instance,defaults=false,name=`panel-${i.owner}-${randomUUID().slice(0,8)}`,settings?:ResourceSettings){
   const image=`eclipse-temurin:${i.release.java}-jre`;
   const volume=`panel-${i.owner}`;
-  return docker("create","--name",name,"--label",`${label}=${i.owner}`,
-    "--user","1000:1000","--cap-drop","ALL","--security-opt","no-new-privileges",
-    "--memory",`${i.heap+1024}m`,"--cpus","2",...(defaults?[]:["-p",portMapping(i.port,25565,"tcp",i.exposure)]),
-    "-v",`${volume}:/game`,"-w","/game","-e","HOME=/game","--entrypoint","/bin/sh",image,
+  const memory=settings===undefined?i.heap+1024:settings.memoryMiB;
+  const cpu=settings===undefined?2:settings.cpuCores;
+  const args=["create","--name",name,"--label",`${label}=${i.owner}`,
+    "--user","1000:1000","--cap-drop","ALL","--security-opt","no-new-privileges"];
+  if(memory!==null)args.push("--memory",`${Math.round(memory)}m`);
+  if(cpu!==null)args.push("--cpus",String(cpu));
+  if(settings?.autoRestart)args.push("--restart","on-failure");
+  if(!defaults)args.push("-p",portMapping(i.port,25565,"tcp",i.exposure));
+  args.push("-v",`${volume}:/game`,"-w","/game","-e","HOME=/game","--entrypoint","/bin/sh",image,
     "-ec",'rm -f /tmp/panel-input; mkfifo -m 600 /tmp/panel-input; exec "$@" <>/tmp/panel-input',
     "minecraft",...minecraftArgs(t,i),...(defaults&&!fullInit(i.release)?["--initSettings"]:[]));
+  return docker(...args);
 }
 const fullInit=(r:Release)=>r.kind==="neoforge"||r.java===8;
 export async function install(t: Template,r: Release,heap: number, step: (s:string)=>void,port=25565,name="Paper",defaults=false,archive?:(raw:string)=>void,exposure?:Exposure): Promise<Instance> {
@@ -484,9 +491,9 @@ export async function removeOverlay(i:Instance){
     }
     fs.rmSync(base,{recursive:true,force:true});`);
 }
-export async function packContainer(t:Template,i:Instance,r:Release){
+export async function packContainer(t:Template,i:Instance,r:Release,settings?:ResourceSettings){
   const next={...i,release:r};
-  next.container=await create(t,next);
+  next.container=await create(t,next,false,undefined,settings);
   return next;
 }
 const readSource=`
@@ -536,24 +543,24 @@ export async function snapshot(i:Instance,reason:Backup["reason"]){
     return {name,at:Date.now(),reason,release:i.release,hash,worldVersion:i.worldVersion};
   }catch(e){await docker("volume","rm",name).catch(()=>{});throw e;}
 }
-export async function cloneBackup(t:Template,i:Instance,b:Backup,port:number){
+export async function cloneBackup(t:Template,i:Instance,b:Backup,port:number,settings?:ResourceSettings){
   await checkBackup(i,b);
   const owner=randomUUID(),volume=`panel-${owner}`;
   const next:Instance={owner,container:"",name:i.name.slice(0,34)+" · Kopie",release:b.release,heap:i.heap,port,console:true,worldVersion:b.worldVersion};
   await docker("volume","create","--label",`${label}=${owner}`,volume);
   try{
     await copyVolume(b.name,volume);
-    next.container=await create(t,next);
+    next.container=await create(t,next,false,undefined,settings);
     return next;
   }catch(e){await docker("volume","rm",volume).catch(()=>{});throw e;}
 }
-export async function rollback(t:Template,i:Instance,b:Backup){
+export async function rollback(t:Template,i:Instance,b:Backup,settings?:ResourceSettings){
   if(i.release.pack||b.release.pack)throw Error("Modpack-Sicherung als vollständige Kopie wiederherstellen.");
   if((i.release.kind??"paper")!==(b.release.kind??"paper"))throw Error("Sicherung gehört zu einer anderen Serverart.");
   if(await inspect(i))throw Error("Server zuerst stoppen.");
   await checkBackup(i,b);
   const next={...i,release:b.release,worldVersion:i.worldVersion??i.release.version,console:true};
-  next.container=await create(t,next);
+  next.container=await create(t,next,false,undefined,settings);
   try{
     // Both files are staged and verified before either is switched. Never mount a world as a restore target.
     await docker("run","--rm","--network","none","--user","1000:1000","--cap-drop","ALL",
@@ -574,7 +581,7 @@ export async function rollback(t:Template,i:Instance,b:Backup){
     return next;
   }catch(e){await docker("rm",next.container);throw e;}
 }
-export async function reconfigure(t:Template,i:Instance,next:Instance,changes:Record<string,string>,hash?:string,merge?:{text:string;backup:Backup}){
+export async function reconfigure(t:Template,i:Instance,next:Instance,changes:Record<string,string>,hash?:string,merge?:{text:string;backup:Backup},settings?:ResourceSettings){
   if(await inspect(i))throw Error("Server zuerst stoppen.");
   paperArgs(t,next.heap);
   if(next.heap+1024>await capacity())throw Error("Docker hat zu wenig RAM.");
@@ -592,7 +599,7 @@ export async function reconfigure(t:Template,i:Instance,next:Instance,changes:Re
   }
   const bytes=upgrade?await download(next.release):null;
   const rebuild=upgrade||i.port!==next.port||i.heap!==next.heap||i.exposure!==next.exposure||!i.console;
-  if(rebuild)next.container=await create(t,next);
+  if(rebuild)next.container=await create(t,next,false,undefined,settings);
   try{
     if(text!==before.raw)await replace(i,"server.properties",Buffer.from(text));
     if(bytes)await replace(i,"server.jar",bytes);
@@ -604,11 +611,11 @@ export async function reconfigure(t:Template,i:Instance,next:Instance,changes:Re
   next.console=true;
   return next;
 }
-export async function createInstanceContainer(t:Template,i:Instance){
-  return create(t,{...i,container:""});
+export async function createInstanceContainer(t:Template,i:Instance,settings?:ResourceSettings){
+  return create(t,{...i,container:""},false,undefined,settings);
 }
 /** Aktualisiert eine gestoppte Minecraft-Instanz im vorhandenen Volume (JAR/Loader) und ersetzt den Container. */
-export async function updateInstance(t:Template,i:Instance,release:Release,step:(s:string)=>void):Promise<Instance>{
+export async function updateInstance(t:Template,i:Instance,release:Release,step:(s:string)=>void,settings?:ResourceSettings):Promise<Instance>{
   if(await inspect(i))throw Error("Server zuerst stoppen.");
   const unchanged=release.version===i.release.version&&(release.build??0)===(i.release.build??0)&&
     release.checksums.sha256===i.release.checksums.sha256&&(release.loader??"")===(i.release.loader??"");
@@ -638,7 +645,7 @@ export async function updateInstance(t:Template,i:Instance,release:Release,step:
     }
     step("Servercontainer aktualisieren");
     const next:Instance={...i,release,console:true};
-    const replacement=await create(t,next);
+    const replacement=await create(t,next,false,undefined,settings);
     try{await docker("rm",i.container);}
     catch(error){await docker("rm","-f",replacement).catch(()=>{});throw error;}
     next.container=replacement;

@@ -217,7 +217,8 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
   const [tab,setTab]=useState<"Übersicht"|"Einstellungen"|"Konfiguration"|"Mods"|"Dateien"|"Spieler"|"Terminal"|"Backups"|"Automation">("Übersicht");
   const consoleProfile=consoleSupport(item.kind),playerManager=consoleProfile.players?.list?consoleProfile.players:undefined;
   useEffect(()=>{setPort(item.port);setName(item.name);setMaxClients(item.maxClients??8);},[item.port,item.owner,item.name,item.maxClients]);
-  useEffect(()=>{setCpuLimit(limits.cpuCores);setMemoryLimit(limits.memoryMiB);setLimitMsg("");},[item.owner,limits.cpuCores,limits.memoryMiB]);
+  useEffect(()=>{setCpuLimit(limits.cpuCores);setMemoryLimit(limits.memoryMiB);},[item.owner,limits.cpuCores,limits.memoryMiB]);
+  useEffect(()=>{setLimitMsg("");},[item.owner]);
   useEffect(()=>{if(tab==="Mods"&&!item.modsSupported)setTab("Übersicht");},[item.owner,item.modsSupported,tab]);
   const isRunning=item.state==="running",unknown=item.state==="unknown";
   const portCheck=usePortCheck({kind:item.kind,owner:item.owner,port,enabled:tab==="Einstellungen"&&!locked&&!unknown&&!isRunning});
@@ -310,7 +311,7 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
     </section>}
     {tab==="Einstellungen"&&<section className="server-tab-panel">
       <TabHeader title="Einstellungen" description="Spielport und Netzwerkzugriff. Änderungen sind nur bei gestopptem Server möglich."/>
-      {isRunning&&<p role="status"><strong>Server läuft:</strong> Einstellungen sind gesperrt. Stoppe den Server in der Übersicht, um Änderungen vorzunehmen.</p>}
+      {isRunning&&<p role="status"><strong>Server läuft:</strong> Einstellungen sind gesperrt. Stoppe den Server oben über die Pause-Schaltfläche, um Änderungen vorzunehmen.</p>}
       <div className="settings-grid">
         <SettingCard title="Spielport" description="Der Port wird nach der Eingabe automatisch geprüft (Panel-Reservierungen und lokale TCP/UDP-Belegung). Das Datenvolume bleibt erhalten." disabled={isRunning||unknown}>
           <div className="current-value"><span>Aktueller Port</span><code>{item.port}</code></div>

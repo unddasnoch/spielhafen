@@ -2,6 +2,25 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.45.1] - 2026-12-27
+
+### Added
+- Minecraft-/NeoForge-Serverdetails nutzen jetzt dieselbe Kopfzeile mit Status-Badge und Play-/Pause-/Neustart-Icons oben rechts wie alle anderen Server; die alten Start/Stopp-Buttons unter dem Titel entfallen.
+- Der Reiter Einstellungen zeigt auch für Minecraft, Paper, Purpur, Fabric, Quilt, Forge und NeoForge die neuen CPU-/RAM-Karten mit Regler, eigenem Wert und „Unbegrenzt“ sowie den Schalter für automatischen Neustart.
+- Java-Heap bleibt als separater Wert klar beschriftet; Container-RAM wird dagegen als Docker-Limit geprüft (mindestens Java-Heap + 1024 MiB oder unbegrenzt).
+
+### Changed
+- Minecraft-Ressourcenlimits werden über denselben Endpunkt wie bei allen anderen Spielen gespeichert und beim Neustart, Container-Neuaufbau, Update, Rollback, Pack-Update und Klonen beibehalten.
+- Bei laufendem Server sind die Regler sichtbar, aber gesperrt; Pause und Neustart bleiben oben erreichbar, der automatische Neustart ist umschaltbar.
+
+### Fixed
+- NeoForge-/Minecraft-Server zeigten nach 0.44.0 noch die alte RAM-Zahlen-Eingabe und keine CPU-/RAM-Slider; Ursache war die separate Minecraft-Detailansicht, nicht der Serverstatus oder ein fehlendes Container-Recreate.
+- Erfolgsmeldung nach dem Speichern der Ressourcen bleibt sichtbar; sie wurde zuvor beim Neuladen der Einstellungen sofort gelöscht.
+- Container-RAM unterhalb von Java-Heap + 1024 MiB wird mit klarer Meldung abgelehnt; ändert sich der Java-Heap, folgt ein noch auf dem Standardwert stehendes RAM-Limit automatisch, ein eigener Wert bleibt erhalten.
+
+### Known issues
+- Bestehende Minecraft-Container müssen nicht neu erstellt werden, damit die neuen Regler erscheinen; die Overhead-Grenze von 1024 MiB entspricht dem bisherigen Standardcontainer. Live-Tests der Konsolenprofile und echte Clientbeitritte stehen weiterhin aus.
+
 ## [0.45.0] - 2026-12-27
 
 ### Added

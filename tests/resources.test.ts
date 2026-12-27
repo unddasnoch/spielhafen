@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {parseResourceLimits,recommendedResources,RESOURCE_DEFAULTS} from "../packages/docker/resources.ts";
+import {parseResourceLimits,recommendedResources,reconcileMinecraftResourceSettings,RESOURCE_DEFAULTS,validateMinecraftMemoryLimit} from "../packages/docker/resources.ts";
 import {MANAGED_KINDS} from "../packages/docker/management.ts";
 
 test("Ressourcen: Empfehlungswerte je Spielart vollständig",()=>{
@@ -31,4 +31,23 @@ test("Ressourcen: Validierung, Fallback und unbegrenzt",()=>{
   assert.throws(()=>parseResourceLimits(undefined,64,fallback),/Arbeitsspeicher/);
   assert.throws(()=>parseResourceLimits(undefined,1024.5,fallback),/Arbeitsspeicher/);
   assert.throws(()=>parseResourceLimits(undefined,2_000_000,fallback),/Arbeitsspeicher/);
+});
+
+test("Minecraft-Limits: Container-RAM folgt Standard-Heap, eigene Werte bleiben erhalten",()=>{
+  // Ohne gespeicherte Einstellungen gelten die neuen Standardwerte für den Heap.
+  assert.deepEqual(reconcileMinecraftResourceSettings(undefined,4096,8192),{settings:{cpuCores:2,memoryMiB:9216,autoRestart:false},memoryAdjusted:false});
+  // Ein auf dem alten Standard (Heap + 1024) stehendes RAM-Limit wandert mit.
+  const followed=reconcileMinecraftResourceSettings({cpuCores:4,memoryMiB:5120,autoRestart:true},4096,8192);
+  assert.deepEqual(followed,{settings:{cpuCores:4,memoryMiB:9216,autoRestart:true},memoryAdjusted:true});
+  // Ein bewusst höherer eigener RAM-Wert bleibt erhalten, solange er über Heap + 1024 liegt.
+  const custom=reconcileMinecraftResourceSettings({cpuCores:null,memoryMiB:16384,autoRestart:false},4096,8192);
+  assert.deepEqual(custom,{settings:{cpuCores:null,memoryMiB:16384,autoRestart:false},memoryAdjusted:false});
+  // Unbegrenzt bleibt unbegrenzt.
+  const unlimited=reconcileMinecraftResourceSettings({cpuCores:2,memoryMiB:null,autoRestart:false},4096,8192);
+  assert.equal(unlimited.settings.memoryMiB,null);
+  // Ein zu kleines eigenes Limit wird mit klarer Meldung abgelehnt.
+  assert.throws(()=>reconcileMinecraftResourceSettings({cpuCores:2,memoryMiB:8192,autoRestart:false},4096,8192),/Java-Heap \+ 1024 MiB/);
+  assert.doesNotThrow(()=>validateMinecraftMemoryLimit(null,8192));
+  assert.doesNotThrow(()=>validateMinecraftMemoryLimit(9216,8192));
+  assert.throws(()=>validateMinecraftMemoryLimit(9215,8192),/mindestens 9216 MiB/);
 });
