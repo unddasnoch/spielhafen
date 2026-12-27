@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.40.1] – 2026-12-27
+
+### Added
+- Vor der Einrichtung zeigt der Tresor die benötigten servergebundenen Schlüssel an.
+
+### Changed
+- Der Tresor zeigt nur Spiele mit Zugangsdaten. Der Spielefilter entfällt.
+
+### Fixed
+- Baupläne ohne eigene Schlüsselfelder belegen keinen Platz mehr im Tresor.
+
+### Known issues
+- Servergebundene Eingabefelder erscheinen erst während der Einrichtung.
+
 ## [0.40.0] – 2026-12-27
 
 ### Added

@@ -1,4 +1,6 @@
-# Arbeitsstand, Version 0.40.0, 27.12.2026
+# Arbeitsstand, Version 0.40.1, 27.12.2026
+
+**Tresor:** Nur Spiele mit Zugangsdaten. Vor der Einrichtung zeigt `serverKeys` den Bedarf an. Keine separaten Bauplanzeilen und kein Aufruf von `/api/plans` im Tresor.
 
 **Aktuell:** Sechs experimentelle Docker-Profile in Spiele. Space Engineers als Test unter Baupläne → Integrieren. `kit-install.ts` prüft Optionen und Importordner, `images/managed-kit` enthält Linux-, Java- und Wine-Laufzeiten. GSLT, Klei und Hytale-Zugangsdaten über Tresor und temporäre Übergabe. Anbieter prüft Echtheit erst beim Start. Hytale-Token vor Neustart ggf. erneuern. Eigene Skripte bleiben Downloads; Integration setzt ein unterstütztes Profil voraus.
 
