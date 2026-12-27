@@ -2,6 +2,24 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.41.1] – 2026-12-27
+
+### Added
+- Sprachauswahl als übersichtliche Karten für English und Deutsch mit Tastaturbedienung und sichtbarem Auswahlzustand.
+
+### Changed
+- Die Panel-Versionskarte richtet sich an der rechten Inhaltskante aus, statt in den Außenrand zu ragen.
+- Der Katalog zählt Spiele und Baupläne im Singular und Plural korrekt.
+
+### Fixed
+- Fehlende englische Texte für den Space-Engineers-Dateihinweis und dynamische Import- und Optionsfehler ergänzt.
+- Eigene Servernamen, Dateinamen und Bauplantitel werden nicht mehr als Oberflächentext übersetzt.
+- Die Content-Security-Policy legt `script-src` ausdrücklich fest; die Browserwarnung entfällt.
+
+### Known issues
+- Maschinell übersetzte Texte in älteren Patch Notes und seltenen dynamischen Meldungen können holprig sein. Logs und Skripte bleiben im Original.
+- Live-Installationen und Clientbeitritte der experimentellen Spiele stehen weiterhin aus.
+
 ## [0.41.0] – 2026-12-27
 
 ### Added

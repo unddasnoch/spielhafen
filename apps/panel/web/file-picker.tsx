@@ -36,7 +36,7 @@ export function FilePicker({accept,disabled=false,title,hint,file,onSelect,compa
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
     </span>
     <span className="file-picker-body">
-      <strong>{selected?selected.name:(title??"Datei auswählen")}</strong>
+      <strong translate={selected?"no":undefined}>{selected?selected.name:(title??"Datei auswählen")}</strong>
       <small>{selected?`${sizeText(selected.size)}${disabled?" · Dateiwechsel gesperrt":" · Klicken oder Datei hierher ziehen, um zu ersetzen"}`:(hint??"Klicken oder Datei hierher ziehen")}</small>
       {types&&!selected&&<span className="file-picker-types">{types}</span>}
     </span>

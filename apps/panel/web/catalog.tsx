@@ -68,7 +68,7 @@ export function Games({go,busy,install}:{go:(page:string)=>void;busy:boolean;ins
     </div>
     <div className="game-filters">
       {["Spiele","Baupläne"].map(f=><button key={f} aria-pressed={filter===f} onClick={()=>{setFilter(f);clear();}}>{f}</button>)}
-      <output aria-live="polite">{count} {filter}</output>
+      <output aria-live="polite">{count} {plans?(count===1?"Bauplan":"Baupläne"):(count===1?"Spiel":"Spiele")}</output>
     </div>
     {own.length>0&&<div className="own-plans">{own.map(row=><button className="quiet" key={row.id} disabled={busy} onClick={()=>chooseOwn(row)}>
       <div><span translate="no">{row.plan.title}</span><div>{row.plan.launcher} · {row.integration?"Integriert":"Eigener Bauplan"}</div></div><span>{plans?"Öffnen":"Einrichten"} →</span></button>)}</div>}

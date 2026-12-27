@@ -189,7 +189,7 @@ function App(){
       {auth?.authenticated&&auth.onboarded&&<button className="quiet" onClick={()=>run(async()=>{await api("logout",{});location.reload();})}>Abmelden</button>}
     </header>
     {auth?.authenticated&&(inCatalog||plan)&&page!=="Katalog"&&<nav className="crumbs" aria-label="Katalogpfad">
-      {path.map(v=>v===page?<span key={v} aria-current="page">{plan?.plan.title??v}</span>:<button key={v} disabled={busy} onClick={()=>go(v)}>{v}</button>)}
+      {path.map(v=>v===page?<span key={v} aria-current="page" translate={plan?"no":undefined}>{plan?.plan.title??v}</span>:<button key={v} disabled={busy} onClick={()=>go(v)}>{v}</button>)}
     </nav>}
     {auth&&!auth.onboarded ? <SetupWizard auth={auth} onAuth={setAuth} onDone={goCatalog=>{setAuth({setup:false,authenticated:true,onboarded:true});go(goCatalog?"Katalog":"Start");}}/> :
      !auth?.authenticated ? <section className="login">

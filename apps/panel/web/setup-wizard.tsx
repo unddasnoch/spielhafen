@@ -753,15 +753,21 @@ function LanguageSettings(){
       location.reload();
     }catch{warn(true);wait(false);}
   }
-  return <section className="system-section" translate="no">
+  const choices=[{code:"en",name:"English"},{code:"de",name:"Deutsch"}];
+  return <section className="system-section language-settings" translate="no">
     <h2>{de?"Sprachen":"Languages"}</h2>
     <p>{de?"Die Sprache gilt für das gesamte Panel, einschließlich Anmeldung. Beim Speichern wird die Seite neu geladen.":"This language applies to the entire panel, including sign-in. Saving reloads the page."}</p>
-    <div className="form-actions">
-      <label>{de?"Sprache":"Language"} <select value={language} disabled={saving} onChange={e=>choose(e.target.value)}>
-        <option value="en" lang="en">English</option>
-        <option value="de" lang="de">Deutsch</option>
-      </select></label>
-      <button disabled={saving||language===current} onClick={()=>void save()}>{de?"Sprache speichern":"Save language"}</button>
+    <div className="language-settings-control">
+      <div className="language-options" role="radiogroup" aria-label={de?"Sprache":"Language"}>
+        {choices.map(option=><label key={option.code} className={`language-option${language===option.code?" is-selected":""}`}>
+          <input type="radio" name="panel-language" value={option.code} checked={language===option.code} disabled={saving} onChange={()=>choose(option.code)}/>
+          <span className="language-option-name" lang={option.code}>{option.name}</span>
+          <small>{option.code.toUpperCase()}</small>
+        </label>)}
+      </div>
+      <button type="button" className="language-save" disabled={saving||language===current} onClick={()=>void save()}>
+        {saving?(de?"Wird gespeichert…":"Saving…"):(de?"Sprache speichern":"Save language")}
+      </button>
     </div>
     {error&&<p role="alert">{de?"Sprache konnte nicht gespeichert werden. Verbindung prüfen und erneut versuchen.":"Could not save the language. Check your connection and try again."}</p>}
   </section>;

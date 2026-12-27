@@ -95,7 +95,7 @@ export function PlanEditor({kitId,row,close,update,install}:{kitId?:string;row?:
     }catch(e){warn((e as Error).message);}finally{wait(false);}
   }
   return <dialog className="plan-editor" ref={dialog} onCancel={close} aria-label="Spielbauplan" onChangeCapture={()=>{show("");warn("");}}>
-    <div className="plan-heading"><h2>{kit?.title??row?.plan.title??"Neues Spiel hinzufügen"}</h2><button className="quiet" onClick={close} aria-label="Schließen">×</button></div>
+    <div className="plan-heading"><h2>{kit?.title??(row?<span translate="no">{row.plan.title}</span>:"Neues Spiel hinzufügen")}</h2><button className="quiet" onClick={close} aria-label="Schließen">×</button></div>
     <div className="game-filters">{(kit?["Spiel einrichten","Skript"]:row?builder?["Baukasten","Skript"]:["Skript"]:["Baukasten","Skript","Importieren"]).map(m=>
       <button key={m} aria-pressed={mode===m} onClick={()=>switchTo(m)}>{m}</button>)}</div>
     {!importing&&<div className="kit-review">

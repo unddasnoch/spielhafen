@@ -152,7 +152,7 @@ function authenticated(session?:string) {
 }
 app.addHook("onRequest",async(req,reply)=>{
   reply.header("Cache-Control","no-store").header("Content-Security-Policy",
-    "default-src 'self'; img-src 'self' https://cdn.modrinth.com https://media.forgecdn.net; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    "default-src 'self'; script-src 'self'; img-src 'self' https://cdn.modrinth.com https://media.forgecdn.net; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
   const allowed = allowedHostSet();
   const hostOk = isAllowedHost(String(req.headers.host ?? ""), allowed);
   let originOk = true;

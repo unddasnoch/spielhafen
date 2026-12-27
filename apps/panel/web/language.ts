@@ -19,6 +19,12 @@ const word=/[\p{L}\d_]/u;
 function line(s:string){
   const direct=lookup(s);
   if(direct!==undefined)return direct;
+  const imported=s.match(/^Serverdateien fehlen\. Bitte (.+) in (.+) bereitstellen\.$/);
+  if(imported)return `Server files are missing. Place ${imported[1]} in ${imported[2]}.`;
+  const links=s.match(/^Verknüpfungen und Sonderdateien aus (.+) entfernen\.$/);
+  if(links)return `Remove links and special files from ${links[1]}.`;
+  const invalidOption=s.match(/^(.+): Ungültiger Wert\. Bitte den Vorschlag oder die angegebenen Grenzen verwenden\.$/);
+  if(invalidOption)return `${lookup(invalidOption[1])??invalidOption[1]}: Invalid value. Use the suggested value or stay within the stated limits.`;
   if(/^\d+ ist frei/.test(s))return s.replace(" ist frei"," is available").replace(" und "," and ").replace(" sind verfügbar."," are available.");
   if(/^\d+ ist nicht frei:/.test(s))return s.replace(" ist nicht frei:"," is unavailable:")
     .replace("Das Spielhafen-Panel selbst nutzt","Spielhafen is using")

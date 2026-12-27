@@ -162,7 +162,7 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
       {deleting&&<>
         <div className="confirm-icon" aria-hidden="true">!</div>
         <h2>Server löschen?</h2>
-        <p>Du bist dabei, den Server <strong>{deleting.name}</strong> dauerhaft zu löschen. Alle Serverdaten und das Server-Volume werden entfernt. Dieser Vorgang kann nicht rückgängig gemacht werden.</p>
+        <p>Du bist dabei, den Server <strong translate="no">{deleting.name}</strong> dauerhaft zu löschen. Alle Serverdaten und das Server-Volume werden entfernt. Dieser Vorgang kann nicht rückgängig gemacht werden.</p>
         <p className="delete-code-box">Löschcode: <code>{deleteConfirmName(deleting.name)}</code></p>
         <label>Zur Bestätigung den Löschcode eingeben
           <input autoFocus value={deleteName} onChange={e=>setDeleteName(e.target.value)} placeholder="Löschcode eingeben" autoComplete="off" spellCheck={false}/>

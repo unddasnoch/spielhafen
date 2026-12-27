@@ -11,6 +11,14 @@ test("English navigation, status and dynamic port messages",()=>{
     ["Home","My servers","Catalog","Vault","System","Sign in"]);
   assert.equal(translate("30120 ist frei (TCP/UDP)."),"30120 is available (TCP/UDP).");
   assert.equal(translate("7777 ist frei – TCP 7777 und UDP 7778 sind verfügbar."),"7777 is available – TCP 7777 and UDP 7778 are available.");
+  assert.equal(translate("7777 ist nicht frei: Der Server „Mein Server“ belegt Port 7777 bereits."),'7777 is unavailable: Server "Mein Server" is already using port 7777.');
+  assert.equal(translate("Der Systemcheck läuft live – „Erneut prüfen“ aktualisiert alle Punkte."),"The system check runs live – select “Check again” to refresh all points.");
+});
+test("Dynamic import and option errors are translated",()=>{
+  assert.equal(translate("Serverdateien fehlen. Bitte Instance/SpaceEngineers-Dedicated.cfg in C:\\data\\imports\\space-engineers bereitstellen."),
+    "Server files are missing. Place Instance/SpaceEngineers-Dedicated.cfg in C:\\data\\imports\\space-engineers.");
+  assert.equal(translate("Verknüpfungen und Sonderdateien aus C:\\data\\imports\\dayz entfernen."),"Remove links and special files from C:\\data\\imports\\dayz.");
+  assert.equal(translate("Spieler: Ungültiger Wert. Bitte den Vorschlag oder die angegebenen Grenzen verwenden."),`${translate("Spieler")}: Invalid value. Use the suggested value or stay within the stated limits.`);
 });
 test("Localized labels preserve option values, user content and logs",()=>{
   const props=(tag:Parameters<typeof jsx>[0],extra:object={})=>jsx(tag,{children:"Start",...extra}).props as Record<string,unknown>;
