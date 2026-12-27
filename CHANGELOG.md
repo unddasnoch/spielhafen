@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.46.3] - 2026-12-27
+
+### Added
+- Keine neuen Funktionen; das Stopp-Symbol ist jetzt ein rotes Quadrat statt eines Pause-Symbols.
+
+### Changed
+- Alle Server-Stopp-Buttons (allgemeine Serverdetails und Minecraft/NeoForge) nutzen `.power-button.stop` mit rotem Quadrat; Hinweise nennen die rote Stopp-Schaltfläche statt Pause.
+
+### Fixed
+- Pause-Symbol und `.power-button.pause`-Styles entfernt, damit die Aktion eindeutig als Stoppen erkennbar ist.
+
+### Known issues
+- Keine neuen Einschränkungen; Live-Tests der Konsolenprofile und echte Clientbeitritte stehen weiterhin aus.
+
 ## [0.46.2] - 2026-12-27
 
 ### Added

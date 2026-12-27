@@ -216,8 +216,8 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
           <button type="button" className="power-button play" disabled={busy||unknown||!stopped||downgradeBlocked} onClick={()=>action("start")} aria-label="Server starten" title="Server starten">
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 4.2 15.2 10l-8.7 5.8z"/></svg>
           </button>
-          <button type="button" className="power-button pause" disabled={busy||unknown||stopped} onClick={()=>action("stop")} aria-label="Server stoppen" title="Server stoppen">
-            <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5.2" y="4.5" width="3.4" height="11" rx="1"/><rect x="11.4" y="4.5" width="3.4" height="11" rx="1"/></svg>
+          <button type="button" className="power-button stop" disabled={busy||unknown||stopped} onClick={()=>action("stop")} aria-label="Server stoppen" title="Server stoppen">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5.5" y="5.5" width="9" height="9" rx="1.5"/></svg>
           </button>
           <button type="button" className="power-button restart" disabled={busy||unknown||stopped} onClick={()=>action("restart")} aria-label="Server neu starten" title="Server neu starten">
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10a6 6 0 1 0 1.8-4.3L4 7.5M4 3.5v4h4"/></svg>
@@ -247,7 +247,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
           await reload();
         })}/>
         {pack?.source==="Import"&&<p className="overlay-ready"><strong>{pack.title}</strong><span>{pack.count} relevante Dateien{pack.skipped.length?` · ${pack.skipped.length} übersprungen`:""}</span></p>}
-        {!stopped&&<p className="setting-note">Server läuft – zum Anwenden oder Entfernen zuerst oben über den Pause-Button stoppen.</p>}
+        {!stopped&&<p className="setting-note">Server läuft – zum Anwenden oder Entfernen zuerst oben über den roten Stopp-Button stoppen.</p>}
       </div>}
       <div className="mod-manager">
         <h3>{modInfo?.folder==="plugins"?"Installierte Plugins":"Installierte Mods"} ({mods.length})</h3>
@@ -292,7 +292,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
     </>}
     {tab==="Einstellungen"&&<section className="server-tab-panel">
       <TabHeader title="Einstellungen" description={english?"Name, Java heap, port, access and Docker limits for CPU and memory. Changes are only possible while the server is stopped.":"Name, Java-Heap, Port, Zugriff sowie Docker-Limits für CPU und Arbeitsspeicher. Änderungen sind nur bei gestopptem Server möglich."}/>
-      {!stopped&&!unknown&&<p role="status">{english?<><strong>Server running:</strong> Settings are locked. Stop the server using the pause button at the top to make changes.</>:<><strong>Server läuft:</strong> Einstellungen sind gesperrt. Stoppe den Server oben über die Pause-Schaltfläche, um Änderungen vorzunehmen.</>}</p>}
+      {!stopped&&!unknown&&<p role="status">{english?<><strong>Server running:</strong> Settings are locked. Stop the server using the red stop button at the top to make changes.</>:<><strong>Server läuft:</strong> Einstellungen sind gesperrt. Stoppe den Server oben über die rote Stopp-Schaltfläche, um Änderungen vorzunehmen.</>}</p>}
       {unknown&&<p role="status">{english?"Server status unknown. Changes are locked as a precaution.":"Serverstatus ist unbekannt. Änderungen sind vorsorglich gesperrt."}</p>}
       <fieldset className="settings" disabled={!stopped||busy||!data}>
         <div className="grid">

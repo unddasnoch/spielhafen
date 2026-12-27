@@ -63,7 +63,7 @@ export function FilesTab({kind,owner,state,locked}:Props){
   return <section className="server-tab-panel">
     <TabHeader title="Dateien" description="Dateimanager und Texteditor für das Server-Volume. Bearbeiten ist nur bei gestopptem Server möglich; Symlinks, versteckte Dateien, Binärdateien und wahrscheinliche Zugangsdaten bleiben gesperrt."/>
     {state==="unknown"&&<p role="status">Serverstatus unbekannt; Dateizugriff bleibt gesperrt.</p>}
-    {state==="running"&&<div className="inline-notice"><div><strong>Server läuft</strong><p>Dateien und Editor sind gesperrt. Zum Durchsuchen oder Bearbeiten den Server oben über den Pause-Button stoppen.</p></div></div>}
+    {state==="running"&&<div className="inline-notice"><div><strong>Server läuft</strong><p>Dateien und Editor sind gesperrt. Zum Durchsuchen oder Bearbeiten den Server oben über den roten Stopp-Button stoppen.</p></div></div>}
     {error&&<p role="alert">{error}</p>}
     {state==="stopped"&&(selected?<div className="file-editor-panel file-editor-full">
       <header className="file-editor-topbar">
@@ -190,7 +190,7 @@ export function BackupsTab({kind,owner,state,locked,run}:Props&{run:(fn:()=>Prom
       <button disabled={!canCreate} onClick={()=>void create()}>{loading?"Backups werden geladen …":"Backup erstellen"}</button>
     }/>
     {state==="running"&&<div className="inline-notice">
-      <div><strong>Server läuft</strong><p>Zum Erstellen oder Wiederherstellen einer Sicherung den Server oben über den Pause-Button stoppen. Bestehende Sicherungen können weiterhin exportiert oder gelöscht werden.</p></div>
+      <div><strong>Server läuft</strong><p>Zum Erstellen oder Wiederherstellen einer Sicherung den Server oben über den roten Stopp-Button stoppen. Bestehende Sicherungen können weiterhin exportiert oder gelöscht werden.</p></div>
     </div>}
     {state==="unknown"&&<p role="status">Status unbekannt; neue Sicherungen und Wiederherstellungen sind gesperrt.</p>}
     {loading&&<p role="status">Backup-Liste wird geladen …</p>}{error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}

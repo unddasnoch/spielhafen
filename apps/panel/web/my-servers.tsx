@@ -283,8 +283,8 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
           <button type="button" className="power-button play" disabled={locked||unknown||isRunning} onClick={()=>void toggle()} aria-label="Server starten" title="Server starten">
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 4.2 15.2 10l-8.7 5.8z"/></svg>
           </button>
-          <button type="button" className="power-button pause" disabled={locked||unknown||!isRunning} onClick={()=>void toggle()} aria-label="Server stoppen" title="Server stoppen">
-            <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5.2" y="4.5" width="3.4" height="11" rx="1"/><rect x="11.4" y="4.5" width="3.4" height="11" rx="1"/></svg>
+          <button type="button" className="power-button stop" disabled={locked||unknown||!isRunning} onClick={()=>void toggle()} aria-label="Server stoppen" title="Server stoppen">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5.5" y="5.5" width="9" height="9" rx="1.5"/></svg>
           </button>
         </div>
       </div></div>
@@ -311,7 +311,7 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
     </section>}
     {tab==="Einstellungen"&&<section className="server-tab-panel">
       <TabHeader title="Einstellungen" description="Spielport und Netzwerkzugriff. Änderungen sind nur bei gestopptem Server möglich."/>
-      {isRunning&&<p role="status"><strong>Server läuft:</strong> Einstellungen sind gesperrt. Stoppe den Server oben über die Pause-Schaltfläche, um Änderungen vorzunehmen.</p>}
+      {isRunning&&<p role="status"><strong>Server läuft:</strong> Einstellungen sind gesperrt. Stoppe den Server oben über die rote Stopp-Schaltfläche, um Änderungen vorzunehmen.</p>}
       <div className="settings-grid">
         <SettingCard title="Spielport" description="Der Port wird nach der Eingabe automatisch geprüft (Panel-Reservierungen und lokale TCP/UDP-Belegung). Das Datenvolume bleibt erhalten." disabled={isRunning||unknown}>
           <div className="current-value"><span>Aktueller Port</span><code>{item.port}</code></div>

@@ -90,7 +90,7 @@ Neue Tabs oder Spiele binden diese Bausteine ein, statt eigenes Markup mit abwei
 
 - Karten nutzen Grid mit automatischer Spaltenanzahl, Radius `18-20px`, dunklen Verlauf und dezenten Rahmen.
 - Der Startseiten-Hero nutzt ein zufälliges Spielcover aus `start-games.ts` (bei jedem Seitenaufruf neu, ohne direkte Wiederholung) mit dunklem Verlauf und Textschatten für gute Lesbarkeit; das Layout bleibt unverändert.
-- Alle Serverdetail-Seiten (auch Minecraft/NeoForge) nutzen dieselbe Kopfzeile mit Status-Badge und Play-/Pause-/Neustart-Icons oben rechts sowie die Ressourcenkarten in den Einstellungen; bei laufendem Server bleiben die Regler sichtbar, aber gesperrt.
+- Alle Serverdetail-Seiten (auch Minecraft/NeoForge) nutzen dieselbe Kopfzeile mit Status-Badge und Play-/Stopp-/Neustart-Icons oben rechts (Stopp als rotes Quadrat, kein Pause-Symbol) sowie die Ressourcenkarten in den Einstellungen; bei laufendem Server bleiben die Regler sichtbar, aber gesperrt.
 - Bei Minecraft/NeoForge ist die RAM-Karte der Java-Heap (Spielspeicher, `HeapField`); direkt in der Karte wird transparent das automatische Docker-Container-Limit (Heap + 1024 MiB JVM-Puffer) live angezeigt. Eine separate Container-RAM-Einstellung gibt es in der Oberfläche nicht.
 - Gleiche Karten in einer Reihe haben gleiche Höhe; Footer/Aktionen werden mit `margin-top:auto` nach unten ausgerichtet.
 - Klickbare Karten besitzen einen eigenen oberen Klickbereich (`.game-card-main`) für Bild, Titel und Beschreibung; der Footer bleibt davon getrennt, damit Aktionsbuttons nie mit der Karten-Navigation kollidieren.
@@ -105,7 +105,7 @@ Neue Tabs oder Spiele binden diese Bausteine ein, statt eigenes Markup mit abwei
 - Beim Öffnen einer Datei wird der Browser vollständig durch den Editor ersetzt. Kopfzeile: „Zurück zu den Dateien“ links, Dateiname mittig, Speichern rechts.
 - Textdateien zeigen einen Änderungsstatus (`Gespeichert` / `Ungespeicherte Änderungen`); Zurückgehen fragt bei ungespeicherten Änderungen nach.
 - Nicht bearbeitbare Dateien werden nur lesend angezeigt und klar gekennzeichnet.
-- Bei laufendem Server wird der Dateizugriff mit Hinweis auf den Pause-Button oben gesperrt.
+- Bei laufendem Server wird der Dateizugriff mit Hinweis auf den roten Stopp-Button oben gesperrt.
 - Versteckte Dateien, Symlinks, Binärdateien und wahrscheinliche Zugangsdaten werden weder angezeigt noch bearbeitet.
 
 ## Hinweise und Fehler
