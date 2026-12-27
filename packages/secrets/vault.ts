@@ -10,7 +10,7 @@ export const kinds=z.enum(["curseforge-api-key","steam-token","cfx-registration-
 type Kind=z.infer<typeof kinds>;
 export const catalog={
   "curseforge-api-key":{title:"CurseForge-API-Key",description:"Zugang zur Drittanbieter-API für Minecraft.",purpose:"„Prüfen“ testet die Modpack-Suche mit dem gespeicherten Key.",url:"https://support.curseforge.com/en/support/solutions/articles/9000208346-about-the-curseforge-api-and-how-to-apply-for-a-key"},
-  "steam-token":{title:"Steam-Server-Token (GSLT)",description:"Verknüpft einen Spielserver mit deinem Steam-Konto.",purpose:"Anmeldung eines CS2-Servers in Etappe 8. Pro Server ein Token.",url:"https://steamcommunity.com/dev/managegameservers"},
+  "steam-token":{title:"Steam-Server-Token (GSLT)",description:"Verknüpft einen Spielserver mit deinem Steam-Konto.",purpose:"Für jeden Server einen eigenen Token erstellen.",url:"https://steamcommunity.com/dev/managegameservers"},
   "cfx-registration-key":{title:"Cfx-Registrierungsschlüssel",description:"Cfx-Schlüssel für FXServer.",purpose:"Wird beim FXServer-Start als sv_licenseKey verwendet und gilt panelweit für alle FiveM-Server. Das Panel kann ihn nicht separat beim Anbieter prüfen.",url:"https://portal.cfx.re/servers/registration-keys"},
   "server-key":{title:"Venice-Unleashed-Server-Key",description:"Individuelle Schlüsseldatei server.key aus dem VU-Konto.",purpose:"Wird beim Start schreibgeschützt in den VU-Server eingebunden und gilt nur für diesen Server.",url:"https://veniceunleashed.net/keys"},
   "game-key":{title:"Spielschlüssel",description:"Lizenz des jeweiligen Spiels.",purpose:"Lizenznachweis für diesen Server.",url:""},

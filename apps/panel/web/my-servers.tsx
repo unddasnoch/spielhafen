@@ -10,6 +10,7 @@ import {UpdateCard} from "./updates.tsx";
 import {ModsTab} from "./mods.tsx";
 import {FilePicker} from "./file-picker.tsx";
 import {toast} from "./toast.tsx";
+import {groupedPorts} from "../../../packages/templates/blueprint.ts";
 import {ResourceFields,validResourceChoice,type ResourceChoice} from "./resources.tsx";
 
 const STEAM_GAME_KINDS=new Set(["palworld","valheim","satisfactory","project-zomboid","seven-days-to-die","unturned","core-keeper","soulmask","rust","ark-se","conan-exiles","arma-reforger","csgo-legacy","v-rising","sons-of-the-forest"]);
@@ -17,7 +18,7 @@ const kindPath=(kind:string)=>kind==="venice-unleashed"?"venice":STEAM_GAME_KIND
 
 type UpdateInfo={at:number;available:boolean|null;current:string;latest?:string;canUpdate?:boolean;detail?:string;error?:string};
 type Item={owner:string;kind:string;game:string;brand?:string;name:string;port:number;
-  protocol:"TCP"|"UDP";exposure?:"local"|"network";addresses?:string[];state:"running"|"stopped"|"unknown";players:{online:number;max:number}|null;
+  protocol:string;ports:{port:number;protocol:string}[];exposure?:"local"|"network";addresses?:string[];state:"running"|"stopped"|"unknown";players:{online:number;max:number}|null;
   resources?:{cpuPercent:number;memoryUsage:string;memoryLimit:string;memoryPercent:number}|null;details?:string[];maxClients?:number;
   update?:UpdateInfo|null;autoUpdate?:boolean;modsSupported?:boolean;
   limits?:{cpuCores:number|null;memoryMiB:number|null;autoRestart:boolean};
@@ -137,7 +138,7 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
               <button className="quiet server-gear" aria-label={`${item.name} · Servereinstellungen`} title="Serverdetails und Einstellungen" onClick={()=>setDetailKey(itemKey)}>⚙</button>
             </div>
             <div className="server-card-title-row"><h3>{item.name}</h3>
-              <div className="server-address-block"><span className="server-overline">ADRESSE · {item.protocol}</span>
+              <div className="server-address-block"><span className="server-overline">ADRESSE</span>
                 <div className="server-addresses">{(item.addresses??[]).length?item.addresses!.map(address=><AddressBox key={address} address={`${address}:${item.port}`} compact/>):<span className="muted">Nicht verfügbar</span>}</div>
               </div>
             </div>
@@ -146,7 +147,7 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
               <ResourceMetric label="ARBEITSSPEICHER" value={item.resources?`${item.resources.memoryUsage} / ${item.resources.memoryLimit}`:resourceState} percent={item.resources?item.resources.memoryPercent:null}/>
             </div>
             <div className="server-card-facts"><div><span>Spieler</span><strong>{item.players?`${item.players.online} / ${item.players.max}`:"Nicht verfügbar"}</strong></div>
-              <div><span>Port</span><strong>{item.port} · {item.protocol}</strong></div></div>
+              <div><span>Ports</span>{groupedPorts(item.ports).map(line=><strong key={line}>{line}</strong>)}</div></div>
             <footer className="server-card-actions">
               {running?<button className="server-stop" disabled={locked||unknown} onClick={()=>void control(item,"stop")}>Server stoppen</button>:
                 <button className="server-start" disabled={locked||unknown} onClick={()=>void control(item,"start")}>Server starten</button>}
@@ -261,7 +262,7 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
       <div className="info-grid">
         <InfoTile label="Status" value={statusLabel} hint={item.details?.[0]} tone={isRunning?"ok":unknown?"warn":"muted"}/>
         <InfoTile label="Spieler" value={item.players?`${item.players.online} / ${item.players.max}`:"Nicht verfügbar"} hint={item.players?"Aktuell verbunden":"Keine Live-Spielerzahl"}/>
-        <InfoTile label="Spielport" value={`${item.port}`} hint={item.protocol}/>
+        <InfoTile label="Spielport" value={`${item.port}`} hint={groupedPorts(item.ports).join(" · ")}/>
         <InfoTile label="Netzwerk" value={exposedLabel} hint={item.exposure==="network"?"Alle privaten IPv4-Schnittstellen":"Standardmäßig geschützt"}/>
       </div>
       <SettingCard title="Verbindungsadressen" description="Diese Adressen im Spielclient verwenden. Der Kopierknopf bestätigt den Vorgang per Toast.">

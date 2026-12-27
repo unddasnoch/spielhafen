@@ -1,4 +1,5 @@
 # Entscheidungen
+- 0.39.0: Importierte Spielbaupläne sind Daten. Das Panel speichert bis zu 100 validierte JSON-Vorlagen in `settings.catalogPlans`. Es startet keine fremden Skripte und übergibt keine Tresorinhalte. Windows-Startskripte für Spiele mit interaktiver Anmeldung oder eigener Serververwaltung sind separate Downloads. CPU, RAM und Speicher sind Planungshilfen. Die Docker-Verwaltung bleibt an integrierte Adapter gebunden.
 - Fill v3, ausschließlich STABLE: keine Vorabversionen auf produktiven Servern.
 - Die Java-Tabelle gilt nur für Paper. Modpacks folgen Loader und Pack-Metadaten (Forge 1.12.2: Java 8).
 - Entwicklungsbetrieb lokal auf Loopback. Docker-CLI mit festen Argumenten begrenzt die Operationen.

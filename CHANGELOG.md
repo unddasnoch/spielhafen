@@ -2,6 +2,21 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.39.0] – 2026-12-27
+
+### Added
+- Katalog: Baukasten, PowerShell- und Shell-Editor, Teilen und Import per JSON. Baupläne bleiben im Panel gespeichert.
+- Windows-Baupläne für Garry’s Mod, Don’t Starve Together, Hytale, ARK: Survival Ascended, Space Engineers, DayZ und Arma 3. Jeweils mit Startwerten, Portprüfung und eigenen Einrichtungsschritten.
+
+### Changed
+- Tresor nach Spiel mit Launcher, Suche und Schlüsselfilter. Serverkarten zeigen TCP- und UDP-Ports getrennt.
+
+### Fixed
+- Die Serverkarte für FiveM zeigt beide Protokolle an. CS:GO Legacy kann seine Steam-Tokens auch im Tresor verwalten.
+
+### Known issues
+- Skripte laufen nach manueller Prüfung auf dem Zielrechner. Kein automatischer Import in die Docker-Verwaltung. Die Portprüfung gilt für den Panel-Rechner. Zugangsdaten gehören nicht in geteilte Baupläne.
+
 ## [0.38.1] – 2026-12-26
 
 ### Added

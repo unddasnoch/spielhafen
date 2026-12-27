@@ -22,6 +22,7 @@ import {mergeConfig} from "../../../packages/config/merge.ts";
 import {cloneBackup,dropBackup,generateDefaults,rollback,snapshot,type Backup} from "../../../packages/docker/paper.ts";
 import {consoleLine,consoleOutput,sendConsole} from "../../../packages/docker/paper.ts";
 import {Vault,keyPath,kinds} from "../../../packages/secrets/vault.ts";
+import {readPlan,planPorts,type StoredPlan} from "../../../packages/templates/blueprint.ts";
 import {choice,packVersions,plan,ManualArchive} from "../../../packages/sources/packs.ts";
 import {localPlan} from "../../../packages/sources/local-pack.ts";
 import {applyOverlayZip,applyPack,minecraftModContext,mods,packContainer,packSpace,removeMod,removeOverlay,toggleMod} from "../../../packages/docker/paper.ts";
@@ -673,13 +674,41 @@ function veniceEntries(){
 }
 function entries(){
   const d=draft();
+  const legacy=get<SteamDraft>("csgo-legacyDraft");
   return [vault.status("curseforge-api-key","global"),
     vault.status("cfx-registration-key","global"),
     ...csEntries(),
+    ...[...(get<GameWorld[]>("csgo-legacy")??[]),...(legacy?[legacy]:[])].map(w=>({...vault.status("steam-token",w.owner),
+      server:`CS:GO Legacy · ${w.port}${w===legacy?" (Installation)":""}`})),
     ...veniceEntries(),
     ...(d?vault.requirements(template,d.scope).filter(r=>r.scope!=="global").map(r=>({...r,server:d.name+" (Installation)"})):[])];
 }
 app.get("/api/secrets",async()=>entries());
+const plans=()=>get<StoredPlan[]>("catalogPlans")??[];
+app.get("/api/plans",async()=>plans());
+app.post("/api/plans",async req=>{
+  const body=z.discriminatedUnion("action",[
+    z.strictObject({action:z.literal("save"),id:z.uuid().optional(),plan:z.unknown()}),
+    z.strictObject({action:z.literal("delete"),id:z.uuid()})
+  ]).parse(req.body);
+  const rows=plans();
+  if(body.id&&!rows.some(row=>row.id===body.id))throw userError("Bauplan fehlt. Bitte den Katalog neu laden.");
+  if(body.action==="delete"){
+    const next=rows.filter(row=>row.id!==body.id);
+    set("catalogPlans",next);return next;
+  }
+  let plan;
+  try{plan=readPlan(body.plan);}catch(e){throw userError((e as Error).message);}
+  if(rows.some(row=>row.id!==body.id&&row.plan.title.toLowerCase()===plan.title.toLowerCase()))throw userError("Dieser Bauplan existiert schon. Bitte einen anderen Namen wählen.");
+  if(!body.id&&rows.length>=100)throw userError("100 Baupläne gespeichert. Bitte zuerst einen alten Bauplan löschen.");
+  const next=[{id:body.id??randomUUID(),plan},...rows.filter(row=>row.id!==body.id)];
+  set("catalogPlans",next);return next;
+});
+app.post("/api/plans/check",async req=>{
+  const rows=planPorts.parse(req.body);
+  const reserved=allReservedPorts();
+  return Promise.all(rows.map(row=>checkPorts({base:row.port,candidates:[row],reserved,panelPort:port,isFree:portFree})));
+});
 const gameBanners=["satisfactory","terraria","enshrouded","cs2","gtav","bf3","csgo","hytale","openmp-game","palworld","valheim","project-zomboid","7-days-to-die","factorio","rust","ark-survival-evolved","garrys-mod","unturned","dont-starve-together","core-keeper","soulmask","v-rising","sons-of-the-forest","ark-survival-ascended","conan-exiles","windrose","space-engineers","dayz","arma-3","arma-reforger"];
 const codBrands=["call-of-duty","cod","cod-uo","cod2","cod4x","cod-waw","cod-bo3"];
 const jpegBrands=new Set(["forge","modrinth",...codBrands,...gameBanners]);
@@ -1321,7 +1350,7 @@ app.get("/api/my-servers",async()=>{
     })),
     Promise.all(fiveMList().map(async w=>{
       const current=await fivemState(w).catch(()=>({state:"unknown",running:false,ready:false,authenticated:false,configReady:false,players:null}));
-      return {owner:w.owner,kind:"fivem",game:"FiveM",brand:"gtav",name:w.name,port:w.port,protocol:"UDP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
+      return {owner:w.owner,kind:"fivem",game:"FiveM",brand:"gtav",name:w.name,port:w.port,protocol:"TCP/UDP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
         state:current.state==="unknown"?"unknown":current.running?"running":"stopped",players:current.players,resources:await resourceUsage({kind:"fivem",server:w},current.running),
         details:[`${w.edition.toUpperCase()} · FXServer Build ${w.build}`,current.ready?"FXServer bereit":"FXServer nicht bereit",current.authenticated?"Cfx-Schlüssel authentifiziert":"Cfx-Anmeldung nicht bestätigt"]};
     })),
@@ -1380,7 +1409,8 @@ app.get("/api/my-servers",async()=>{
   return {list:list.map(item=>{
     const key=updateCheckKey(item.kind,item.owner);
     const heap=item.kind==="minecraft"?servers().find(w=>w.owner===item.owner)?.heap:undefined;
-    return {...item,update:checks[key]??null,autoUpdate:autoUpdateEnabled(item.kind,item.owner),modsSupported:modsKeys.has(key),limits:serverResourceSettings(item.kind,item.owner,heap),limitDefaults:recommendedResources(item.kind,heap)};
+    const ports=portCandidateDefs(item.kind).map(p=>({port:item.port+(p.hostOffset??0),protocol:p.protocol}));
+    return {...item,ports,update:checks[key]??null,autoUpdate:autoUpdateEnabled(item.kind,item.owner),modsSupported:modsKeys.has(key),limits:serverResourceSettings(item.kind,item.owner,heap),limitDefaults:recommendedResources(item.kind,heap)};
   }),updatesChecking:!!updateCheckPromise,lastCheck};
 });
 function managedServer(kind:ManagedKind,owner:string):ManagedServer{

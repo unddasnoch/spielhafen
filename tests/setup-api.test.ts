@@ -379,6 +379,19 @@ test("Setup-API: Code-Refresh, weitere Wege, VPN-/Relay-Geheimnisse und Fix-Hinw
   assert.equal(r.status,200);
   assert.deepEqual(r.body.nodes,{count:0,online:0},"Node-Flotte zeigt Node-Anzahl (0, in Vorbereitung)");
 
+  const plan=(await import("../packages/templates/server-kits.ts")).makeKit("hytale",{});
+  assert.equal((await call(port,"/api/plans")).status,401);
+  const savePlan=(body:object)=>call(port,"/api/plans",{method:"POST",cookie,body});
+  assert.equal((await savePlan({action:"save",plan:{...plan,volume:"/"}})).status,400);
+  const saved=await savePlan({action:"save",plan});
+  assert.equal(saved.status,200);
+  const planId=saved.body[0].id;
+  assert.deepEqual((await call(port,"/api/plans",{cookie})).body[0].plan,plan);
+  assert.equal((await savePlan({action:"save",plan})).status,400);
+  assert.equal((await savePlan({action:"save",id:planId,plan:{...plan,ram:12}})).body[0].plan.ram,12);
+  const checked=await call(port,"/api/plans/check",{method:"POST",cookie,body:[{port,protocol:"tcp"}]});
+  assert.equal(checked.body[0].conflict.type,"panel");
+  assert.deepEqual((await savePlan({action:"delete",id:planId})).body,[]);
   // Automatische Portprüfung: frei, belegt (Prozess), Panel-Port, Bereich, Validierung.
   const freeTestPort=await freePort();
   r=await call(port,"/api/port-check",{method:"POST",cookie,body:{kind:"terraria",port:freeTestPort}});

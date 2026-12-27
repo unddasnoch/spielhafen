@@ -50,7 +50,9 @@ Selbstgehostetes, deutschsprachiges Ein-Klick-Panel für eigene Spielserver. Ein
 - **Systemseite:** Weg und Zugriff (Nur dieser PC / Heimnetz / Domain), VPN-Adresse und Server-Angaben jederzeit ändern, Systemcheck erneut ausführen, erreichbare Adressen sehen
 - **Installationsskript `./install.sh`:** prüft das System, installiert Docker auf Ubuntu/Debian bei Bedarf, startet das Panel (Compose oder direkter Docker-Start auf Unraid) und gibt den Setup-Link aus
 - Geführter Installationsassistent mit ausdrücklicher Lizenzbestätigung
-- **Tresor** für verschlüsselte API-Keys, Steam-Tokens und Serverregistrierungen
+- **Tresor:** Nach Spiel und Launcher suchen, Schlüsselfelder aufklappen und verschlüsselte API-Keys, Steam-Tokens und Registrierungen verwalten.
+- **Katalog → Neues Spiel hinzufügen:** Im Baukasten eine Windows-Startdatei, Parameter, Ports und Ressourcen wählen oder ein PowerShell- bzw. Linux-Skript schreiben. Mit „Bauplan kopieren“ teilen. Zum Übernehmen „Importieren“ öffnen, Text einfügen und „Jetzt importieren“ wählen. Baupläne sind im Klartext gespeichert. Keine Geheimnisse einfügen.
+- **Katalog → Baupläne:** Sieben vorbereitete Windows-Skripte mit Anleitung. Vor dem Ausführen den gesamten Inhalt prüfen. Skripte laufen auf dem Zielrechner außerhalb der Docker-Verwaltung. Ports im Panel beziehen sich auf den Panel-Rechner. Für jede Instanz einen separaten Ordner verwenden.
 - Start, Stopp, Neustart, Portwechsel und lokaler/LAN-Zugriff
 - **Automatisierte Aktionen mit Zeitschaltuhr** pro Server: Start, Stopp, Neustart und Konsolenbefehle nach Intervall, Tageszeit/Wochentag oder einmalig, auch als Ablauf mit Wartezeiten (z. B. Ansage, warten, Neustart)
 - **Update-Prüfung und Updates:** „Update verfügbar“-Hinweis auf den Serverkarten (auch bei laufenden Servern), Ein-Klick-Update mit automatischem Backup, Stopp und Neustart, Rollback bei Fehlern sowie optional automatische Updates je Server – für Minecraft, alle SteamCMD-Titel (inkl. CS2/Enshrouded), Terraria, Bedrock, Factorio, Windrose und die Call-of-Duty-Profile (Klassiker panelweit gepinnt, Black Ops III über den Steam-Build der App 545990)

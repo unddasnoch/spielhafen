@@ -1,6 +1,9 @@
 import {useEffect,useState} from "react";
 import {api} from "./main.tsx";
 import {FilePicker} from "./file-picker.tsx";
+import {games} from "./catalog.tsx";
+import {usePlans} from "./blueprints.tsx";
+import {kits} from "../../../packages/templates/server-kits.ts";
 export type Entry={kind:string;scope:string;server?:string;title:string;description:string;purpose:string;url:string;status:string;verified:string|null};
 export function SecretField({entry:e,refresh}:{entry:Entry;refresh:()=>Promise<unknown>}){
   const [value,set]=useState("");
@@ -69,14 +72,46 @@ export function KeyFileField({entry:e,refresh}:{entry:Entry;refresh:()=>Promise<
     {error&&<p role="alert">{error}</p>}
   </article>;
 }
+const launchers:Record<string,string>={
+  vanilla:"Java · Vanilla, Paper, Fabric, Forge & Modpacks",openmp:"open.mp · Linux",gtav:"FiveM · Cfx.re FXServer",
+  bf3:"Venice Unleashed · EA · Wine","call-of-duty":"Dedicated Server je Profil · BO3 über SteamCMD und Wine",
+  terraria:"Terraria Dedicated Server",enshrouded:"SteamCMD · Wine / Proton","minecraft-bedrock":"Bedrock Dedicated Server",
+  factorio:"Factorio Headless",windrose:"Offizielles Docker-Image","v-rising":"SteamCMD · Wine","sons-of-the-forest":"SteamCMD · Wine"
+};
+function entryGame(e:Entry){
+  if(e.kind==="cfx-registration-key")return "gtav";
+  if(e.kind==="steam-token")return e.server?.startsWith("CS:GO")?"csgo":"cs2";
+  if(e.kind==="server-key"||e.kind==="ea-token")return "bf3";
+  return "vanilla";
+}
 export function Secrets(){
   const [entries,show]=useState<Entry[]>([]);
+  const [query,search]=useState(""),[only,filter]=useState(false),[ready,loaded]=useState(false);
+  const plans=usePlans();
   const [error,warn]=useState("");
-  const load=()=>api("secrets").then(show).catch(()=>warn("Schlüssel konnten nicht geladen werden."));
+  const load=()=>api("secrets").then(data=>{show(data);loaded(true);warn("");}).catch(()=>warn("Schlüssel konnten nicht geladen werden. Bitte neu laden."));
   useEffect(()=>{void load();},[]);
-  return <section><h1>Tresor</h1>
-    <p>Gespeicherte Werte sind verschlüsselt und lassen sich nur ersetzen oder löschen. Steam-Tokens, VU-Server-Keys und EA-Tokens gelten jeweils für einen Server; CurseForge-Key und Cfx-Registrierungsschlüssel gelten panelweit und bleiben beim Löschen eines Servers erhalten.</p>
-    {error&&<p role="alert">{error}</p>}
-    {entries.map(e=>e.kind==="server-key"?<KeyFileField key={e.kind+e.scope} entry={e} refresh={load}/>:<SecretField key={e.kind+e.scope} entry={e} refresh={load}/>)}
+  const rows=[...games.map(g=>({id:g.id,title:g.title,cover:g.image??g.id,launcher:kits[g.id]?.launcher??launchers[g.id]??"SteamCMD · Linux",
+    note:kits[g.id]?.access??(["csgo","cs2"].includes(g.id)?"Ein Steam-Token wird beim Anlegen eines Servers zugeordnet.":"Für diesen Launcher ist kein Schlüssel im Panel nötig.")})),
+    ...plans.rows.map(({id,plan})=>({id,title:plan.title,launcher:plan.launcher,cover:"",note:"Eigener Bauplan. Zugangsdaten ausschließlich beim Anbieter oder auf dem Zielrechner hinterlegen."}))]
+    .map(g=>({...g,keys:entries.filter(e=>entryGame(e)===g.id)}))
+    .filter(g=>(!only||g.keys.length)&&[g.title,g.launcher,...g.keys.flatMap(e=>[e.title,e.server])].join(" ").toLowerCase().includes(query.trim().toLowerCase()))
+    .sort((a,b)=>Number(!!b.keys.length)-Number(!!a.keys.length)||a.title.localeCompare(b.title,"de"));
+  return <section className="game-vault"><h1>Tresor</h1>
+    <p>Wähle ein Spiel, um Schlüssel zu verwalten. Gespeicherte Werte bleiben verschlüsselt und können nur ersetzt oder gelöscht werden.</p>
+    <input type="search" aria-label="Tresor durchsuchen" placeholder="Spiel, Launcher oder Schlüssel suchen …" value={query} onChange={e=>search(e.target.value)}/>
+    <div className="game-filters"><button aria-pressed={!only} onClick={()=>filter(false)}>Alle Spiele</button><button aria-pressed={only} onClick={()=>filter(true)}>Mit Schlüsselfeldern</button>
+      <output>{entries.filter(e=>e.status!=="fehlt").length} gespeichert</output></div>
+    {(error||plans.error)&&<p role="alert">{error||plans.error}</p>}
+    {!ready&&!error&&<progress/>}
+    {ready&&!rows.length&&<p>Keine passenden Spiele. Versuche einen anderen Suchbegriff.</p>}
+    {ready&&rows.map(g=><details key={g.id}>
+      <summary>{g.cover&&<img src={`/brands/${g.cover}`} alt="" loading="lazy"/>}
+        <div><b>{g.title}</b><div>{g.launcher}</div></div>
+        <span>{g.keys.length?`${g.keys.filter(e=>e.status!=="fehlt").length}/${g.keys.length} gespeichert`:g.cover&& !kits[g.id]&&!["cs2","csgo"].includes(g.id)?"Kein Schlüssel":"Hinweise"}</span>
+      </summary>
+      {!g.keys.length&&<p>{g.note}</p>}
+      {g.keys.map(e=>e.kind==="server-key"?<KeyFileField key={e.kind+e.scope} entry={e} refresh={load}/>:<SecretField key={e.kind+e.scope} entry={e} refresh={load}/>)}
+    </details>)}
   </section>;
 }

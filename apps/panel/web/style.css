@@ -161,6 +161,35 @@ select{display:block;background:#0e1922;border:1px solid #466171;color:white;pad
 .save{position:sticky;bottom:0;padding:16px 0;background:#15232f;border-top:1px solid #304451}
 h3{margin:30px 0 12px}
 .secret{padding:18px 0;border-top:1px solid #304451}
+.plan-heading,.plan-actions,.plan-port,.plan-check,.own-plans button,.game-vault summary{display:flex;align-items:center;gap:12px}
+.plan-heading,.own-plans button{justify-content:space-between}
+.plan-heading,.plan-actions{flex-wrap:wrap;margin-bottom:18px}
+.plan-heading h1,.plan-heading h2{margin:0;overflow-wrap:anywhere}
+.plan-editor{width:min(780px,95vw);max-height:90dvh;padding:clamp(16px,4vw,32px)}
+.plan-editor::backdrop{background:#050a11ce;backdrop-filter:blur(5px)}
+.plan-editor p{max-width:none;font-size:14px}
+.plan-grid,.own-plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
+.plan-grid label{margin:8px 0}
+.plan-editor textarea{display:block;width:100%;margin-top:8px;border:1px solid #466171;border-radius:10px;resize:vertical;padding:12px;background:#0e1922;color:#deebe9;font:14px/1.5 Consolas,monospace}
+.plan-port{margin:10px 0}
+.plan-port input,.plan-check input{width:auto;min-width:0;margin:0}
+.plan-port input{flex:1}
+.kit-review{padding:12px;background:#0d1d25;border-radius:10px;margin:16px 0}
+.plan-grid select{width:100%;margin-top:8px}
+.plan-actions{margin:16px 0 0}
+.own-plans{margin-bottom:20px}
+.own-plans button{background:#15232f;text-align:left;overflow-wrap:anywhere}
+.own-plans button span{white-space:nowrap}
+.game-vault details{border-top:1px solid #314854}
+.game-vault summary{cursor:pointer;padding:14px 0;list-style:none}
+.game-vault summary:hover,.game-vault details[open] summary{color:#70edcd}
+.game-vault summary img{width:72px;height:40px;border-radius:7px;object-fit:cover}
+.game-vault summary>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.game-vault summary>div>div,.own-plans button>div>div{font-size:13px;font-weight:400;color:#aec3d0;margin-top:3px}
+.game-vault summary span{font-size:13px;text-align:right}
+.game-vault summary:after{content:"＋";color:#adc2cb}
+.game-vault details[open] summary:after{content:"−"}
+@media(max-width:540px){.game-vault summary img{display:none}.game-vault summary span{max-width:85px}.plan-actions button{width:100%}.plan-port select{width:95px}}
 .secret .row{margin:0 0 8px}
 .secret fieldset{margin-top:12px}
 .top button{background:none;color:#b8cbd7;padding:9px;font-size:15px}

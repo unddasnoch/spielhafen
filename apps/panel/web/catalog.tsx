@@ -1,9 +1,12 @@
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {api} from "./main.tsx";
 import {catalogIndex} from "./catalog-search.ts";
+import {PlanEditor,usePlans} from "./blueprints.tsx";
+import {kits} from "../../../packages/templates/server-kits.ts";
+import type {StoredPlan} from "../../../packages/templates/blueprint.ts";
 
 type GameCard={id:string;title:string;description:string;target?:string;planned?:boolean;image?:string};
-const games:GameCard[]=[
+export const games:GameCard[]=[
   {id:"vanilla",title:"Minecraft Java",description:"Java Edition · Serverarten, Modpacks und Import",target:"Minecraft",image:"minecraft-java"},
   {id:"openmp",title:"open.mp",description:"GTA San Andreas · Multiplayer und Gamemodes",target:"open.mp",image:"openmp-game"},
   {id:"gtav",title:"GTA V",description:"FiveM Dedicated Server · Legacy oder Enhanced",target:"GTA V"},
@@ -31,16 +34,7 @@ const games:GameCard[]=[
   {id:"v-rising",title:"V Rising",description:"Experimentell · SteamCMD Windows · Wine · ohne API-Key",target:"V Rising"},
   {id:"sons-of-the-forest",title:"Sons of the Forest",description:"Experimentell · SteamCMD Windows · Wine · ohne API-Key",target:"Sons of the Forest"}
 ];
-const plannedGames:GameCard[]=[
-  {id:"garrys-mod",title:"Garry's Mod",description:"Welle 2 · SteamCMD, Linux · Token erforderlich",planned:true},
-  {id:"dont-starve-together",title:"Don't Starve Together",description:"Welle 2 · SteamCMD, Linux · Token erforderlich",planned:true},
-  {id:"hytale",title:"Hytale",description:"Welle 2 · Java · Konto-Anmeldung prüfen",planned:true},
-  {id:"ark-survival-ascended",title:"ARK: Survival Ascended",description:"Welle 3 · SteamCMD, Wine/Proton · sehr groß",planned:true},
-  {id:"space-engineers",title:"Space Engineers",description:"Welle 3 · Wine · aufwendiger Sonderweg",planned:true},
-  {id:"dayz",title:"DayZ",description:"Welle 4 · SteamCMD · Steam-Konto und Linux-Stand prüfen",planned:true},
-  {id:"arma-3",title:"Arma 3",description:"Welle 4 · SteamCMD · Konto und Mods prüfen",planned:true}
-];
-games.push(...plannedGames);
+games.push(...Object.entries(kits).map(([id,k])=>({id,title:k.title,description:`${k.launcher} · Windows · ${k.cpu} Kerne · ${k.ram} GiB RAM`,planned:true})));
 const searchGames=catalogIndex(games);
 function CardMain({onOpen,disabled=false,children}:{onOpen?:()=>void;disabled?:boolean;children:ReactNode}){
   if(!onOpen)return <div className="game-card-main">{children}</div>;
@@ -49,38 +43,47 @@ function CardMain({onOpen,disabled=false,children}:{onOpen?:()=>void;disabled?:b
 export function Games({go,busy}:{go:(page:string)=>void;busy:boolean}){
   const [query,setQuery]=useState(""),[filter,setFilter]=useState("Alle");
   const input=useRef<HTMLInputElement>(null);
+  const {rows,set,error}=usePlans();
+  const [editor,open]=useState<{row?:StoredPlan;kitId?:string}>();
   const matches=searchGames(query);
-  const results=matches.filter(g=>filter==="Alle"||!!g.planned===(filter==="Vorgemerkt"));
+  const results=matches.filter(g=>filter==="Alle"||filter==="Im Panel"&&!g.planned||filter==="Baupläne"&&g.planned);
+  const own=filter==="Im Panel"?[]:catalogIndex(rows.map(row=>({...row,title:row.plan.title,description:row.plan.launcher})))(query);
+  const count=results.length+own.length;
+  function choose(g:GameCard){if(g.target)go(g.target);else open({kitId:g.id});}
   function clear(){setQuery("");input.current?.focus();}
-  return <><h1>Spielekatalog</h1>
+  return <><div className="plan-heading"><h1>Spielekatalog</h1><button disabled={busy} onClick={()=>open({})}>+ Neues Spiel hinzufügen</button></div>
+    {editor&&<PlanEditor {...editor} close={()=>open(undefined)} update={next=>{set(next);setFilter("Alle");clear();}}/>}
+    {error&&<p role="alert">{error}</p>}
     <div role="search" className="game-search">
       <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
       <input ref={input} type="search" aria-label="Spiele suchen" placeholder="Spiel suchen, z. B. Minecraft, FiveM oder BO3" value={query} maxLength={80}
         onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{
           if(e.nativeEvent.isComposing)return;
           if(e.key==="Escape"){e.preventDefault();clear();}
-          if(e.key==="Enter"&&!busy&&results.length===1&&results[0].target)go(results[0].target);
+          if(e.key==="Enter"&&!busy&&count===1){if(own[0])open({row:own[0]});else choose(results[0]);}
         }}/>
       {query&&<button type="button" aria-label="Suche löschen" onClick={clear}>×</button>}
     </div>
     <div className="game-filters">
-      {["Alle","Verfügbar","Vorgemerkt"].map(f=><button key={f} aria-pressed={filter===f} onClick={()=>setFilter(f)}>{f}</button>)}
-      <output aria-live="polite">{results.length} von {games.length} Spielen</output>
+      {["Alle","Im Panel","Baupläne"].map(f=><button key={f} aria-pressed={filter===f} onClick={()=>setFilter(f)}>{f}</button>)}
+      <output aria-live="polite">{count} von {games.length+rows.length} Spielen</output>
     </div>
-    {!results.length?<section className="game-empty"><h2>Kein passendes Spiel</h2>
+    {own.length>0&&<div className="own-plans">{own.map(row=><button className="quiet" key={row.id} disabled={busy} onClick={()=>open({row})}>
+      <div>{row.plan.title}<div>{row.plan.launcher} · Eigener Bauplan</div></div><span>Öffnen →</span></button>)}</div>}
+    {!count?<section className="game-empty"><h2>Kein passendes Spiel</h2>
       <p>{matches.length?"In einem anderen Filter gibt es Treffer.":"Versuch einen kürzeren Namen oder ein Kürzel wie CS2."}</p>
       <button className="quiet" onClick={()=>{setFilter("Alle");if(!matches.length)clear();}}>{matches.length?"Alle Treffer anzeigen":"Suche zurücksetzen"}</button>
     </section>:<div className="cards games">
     {results.map(({id,title,description,target,planned,image})=><article key={id}>
-      <CardMain onOpen={target?()=>go(target):undefined} disabled={busy}>
+      <CardMain onOpen={()=>choose({id,title,description,target})} disabled={busy}>
         <div className={`cover brand ${id}${planned?" planned-cover":""}`}>
           <img loading="lazy" src={"/brands/"+(image??id)} alt=""/>
-          {planned&&<b>VORGEMERKT</b>}
+          {planned&&<b>BAUPLAN</b>}
         </div>
         <h3>{title}</h3><p>{description}</p>
       </CardMain>
        <footer>{target?<button disabled={busy} onClick={()=>go(target)}>Weiter →</button>:
-         planned?<small className="planned-label">Vorgemerkt · keine Installation</small>:<small>Noch nicht verfügbar</small>}</footer>
+         <button disabled={busy} onClick={()=>open({kitId:id})}>Bauplan öffnen →</button>}</footer>
     </article>)}
   </div>}</>;
 }
