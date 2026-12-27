@@ -9,6 +9,7 @@ import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,existsSync,statSync,rmS
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {CONSOLE_HELPER_SCRIPT,PROVISION_HELPER_SCRIPT} from "../packages/docker/console-helper-scripts.ts";
+import {consoleHelperDockerArgs} from "../packages/docker/console.ts";
 
 function runScript(script:string,kind:string,dir:string,port:number,input=""){
   return new Promise<{code:number|null;stdout:string;stderr:string}>((resolve,reject)=>{
@@ -49,6 +50,16 @@ async function sourceMock(password:string,command:string,responseType=0,chunks=[
 }
 function tempDir(){return mkdtempSync(join(tmpdir(),"panel-console-"));}
 function secretFile(dir:string){writeFileSync(join(dir,".panel-rcon"),"0123456789abcdef0123456789abcdef");}
+
+test("Konsolen-Helfer bekommt stdin, UID 1000 und schreibgeschütztes Volume",()=>{
+  const args=consoleHelperDockerArgs("omp-test","omp-volume","openmp");
+  assert.ok(args.includes("-i"),"Docker muss stdin an den Helfer durchreichen");
+  assert.deepEqual(args.slice(args.indexOf("--user"),args.indexOf("--user")+2),["--user","1000:1000"]);
+  assert.ok(args.includes("omp-volume:/data:ro"));
+  assert.ok(args.includes("--read-only"));
+  assert.ok(args.includes("--network")&&args.includes("container:omp-test"));
+  assert.equal(args.at(-1),"openmp");
+});
 
 test("Source-RCON-Helfer: Anmeldung, Befehl und Antworttypen",async()=>{
   const dir=tempDir();secretFile(dir);

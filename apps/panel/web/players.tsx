@@ -16,16 +16,14 @@ export function PlayersTab({kind,owner,state,locked}:{kind:string;owner:string;s
   const [error,warn]=useState("");
   const [feedback,notify]=useState("");
   const route=`my-servers/${kind}/${owner}/players`;
-  async function refresh(showErrors=true){
+  const errorLine=(e:unknown)=>String(e instanceof Error?e.message:"Spielerliste konnte nicht geladen werden.").split(/\r?\n/)[0].slice(0,260);
+  async function refresh(){
     if(state!=="running")return;
     try{
       const result:Answer=await api(route);
       setPlayers(Array.isArray(result.players)?result.players:[]);
-      setSupport(result.console);setUpdatedAt(result.at||Date.now());
-      if(showErrors)warn("");
-    }catch(e){
-      if(showErrors)warn(e instanceof Error?e.message:"Spielerliste konnte nicht geladen werden.");
-    }
+      setSupport(result.console);setUpdatedAt(result.at||Date.now());warn("");
+    }catch(e){warn(errorLine(e));}
   }
   useEffect(()=>{
     notify("");edit("");warn("");
@@ -37,7 +35,7 @@ export function PlayersTab({kind,owner,state,locked}:{kind:string;owner:string;s
         if(!active)return;
         setPlayers(Array.isArray(result.players)?result.players:[]);
         setSupport(result.console);setUpdatedAt(result.at||Date.now());warn("");
-      }catch(e){if(active)warn(e instanceof Error?e.message:"Spielerliste konnte nicht geladen werden.");}
+      }catch(e){if(active)warn(errorLine(e));}
     }
     void read();
     const timer=setInterval(()=>void read(),4000);
@@ -58,28 +56,31 @@ export function PlayersTab({kind,owner,state,locked}:{kind:string;owner:string;s
       const result=await api(route,{action,id:player.id,reason:cleaned||undefined});
       notify(result.output||"");
       toast(action==="kick"?(english?"Player kicked.":"Spieler gekickt."):(english?"Player banned.":"Spieler gebannt."));
-      await refresh(false);
-    }catch(e){warn(e instanceof Error?e.message:"Aktion konnte nicht ausgeführt werden.");}
+      await refresh();
+    }catch(e){warn(errorLine(e));}
     finally{wait("");}
   }
   const list=players??[];
   return <section className="server-tab-panel players-panel">
     <TabHeader title="Spieler" description="Online-Spieler mit automatischer Aktualisierung alle 4 Sekunden. Kick und Bann werden über die Serverkonsole ausgeführt." aside={
-      <button type="button" className="quiet" disabled={state!=="running"||!players} onClick={()=>void refresh()}><span aria-hidden="true">↻</span> Aktualisieren</button>
+      <button type="button" className="quiet" disabled={state!=="running"} onClick={()=>void refresh()}><span aria-hidden="true">↻</span> Aktualisieren</button>
     }/>
     {state==="unknown"&&<p role="status">Serverstatus ist unbekannt. Die Spielerliste wird vorsorglich nicht geladen.</p>}
     {state==="stopped"&&<EmptyState icon="👥" title="Server ist gestoppt" text="Starte den Server, um Spieler anzuzeigen und zu verwalten."/>}
     {state==="running"&&<>
       <div className="players-toolbar">
         <div className="players-live" role="status"><span className={`status-dot${players?" is-on":""}`} aria-hidden="true"/>
-          <strong>{players===null?"Spielerliste wird geladen …":(english?`${list.length} ${list.length===1?"player":"players"} online`:`${list.length} Spieler online`)}</strong>
+          <strong>{players===null?(error?(english?"Player list unavailable":"Spielerliste nicht verfügbar"):"Spielerliste wird geladen …"):(english?`${list.length} ${list.length===1?"player":"players"} online`:`${list.length} Spieler online`)}</strong>
           <span>{updatedAt?`Zuletzt aktualisiert: ${new Date(updatedAt).toLocaleTimeString(locale)}`:"Auto-Aktualisierung aktiv"}</span>
         </div>
         <label className="players-reason">Grund für Kick/Bann (optional)
           <input value={reason} maxLength={160} disabled={!!busyId||locked} placeholder="z. B. AFK oder Regelverstoß" onChange={event=>edit(event.target.value)}/>
         </label>
       </div>
-      {error&&<p role="alert">{error}</p>}
+      {error&&<div className="players-unavailable" role="status">
+        <div><strong>Spielerliste derzeit nicht verfügbar</strong><p>{error}</p></div>
+        <button type="button" className="quiet" onClick={()=>void refresh()}><span aria-hidden="true">↻</span> Erneut versuchen</button>
+      </div>}
       {actions?.note&&<p className="setting-note players-note">{actions.note}</p>}
       {feedback&&<p className="inline-success" role="status">{feedback}</p>}
       {players===null&&!error&&<p role="status">Spielerliste wird geladen …</p>}

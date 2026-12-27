@@ -1,4 +1,6 @@
-# Arbeitsstand, Version 0.42.0, 27.12.2026
+# Arbeitsstand, Version 0.42.1, 27.12.2026
+
+**Hotfix 0.42.1:** Konsolen-Helfer fehlten `-i` (Befehl kam leer an) und liefen mit entzogenen Root-Capabilities, konnten also 0600-Konfigurationsdateien nicht lesen. `consoleHelperDockerArgs` setzt jetzt `-i` und `--user 1000:1000`; Regressionstest vorhanden. Am laufenden open.mp-Server wurden `echo` und `cmdlist` über denselben Helferpfad geprüft, `players` ohne verbundene Spieler korrekt leer. Spieler-Reiter zeigt Fehler nur noch als kompakte Statusmeldung mit „Erneut versuchen“. 169 Tests erfolgreich (Chrome-Test mit simuliertem Teilfehler und Wiederherstellung).
 
 **Konsole und Spieler:** `console-catalog.ts` definiert Befehlsvorschläge, Hinweise und Spieleraktionen je Spiel; `console.ts` führt sie über bestehende FIFOs oder isolierte Helfer aus. Befehle werden per Autovervollständigung (Tab/Pfeile/Enter) eingegeben. Der Reiter Spieler aktualisiert alle 4 Sekunden, prüft Kick/Bann gegen die frische Serverliste und sendet optional einen Grund. Log-Fenster auf jeder Serverkarte lesen den Backlog (Auto-Refresh 3 s, Schließen per X/Hintergrund/Esc).
 

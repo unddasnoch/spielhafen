@@ -60,10 +60,19 @@ function validCommand(text:string,keepSlash:boolean){
   return line;
 }
 
+/**
+ * Docker-Argumente für den kurzlebigen Konsolen-Helfer. "-i" ist Pflicht, weil der Befehl
+ * über stdin übertragen wird; "--user 1000:1000" ist Pflicht, weil Konfigurations- und
+ * Schlüsseldateien im Servervolume absichtlich nur für UID 1000 lesbar sind (0600).
+ */
+export function consoleHelperDockerArgs(container:string,volume:string,kind:string){
+  return ["run","-i","--rm","--network",`container:${container}`,"--read-only","--user","1000:1000","--cap-drop","ALL","--security-opt","no-new-privileges",
+    "--pids-limit","32","--memory","128m","--cpus","1","-v",`${volume}:/data:ro`,CONSOLE_HELPER_IMAGE,"node","-e",CONSOLE_HELPER_SCRIPT,kind];
+}
+
 async function runProtocol(target:ManagedServer,kind:string,command:string){
   const s=managedVolume(target.kind,target.server.owner);
-  const args=["run","--rm","--network",`container:${target.server.container}`,"--read-only","--cap-drop","ALL","--security-opt","no-new-privileges",
-    "--pids-limit","32","--memory","128m","--cpus","1","-v",`${s.volume}:/data:ro`,CONSOLE_HELPER_IMAGE,"node","-e",CONSOLE_HELPER_SCRIPT,kind];
+  const args=consoleHelperDockerArgs(target.server.container,s.volume,kind);
   const timeout=kind==="seven-days-to-die"?28000:25000;
   const output=await runDocker(args,command,timeout).catch(error=>{
     const message=error instanceof Error?error.message:"Konsolenbefehl fehlgeschlagen.";

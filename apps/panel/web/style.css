@@ -1046,3 +1046,8 @@ input.port-input-ok:focus-visible,input.port-input-bad:focus-visible{outline:2px
   .command-suggestion{flex-direction:column;gap:3px}
   .command-suggestion code{max-width:100%}
 }
+.players-unavailable{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 12px;padding:12px 14px;border:1px solid #3e4f5a;border-radius:12px;background:#111e27}
+.players-unavailable strong{font-size:14px;letter-spacing:0;color:#dbe8ee}
+.players-unavailable p{margin:3px 0 0;max-width:80ch;color:#9fb4c0;font-size:13px;overflow-wrap:anywhere}
+.players-unavailable button{flex:none;min-height:38px;padding:8px 12px;font-size:13px}
+@media(max-width:620px){.players-unavailable button{width:100%}}

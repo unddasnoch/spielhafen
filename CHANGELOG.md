@@ -2,6 +2,22 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.42.1] – 2026-12-27
+
+### Added
+- Kompakter Hinweis mit „Erneut versuchen“ im Spieler-Reiter, wenn die Spielerliste vorübergehend nicht gelesen werden kann.
+
+### Changed
+- Fehler beim automatischen Spielerabruf erscheinen nicht mehr als großer roter Fehlerblock mit Anfrage-URL, sondern als ruhige Statusmeldung; die automatische Aktualisierung läuft weiter.
+
+### Fixed
+- Konsolen-Helfer für Source-RCON, open.mp-RCON, WebRCON und Telnet bekamen die Befehle nicht über stdin, weil Docker ohne `-i` gestartet wurde. Dadurch schlug unter anderem „Spieler“ bei open.mp mit „Ungültiger Konsolenbefehl“ fehl.
+- Konsolen-Helfer laufen jetzt als UID 1000 und können absichtlich auf 0600 gesetzte Konfigurations- und Schlüsseldateien im Servervolume lesen; vorher blockierte der entzogene Root-Capability das Lesen.
+- Regressionstest ergänzt, der `-i`, UID 1000 und schreibgeschützte Volume-Einbindung für den Helfer prüft.
+
+### Known issues
+- Live-Tests gegen echte Spielserver und Clientbeitritte stehen weiterhin aus; bestehende Container der acht Spiele mit neuem Startskript benötigen weiterhin ein aktualisiertes Image bzw. eine Neuerstellung.
+
 ## [0.42.0] – 2026-12-27
 
 ### Added
