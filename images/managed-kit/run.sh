@@ -106,6 +106,10 @@ case "$GAME" in
     export WINEPREFIX=/data/wine
     if [[ ! -s /data/.panel-rcon ]]; then (umask 077; od -An -N16 -tx1 /dev/urandom | tr -d ' \n' > /data/.panel-rcon); fi
     RCON_PASS="$(cat /data/.panel-rcon)"
+    if [[ -n ${Mods:-} && ! $Mods =~ ^[0-9]+(,[0-9]+)*$ ]]; then
+      echo "Ungültige Mod-IDs in panel/server.properties: nur CurseForge-Projekt-IDs als Zahlen, durch Kommas getrennt." >&2
+      exit 44
+    fi
     [[ -z ${Mods:-} ]] || extra+=("-mods=$Mods")
     cd ShooterGame/Binaries/Win64
     exec xvfb-run -a wine ArkAscendedServer.exe "${Karte}?listen?SessionName=$Sitzung" -Port=7777 -QueryPort=27015 "-WinLiveMaxPlayers=$Spieler" -RconEnabled=True -RconPort=27020 "-ServerAdminPassword=$RCON_PASS" -server -log "${extra[@]}" ;;

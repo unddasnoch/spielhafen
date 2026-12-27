@@ -7,14 +7,16 @@ import {english} from "./language.ts";
 import {confirmDialog} from "./confirm.tsx";
 
 type Run=(fn:()=>Promise<void>)=>Promise<void>;
-type Entry={name:string;title:string;version?:string;size?:number;enabled?:boolean|null;kind?:string;description?:string;detail?:string};
-type Overview={mode:string;label:string;directory:string;entries:Entry[];canUpload:boolean;canToggle:boolean;accept:string;uploadLabel:string;note:string;portalUrl?:string};
+type Entry={name:string;title:string;version?:string;size?:number;enabled?:boolean|null;kind?:string;description?:string;detail?:string;url?:string};
+type Overview={mode:string;label:string;directory:string;entries:Entry[];canUpload:boolean;canToggle:boolean;accept:string;uploadLabel:string;note:string;portalUrl?:string;canAddId?:boolean;idLabel?:string;idPlaceholder?:string};
 const sizeText=(n?:number)=>n===undefined||n===0?"":n<1024?`${n} B`:n<1048576?`${(n/1024).toFixed(1)} KiB`:`${(n/1048576).toFixed(1)} MiB`;
 
 export function ModsTab({kind,owner,state,locked,run}:{kind:string;owner:string;state:"running"|"stopped"|"unknown";locked:boolean;run:Run}){
   const [overview,setOverview]=useState<Overview>();
   const [error,setError]=useState("");
   const [uploading,setUploading]=useState(false);
+  const [addingId,setAddingId]=useState(false);
+  const [idError,setIdError]=useState("");
   const route=`my-servers/${kind}/${owner}/mods`;
   async function refresh(){
     try{setOverview(await api(route));setError("");}
@@ -38,6 +40,20 @@ export function ModsTab({kind,owner,state,locked,run}:{kind:string;owner:string;
       });
     }finally{setUploading(false);}
   }
+  async function addId(form:HTMLFormElement){
+    if(!editable||addingId)return;
+    const id=String(new FormData(form).get("modId")??"").trim();
+    if(!/^[1-9][0-9]{0,11}$/.test(id)){setIdError("Bitte nur die Zahlen-ID eingeben (ohne Leerzeichen oder URL).");return;}
+    setIdError("");setAddingId(true);
+    try{
+      await run(async()=>{
+        const result=await api(`${route}?action=add-id`,{id});
+        setOverview(result.overview);
+        form.reset();
+        toast(english?`Mod ${id} added`:`Mod ${id} hinzugefügt`);
+      });
+    }finally{setAddingId(false);}
+  }
   async function toggle(entry:Entry){
     if(!editable||entry.enabled===null||entry.enabled===undefined)return;
     await run(async()=>{
@@ -51,14 +67,16 @@ export function ModsTab({kind,owner,state,locked,run}:{kind:string;owner:string;
     const ok=await confirmDialog({
       tone:"danger",title:english?"Remove mod?":"Mod entfernen?",
       message:english?<>Permanently remove <strong translate="no">{entry.title}</strong> from this server?</>:<>Möchtest du <strong translate="no">{entry.title}</strong> endgültig vom Server entfernen?</>,
-      detail:english?"The file is removed from the server volume.":"Die Datei wird aus dem Servervolume entfernt.",
+      detail:overview?.canAddId
+        ?(english?"The ID is removed from the server configuration. Mod files already downloaded stay in the server volume.":"Die ID wird aus der Serverkonfiguration entfernt. Bereits heruntergeladene Mod-Dateien bleiben im Servervolume.")
+        :(english?"The file is removed from the server volume.":"Die Datei wird aus dem Servervolume entfernt."),
       confirmLabel:english?"Remove":"Entfernen",cancelLabel:english?"Cancel":"Abbrechen"
     });
     if(!ok)return;
     await run(async()=>{
       const result=await api(`${route}?action=remove&name=${encodeURIComponent(entry.name)}`,{});
       setOverview(result.overview);
-      toast(`${entry.title} entfernt`);
+      toast(english?`${entry.title} removed`:`${entry.title} entfernt`);
     });
   }
   return <section className="server-tab-panel">
@@ -73,12 +91,23 @@ export function ModsTab({kind,owner,state,locked,run}:{kind:string;owner:string;
         <FilePicker accept={overview.accept} disabled={!editable||uploading} title={uploading?"Wird hochgeladen und geprüft …":"Mod-Datei auswählen"} hint={`${overview.uploadLabel} · hier ablegen oder auswählen`} onSelect={file=>void upload(file)}/>
         {overview.directory&&<p className="setting-note">Ablage im Servervolume: <code>{overview.directory}</code></p>}
       </SettingCard>}
+      {overview.canAddId&&<SettingCard title="Mod per ID hinzufügen" description="Die ID wird gespeichert und beim nächsten Serverstart automatisch geladen. Die Reihenfolge in der Liste bestimmt die Priorität (oben zuerst).">
+        <form className="mod-id-form" onSubmit={event=>{event.preventDefault();void addId(event.currentTarget);}}>
+          <label>{overview.idLabel??"Mod-ID"}
+            <input name="modId" required inputMode="numeric" pattern="[1-9][0-9]{0,11}" maxLength={12}
+              placeholder={overview.idPlaceholder??""} autoComplete="off" spellCheck={false} disabled={!editable||addingId}/></label>
+          <button disabled={!editable||addingId}>{addingId?"Wird hinzugefügt …":"Hinzufügen"}</button>
+        </form>
+        {idError&&<p role="alert">{idError}</p>}
+        {overview.directory&&<p className="setting-note">{english?"Saved in":"Gespeichert in"}: <code>{overview.directory}</code></p>}
+      </SettingCard>}
       {overview.mode==="pz"&&<p className="setting-note">Aktivierung: Nach dem Ablegen die Mod-ID unter <strong>Konfiguration → Zomboid/Server/panel.ini → Mods</strong> eintragen (mehrere mit <code>;</code> trennen) und den Server neu starten.</p>}
-      <h3 className="section-title">Installiert <span className="count-badge">{overview.entries.length}</span></h3>
-      {!overview.entries.length?<EmptyState icon="🧩" title="Noch keine Mods installiert" text="Lade eine Mod-Datei hoch, um sie in den Server aufzunehmen. Die Liste zeigt danach alle installierten Mods mit Version und Status."/>:
+      <h3 className="section-title">{overview.canAddId?"Eingetragen":"Installiert"} <span className="count-badge">{overview.entries.length}</span></h3>
+      {!overview.entries.length?<EmptyState icon="🧩" title={overview.canAddId?"Noch keine Mods eingetragen":"Noch keine Mods installiert"} text={overview.canAddId?"Trage oben eine Mod-ID ein, um sie beim nächsten Serverstart laden zu lassen.":"Lade eine Mod-Datei hoch, um sie in den Server aufzunehmen. Die Liste zeigt danach alle installierten Mods mit Version und Status."}/>:
         <div className="mod-list">{overview.entries.map(entry=><article className="mod-item" key={entry.name}>
           <div className="mod-item-main">
-            <div className="mod-item-title"><h4 translate="no">{entry.title}</h4>
+            <div className="mod-item-title">
+              {entry.url?<h4><a href={entry.url} target="_blank" rel="noreferrer" translate="no">{entry.title} ↗</a></h4>:<h4 translate="no">{entry.title}</h4>}
               {entry.version&&<span className="meta-chip">v{entry.version}</span>}
               {entry.kind&&<span className="meta-chip">{entry.kind}</span>}
               {entry.enabled===true&&<span className="mod-state on">Aktiv</span>}

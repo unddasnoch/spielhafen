@@ -9,13 +9,15 @@ import {managedRunningState,managedVolume,type ManagedServer} from "./management
 import {buildTarGz} from "./tar.ts";
 
 const exec=promisify(execFile);
-export type ModEntry={name:string;title:string;version?:string;size?:number;enabled?:boolean|null;kind?:string;description?:string;detail?:string};
-export type ModsOverview={mode:"bedrock"|"factorio"|"7dtd"|"pz";label:string;directory:string;entries:ModEntry[];canUpload:boolean;canToggle:boolean;accept:string;uploadLabel:string;note:string;portalUrl?:string};
+export type ModEntry={name:string;title:string;version?:string;size?:number;enabled?:boolean|null;kind?:string;description?:string;detail?:string;url?:string};
+export type ModsOverview={mode:"bedrock"|"factorio"|"7dtd"|"pz"|"ark-asa"|"ark-se";label:string;directory:string;entries:ModEntry[];canUpload:boolean;canToggle:boolean;accept:string;uploadLabel:string;note:string;portalUrl?:string;
+  /** ARK-Spiele verwalten Mod-IDs statt Dateien: Eingabefeld statt Upload. */
+  canAddId?:boolean;idLabel?:string;idPlaceholder?:string};
 
 /** Spiele mit Mod-Verwaltung im Serverdetail (Minecraft wird im Minecraft-Bereich separat verwaltet). */
 export function modsSupported(kind:string,server:unknown){
   if(kind==="minecraft"){const k=((server as Instance)?.release?.kind)??"paper";return k!=="vanilla";}
-  return kind==="bedrock"||kind==="factorio"||kind==="seven-days-to-die"||kind==="project-zomboid";
+  return kind==="bedrock"||kind==="factorio"||kind==="seven-days-to-die"||kind==="project-zomboid"||kind==="ark-survival-ascended"||kind==="ark-se";
 }
 
 async function verifiedVolume(target:ManagedServer){
@@ -493,6 +495,169 @@ async function removePzMod(target:ManagedServer,folder:string){
   await runHelper(target,PZ_SCRIPT,["remove",folder],{write:true});
 }
 
+/* ---------- ARK: Survival Ascended & Survival Evolved (Mod-IDs) ---------- */
+// Beide ARK-Spiele laden Mods selbst anhand ihrer IDs: ASA über CurseForge-Projekt-IDs
+// (-mods=...), ASE über Steam-Workshop-IDs (ActiveMods + -automanagedmods). Das Panel
+// verwaltet daher keine Dateien, sondern die geordnete ID-Liste in der Serverkonfiguration.
+export const ARK_MAX_MODS=100;
+export function isValidModId(value:string){
+  return /^[1-9]\d{0,11}$/.test(value);
+}
+export function parseModIds(value:string|undefined|null){
+  const raw=String(value??"").trim();
+  if(!raw)return [];
+  const tokens=raw.split(",").map(token=>token.trim());
+  const ids:string[]=[];
+  for(const token of tokens){
+    if(!isValidModId(token))throw Error("Die Mod-Liste enthält einen ungültigen Eintrag. Erlaubt sind nur Zahlen-IDs, getrennt durch Kommas.");
+    if(!ids.includes(token))ids.push(token);
+  }
+  return ids;
+}
+export function addModId(value:string|undefined|null,id:string){
+  const clean=String(id??"").trim();
+  if(!isValidModId(clean))throw Error("Ungültige Mod-ID. Bitte nur die Zahl aus der Mod-Adresse eingeben.");
+  const ids=parseModIds(value);
+  if(ids.includes(clean))throw Error("Diese Mod-ID ist bereits eingetragen.");
+  if(ids.length>=ARK_MAX_MODS)throw Error(`Maximal ${ARK_MAX_MODS} Mods pro Server.`);
+  return [...ids,clean].join(",");
+}
+export function removeModId(value:string|undefined|null,id:string){
+  const ids=parseModIds(value);
+  if(!ids.includes(id))throw Error("Mod-ID ist nicht eingetragen. Bitte Liste neu laden.");
+  return ids.filter(entry=>entry!==id).join(",");
+}
+/** Liest einen Schlüssel aus einem Abschnitt einer INI-Datei (ohne Kommentare, Groß/klein egal). */
+export function readIniValue(raw:string,section:string,key:string){
+  let current="";
+  for(const line of raw.split(/\r?\n/)){
+    const trimmed=line.trim();
+    if(!trimmed||/^[;#]/.test(trimmed))continue;
+    const header=/^\[([^\]]+)\]/.exec(trimmed);
+    if(header){current=header[1].trim();continue;}
+    if(current.toLowerCase()!==section.toLowerCase())continue;
+    const match=/^([\w.-]+)\s*=\s*(.*?)\s*$/.exec(trimmed);
+    if(match&&match[1].toLowerCase()===key.toLowerCase())return match[2];
+  }
+  return undefined;
+}
+/** Setzt einen Schlüssel im Abschnitt einer INI-Datei; andere Abschnitte, Kommentare und Zeilen bleiben erhalten. */
+export function setIniValue(raw:string,section:string,key:string,value:string){
+  const lines=raw?raw.split(/\r?\n/):[];
+  if(lines.length&&lines.at(-1)==="")lines.pop();
+  const lowerSection=section.toLowerCase(),lowerKey=key.toLowerCase();
+  let current="",sectionIndex=-1,updated=false;
+  const out:string[]=[];
+  for(const line of lines){
+    const trimmed=line.trim();
+    const header=/^\[([^\]]+)\]/.exec(trimmed);
+    if(header){
+      current=header[1].trim().toLowerCase();
+      if(current===lowerSection&&sectionIndex<0)sectionIndex=out.length;
+      out.push(line);continue;
+    }
+    if(current===lowerSection){
+      const name=/^([\w.-]+)\s*=/.exec(trimmed);
+      if(name&&name[1].toLowerCase()===lowerKey){
+        if(!updated){out.push(`${key}=${value}`);updated=true;}
+        continue;
+      }
+    }
+    out.push(line);
+  }
+  if(!updated){
+    if(sectionIndex>=0)out.splice(sectionIndex+1,0,`${key}=${value}`);
+    else out.push(`[${section}]`,`${key}=${value}`);
+  }
+  return out.join("\n")+"\n";
+}
+/** Liest einen Schlüssel aus einer Java-Properties-Datei (z. B. panel/server.properties). */
+export function readPropertiesValue(raw:string,key:string){
+  for(const line of raw.split(/\r?\n/)){
+    const match=/^\s*([^#!\s=:]+)\s*[=:]\s*(.*?)\s*$/.exec(line);
+    if(match&&match[1]===key)return match[2];
+  }
+  return undefined;
+}
+/** Setzt einen Schlüssel in einer Properties-Datei; Kommentare und fremde Schlüssel bleiben erhalten. */
+export function setPropertiesValue(raw:string,key:string,value:string){
+  const lines=raw?raw.split(/\r?\n/):[];
+  if(lines.length&&lines.at(-1)==="")lines.pop();
+  let updated=false;
+  const out:string[]=[];
+  for(const line of lines){
+    const match=/^\s*([^#!\s=:]+)\s*[=:]\s*(.*?)\s*$/.exec(line);
+    if(match&&match[1]===key){
+      if(!updated){out.push(`${key}=${value}`);updated=true;}
+      continue;
+    }
+    out.push(line);
+  }
+  if(!updated)out.push(`${key}=${value}`);
+  return out.join("\n")+"\n";
+}
+const VOLUME_TEXT_SCRIPT=`
+const fs=require("node:fs"),path=require("node:path");
+const cmd=process.argv[1],rel=process.argv[2];
+if(!/^[A-Za-z0-9_.\\/-]{1,200}$/.test(rel)||rel.split("/").some(p=>!p||p==="."||p===".."||p.startsWith(".")))throw Error("Ungültiger Dateipfad.");
+const file=path.join("/data",rel);
+if(cmd==="read"){
+  console.log(fs.existsSync(file)?fs.readFileSync(file,"utf8"):"");
+}else if(cmd==="write"){
+  fs.mkdirSync(path.dirname(file),{recursive:true});
+  const tmp=path.join(path.dirname(file),".panel-"+process.pid+"-"+Date.now());
+  fs.writeFileSync(tmp,fs.readFileSync(0,"utf8"),{flag:"wx",mode:0o644});
+  fs.renameSync(tmp,file);
+  console.log("ok");
+}else throw Error("Unbekannte Dateiaktion.");
+`;
+async function readVolumeText(target:ManagedServer,rel:string){
+  return await runHelper(target,VOLUME_TEXT_SCRIPT,["read",rel]);
+}
+async function writeVolumeText(target:ManagedServer,rel:string,text:string){
+  await runHelper(target,VOLUME_TEXT_SCRIPT,["write",rel],{write:true,input:text});
+}
+function arkModEntry(kind:"ark-asa"|"ark-se",id:string):ModEntry{
+  return kind==="ark-asa"
+    ?{name:id,title:`Mod ${id}`,detail:`CurseForge-Projekt-ID: ${id}`}
+    :{name:id,title:`Mod ${id}`,detail:`Steam-Workshop-ID: ${id}`,url:`https://steamcommunity.com/sharedfiles/filedetails/?id=${id}`};
+}
+async function arkAsaOverview(target:ManagedServer):Promise<ModsOverview>{
+  const raw=await readVolumeText(target,"panel/server.properties");
+  const ids=parseModIds(readPropertiesValue(raw,"Mods")??"");
+  return {mode:"ark-asa",label:"ARK: Survival Ascended · Mods",directory:"panel/server.properties",canUpload:false,canToggle:false,canAddId:true,
+    accept:"",uploadLabel:"",idLabel:"CurseForge-Projekt-ID",idPlaceholder:"z. B. 929420",portalUrl:"https://www.curseforge.com/ark-survival-ascended",
+    note:"Mods werden über ihre CurseForge-Projekt-ID eingetragen und beim Serverstart automatisch von ARK geladen und aktualisiert. Die Reihenfolge bestimmt die Priorität (die erste ID hat Vorrang). Der Server muss zum Ändern gestoppt sein; der erste Start mit Mods dauert länger. Keine Steam-Workshop-IDs verwenden.",
+    entries:ids.map(id=>arkModEntry("ark-asa",id))};
+}
+async function arkSeOverview(target:ManagedServer):Promise<ModsOverview>{
+  const raw=await readVolumeText(target,"ShooterGame/Saved/Config/LinuxServer/GameUserSettings.ini");
+  const ids=parseModIds(readIniValue(raw,"ServerSettings","ActiveMods")??"");
+  return {mode:"ark-se",label:"ARK: Survival Evolved · Mods",directory:"ShooterGame/Saved/Config/LinuxServer/GameUserSettings.ini",canUpload:false,canToggle:false,canAddId:true,
+    accept:"",uploadLabel:"",idLabel:"Steam-Workshop-ID",idPlaceholder:"z. B. 731604991",portalUrl:"https://steamcommunity.com/app/346110/workshop/",
+    note:"Mods werden über ihre Steam-Workshop-ID eingetragen; beim Start lädt der Server sie über SteamCMD herunter und aktiviert sie. Die Reihenfolge bestimmt die Priorität (die erste ID hat Vorrang). Der Server muss zum Ändern gestoppt sein; der erste Start mit Mods dauert länger und benötigt eine Internetverbindung. Keine CurseForge-IDs verwenden.",
+    entries:ids.map(id=>arkModEntry("ark-se",id))};
+}
+/** Fügt eine Mod-ID zur Konfiguration des ARK-Servers hinzu (nur bei gestopptem Server). */
+export async function modsAddId(target:ManagedServer,id:string){
+  const clean=String(id??"").trim();
+  if(!isValidModId(clean))throw Error("Ungültige Mod-ID. Bitte nur die Zahl aus der Mod-Adresse eingeben.");
+  await requireStopped(target);
+  if(target.kind==="ark-survival-ascended"){
+    const raw=await readVolumeText(target,"panel/server.properties");
+    const next=addModId(readPropertiesValue(raw,"Mods")??"",clean);
+    await writeVolumeText(target,"panel/server.properties",setPropertiesValue(raw,"Mods",next));
+    return {name:clean,title:`Mod ${clean}`};
+  }
+  if(target.kind==="ark-se"){
+    const raw=await readVolumeText(target,"ShooterGame/Saved/Config/LinuxServer/GameUserSettings.ini");
+    const next=addModId(readIniValue(raw,"ServerSettings","ActiveMods")??"",clean);
+    await writeVolumeText(target,"ShooterGame/Saved/Config/LinuxServer/GameUserSettings.ini",setIniValue(raw,"ServerSettings","ActiveMods",next));
+    return {name:clean,title:`Mod ${clean}`};
+  }
+  throw Error("Für dieses Spiel werden Mods als Datei verwaltet.");
+}
+
 /* ---------- Öffentliche, vereinheitlichte Schnittstelle ---------- */
 export async function modsOverview(target:ManagedServer):Promise<ModsOverview>{
   switch(target.kind){
@@ -500,6 +665,8 @@ export async function modsOverview(target:ManagedServer):Promise<ModsOverview>{
     case "factorio":return factorioOverview(target);
     case "seven-days-to-die":return modletOverview(target);
     case "project-zomboid":return pzOverview(target);
+    case "ark-survival-ascended":return arkAsaOverview(target);
+    case "ark-se":return arkSeOverview(target);
     default:throw Error("Für dieses Spiel ist keine Mod-Verwaltung verfügbar.");
   }
 }
@@ -517,6 +684,20 @@ export async function modsAdd(target:ManagedServer,filename:string,data:Buffer){
 }
 export async function modsRemove(target:ManagedServer,name:string){
   switch(target.kind){
+    case "ark-survival-ascended":{
+      await requireStopped(target);
+      const raw=await readVolumeText(target,"panel/server.properties");
+      const next=removeModId(readPropertiesValue(raw,"Mods")??"",name);
+      await writeVolumeText(target,"panel/server.properties",setPropertiesValue(raw,"Mods",next));
+      return;
+    }
+    case "ark-se":{
+      await requireStopped(target);
+      const raw=await readVolumeText(target,"ShooterGame/Saved/Config/LinuxServer/GameUserSettings.ini");
+      const next=removeModId(readIniValue(raw,"ServerSettings","ActiveMods")??"",name);
+      await writeVolumeText(target,"ShooterGame/Saved/Config/LinuxServer/GameUserSettings.ini",setIniValue(raw,"ServerSettings","ActiveMods",next));
+      return;
+    }
     case "bedrock":return await bedrockRemove(target,name);
     case "factorio":{
       await requireStopped(target);
@@ -537,5 +718,5 @@ export async function modsToggle(target:ManagedServer,name:string,enabled:boolea
   }
   throw Error("Für dieses Spiel können Mods nicht direkt umgeschaltet werden.");
 }
-export type ManagedModsKind="bedrock"|"factorio"|"seven-days-to-die"|"project-zomboid";
-export const MANAGED_MODS_KINDS=["bedrock","factorio","seven-days-to-die","project-zomboid"] as const satisfies readonly ManagedModsKind[];
+export type ManagedModsKind="bedrock"|"factorio"|"seven-days-to-die"|"project-zomboid"|"ark-survival-ascended"|"ark-se";
+export const MANAGED_MODS_KINDS=["bedrock","factorio","seven-days-to-die","project-zomboid","ark-survival-ascended","ark-se"] as const satisfies readonly ManagedModsKind[];

@@ -2,6 +2,28 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.48.0] - 2026-12-27
+
+### Added
+- Mod-Verwaltung für **ARK: Survival Evolved** und **ARK: Survival Ascended** im Reiter „Mods“: Mod-IDs eintragen, auflisten und entfernen (geordnete Liste, erste ID = höchste Priorität), jeweils nur bei gestopptem Server.
+  - ARK SE: Steam-Workshop-IDs; das Panel schreibt `ActiveMods` in `GameUserSettings.ini`, der Start erzeugt `[ModInstaller]` (`ModIDS=…`) in `Game.ini` und die Startoption `-automanagedmods`. Das Startskript richtet das von ARK erwartete SteamCMD unter `Engine/Binaries/ThirdParty/SteamCMD/Linux` ein und leitet Workshop-Downloads in das Servervolume (`/data/Steam/steamapps`).
+  - ARK ASA: CurseForge-Projekt-IDs; das Panel pflegt `Mods` in `panel/server.properties` (Startoption `-mods=`); das Feld im Config-Editor erlaubt jetzt 256 Zeichen.
+- Optionale Titel-Anreicherung der ARK-Mod-Liste: Steam-Workshop-Titel über die öffentliche Steam-Web-API (ohne Key), ASA-Mods über die CurseForge-API, sofern ein CurseForge-API-Key im Tresor liegt; ohne Key oder bei Fehlern bleiben die reinen IDs stehen. ARK-Einträge verlinken auf die Workshop-/CurseForge-Seite, wenn bekannt.
+- Mod-ID-Eingabe im Mods-Reiter („Mod per ID hinzufügen“) mit Ziffernvalidierung und Fehlermeldungen auf Deutsch/Englisch.
+
+### Changed
+- `modsSupported`/`MANAGED_MODS_KINDS` um beide ARK-Spiele erweitert; API-Aktion `add-id` für JSON-Mod-IDs (`POST /api/my-servers/:kind/:owner/mods?action=add-id {id}`).
+- Konfigurations-Editor lehnt ungültige ARK-Mod-Listen ab (nur Zahlen-IDs, Kommas ohne Leerzeichen; leer deaktiviert alle Mods); leere Text-/Passwortfelder lassen sich jetzt in allen Config-Editoren speichern (z. B. letzte Mod entfernen, „leer = zufällig“).
+- ARK-Start: ASA prüft `Mods` vor dem Start strikt; ARK SE bricht bei ungültiger `ActiveMods`-Liste mit klarer Meldung ab (Exit 44).
+
+### Fixed
+- ARK SE konnte bisher keine Mods nutzen (weder `ActiveMods` noch `-automanagedmods`); das ASA-Modfeld war nur ein rohes Textfeld ohne Liste oder Validierung.
+
+### Known issues
+- ARK SE mit `-automanagedmods` und ASA mit `-mods=` wurden nicht live mit echtem Steam-/CurseForge-Download getestet (sehr große Serverimages/Downloads); die Startskripte sind mit simuliertem Server-Binary und Containern geprüft. Bestehende ARK-SE-Container müssen für das neue Startskript neu erstellt werden.
+- Mod-Karten (modded Maps, z. B. `ActiveMapMod`/`-MapModID`) und Ladepriorität per Drag-and-Drop sind nicht abgebildet; die Reihenfolge ergibt sich aus der Eintragsreihenfolge (Config-Editor). CurseForge-Titel erscheinen nur mit gespeichertem API-Key.
+- Terraria/tModLoader ist weiterhin nicht integriert (Vanilla-Terraria unterstützt keine Mods).
+
 ## [0.47.0] - 2026-12-27
 
 ### Added

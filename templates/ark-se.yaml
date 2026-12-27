@@ -34,3 +34,4 @@ configs:
       - {key: [ServerSettings, AllowThirdPersonPlayer], type: boolean, label: {de: Third-Person-Ansicht erlauben}}
       - {key: [ServerSettings, DisableStructureDecayPvE], type: boolean, label: {de: Strukturverfall im PvE deaktivieren}}
       - {key: [ServerSettings, AutoSavePeriodMinutes], type: integer, min: 1, max: 240, label: {de: Auto-Speichern alle X Minuten}}
+      - {key: [ServerSettings, ActiveMods], type: text, maxLength: 256, label: {de: "Aktive Mod-IDs (Steam Workshop, Komma)"}}

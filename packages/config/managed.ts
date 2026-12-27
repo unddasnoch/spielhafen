@@ -25,8 +25,8 @@ export function validateOptionValue(o: ConfigOption, value: string) {
     if (!o.values.includes(value)) throw Error(`${o.label.de}: Ungültige Auswahl.`);
     return;
   }
-  if (value.length < 1 || value.length > o.maxLength || /[\x00-\x1f\x7f]/.test(value))
-    throw Error(`${o.label.de}: 1 bis ${o.maxLength} Zeichen ohne Steuerzeichen erforderlich.`);
+  if (value.length > o.maxLength || /[\x00-\x1f\x7f]/.test(value))
+    throw Error(`${o.label.de}: höchstens ${o.maxLength} Zeichen ohne Steuerzeichen erforderlich.`);
 }
 
 function getPath(obj: unknown, key: string[]): unknown {

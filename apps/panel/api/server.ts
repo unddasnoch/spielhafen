@@ -29,7 +29,8 @@ import {isKit,kitIds,kitImport,kitSettings} from "../../../packages/docker/kit-i
 import {choice,packVersions,plan,ManualArchive} from "../../../packages/sources/packs.ts";
 import {localPlan} from "../../../packages/sources/local-pack.ts";
 import {applyOverlayZip,applyPack,minecraftModContext,mods,packContainer,packSpace,removeMod,removeOverlay,toggleMod} from "../../../packages/docker/paper.ts";
-import {modsAdd,modsOverview,modsRemove,modsSupported,modsToggle} from "../../../packages/docker/mods.ts";
+import {modsAdd,modsAddId,modsOverview,modsRemove,modsSupported,modsToggle,type ModEntry,type ModsOverview} from "../../../packages/docker/mods.ts";
+import {fetchCurseForgeMods,fetchSteamWorkshopDetails,type ModMetadata} from "../../../packages/sources/mod-metadata.ts";
 import {downloadModrinthFile,planModrinthInstall,searchModrinthMods} from "../../../packages/sources/modrinth-mods.ts";
 import {changeOmpExposure,changeOmpPort,configureOmp,configureOmpPackage,discardOmp,installOmp,ompControl,ompPing,ompRunning,ompVersion,validateOmpRconPassword,type Omp,type OmpStart} from "../../../packages/docker/openmp.ts";
 import {exposureSchema,portFree,privateIp,type Exposure} from "../../../packages/docker/network.ts";
@@ -1891,28 +1892,71 @@ app.post("/api/my-servers/:kind/:owner/automation",async req=>{
     return {ok:true,tasks:tasksFor(kind,owner)};
   }finally{step="";automationBusy=false;}
 });
+// ARK-Mods: Namen zu IDs optional über Steam (ASE) bzw. CurseForge (ASA, nur mit gespeichertem API-Key) anreichern.
+// Fehler oder fehlende Keys lassen die Liste bei den reinen IDs; nichts davon blockiert die Mod-Verwaltung.
+const modMetadataCache=new Map<string,{at:number;value:ModMetadata|null}>();
+const MOD_METADATA_TTL_MS=10*60_000;
+function applyModMetadata(entry:ModEntry,info:ModMetadata){
+  if(info.title)entry.title=info.title;
+  if(info.summary)entry.description=info.summary;
+  if(info.url)entry.url=info.url;
+}
+async function enrichArkMods(overview:ModsOverview){
+  if(overview.mode!=="ark-asa"&&overview.mode!=="ark-se")return;
+  const now=Date.now(),prefix=`${overview.mode}:`,pending:string[]=[];
+  if(modMetadataCache.size>1000)modMetadataCache.clear();
+  for(const entry of overview.entries){
+    const cached=modMetadataCache.get(prefix+entry.name);
+    if(cached&&now-cached.at<MOD_METADATA_TTL_MS){if(cached.value)applyModMetadata(entry,cached.value);}
+    else pending.push(entry.name);
+  }
+  if(!pending.length)return;
+  let found:Record<string,ModMetadata>={};
+  try{
+    if(overview.mode==="ark-asa"){
+      const key=vault.read("curseforge-api-key","global");
+      if(key)found=await fetchCurseForgeMods(pending,key);
+    }else found=await fetchSteamWorkshopDetails(pending);
+  }catch{found={};}
+  for(const id of pending){
+    const info=found[id]??null;
+    modMetadataCache.set(prefix+id,{at:now,value:info});
+    if(info){const entry=overview.entries.find(item=>item.name===id);if(entry)applyModMetadata(entry,info);}
+  }
+}
+async function modsView(target:ManagedServer){
+  const overview=await modsOverview(target);
+  try{await enrichArkMods(overview);}catch{}
+  return overview;
+}
 app.get("/api/my-servers/:kind/:owner/mods",async req=>{
   const {kind,owner}=managedParams(req);
   const target=managedServer(kind as ManagedKind,owner);
   if(target.kind==="minecraft")throw Error("Minecraft-Mods werden im Minecraft-Serverbereich verwaltet.");
-  return modsOverview(target);
+  return modsView(target);
 });
 app.post("/api/my-servers/:kind/:owner/mods",{bodyLimit:134217728},async req=>{
   const {kind,owner}=managedParams(req);const target=managedServer(kind as ManagedKind,owner);
   if(step)throw Error("Ein Vorgang läuft bereits. Bitte warten.");
-  const query=z.object({action:z.enum(["add","remove","toggle"]),filename:z.string().max(220).optional(),name:z.string().min(1).max(220).optional(),enabled:z.enum(["true","false"]).optional()}).parse(req.query);
-  step=query.action==="add"?"Mod hinzufügen":query.action==="toggle"?"Mod umschalten":"Mod entfernen";
+  const query=z.object({action:z.enum(["add","add-id","remove","toggle"]),filename:z.string().max(220).optional(),name:z.string().min(1).max(220).optional(),enabled:z.enum(["true","false"]).optional()}).parse(req.query);
+  step=query.action==="add"||query.action==="add-id"?"Mod hinzufügen":query.action==="toggle"?"Mod umschalten":"Mod entfernen";
   try{
+    if(query.action==="add-id"){
+      if(Buffer.isBuffer(req.body))throw Error("Bitte eine Mod-ID als JSON senden.");
+      const body=z.strictObject({id:z.string().min(1).max(64)}).parse(req.body);
+      const result=await modsAddId(target,body.id);
+      return {ok:true,...result,overview:await modsView(target)};
+    }
     if(query.action==="add"){
       if(!Buffer.isBuffer(req.body))throw Error("Bitte eine Mod-Datei auswählen.");
       if(!query.filename)throw Error("Dateiname fehlt.");
       const result=await modsAdd(target,query.filename,req.body as Buffer);
-      return {ok:true,...result,overview:await modsOverview(target)};
+      return {ok:true,...result,overview:await modsView(target)};
     }
     if(!query.name)throw Error("Name der Mod fehlt.");
     if(query.action==="toggle")await modsToggle(target,query.name,query.enabled==="true");
     else await modsRemove(target,query.name);
-    return {ok:true,overview:await modsOverview(target)};
+    return {ok:true,overview:await modsView(target)};
   }finally{step="";}
 });
 app.get("/api/my-servers/:kind/:owner/files",async req=>{
@@ -2021,6 +2065,18 @@ app.post("/api/my-servers/:kind/:owner/config",async req=>{
   const {kind,owner}=managedParams(req);
   const body=z.strictObject({path:z.string().min(1).max(256),hash:z.string().max(64),
     changes:z.record(z.string().max(256),z.string().max(256)).refine(value=>Object.keys(value).length<=32&&Object.keys(value).length>0)}).parse(req.body);
+  if(kind==="ark-survival-ascended"&&body.changes.Mods!==undefined){
+    const mods=body.changes.Mods.trim();
+    if(mods&&!/^[1-9]\d{0,11}(,[1-9]\d{0,11})*$/.test(mods))
+      throw userError("Ungültige Mod-IDs.",{hint:"Nur CurseForge-Projekt-IDs als Zahlen, durch Kommas ohne Leerzeichen getrennt (z. B. 929420,927131). Leer lassen deaktiviert alle Mods."});
+    body.changes.Mods=mods;
+  }
+  if(kind==="ark-se"&&body.changes["ServerSettings.ActiveMods"]!==undefined){
+    const mods=body.changes["ServerSettings.ActiveMods"].trim();
+    if(mods&&!/^[1-9]\d{0,11}(,[1-9]\d{0,11})*$/.test(mods))
+      throw userError("Ungültige Mod-IDs.",{hint:"Nur Steam-Workshop-IDs als Zahlen, durch Kommas ohne Leerzeichen getrennt (z. B. 731604991,1404697612). Leer lassen deaktiviert alle Mods."});
+    body.changes["ServerSettings.ActiveMods"]=mods;
+  }
   if(step)throw Error("Ein Vorgang läuft bereits. Bitte warten.");
   step="Serverkonfiguration speichern";
   try{

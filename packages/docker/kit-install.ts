@@ -44,7 +44,7 @@ export function kitSettings(t:Template,values:Record<string,string>={}){
       option.type==="text"&&value.length>option.maxLength||
       key==="Workshop"&&value&&!/^\d+$/.test(value)||
       (key==="Karte"||key==="Spielmodus"||key==="Mission")&&!/^[\w.-]+$/.test(value)||
-      t.id==="ark-survival-ascended"&&key==="Mods"&&value&&!/^\d+(,\d+)*$/.test(value))
+      t.id==="ark-survival-ascended"&&key==="Mods"&&value&&!/^[1-9]\d{0,11}(,[1-9]\d{0,11})*$/.test(value))
       throw Error(`${key}: Ungültiger Wert. Bitte den Vorschlag oder die angegebenen Grenzen verwenden.`);
     settings[key]=value;
   }
