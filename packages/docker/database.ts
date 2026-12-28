@@ -191,7 +191,7 @@ export function database(owner:string,engine:Engine,password:string,resource=own
   async function transfer(file:string,restore:boolean){
     await check("container");
     const command=restore?`${client} --binary-mode --local-infile=0 -u game -h 127.0.0.1`:
-      `${dump} -u game -h 127.0.0.1 --single-transaction --no-tablespaces --hex-blob --skip-lock-tables --add-drop-database --databases game`;
+      `${dump} -u game -h 127.0.0.1 --single-transaction --no-tablespaces --hex-blob --skip-lock-tables --routines --add-drop-database --databases game`;
     const child=spawn("docker",["exec","-i",name,"sh","-ec",`read -r MYSQL_PWD; export MYSQL_PWD; exec ${command}`],
       {windowsHide:true,stdio:["pipe","pipe","ignore"],timeout:1800000});
     const done=once(child,"close");
@@ -244,6 +244,38 @@ export function database(owner:string,engine:Engine,password:string,resource=own
   const tableColumns=async(run:QueryFn,table:string)=>
     (await run(`SELECT COLUMN_NAME FROM information_schema.columns WHERE table_schema='game' AND table_name='${table}' ORDER BY ordinal_position;`))
       .split(/\r?\n/).filter(Boolean);
+  type ColumnDef={name:string;type:string;nullable:boolean;default:string|null;extra:string;charset:string|null;collation:string|null};
+  const columnDefs=async(run:QueryFn,table:string):Promise<ColumnDef[]>=>
+    (await run(`SELECT COLUMN_NAME,COLUMN_TYPE,IS_NULLABLE,COLUMN_DEFAULT,EXTRA,CHARACTER_SET_NAME,COLLATION_NAME FROM information_schema.columns WHERE table_schema='game' AND table_name='${table}' ORDER BY ordinal_position;`))
+      .trimEnd().split(/\r?\n/).filter(Boolean).map(line=>{
+        const [name,type,nullable,value,extra,charset,collation]=line.split("\t");
+        return {name,type,nullable:nullable==="YES",default:value==="NULL"||value===undefined?null:value,extra:extra??"",charset:charset==="NULL"||!charset?null:charset,collation:collation==="NULL"||!collation?null:collation};
+      });
+  function addColumnSql(table:string,column:ColumnDef){
+    if(!/^[A-Za-z0-9_$-]{1,64}$/.test(column.name)||!column.type||/generated|auto_increment/i.test(column.extra))
+      throw Error(`Spalte ${table}.${column.name} kann nicht automatisch ergänzt werden (automatischer Wert oder generierte Spalte).`);
+    let definition=`\`${column.name}\` ${column.type}`;
+    if(column.charset&&/^[A-Za-z0-9_]+$/.test(column.charset))definition+=` CHARACTER SET ${column.charset}`;
+    if(column.collation&&/^[A-Za-z0-9_]+$/.test(column.collation))definition+=` COLLATE ${column.collation}`;
+    definition+=column.nullable?" NULL":" NOT NULL";
+    const base=column.type.toLowerCase().split(/[ (]/)[0];
+    let raw=column.default;
+    if(raw!==null&&raw.length>=2&&((raw.startsWith("'")&&raw.endsWith("'"))||(raw.startsWith('"')&&raw.endsWith('"')))){
+      const quote=raw[0];
+      raw=raw.slice(1,-1).replaceAll(quote+quote,quote).replaceAll("\\'","'").replaceAll("\\\\","\\");
+    }
+    if(raw!==null){
+      if(/^(tinyint|smallint|mediumint|int|bigint|decimal|numeric|float|double|year)$/.test(base)){
+        if(!/^-?(?:\d+\.?\d*|\.\d+)$/.test(raw))throw Error(`Spalte ${table}.${column.name} hat einen nicht unterstützten Standardwert.`);
+        definition+=` DEFAULT ${raw}`;
+      }else if(/^(datetime|timestamp)$/.test(base)&&/^(CURRENT_TIMESTAMP|current_timestamp)(\(\d*\))?$/i.test(raw)){
+        definition+=` DEFAULT ${raw}`;
+      }else if(/^(varchar|char|text|tinytext|mediumtext|longtext|enum|set|date|datetime|timestamp|time)$/.test(base)){
+        definition+=` DEFAULT '${raw.replace(/\\/g,"\\\\").replace(/'/g,"\\'")}'`;
+      }else throw Error(`Spalte ${table}.${column.name} hat einen nicht unterstützten Standardwert (${base}).`);
+    }else if(!column.nullable)throw Error(`Spalte ${table}.${column.name} ist NOT NULL ohne Standardwert und kann nicht automatisch ergänzt werden.`);
+    return `ALTER TABLE \`${table}\` ADD COLUMN ${definition};`;
+  }
   const primaryColumns=async(run:QueryFn,table:string)=>
     (await run(`SELECT COLUMN_NAME FROM information_schema.key_column_usage WHERE table_schema='game' AND table_name='${table}' AND constraint_name='PRIMARY' ORDER BY ordinal_position;`))
       .split(/\r?\n/).filter(s=>/^[a-zA-Z0-9_$-]{1,64}$/.test(s));
@@ -264,28 +296,32 @@ export function database(owner:string,engine:Engine,password:string,resource=own
     try{
       await check("container");
       if((await query("SELECT 1;").catch(()=>"")).trim()!=="1")throw Error("Datenbank zuerst starten.");
+      const extra=await stage.query(`SELECT (SELECT COUNT(*) FROM information_schema.views WHERE table_schema='game')+(SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema='game')+(SELECT COUNT(*) FROM information_schema.triggers WHERE trigger_schema='game')+(SELECT COUNT(*) FROM information_schema.events WHERE event_schema='game');`);
+      if(Number(extra.trim())>0)throw Error("Ergänzen und Zusammenführen unterstützen nur Tabellen. Views, Routinen oder Trigger zuerst separat sichern und mit „Alles ersetzen“ übernehmen.");
       const incoming=await tableList(sql=>stage.query(sql)),existing=await tableList(sql=>query(sql));
       const conflicts=incoming.filter(name=>existing.includes(name));
       if(mode==="append"&&conflicts.length)
         throw Error(`Tabellen bereits vorhanden: ${conflicts.slice(0,8).join(", ")}. Für Ergänzen zuerst in einer anderen Datenbank testen oder Zusammenführen wählen.`);
       const mergedTables=mode==="merge"?conflicts:[];
-      const primaryKeys=await Promise.all(mergedTables.map(async table=>{
+      const primaryKeys:string[]=[],migrations:{table:string;column:string;sql:string}[]=[];
+      const planned:Promise<string>[]=mergedTables.map(async table=>{
         const keys=await primaryColumns(sql=>query(sql),table);
         if(!keys.length)throw Error(`Tabelle ${table} hat keinen Primärschlüssel. Zusammenführen könnte Duplikate anlegen; stattdessen ersetzen oder eine andere Tabelle verwenden.`);
-        const targetColumns=await tableColumns(sql=>query(sql),table);
-        const sourceColumns=await tableColumns(sql=>stage.query(sql),table);
-        const missing=sourceColumns.filter(column=>!targetColumns.includes(column));
-        if(missing.length)throw Error(`Tabelle ${table} hat andere Spalten (${missing.slice(0,4).join(", ")}). Schema zuerst angleichen.`);
+        const targetDefs=await columnDefs(sql=>query(sql),table),sourceDefs=await columnDefs(sql=>stage.query(sql),table),targetNames=new Set(targetDefs.map(column=>column.name));
+        for(const column of sourceDefs)if(!targetNames.has(column.name))migrations.push({table,column:column.name,sql:addColumnSql(table,column)});
         return keys[0];
-      }));
+      });
+      for(const key of await Promise.all(planned))primaryKeys.push(key);
+      migrations.sort((a,b)=>a.table.localeCompare(b.table));
       safety=await backup(data);previous=sqlFile(data,owner,safety.id);
+      for(const migration of migrations)await query(migration.sql);
       for(const table of incoming){
         const index=mergedTables.indexOf(table);
         await pipeTable({name:stage.name,password:stagePassword},{name,password},engine,table,index>=0,index>=0?primaryKeys[index]:undefined);
       }
       await ready();
       await rm(previous,{force:true}).catch(()=>{});
-      return {mode,newTables:incoming.filter(name=>!conflicts.includes(name)),mergedTables};
+      return {mode,newTables:incoming.filter(name=>!conflicts.includes(name)),mergedTables,...(migrations.length?{migratedColumns:migrations.map(({table,column})=>({table,column}))}:{})};
     }catch(error){
       if(safety){
         try{await transfer(previous,true);await ready();}
@@ -354,12 +390,14 @@ export function database(owner:string,engine:Engine,password:string,resource=own
       await stage.create();
       try{
         await stage.loadFile(file);
-        const count=await stage.query(`SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='game' AND table_type='BASE TABLE';
+        const counts=await stage.query(`SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='game' AND table_type='BASE TABLE';
           SELECT COUNT(*) FROM information_schema.views WHERE table_schema='game';
           SELECT COUNT(*) FROM information_schema.triggers WHERE trigger_schema='game';
           SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema='game';
           SELECT COUNT(*) FROM information_schema.events WHERE event_schema='game';`);
-        if(!/^[1-9]\d*\n0\n0\n0\n0$/.test(count.trim()))throw Error("Nur Tabellen und Daten der Datenbank game werden unterstützt.");
+        const [tables,views,triggers,routines,events]=counts.trim().split(/\r?\n/).map(Number);
+        if(!Number.isInteger(tables)||tables<1||!Number.isInteger(events)||events!==0)
+          throw Error("Nur Tabellen, Views, Routinen und Trigger der Datenbank game werden unterstützt; Events sind nicht erlaubt.");
         const saved=await stage.backup(data);
         await mkdir(join(data,"sql",owner),{recursive:true,mode:0o700});
         await rename(sqlFile(data,stageId,saved.id),sqlFile(data,owner,saved.id));
@@ -402,11 +440,16 @@ export function database(owner:string,engine:Engine,password:string,resource=own
     async loadFile(file:string){
       await check("container");
       const child=spawn("docker",["exec","-i",name,"sh","-ec",`read -r MYSQL_PWD; export MYSQL_PWD; exec ${client} --binary-mode --local-infile=0 --default-character-set=utf8mb4 -u game -h 127.0.0.1 game`],
-        {windowsHide:true,stdio:["pipe","ignore","ignore"],timeout:180000});
+        {windowsHide:true,stdio:["pipe","ignore","pipe"],timeout:180000});
+      let stderr="";
+      child.stderr.on("data",(chunk:Buffer)=>{if(stderr.length<4096)stderr+=chunk.toString();});
       const done=once(child,"close");
       child.stdin.write(password+"\n");
       const [[code]]=await Promise.all([done,pipeline(createReadStream(file),child.stdin)]);
-      if(code!==0)throw Error("SQL-Datei konnte in der Testdatenbank nicht importiert werden.");
+      if(code!==0){
+        const reason=/ERROR[^\n]*/.exec(stderr)?.[0]?.slice(0,240)||stderr.trim().slice(-240);
+        throw Error(`SQL-Datei konnte in der Testdatenbank nicht importiert werden${reason?`: ${reason}`:""}.`);
+      }
     },
     async rotate(next:string){
       if(!/^[a-f0-9]{64}$/.test(next))throw Error("Ungültiger Datenbankschlüssel.");
@@ -434,7 +477,7 @@ export function database(owner:string,engine:Engine,password:string,resource=own
             export MYSQL_PASSWORD="$(cat /run/credentials/key)"
             rm /run/credentials/key
           fi
-          exec docker-entrypoint.sh ${engine==="mysql"?"mysqld":"mariadbd"}`);
+          exec docker-entrypoint.sh ${engine==="mysql"?"mysqld --log-bin-trust-function-creators=1":"mariadbd --log-bin-trust-function-creators=1"}`);
         created.unshift("container");
         await docker("start",name);
         await input(["exec","-i",name,"sh","-ec","umask 077; cat >/run/credentials/tmp && mv /run/credentials/tmp /run/credentials/key"],password);

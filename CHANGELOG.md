@@ -2,6 +2,23 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.60.0] - 2026-12-28
+
+### Added
+- SQL-Importe unterstützen jetzt neben Tabellen und Daten auch **Views, gespeicherte Funktionen/Prozeduren und Trigger**. Events bleiben gesperrt. Die Testdatenbank und das Spiel-Datenbankschema bleiben getrennt; Backups enthalten Routinen nun über `--routines`.
+- **Additive Schema-Migrationen beim Zusammenführen:** Fehlende Spalten vorhandener Tabellen werden automatisch ergänzt, wenn sie nullable sind oder einen unterstützten Standardwert besitzen. Bestehende Daten und Spalten bleiben unverändert; Typänderungen, Löschen von Spalten, Index-/Fremdschlüsseländerungen werden nicht vorgenommen. Ergebnis meldet ergänzte Spalten in API und UI.
+- MySQL-Datenbankcontainer starten mit `--log-bin-trust-function-creators=1`, damit Routinen und Trigger in der isolierten Datenbank ohne SUPER-Rechte angelegt werden können (MariaDB entsprechend).
+
+### Changed
+- `database-live.ts` prüft jetzt zusätzlich Schema-Migrationen und Objekte (View, Prozedur, Funktion, Trigger) inklusive Backup/Restore für MariaDB und MySQL. SQL-Importfehler zeigen den MySQL-/MariaDB-Fehlertext an.
+- SQL-Importtexte in der Oberfläche beschreiben Views/Routinen/Trigger und additive Spaltenmigrationen.
+
+### Fixed
+- MariaDB-quotierte Standardwerte aus `information_schema` werden vor dem Erzeugen von `ALTER TABLE ... ADD COLUMN` normalisiert.
+
+### Known issues
+- SQL-Events bleiben ausgeschlossen; Schema-Migrationen sind nur additiv (keine Typänderungen, Löschungen, Index- oder Fremdschlüsseländerungen). Trigger/Routinen können auf MySQL/MariaDB je nach DEFINER-Rechten des Quellskripts abweichen. Views/Routinen/Trigger können nicht mit „Ergänzen/Zusammenführen“ kopiert werden, nur mit „Alles ersetzen“. SQL-Import bleibt für vertrauenswürdige Dateien bis 64 MiB gedacht.
+
 ## [0.59.0] - 2026-12-28
 
 ### Added

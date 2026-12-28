@@ -87,6 +87,28 @@ await Promise.allSettled(engineList.map(async engine=>{
     assert.equal((await db.query("SHOW TABLES LIKE 'rollback_new';")).trim(),"");
     assert.deepEqual((await db.query("SELECT id,amount FROM strict;")).trim(),"1\t10");
     assert.deepEqual((await db.query("SELECT id,nickname FROM players ORDER BY id;")).trim().split(/\r?\n/).map(row=>row.split("\t")),[["1","O'Brian"],["3","Third"]]);
+    const schema=await db.importFile(dir,Buffer.from(`CREATE TABLE players(id INT PRIMARY KEY,nickname VARCHAR(100),title VARCHAR(40) DEFAULT 'Neu',note VARCHAR(50) NULL);
+      INSERT INTO players(id,nickname,title,note) VALUES(3,'Changed','X','Y'),(4,'New','VIP',NULL);`));
+    const migrated=await db.merge(dir,schema,"merge");
+    assert.deepEqual(migrated,{mode:"merge",newTables:[],mergedTables:["players"],migratedColumns:[{table:"players",column:"title"},{table:"players",column:"note"}]});
+    assert.deepEqual((await db.query("SELECT id,nickname,title,IFNULL(note,'NULL') FROM players ORDER BY id;")).trim().split(/\r?\n/).map(row=>row.split("\t")),
+      [["1","O'Brian","Neu","NULL"],["3","Third","Neu","NULL"],["4","New","VIP","NULL"]]);
+    const objects=await db.importFile(dir,Buffer.from(`CREATE TABLE obj(id INT PRIMARY KEY,v INT); INSERT INTO obj VALUES(1,10);
+      CREATE VIEW obj_view AS SELECT id FROM obj;
+      DELIMITER //
+      CREATE PROCEDURE obj_count() BEGIN SELECT COUNT(*) FROM obj; END//
+      CREATE FUNCTION obj_value() RETURNS INT DETERMINISTIC RETURN 7//
+      CREATE TRIGGER obj_before BEFORE INSERT ON obj FOR EACH ROW SET NEW.v=IFNULL(NEW.v,0)//
+      DELIMITER ;`));
+    await assert.rejects(db.merge(dir,objects,"merge"),/nur Tabellen/);
+    await db.restore(dir,objects,async()=>{});
+    const objectCounts=async()=> (await db.query(`SELECT (SELECT COUNT(*) FROM information_schema.views WHERE table_schema='game'),(SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema='game'),(SELECT COUNT(*) FROM information_schema.triggers WHERE trigger_schema='game');`)).trim();
+    assert.equal(await objectCounts(),"1\t2\t1");
+    assert.equal((await db.query("SELECT obj_value();")).trim(),"7");
+    assert.equal((await db.query("SELECT COUNT(*) FROM obj_view;")).trim(),"1");
+    const objectsAgain=await db.backup(dir);
+    await db.restore(dir,objectsAgain,async()=>{});
+    assert.equal(await objectCounts(),"1\t2\t1");
     const next=randomBytes(32).toString("hex");
     await db.rotate(next);
     await assert.rejects(db.query("SELECT 1;"));

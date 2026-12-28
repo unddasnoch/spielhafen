@@ -144,10 +144,11 @@ export function DatabaseTab({kind,owner,disabled,changed}:{kind:string;owner:str
       action==="rotate"?t("Neues Passwort erzeugen? Plugin anschließend aktualisieren.","Generate a new password? Update your plugin afterwards."):
       action==="drop-copy"?t("SQL-Sicherung dauerhaft löschen?","Permanently delete this SQL backup?"):
       action==="restore"&&mode==="append"?t("Nur neue Tabellen ergänzen? Vorhandene Tabellen bleiben unverändert; bei Überschneidung wird abgebrochen.","Add new tables only? Existing tables stay unchanged; conflicts abort the import."):
-      action==="restore"&&mode==="merge"?t("Fehlende Zeilen einfügen? Vorhandene Werte bleiben unverändert. Tabellen brauchen einen eindeutigen Schlüssel. Vorher wird gesichert.","Add missing rows? Existing values stay unchanged. Tables need a unique key. A safety backup is created first."):
+      action==="restore"&&mode==="merge"?t("Fehlende Zeilen einfügen und fehlende Spalten ergänzen? Bestehende Werte bleiben unverändert; vorhandene Tabellen brauchen einen Primärschlüssel. Typänderungen oder Löschungen von Spalten erfolgen nicht. Vorher wird gesichert.","Add missing rows and columns? Existing values stay unchanged; existing tables need a primary key. Column types are not changed and columns are not dropped. A safety backup is created first."):
       action==="restore"?t("SQL-Sicherung wiederherstellen? Alle vorhandenen Tabellen werden ersetzt, der Spielstand bleibt unverändert.","Restore SQL backup? All existing tables are replaced; game files stay unchanged."):"";
     if(warning&&!await confirmDialog({tone:"danger",title:t("Datenbank","Database"),message:warning,confirmLabel:t("Bestätigen","Confirm"),cancelLabel:t("Abbrechen","Cancel")}))return;
     setBusy(true);setError("");setMessage("");
+    let result:{imported?:{migratedColumns?:{table:string;column:string}[]}}|undefined;
     try{
       if(action==="credentials"||action==="user-password"){
         const result=await api(path,{action,password,login:id});
@@ -162,11 +163,14 @@ export function DatabaseTab({kind,owner,disabled,changed}:{kind:string;owner:str
         }else if(action==="oxmysql")await api(path,{action,password,enabled:!status?.oxmysql});
         else if(action==="user"){await api(path,{action,password,login,role});setLogin("");}
         else if(action==="remove-user"){await api(path,{action,password,login:id});setLogin("");}
-        else if(action)await api(path,action==="create"?{action,engine}:action==="delete"||action==="rotate"?{action,password}:action==="restore"?{action,id,password,mode}:action==="drop-copy"?{action,id,password}:{action});
+        else if(action)result=await api(path,action==="create"?{action,engine}:action==="delete"||action==="rotate"?{action,password}:action==="restore"?{action,id,password,mode}:action==="drop-copy"?{action,id,password}:{action});
         if(action==="rotate")setMessage(t("Passwort geändert. Kopiere es und aktualisiere dein Plugin.","Password changed. Copy it and update your plugin."));
-        if(action==="restore")setMessage(mode==="append"?t("Neue Tabellen ergänzt. Vorhandene Tabellen blieben unverändert.","New tables added. Existing tables stayed unchanged."):
-          mode==="merge"?t("Neue Zeilen zusammengeführt. Vorhandene Werte blieben unverändert.","New rows merged. Existing values stayed unchanged."):
-          t("SQL-Sicherung wiederhergestellt.","SQL backup restored."));
+        if(action==="restore"){
+          const migrated=(result?.imported as {migratedColumns?:{table:string;column:string}[]}|undefined)?.migratedColumns;
+          setMessage(mode==="append"?t("Neue Tabellen ergänzt. Vorhandene Tabellen blieben unverändert.","New tables added. Existing tables stayed unchanged."):
+            mode==="merge"?(migrated?.length?t(`Neue Zeilen zusammengeführt; Spalten ergänzt: ${migrated.map(column=>`${column.table}.${column.column}`).join(", ")}. Vorhandene Werte blieben unverändert.`,`New rows merged; columns added: ${migrated.map(column=>`${column.table}.${column.column}`).join(", ")}. Existing values stayed unchanged.`):t("Neue Zeilen zusammengeführt. Vorhandene Werte blieben unverändert.","New rows merged. Existing values stayed unchanged.")):
+            t("SQL-Sicherung wiederhergestellt. Views, Routinen und Trigger werden dabei mit ersetzt.","SQL backup restored. Views, routines and triggers are replaced as well."));
+        }
         if(action==="delete")setSection(0);
         if(action&&changed)await changed();
         if(action!=="delete"||kind!=="independent")setStatus(await api(path));
@@ -235,7 +239,7 @@ export function DatabaseTab({kind,owner,disabled,changed}:{kind:string;owner:str
       <button disabled={busy||disabled||!status.available} onClick={()=>run("backup")}>{t("SQL-Sicherung erstellen","Create SQL backup")}</button>
       <fieldset disabled={busy||disabled||!status.available}>
         <legend>{t("SQL-Datei importieren","Import SQL file")}</legend>
-        <p>{t("Nur vertrauenswürdige SQL-Dateien bis 64 MiB mit Tabellen und Daten für game. Die Prüfung erstellt eine Sicherung. Danach neue Tabellen ergänzen, Zeilen ohne Überschreiben zusammenführen oder alles ersetzen.","Trusted SQL files up to 64 MiB, tables and data for game only. Validation creates a backup. Then add new tables, merge rows without overwriting or replace everything.")}</p>
+        <p>{t("Nur vertrauenswürdige SQL-Dateien bis 64 MiB mit Tabellen, Views, Routinen und Triggern für game; keine Events. Die Prüfung erstellt eine Sicherung. Danach neue Tabellen ergänzen, Zeilen ohne Überschreiben zusammenführen (fehlende Spalten werden additiv ergänzt) oder alles ersetzen.","Trusted SQL files up to 64 MiB with tables, views, routines and triggers for game; no events. Validation creates a backup. Then add new tables, merge rows without overwriting (missing columns are added additively) or replace everything.")}</p>
         <input aria-label="SQL" type="file" accept=".sql" onChange={e=>setFile(e.target.files?.[0])}/>
         <button disabled={!file||!password} onClick={()=>run("import")}>{t("Datei prüfen und importieren","Validate and import")}</button>
       </fieldset>
