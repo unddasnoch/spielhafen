@@ -14,6 +14,7 @@ export const games:GameCard[]=[
   {id:"call-of-duty",title:"Call of Duty",description:"6 Dedicated Server von 2003 bis 2015 · ohne API-Key oder Token",target:"Call of Duty",image:"call-of-duty"},
   {id:"satisfactory",title:"Satisfactory",description:"SteamCMD · Linux · ohne externen API-Key",target:"Satisfactory"},
   {id:"terraria",title:"Terraria",description:"Offizieller Dedicated Server · Linux · ohne API-Key",target:"Terraria"},
+  {id:"terraria-tmodloader",title:"Terraria tModLoader",description:"Modded Terraria · .tmod-Mod-Verwaltung · Linux · ohne API-Key",target:"Terraria tModLoader"},
   {id:"csgo",title:"Counter-Strike: Global Offensive (Legacy)",description:"Experimentell · SteamCMD · Steam-GSLT erforderlich",target:"Counter-Strike: Global Offensive (Legacy)",image:"csgo"},
   {id:"enshrouded",title:"Enshrouded",description:"Experimentell · SteamCMD und Wine",target:"Enshrouded"},
   {id:"cs2",title:"Counter-Strike 2",description:"SteamCMD · Eigener Server mit Steam-Token",target:"Counter-Strike 2"},

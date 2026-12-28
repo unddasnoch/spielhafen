@@ -38,7 +38,7 @@ import {cancellableInstall,cancelInstall,installCancelable,installCancelling,Ins
 import {changeFivemPort,fivemAgreements,fivemControl,fivemInspect,fivemPreflight,fivemState,installFivem,type Edition,type FiveM} from "../../../packages/docker/fivem.ts";
 import {createManagedBackup,deleteManagedBackup,exportManagedBackup,MANAGED_KINDS,managedConfigSpecs,managedFile,managedFiles,managedLogs,managedResourceUsage,managedRunningState,managedVolume,readManagedConfig,replaceVolume,restoreManagedBackup,writeManagedConfig,writeManagedFile,type ManagedBackup,type ManagedKind,type ManagedServer} from "../../../packages/docker/management.ts";
 import {changeGameExposure,changeGamePort,createGame,discardGame,GAME_IDS,gameAgreements,gameControl,gameDisplay,gameStatus,isGameId,templateForGame,updateGame,type GameId,type GameWorld} from "../../../packages/docker/steam-games.ts";
-import {TERRARIA_IMAGE,changeTerrariaExposure,changeTerrariaPort,createTerraria,discardTerraria,terrariaControl,terrariaDisplay,terrariaStatus,terrariaTemplate,terrariaUpdate,type TerrariaWorld} from "../../../packages/docker/terraria.ts";
+import {TERRARIA_IMAGE,TMODLOADER_IMAGE,changeTerrariaExposure,changeTerrariaPort,createTerraria,discardTerraria,terrariaControl,terrariaDisplay,terrariaEditionLabel,terrariaImage,terrariaStatus,terrariaTemplate,terrariaUpdate,type TerrariaEdition,type TerrariaWorld} from "../../../packages/docker/terraria.ts";
 import {VENICE_IMAGE,changeVeniceExposure,changeVenicePort,createVenice,discardVenice,listHostFolders,validateBf3Folder,veniceAgreements,veniceControl,veniceDisplay,veniceState,veniceStatus,veniceTemplate,type VeniceWorld} from "../../../packages/docker/venice.ts";
 import {cleanupDocker,removeImageIfUnused} from "../../../packages/docker/cleanup.ts";
 import {DIRECT_GAMES,directAdapter,isDirectGameId,type DirectGameId} from "../../../packages/docker/direct-games.ts";
@@ -889,7 +889,7 @@ function networkContainerInfo(name:string,target?:ManagedServer):{label:string;k
     const label=target.kind==="minecraft"?`Minecraft${suffix}`
       :target.kind==="fivem"?`FiveM${suffix}`
       :target.kind==="openmp"?`open.mp${suffix}`
-      :target.kind==="terraria"?`Terraria${suffix}`
+      :target.kind==="terraria"?`${terrariaEditionLabel((target.server as TerrariaWorld).edition)}${suffix}`
       :target.kind==="venice-unleashed"?`Battlefield 3 · Venice Unleashed${suffix}`
       :target.kind==="enshrouded"?"Enshrouded"
       :target.kind==="cs2"?"Counter-Strike 2"
@@ -987,7 +987,7 @@ app.post("/api/plans/check",async req=>{
   const reserved=allReservedPorts();
   return Promise.all(rows.map(row=>checkPorts({base:row.port,candidates:[row],reserved,panelPort:port,isFree:portFree})));
 });
-const gameBanners=["satisfactory","terraria","enshrouded","cs2","gtav","bf3","csgo","hytale","openmp-game","palworld","valheim","project-zomboid","7-days-to-die","factorio","rust","ark-survival-evolved","garrys-mod","unturned","dont-starve-together","core-keeper","soulmask","v-rising","sons-of-the-forest","ark-survival-ascended","conan-exiles","windrose","space-engineers","dayz","arma-3","arma-reforger"];
+const gameBanners=["satisfactory","terraria","terraria-tmodloader","enshrouded","cs2","gtav","bf3","csgo","hytale","openmp-game","palworld","valheim","project-zomboid","7-days-to-die","factorio","rust","ark-survival-evolved","garrys-mod","unturned","dont-starve-together","core-keeper","soulmask","v-rising","sons-of-the-forest","ark-survival-ascended","conan-exiles","windrose","space-engineers","dayz","arma-3","arma-reforger"];
 const codBrands=["call-of-duty","cod","cod-uo","cod2","cod4x","cod-waw","cod-bo3"];
 const jpegBrands=new Set(["forge","modrinth",...codBrands,...gameBanners]);
 for(const name of [...profiles.map(p=>p.id),"minecraft-java","minecraft-bedrock","modrinth","curseforge","openmp",...codBrands,...gameBanners]){
@@ -1357,7 +1357,7 @@ function currentLabelFor(target:ManagedServer):string{
     case "fivem":return `${target.server.edition.toUpperCase()} Build ${target.server.build}`;
     case "openmp":return `open.mp ${ompVersion}`;
     case "minecraft":return `${target.server.release.kind??"paper"} ${target.server.release.version}`;
-    case "terraria":return `Terraria ${target.server.version}`;
+    case "terraria":return `${terrariaEditionLabel(target.server.edition)} ${target.server.version}`;
     default:
       if(isDirectGameId(target.kind))return `${directAdapter(target.kind)!.label} ${(target.server as DirectWorld).version}`;
       if(steamInfo(target.kind))return steamInfo(target.kind)!.name;
@@ -1655,10 +1655,10 @@ app.get("/api/my-servers",async()=>{
     })))),
     Promise.all((get<TerrariaWorld[]>("terraria")??[]).map(async w=>{
       const current=await terrariaDisplay(w).catch(()=>"unknown");
-      const running=current==="running";
-      return {owner:w.owner,kind:"terraria",game:"Terraria",brand:"terraria",name:w.name,port:w.port,protocol:"TCP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
+      const running=current==="running",tmod=w.edition==="tmodloader",label=terrariaEditionLabel(w.edition);
+      return {owner:w.owner,kind:"terraria",game:label,brand:tmod?"terraria-tmodloader":"terraria",name:w.name,port:w.port,protocol:"TCP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
         state:current==="unknown"?"unknown":running?"running":"stopped",players:null,resources:await resourceUsage({kind:"terraria",server:w},running),
-        details:[`Terraria ${w.version}`,`Dockerstatus: ${current}`,`Port: ${w.port}/TCP`]};
+        details:[`${label} ${w.version}`,`Dockerstatus: ${current}`,`Port: ${w.port}/TCP`]};
     })),
     Promise.all((get<VeniceWorld[]>("venice-unleashed")??[]).map(async w=>{
       const current=await veniceState(w);
@@ -2397,19 +2397,20 @@ app.post("/api/game/:id",async req=>{
 type VeniceDraft={name:string;owner:string;port:number;exposure?:Exposure;bf3Path:string;cpuCores?:number|null;memoryMiB?:number|null};
 const veniceList=()=>get<VeniceWorld[]>("venice-unleashed")??[];
 app.get("/api/terraria",async()=>({
-  list:await Promise.all((get<TerrariaWorld[]>("terraria")??[]).map(async w=>({owner:w.owner,name:w.name,port:w.port,version:w.version,exposure:w.exposure??"local",state:await terrariaDisplay(w).catch(()=>"unknown")}))),
+  list:await Promise.all((get<TerrariaWorld[]>("terraria")??[]).map(async w=>({owner:w.owner,name:w.name,port:w.port,version:w.version,edition:w.edition??"vanilla",exposure:w.exposure??"local",state:await terrariaDisplay(w).catch(()=>"unknown")}))),
   template:{id:terrariaTemplate.id,name:terrariaTemplate.name,diskMiB:terrariaTemplate.diskMiB,ports:terrariaTemplate.ports}
 }));
 app.post("/api/terraria",async req=>{
   if(step)throw Error("Ein Vorgang läuft bereits.");
   const body=z.discriminatedUnion("action",[
-    z.strictObject({action:z.literal("install"),name:serverName,port:z.int().min(1024).max(65535),exposure:exposureSchema,cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional()}),
+    z.strictObject({action:z.literal("install"),name:serverName,port:z.int().min(1024).max(65535),exposure:exposureSchema,cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional(),edition:z.enum(["vanilla","tmodloader"]).optional()}),
     z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
     z.strictObject({action:z.literal("exposure"),id:z.uuid(),exposure:exposureSchema}),
     z.strictObject({action:z.literal("delete"),id:z.uuid(),confirm:z.string()})
   ]).parse(req.body);
   started=Date.now();
-  reportStep(terrariaTemplate.name+" · "+({install:"Voraussetzungen prüfen",exposure:"Netzwerkzugriff umstellen",start:"Server starten",stop:"Server stoppen",delete:"Server löschen"})[body.action]);
+  const edition:TerrariaEdition=body.action==="install"&&body.edition==="tmodloader"?"tmodloader":"vanilla";
+  reportStep(terrariaEditionLabel(edition)+" · "+({install:"Voraussetzungen prüfen",exposure:"Netzwerkzugriff umstellen",start:"Server starten",stop:"Server stoppen",delete:"Server löschen"})[body.action]);
   try{
     const list=()=>get<TerrariaWorld[]>("terraria")??[];
     if(body.action==="install"){
@@ -2417,10 +2418,10 @@ app.post("/api/terraria",async req=>{
       let created:TerrariaWorld|undefined;
       try{
         await cancellableInstall(async()=>{
-          created=await createTerraria(body.name,body.port,reportStep,undefined,body.exposure);
+          created=await createTerraria(body.name,body.port,reportStep,undefined,body.exposure,edition);
           created=await applyCreateResources("terraria",created.owner,created,parseResourceLimits(body.cpuCores,body.memoryMiB,recommendedResources("terraria")));
           set("terraria",[...list(),created]);
-          reportStep("Terraria · Server starten");
+          reportStep(`${terrariaEditionLabel(created.edition)} · Server starten`);
           await terrariaControl(created,"start");
         });
       }catch(error){
@@ -2443,7 +2444,7 @@ app.post("/api/terraria",async req=>{
     if(body.action==="delete"){
       set("terraria",list().filter(v=>v.owner!==w.owner));
       removeAutomation("terraria",w.owner);await purgeManagedBackups("terraria",w.owner);
-      await removeImageIfUnused(TERRARIA_IMAGE);
+      await removeImageIfUnused(terrariaImage(w));
     }
     return {ok:true};
   }finally{step=lastStep="";started=changed=0;transfer=undefined;installAborting=false;}

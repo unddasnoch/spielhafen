@@ -4,11 +4,14 @@ import {usePortCheck} from "./port-check.tsx";
 import {NetworkChoice,type Exposure} from "./network.tsx";
 import {SetupGuide} from "./setup-guide.tsx";
 import {ResourceFields,useResourceDefaults,validResourceChoice,type ResourceChoice} from "./resources.tsx";
+import {english} from "./language.ts";
 
 type State={template:{id:string;name:string;diskMiB:number|"auto";ports:{id:string;container:number;protocol:string}[]}};
+type Edition="vanilla"|"tmodloader";
 
-export function TerrariaPanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()=>Promise<void>)=>Promise<void>;onNavigate?:(page:string)=>void}){
-  const [status,set]=useState<State>(),[name,rename]=useState("Mein Terraria-Server"),[port,edit]=useState(7777);
+export function TerrariaPanel({locked,run,onNavigate,edition="vanilla"}:{locked:boolean;run:(fn:()=>Promise<void>)=>Promise<void>;onNavigate?:(page:string)=>void;edition?:Edition}){
+  const tmod=edition==="tmodloader",label=tmod?"Terraria tModLoader":"Terraria";
+  const [status,set]=useState<State>(),[name,rename]=useState(tmod?(english?"My tModLoader server":"Mein tModLoader-Server"):"Mein Terraria-Server"),[port,edit]=useState(7777);
   const [exposure,setExposure]=useState<Exposure>("local"),[installing,setInstalling]=useState(false),[error,warn]=useState("");
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults("terraria");
   const [resources,setResources]=useState<ResourceChoice>();
@@ -23,18 +26,24 @@ export function TerrariaPanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()
     await run(async()=>{
       try{
         await api("terraria",{action:"install",name:name.trim(),port,exposure,
+          ...(tmod?{edition:"tmodloader"}:{}),
           ...(resources?{cpuCores:resources.cpuCores,memoryMiB:resources.memoryMiB}:{})});
         onNavigate?.("Meine Server");
       }catch(e){
-        warn(e instanceof Error?e.message:"Terraria konnte nicht installiert werden.");
+        warn(e instanceof Error?e.message:`${label} konnte nicht installiert werden.`);
         throw e;
       }finally{setInstalling(false);}
     });
   }
   const disk=status?.template.diskMiB;
   return <>
-    <small>OFFIZIELLER DEDICATED SERVER · LINUX · OHNE API-KEY ODER TOKEN</small><h1>Terraria</h1>
-    <SetupGuide steps={[
+    <small>{tmod?"TMODLOADER · DEDICATED SERVER · LINUX · MIT MOD-VERWALTUNG":"OFFIZIELLER DEDICATED SERVER · LINUX · OHNE API-KEY ODER TOKEN"}</small><h1>{label}</h1>
+    <SetupGuide steps={tmod?[
+      {title:"Voraussetzungen und Verbindung",details:"Freien Speicher und TCP-Port prüfen. Netzwerkzugriff bleibt standardmäßig lokal.",state:installing?"done":"current"},
+      {title:"tModLoader installieren und starten",details:"Das Panel lädt das offizielle tModLoader-Release von GitHub mit geprüfter SHA-256-Prüfsumme, richtet eine neue Welt ein und startet den Server. Es ist kein Steam-Konto und kein Token nötig.",state:installing?"current":"waiting"},
+      {title:"Mods und Einstellungen anpassen",details:"Unter „Meine Server“ → „Mods“ nimmst du .tmod-Dateien auf und aktivierst oder deaktivierst sie. Konfiguration, Dateien, Logs und Backups findest du ebenfalls dort. Die erste Weltgenerierung kann einen Moment dauern.",state:"waiting"},
+      {title:"Verbinden und testen",details:"Nach dem Start die angezeigte Adresse und den TCP-Port in tModLoader unter Mehrspieler → Über IP beitreten verwenden. Spieler brauchen dieselbe tModLoader-Version und dieselben Mods. Ein echter Clientbeitritt wird separat bestätigt.",state:"waiting"}
+    ]:[
       {title:"Voraussetzungen und Verbindung",details:"Freien Speicher und TCP-Port prüfen. Netzwerkzugriff bleibt standardmäßig lokal.",state:installing?"done":"current"},
       {title:"Server installieren und starten",details:"Das Panel lädt das offizielle Terraria-Serverpaket direkt von terraria.org, richtet eine neue Welt ein und startet den Server. Es ist kein API-Key und kein Token nötig.",state:installing?"current":"waiting"},
       {title:"Welt und Einstellungen anpassen",details:"Nach der Installation kannst du unter „Meine Server“ Konfiguration, Dateien, Logs und Backups verwalten. Die erste Weltgenerierung kann einen Moment dauern.",state:"waiting"},
@@ -43,7 +52,9 @@ export function TerrariaPanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()
     {error&&<p role="alert">{error}</p>}
     <section><h2>Server einrichten</h2>
       <p>{typeof disk==="number"?`${disk/1024} GiB freier Docker-Speicher und mindestens 2 GiB Docker-RAM erforderlich.`:"Speicherbedarf wird geprüft."} Standardmäßig nur lokal erreichbar.</p>
-      <p className="setting-note">Terraria benötigt offiziell keinen API-Key und kein Server-Token. Der Download erfolgt ohne Steam-Anmeldung über das offizielle Paket von terraria.org. Eigene Welten, Konfiguration und Backups bleiben im Docker-Volume.</p>
+      <p className="setting-note">{tmod
+        ?"tModLoader ist der offizielle Mod-Loader für Terraria (Basis Terraria 1.4.4) und benötigt kein Steam-Konto und keinen Token. Das Panel lädt das Release von GitHub; eigene Mods (.tmod), Welten, Konfiguration und Backups bleiben im Docker-Volume."
+        :"Terraria benötigt offiziell keinen API-Key und kein Server-Token. Der Download erfolgt ohne Steam-Anmeldung über das offizielle Paket von terraria.org. Eigene Welten, Konfiguration und Backups bleiben im Docker-Volume."}</p>
       <fieldset className="setup-form" disabled={locked||installing}>
         <div className="setup-fields">
           <label>Servername<input value={name} maxLength={48} onChange={e=>rename(e.target.value)}/></label>

@@ -2,6 +2,27 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.49.0] - 2026-12-28
+
+### Added
+- **Terraria tModLoader** als eigenes Profil und eigene Katalogkarte neben Vanilla-Terraria (offizielles Cover/Startseiten-Banner): Das Panel lädt das aktuelle tModLoader-Release von GitHub (Version und SHA-256-Prüfsumme aus der Release-API), startet es mit der .NET-8-Laufzeit aus dem Image über `-tmlsavedirectory /data -nosteam` und legt Welten unter `Worlds/` sowie Mods unter `Mods/` im Docker-Volume ab.
+- **Mods-Reiter für tModLoader:** `.tmod`-Dateien hochladen (TMOD-Header wird geprüft: Signatur, tModLoader-Version, interner Name, Mod-Version, Dateiliste; max. 128 MiB), auflisten mit Version/Größe/tModLoader-Build, über `Mods/enabled.json` aktivieren oder deaktivieren und mit Bestätigungsdialog entfernen. Erneutes Hochladen ersetzt die Datei; ein abweichender Dateiname wird als Hinweis gemeldet.
+- Update-Prüfung und Ein-Klick-Update für tModLoader über das neueste GitHub-Release (bestehender Backup-/Rollback-Ablauf der Terraria-Verwaltung); installierte Version wird als `Terraria tModLoader <Version>` angezeigt.
+- Konsolen-FIFO `/tmp/terraria-console` im tModLoader-Startskript, damit der Terminal-Reiter des Panels `say`/`exit` usw. an den Server senden kann.
+
+### Changed
+- `TerrariaWorld` hat ein optionales Feld `edition` (`"tmodloader"`; fehlt bei Vanilla). Serverliste (Name, Banner, Details), Update-Bezeichnungen und das Löschen des Images berücksichtigen die Edition; Vanilla-Terraria bleibt unverändert.
+- Terraria-Installerfehlermeldungen sind neutral formuliert; die Startseite enthält das tModLoader-Banner (offizielles Steam-Header-Bild, 460×215).
+- Neue Oberflächentexte auf Deutsch und Englisch.
+
+### Fixed
+- Keine bekannten Fehler in der bestehenden Terraria-Integration geändert; tModLoader bringt eine eigene, getrennte Image- und Startlogik mit (`images/terraria-tmodloader`, `spielhafen-terraria-tmodloader:1`).
+
+### Known issues
+- Live geprüft wurde ein echter tModLoader-Server (Installation, Weltgenerierung, TCP-Port, Konsolenbefehl, sauberer Stopp) sowie die Mod-Verwaltung mit synthetischen `.tmod`-Dateien; das Laden echter Workshop-Mods und ein echter Clientbeitritt mit tModLoader stehen aus.
+- Steam-Lobby/Serverliste ist nicht aktiv (`-nosteam`), Spieler treten über IP und Port bei. Workshop-Downloads per `install.txt`/`install-mods` sind nicht integriert; `.tmod`-Dateien werden aus dem Modpack des Spielers hochgeladen.
+- Das Image liefert .NET 8; falls eine künftige tModLoader-Version eine neuere .NET-Hauptversion verlangt, muss das Image angepasst werden. TShock ist weiterhin nicht integriert.
+
 ## [0.48.0] - 2026-12-27
 
 ### Added

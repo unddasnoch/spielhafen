@@ -73,7 +73,7 @@ function App(){
   const [selected,selectPlan]=useState<import("../../../packages/templates/blueprint.ts").StoredPlan>();
   const plan=page===`plan:${selected?.id}`?selected:undefined;
   const keyless=KEYLESS_GAMES.find(g=>plan?g.id===plan.integration:g.title===page);
-  const inCatalog=page==="Battlefield 3"||page==="Terraria"||page==="Minecraft Bedrock"||page==="Factorio"||page==="Windrose"||page==="Call of Duty"||["Katalog","Minecraft","Modpacks","open.mp","GTA V","Enshrouded","Counter-Strike 2",...KEYLESS_GAMES.map(g=>g.title)].includes(page);
+  const inCatalog=page==="Battlefield 3"||page==="Terraria"||page==="Terraria tModLoader"||page==="Minecraft Bedrock"||page==="Factorio"||page==="Windrose"||page==="Call of Duty"||["Katalog","Minecraft","Modpacks","open.mp","GTA V","Enshrouded","Counter-Strike 2",...KEYLESS_GAMES.map(g=>g.title)].includes(page);
   const path=page==="Modpacks"?["Katalog","Minecraft","Modpacks"]:["Katalog",page];
   const [loader,change]=useState("");
   const [uploaded,mark]=useState<string[]>([]);
@@ -210,6 +210,7 @@ function App(){
           <button key={title} onClick={()=>go(title)}>{title} ↗<em>{text}</em></button>)}</div></>}
       {page==="Katalog"&&<Games go={go} busy={busy} install={row=>{selectPlan(row);go(`plan:${row.id}`);}}/>}
       {page==="Terraria"&&<TerrariaPanel locked={busy||!!s?.step} run={run} onNavigate={go}/>}
+      {page==="Terraria tModLoader"&&<TerrariaPanel edition="tmodloader" locked={busy||!!s?.step} run={run} onNavigate={go}/>}
       {page==="Call of Duty"&&<CallOfDutyPanel locked={busy||!!s?.step} run={run} onNavigate={go}/>}
       {page==="Battlefield 3"&&<VenicePanel locked={busy||!!s?.step} run={run} onNavigate={go}/>}
       {page==="Minecraft Bedrock"&&<DirectGamePanel id="bedrock" title="Minecraft Bedrock" kicker="OFFIZIELLER BEDROCK DEDICATED SERVER · UBUNTU LINUX · RELEASE ODER PREVIEW"

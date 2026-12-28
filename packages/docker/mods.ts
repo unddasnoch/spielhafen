@@ -5,18 +5,20 @@ import {buffer} from "node:stream/consumers";
 import {crc32} from "node:zlib";
 import {fromBufferPromise} from "yauzl";
 import type {Instance} from "./paper.ts";
+import type {TerrariaWorld} from "./terraria.ts";
 import {managedRunningState,managedVolume,type ManagedServer} from "./management.ts";
 import {buildTarGz} from "./tar.ts";
 
 const exec=promisify(execFile);
 export type ModEntry={name:string;title:string;version?:string;size?:number;enabled?:boolean|null;kind?:string;description?:string;detail?:string;url?:string};
-export type ModsOverview={mode:"bedrock"|"factorio"|"7dtd"|"pz"|"ark-asa"|"ark-se";label:string;directory:string;entries:ModEntry[];canUpload:boolean;canToggle:boolean;accept:string;uploadLabel:string;note:string;portalUrl?:string;
+export type ModsOverview={mode:"bedrock"|"factorio"|"7dtd"|"pz"|"ark-asa"|"ark-se"|"tmodloader";label:string;directory:string;entries:ModEntry[];canUpload:boolean;canToggle:boolean;accept:string;uploadLabel:string;note:string;portalUrl?:string;
   /** ARK-Spiele verwalten Mod-IDs statt Dateien: Eingabefeld statt Upload. */
   canAddId?:boolean;idLabel?:string;idPlaceholder?:string};
 
 /** Spiele mit Mod-Verwaltung im Serverdetail (Minecraft wird im Minecraft-Bereich separat verwaltet). */
 export function modsSupported(kind:string,server:unknown){
   if(kind==="minecraft"){const k=((server as Instance)?.release?.kind)??"paper";return k!=="vanilla";}
+  if(kind==="terraria")return (server as TerrariaWorld|undefined)?.edition==="tmodloader";
   return kind==="bedrock"||kind==="factorio"||kind==="seven-days-to-die"||kind==="project-zomboid"||kind==="ark-survival-ascended"||kind==="ark-se";
 }
 
@@ -658,6 +660,164 @@ export async function modsAddId(target:ManagedServer,id:string){
   throw Error("Für dieses Spiel werden Mods als Datei verwaltet.");
 }
 
+/* ---------- Terraria · tModLoader (.tmod + enabled.json) ---------- */
+export const TMOD_NAME=/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$/;
+export type TmodHeader={name:string;version:string;tmlVersion:string;fileCount:number};
+function readDotNetString(bytes:Buffer,offset:number,maxBytes:number){
+  if(offset>=bytes.length)throw Error("tModLoader-Moddatei ist unvollständig (.tmod-Header abgeschnitten).");
+  let length=0,shift=0,cursor=offset;
+  for(let i=0;i<5;i++){
+    if(cursor>=bytes.length)throw Error("tModLoader-Moddatei ist unvollständig (.tmod-Header abgeschnitten).");
+    const byte=bytes[cursor++];
+    length|=(byte&0x7f)<<shift;
+    if((byte&0x80)===0)break;
+    shift+=7;
+    if(i===4)throw Error("tModLoader-Moddatei enthält eine ungültige Längenangabe.");
+  }
+  if(length<0||length>maxBytes||cursor+length>bytes.length)
+    throw Error("tModLoader-Moddatei enthält eine ungültige Längenangabe.");
+  const text=bytes.subarray(cursor,cursor+length).toString("utf8");
+  if(/[\x00-\x1f\x7f]/.test(text))throw Error("tModLoader-Moddatei enthält ungültige Zeichen im Header.");
+  return {text,offset:cursor+length};
+}
+/** Liest den TMOD-Header (BinaryWriter-Strings, SHA-1-Feld, Signatur, Dateiliste); siehe tModLoader TmodFile.cs. */
+export function parseTmodHeader(bytes:Buffer,options:{partial?:boolean}={}):TmodHeader{
+  if(!Buffer.isBuffer(bytes)||bytes.length<4||bytes.subarray(0,4).toString("latin1")!=="TMOD")
+    throw Error("Datei ist keine gültige tModLoader-Mod (.tmod, TMOD-Signatur fehlt).");
+  let cursor=4;
+  const tml=readDotNetString(bytes,cursor,64);cursor=tml.offset;
+  if(!/^[0-9A-Za-z][0-9A-Za-z.+_-]{0,39}$/.test(tml.text))throw Error("tModLoader-Version im .tmod-Header ist ungültig.");
+  if(cursor+20+256+4>bytes.length)throw Error("tModLoader-Moddatei ist unvollständig (.tmod-Header abgeschnitten).");
+  cursor+=20+256;
+  const dataLength=bytes.readInt32LE(cursor);cursor+=4;
+  if(dataLength<0)throw Error("tModLoader-Moddatei ist beschädigt (falsche Datenlänge).");
+  if(!options.partial&&cursor+dataLength!==bytes.length)throw Error("tModLoader-Moddatei ist beschädigt (Länge passt nicht zum Header).");
+  const nameField=readDotNetString(bytes,cursor,128);cursor=nameField.offset;
+  if(!TMOD_NAME.test(nameField.text))throw Error("Mod-Name im .tmod-Header ist ungültig.");
+  const versionField=readDotNetString(bytes,cursor,64);cursor=versionField.offset;
+  if(!/^[0-9A-Za-z][0-9A-Za-z.+_-]{0,39}$/.test(versionField.text))throw Error("Mod-Version im .tmod-Header ist ungültig.");
+  if(cursor+4>bytes.length)throw Error("tModLoader-Moddatei ist unvollständig (Dateitabelle fehlt).");
+  const fileCount=bytes.readInt32LE(cursor);cursor+=4;
+  if(fileCount<1||fileCount>200000)throw Error("tModLoader-Moddatei enthält keine gültige Dateiliste.");
+  if(options.partial)return {name:nameField.text,version:versionField.text,tmlVersion:tml.text,fileCount};
+  let stored=0;
+  for(let i=0;i<fileCount;i++){
+    const entry=readDotNetString(bytes,cursor,512);cursor=entry.offset;
+    if(!entry.text||entry.text.includes(".."))throw Error("tModLoader-Moddatei enthält ungültige Dateinamen.");
+    if(cursor+8>bytes.length)throw Error("tModLoader-Moddatei ist unvollständig (Dateiliste abgeschnitten).");
+    const length=bytes.readInt32LE(cursor),storedLength=bytes.readInt32LE(cursor+4);cursor+=8;
+    if(length<0||storedLength<0||storedLength>length||length>1073741824||stored+storedLength>bytes.length)
+      throw Error("tModLoader-Moddatei enthält ungültige Dateigrößen.");
+    stored+=storedLength;
+  }
+  if(cursor+stored!==bytes.length)throw Error("tModLoader-Moddatei ist beschädigt (Dateidaten passen nicht zur Dateiliste).");
+  return {name:nameField.text,version:versionField.text,tmlVersion:tml.text,fileCount};
+}
+const TMOD_SCRIPT=`
+const fs=require("node:fs"),path=require("node:path");
+const cmd=process.argv[1],dir="/data",modsDir=path.join(dir,"Mods"),enabledFile=path.join(modsDir,"enabled.json");
+function safeName(name){return typeof name==="string"&&/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$/.test(name);}
+function readEnabled(){
+  if(!fs.existsSync(enabledFile))return [];
+  const raw=fs.readFileSync(enabledFile,"utf8").trim();
+  if(!raw)return [];
+  let value;try{value=JSON.parse(raw);}catch{throw Error("Mods/enabled.json ist kein gültiges JSON.");}
+  if(!Array.isArray(value)||value.some(item=>typeof item!=="string"))throw Error("Mods/enabled.json muss eine Liste von Mod-Namen enthalten.");
+  return value;
+}
+function writeEnabled(list){
+  fs.mkdirSync(modsDir,{recursive:true});
+  const tmp=enabledFile+".panel-"+process.pid+"-"+Date.now();
+  fs.writeFileSync(tmp,JSON.stringify([...new Set(list)],null,2)+"\\n",{flag:"wx",mode:0o644});
+  fs.renameSync(tmp,enabledFile);
+}
+if(cmd==="list"){
+  let names=[];try{names=fs.readdirSync(modsDir,{withFileTypes:true}).filter(e=>e.isFile()&&!e.isSymbolicLink()&&e.name.endsWith(".tmod")&&!e.name.startsWith(".")).map(e=>e.name);}catch{}
+  const enabled=readEnabled(),mods=[];
+  for(const file of names.sort()){
+    const full=path.join(modsDir,file),stat=fs.lstatSync(full);
+    const handle=fs.openSync(full,"r");
+    const size=Math.min(stat.size,2048),buf=Buffer.alloc(size);
+    try{fs.readSync(handle,buf,0,size,0);}finally{fs.closeSync(handle);}
+    mods.push({name:file.slice(0,-5),file,size:stat.size,prefix:buf.toString("base64")});
+  }
+  console.log(JSON.stringify({mods,enabled}));
+}else if(cmd==="put"){
+  const name=process.argv[2],file=process.argv[3],data=fs.readFileSync(0);
+  if(!safeName(name)||!file.endsWith(".tmod")||!safeName(file.slice(0,-5)))throw Error("Ungültiger Mod-Name.");
+  fs.mkdirSync(modsDir,{recursive:true});
+  const target=path.join(modsDir,file),tmp=path.join(modsDir,".panel-"+process.pid+"-"+Date.now());
+  fs.writeFileSync(tmp,data,{flag:"wx",mode:0o644});
+  fs.renameSync(tmp,target);
+  const enabled=readEnabled();if(!enabled.includes(name)){enabled.push(name);writeEnabled(enabled);}
+  console.log(JSON.stringify({ok:true}));
+}else if(cmd==="toggle"){
+  const name=process.argv[2],on=process.argv[3]==="true";
+  if(!safeName(name))throw Error("Ungültiger Mod-Name.");
+  const file=path.join(modsDir,name+".tmod");
+  if(!fs.existsSync(file)||fs.lstatSync(file).isSymbolicLink()||!fs.lstatSync(file).isFile())throw Error("Mod nicht gefunden. Bitte Liste neu laden.");
+  const enabled=readEnabled();
+  if(on&&!enabled.includes(name))enabled.push(name);
+  writeEnabled(on?enabled:enabled.filter(item=>item!==name));
+  console.log(JSON.stringify({ok:true}));
+}else if(cmd==="remove"){
+  const name=process.argv[2];
+  if(!safeName(name))throw Error("Ungültiger Mod-Name.");
+  const file=path.join(modsDir,name+".tmod");
+  let removed=false;
+  if(fs.existsSync(file)){
+    const stat=fs.lstatSync(file);
+    if(stat.isSymbolicLink()||!stat.isFile())throw Error("Mod-Datei ist keine reguläre Datei.");
+    fs.unlinkSync(file);removed=true;
+  }
+  const enabled=readEnabled(),next=enabled.filter(item=>item!==name);
+  if(next.length!==enabled.length){writeEnabled(next);removed=true;}
+  if(!removed)throw Error("Mod nicht gefunden. Bitte Liste neu laden.");
+  console.log(JSON.stringify({ok:true}));
+}else throw Error("Unbekannte Aktion.");
+`;
+type TmodListed={mods:{name:string;file:string;size:number;prefix:string}[];enabled:string[]};
+async function tmodListed(target:ManagedServer){
+  return JSON.parse(await runHelper(target,TMOD_SCRIPT,["list"])) as TmodListed;
+}
+function tmodEnabledName(value:string){
+  const clean=String(value??"").trim();
+  if(!TMOD_NAME.test(clean))throw Error("Ungültiger Mod-Name.");
+  return clean;
+}
+async function tmodOverview(target:ManagedServer):Promise<ModsOverview>{
+  const listed=await tmodListed(target),enabled=new Set(listed.enabled);
+  const entries:ModEntry[]=listed.mods.map(mod=>{
+    let header:TmodHeader|null=null;
+    try{header=parseTmodHeader(Buffer.from(mod.prefix,"base64"),{partial:true});}catch{}
+    return {name:mod.name,title:header?.name??mod.name,version:header?.version,size:mod.size,enabled:enabled.has(mod.name),
+      detail:header?.tmlVersion?`tModLoader ${header.tmlVersion}`:undefined,
+      description:header&&header.name!==mod.name?`Header-Name: ${header.name}`:undefined};
+  });
+  return {mode:"tmodloader",label:"Terraria tModLoader · Mods",directory:"Mods",canUpload:true,canToggle:true,accept:".tmod",
+    uploadLabel:"tModLoader-Mod (.tmod) hinzufügen",portalUrl:"https://steamcommunity.com/app/1281930/workshop/",
+    note:"Mods werden als .tmod-Dateien in Mods/ abgelegt und über Mods/enabled.json aktiviert oder deaktiviert. Der Server muss gestoppt sein; tModLoader lädt Mods nur beim Start. Spieler brauchen dieselbe tModLoader-Version und dieselben Mods.",
+    entries};
+}
+async function addTmod(target:ManagedServer,filename:string,data:Buffer){
+  await requireStopped(target);
+  if(!/\.tmod$/i.test(filename))throw Error("tModLoader-Mods müssen als .tmod-Datei hochgeladen werden.");
+  const header=parseTmodHeader(data);
+  const storage=`${header.name}.tmod`;
+  await runHelper(target,TMOD_SCRIPT,["put",header.name,storage],{write:true,input:data});
+  const warnings:string[]=[];
+  if(filename.slice(0,-5)!==header.name)warnings.push(`Dateiname (${filename}) und interner Mod-Name (${header.name}) unterscheiden sich; abgelegt als ${storage}.`);
+  return {name:header.name,title:header.name,version:header.version,filename:storage,warnings};
+}
+async function tmodToggle(target:ManagedServer,name:string,enabled:boolean){
+  await requireStopped(target);
+  await runHelper(target,TMOD_SCRIPT,["toggle",tmodEnabledName(name),enabled?"true":"false"],{write:true});
+}
+async function tmodRemove(target:ManagedServer,name:string){
+  await requireStopped(target);
+  await runHelper(target,TMOD_SCRIPT,["remove",tmodEnabledName(name)],{write:true});
+}
+
 /* ---------- Öffentliche, vereinheitlichte Schnittstelle ---------- */
 export async function modsOverview(target:ManagedServer):Promise<ModsOverview>{
   switch(target.kind){
@@ -667,6 +827,7 @@ export async function modsOverview(target:ManagedServer):Promise<ModsOverview>{
     case "project-zomboid":return pzOverview(target);
     case "ark-survival-ascended":return arkAsaOverview(target);
     case "ark-se":return arkSeOverview(target);
+    case "terraria":if((target.server as TerrariaWorld).edition==="tmodloader")return tmodOverview(target);throw Error("Für dieses Spiel ist keine Mod-Verwaltung verfügbar.");
     default:throw Error("Für dieses Spiel ist keine Mod-Verwaltung verfügbar.");
   }
 }
@@ -679,6 +840,8 @@ export async function modsAdd(target:ManagedServer,filename:string,data:Buffer){
     case "factorio":return await addFactorioMod(target,filename,data);
     case "seven-days-to-die":return await addModlet(target,filename,data);
     case "project-zomboid":return await addPzMod(target,filename,data);
+    case "terraria":if((target.server as TerrariaWorld).edition==="tmodloader")return await addTmod(target,name,data);
+      throw Error("Für dieses Spiel ist keine Mod-Verwaltung verfügbar.");
     default:throw Error("Für dieses Spiel ist keine Mod-Verwaltung verfügbar.");
   }
 }
@@ -706,11 +869,14 @@ export async function modsRemove(target:ManagedServer,name:string){
     }
     case "seven-days-to-die":return await removeModlet(target,name);
     case "project-zomboid":return await removePzMod(target,name);
+    case "terraria":if((target.server as TerrariaWorld).edition==="tmodloader")return await tmodRemove(target,name);
+      throw Error("Für dieses Spiel ist keine Mod-Verwaltung verfügbar.");
     default:throw Error("Für dieses Spiel ist keine Mod-Verwaltung verfügbar.");
   }
 }
 export async function modsToggle(target:ManagedServer,name:string,enabled:boolean){
   if(target.kind==="bedrock")return await bedrockToggle(target,name,enabled);
+  if(target.kind==="terraria"&&(target.server as TerrariaWorld).edition==="tmodloader")return await tmodToggle(target,name,enabled);
   if(target.kind==="factorio"){
     await requireStopped(target);
     if(!/^[a-zA-Z0-9_-]{1,100}$/.test(name))throw Error("Ungültiger Mod-Name.");

@@ -9,6 +9,7 @@ export const START_GAMES:StartGame[]=[
   {id:"call-of-duty",title:"Call of Duty",image:"call-of-duty"},
   {id:"satisfactory",title:"Satisfactory",image:"satisfactory"},
   {id:"terraria",title:"Terraria",image:"terraria"},
+  {id:"terraria-tmodloader",title:"Terraria tModLoader",image:"terraria-tmodloader"},
   {id:"csgo",title:"Counter-Strike: Global Offensive (Legacy)",image:"csgo"},
   {id:"enshrouded",title:"Enshrouded",image:"enshrouded"},
   {id:"cs2",title:"Counter-Strike 2",image:"cs2"},
