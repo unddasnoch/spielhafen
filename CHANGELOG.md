@@ -2,6 +2,22 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.56.0] - 2026-12-28
+
+### Added
+- FiveM-ZIP-Pakete mit mehreren Ressourcen. Kategorieordner wie `[esx]` und gemeinsame Sammelordner werden erkannt; jede Ressource landet als eigener Ordner unter `resources/`.
+- Abhängigkeitsreihenfolge innerhalb eines Pakets. Deklarationen aus Manifesten und `@ressource/`-Verweise in Lua-Dateien werden ausgewertet; interne Abhängigkeiten gelten als erfüllt und die Startliste wird in topologischer Reihenfolge ergänzt.
+
+### Changed
+- Alle Ressourcen eines Pakets werden gemeinsam in einer stagingbasierten Aktion installiert und bei Fehlern zurückgerollt. Das Backup/Restore umfasst den gesamten Paketstand.
+- Mehrdeutige Strukturen werden vor der Installation gesperrt: Manifest im Archivstamm zusammen mit weiteren Ressourcen, verschachtelte Ressourcen, doppelte Namen oder Abhängigkeitszyklen.
+
+### Fixed
+- Die Oberfläche zeigt Ressourcenliste und geplante Startfolge für Pakete mit mehreren Ressourcen in Deutsch und Englisch an.
+
+### Known issues
+- Statische Erkennung ist kein Sicherheitsnachweis. Fehlende externe Abhängigkeiten werden weiterhin nicht automatisch beschafft. Lua-Scans sind auf 4 MiB je Ressource begrenzt. Jede Ressource benötigt genau ein Manifest; automatische Reihenfolge nur innerhalb des Pakets, bestehende Startlisteneinträge bleiben davor.
+
 ## [0.55.0] - 2026-12-28
 
 ### Added

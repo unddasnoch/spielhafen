@@ -24,7 +24,7 @@ import {consoleLine,consoleOutput,sendConsole} from "../../../packages/docker/pa
 import {Vault,keyPath,kinds} from "../../../packages/secrets/vault.ts";
 import {database,sqlFile,sqlUser,sqlRole,type Engine,type SqlBackup} from "../../../packages/docker/database.ts";
 import {inspectExtension} from "../../../packages/docker/extensions.ts";
-import {fivemResources,addFivemResource} from "../../../packages/docker/mods.ts";
+import {fivemResources,addFivemResources} from "../../../packages/docker/mods.ts";
 import {formatSecret,generateRecoveryCodes,generateTotpSecret,otpauthUrl,recoveryCodeHash,verifyTotp} from "../../../packages/auth/totp.ts";
 import {blockedFor,clearThrottle,recordFailure,type ThrottleState} from "../../../packages/auth/throttle.ts";
 import {readPlan,planPorts,type StoredPlan} from "../../../packages/templates/blueprint.ts";
@@ -2245,31 +2245,36 @@ app.post("/api/my-servers/:kind/:owner/extensions",{bodyLimit:64*1024*1024},asyn
   try{
     const target=managedServer(kind,owner);
     if(await managedRunningState(target)!=="stopped")throw Error("Server zuerst stoppen.");
-    const {report,payload}=await inspectExtension(kind,name,req.body);
+    const {report,bundles}=await inspectExtension(kind,name,req.body);
     const dbEngine=get<Engine>(`database:${owner}`);
-    let installed:string[]=[],enabled:string[]=[];
+    let installed:string[]=[],enabled:string[]=[],missing:string[]=[],order:string[]|undefined;
     if(target.kind==="fivem"){
       const inventory=await fivemResources(target);
       installed=inventory.items;
       enabled=[...inventory.enabled,"mapmanager","chat","spawnmanager","basic-gamemode"];
-      if(installed.some(n=>n.toLowerCase()===report.resource?.toLowerCase()))report.blocked.push("exists");
-      if(report.dependencies.some(dep=>!enabled.includes(dep)||!installed.includes(dep)))report.blocked.push("dependencies");
+      const resources=report.resources??[],installedLower=new Set(installed.map(n=>n.toLowerCase())),enabledLower=new Set(enabled.map(n=>n.toLowerCase()));
+      if(resources.some(resource=>installedLower.has(resource.name.toLowerCase())))report.blocked.push("exists");
+      const declared=resources.flatMap(resource=>resource.dependencies);
+      missing=[...new Set(declared.filter(dep=>!resources.some(resource=>resource.name.toLowerCase()===dep.toLowerCase())&&
+        (!installedLower.has(dep.toLowerCase())||!enabledLower.has(dep.toLowerCase()))))];
+      if(missing.length)report.blocked.push("dependencies");
       if(report.size>32*1024*1024)report.blocked.push("large");
+      order=report.order;
     }else if(target.kind==="minecraft"){
       if(!["paper","purpur"].includes(target.server.release.kind??"paper"))report.blocked.push("loader");
       else{
         const jars=await mods(target.server);
         installed=jars.filter(j=>j.enabled).map(j=>j.name.replace(/(?:[-_]\d.*)?\.jar$/i,""));
         if(jars.some(j=>j.name.toLowerCase()===name.toLowerCase()||j.name.replace(/(?:[-_]\d.*)?\.jar$/i,"").toLowerCase()===report.plugin?.toLowerCase()))report.blocked.push("exists");
-        if(report.dependencies.some(dep=>!installed.some(n=>n.toLowerCase()===dep.toLowerCase())))report.blocked.push("dependencies");
+        missing=report.dependencies.filter(dep=>!installed.some(n=>n.toLowerCase()===dep.toLowerCase()));
+        if(missing.length)report.blocked.push("dependencies");
         report.warnings.push("filenames");
       }
     }
-    const missing=report.dependencies.filter(dep=>!installed.some(n=>n.toLowerCase()===dep.toLowerCase()));
     if(!install){
       const tables=dbEngine&&report.sql.length?await linkedSql(owner)!.browse().then(r=>r.tables).catch(()=>null):null;
       const conflicts=tables&&report.sql.flatMap(s=>s.tables).filter(n=>tables.some(t=>t.toLowerCase()===n.toLowerCase()));
-      return {...report,missing,dbEngine,conflicts,enabled:enabled.slice(0,128)};
+      return {...report,missing,dbEngine,conflicts,enabled:enabled.slice(0,128),order};
     }
     if(install!==report.hash||report.blocked.length)throw Error("Paket oder Voraussetzungen geändert. Erneut prüfen.");
     if(target.kind==="minecraft"){
@@ -2284,7 +2289,7 @@ app.post("/api/my-servers/:kind/:owner/extensions",{bodyLimit:64*1024*1024},asyn
         set(key,[saved,...copies]);
       }catch(error){await deleteManagedBackup(target,saved);dropSql(owner,saved.sql);throw error;}
       try{
-        if(target.kind==="fivem")await addFivemResource(target,report.resource!,payload);
+        if(target.kind==="fivem")await addFivemResources(target,bundles);
         else{
           const next=/\.amx$/i.test(name)?await configureOmp(target.server,"custom",req.body):await configureOmpPackage(target.server,req.body);
           set("openmp",ompList().map(i=>i.owner===owner?next:i));

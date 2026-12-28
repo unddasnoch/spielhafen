@@ -18,6 +18,10 @@ const notes:Record<string,string>={
   "omp-config":t("Das Paket ersetzt die Startkonfiguration und kann gleichnamige Dateien überschreiben.","The package replaces startup settings and may overwrite matching files."),
   "omp-package":t("Gamemode, config.json oder Linux-Plugins nicht kompatibel. Paketstruktur prüfen.","Check gamemode, config.json, Linux plugins and package layout."),
   plugin:t("Kein gültiges Bukkit- oder Paper-Plugin mit Hauptklasse erkannt.","No valid Bukkit or Paper plugin with a main class detected."),
+  layout:t("Manifest im ZIP-Hauptordner zusammen mit weiteren Ressourcen wird nicht unterstützt. Jede Ressource in einen eigenen Ordner legen.","A manifest at the archive root together with other resources is unsupported. Put each resource in its own folder."),
+  nested:t("Eine Ressource enthält eine weitere Ressource. Verschachtelte Ressourcenordner werden nicht installiert.","One resource contains another resource. Nested resource folders are not installed."),
+  duplicate:t("Mehrere Ressourcen tragen denselben Namen. Ordnernamen eindeutig machen.","Multiple resources share the same name. Use unique folder names."),
+  cycle:t("Ressourcen verweisen wechselseitig aufeinander. Abhängigkeiten prüfen.","Resources depend on each other in a cycle. Check dependencies."),
   exists:t("Bereits vorhanden. Automatisches Überschreiben gesperrt.","Already present. Automatic overwrite blocked."),
   dependencies:t("Erforderliche Abhängigkeiten fehlen oder sind nicht in der Startliste.","Required dependencies are missing or absent from the startup list."),
   loader:t("Dieser Import unterstützt Paper und Purpur. Für Mods den Mods-Reiter verwenden.","This import supports Paper and Purpur. Use Mods for other loaders."),
@@ -50,7 +54,7 @@ export function Extensions({kind,owner,disabled}:{kind:string;owner:string;disab
           await api(`${url}&install=${plan.hash}`,file);
           setPlan(undefined);
           setMessage(t("Backup erstellt und Erweiterung installiert. Der Server bleibt gestoppt.","Backup created and extension installed. The server remains stopped.")+
-            (plan.resource==="oxmysql"?t(" Unter Datenbank → Verbindung kannst du oxmysql verbinden."," Enable oxmysql under Database → Connection."):""));
+            (plan.resources?.some(resource=>resource.name==="oxmysql")?t(" Unter Datenbank → Verbindung kannst du oxmysql verbinden."," Enable oxmysql under Database → Connection."):""));
         }
       }
     }catch(e){setError(e instanceof Error?e.message:String(e));}
@@ -67,14 +71,17 @@ export function Extensions({kind,owner,disabled}:{kind:string;owner:string;disab
     <button disabled={busy||disabled||!file} onClick={()=>submit("scan")}>{t("Paket prüfen","Analyze package")}</button>
     {error&&<p role="alert">{error}</p>}{message&&<p role="status">{message}</p>}
     {plan&&<>
-      <div className="db-summary"><strong translate="no">{plan.resource??plan.plugin??plan.mode??file?.name}</strong>
+      <div className="db-summary"><strong translate="no">{plan.resources?.length?plan.resources.map(resource=>resource.name).join(" + "):plan.resource??plan.plugin??plan.mode??file?.name}</strong>
         <span>{plan.count} {t("Dateien","files")} · {(plan.size/1048576).toFixed(2)} MiB</span>
         <span>{plan.dbEngine??t("Keine Datenbank verbunden","No database assigned")}</span></div>
       {plan.items.length>0&&<p translate="no">{plan.items.join(" · ")}</p>}
-      {plan.dependencies.length>0&&<p>{t("Erforderlich","Required")}: <span translate="no">{plan.dependencies.join(", ")}</span></p>}
+      {(plan.resources?.length??0)>1&&<ul className="db-summary">{plan.resources!.map(resource=><li key={resource.name}>
+        <strong translate="no">{resource.name}</strong> · {resource.files} {resource.files===1?t("Datei","file"):t("Dateien","files")}{resource.dependencies.length?<> · <span translate="no">{resource.dependencies.join(", ")}</span></>:null}
+      </li>)}</ul>}
+      {plan.dependencies.length>0&&<p>{t("Deklariert","Declared")}: <span translate="no">{plan.dependencies.join(", ")}</span></p>}
       {plan.optional.length>0&&<p>Optional: <span translate="no">{plan.optional.join(", ")}</span></p>}
       {plan.missing.length>0&&<p role="alert">{t("Nicht gefunden","Not detected")}: <span translate="no">{plan.missing.join(", ")}</span></p>}
-      {plan.resource&&<p>{t("Geplante Startfolge","Planned startup order")}: <span translate="no">{[...plan.enabled,plan.resource].join(" → ")}</span></p>}
+      {plan.order?.length?<p>{t("Geplante Startfolge","Planned startup order")}: <span translate="no">{[...plan.enabled,...plan.order].join(" → ")}</span></p>:null}
       {plan.warnings.map(code=><p key={code}>⚠ {notes[code]}</p>)}
       {plan.blocked.map(code=><p key={code} role="alert">{notes[code]}</p>)}
       {plan.database&&<details>

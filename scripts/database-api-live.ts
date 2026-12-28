@@ -9,8 +9,7 @@ import {promisify} from "node:util";
 import assert from "node:assert/strict";
 import {database} from "../packages/docker/database.ts";
 import {crc32} from "node:zlib";
-function resourceZip(){
-  const entries=[["fxmanifest.lua","fx_version 'cerulean'\ngame 'gta5'\n"],["install.sql","CREATE TABLE players(id INT PRIMARY KEY,nick VARCHAR(64)); INSERT INTO players VALUES(1,'Sky');"]];
+function makeZipBuffer(entries:[string,string][]){
   const parts:Buffer[]=[],directory:Buffer[]=[];
   let offset=0;
   for(const [path,content] of entries){
@@ -27,6 +26,18 @@ function resourceZip(){
   end.writeUInt32LE(0x06054b50);end.writeUInt16LE(entries.length,8);end.writeUInt16LE(entries.length,10);
   end.writeUInt32LE(index.length,12);end.writeUInt32LE(offset,16);
   return Buffer.concat([...parts,index,end]);
+}
+function resourceZip(){
+  return makeZipBuffer([["fxmanifest.lua","fx_version 'cerulean'\ngame 'gta5'\n"],["install.sql","CREATE TABLE players(id INT PRIMARY KEY,nick VARCHAR(64)); INSERT INTO players VALUES(1,'Sky');"]]);
+}
+function multiZip(){
+  return makeZipBuffer([
+    ["bundle/resources/alpha/fxmanifest.lua","fx_version 'cerulean'\ngame 'gta5'\ndependencies {'beta'}\n"],
+    ["bundle/resources/alpha/server.lua","print('alpha')"],
+    ["bundle/resources/beta/fxmanifest.lua","fx_version 'cerulean'\ngame 'gta5'\n"],
+    ["bundle/resources/beta/init.lua","print('beta')"],
+    ["bundle/README.md","outside"]
+  ]);
 }
 
 const root=await mkdtemp(join(tmpdir(),"panel-sql-"));
@@ -80,6 +91,27 @@ try{
   await request(path+"backups",{action:"restore",id:before});
   assert.ok(!(await uploadExtension()).enabled.includes("example"));
   await request(path+"backups",{action:"delete",id:before});
+  const dataNode=(code:string)=>docker("run","--rm","-v",`${container}:/data`,"node:24-alpine","node","-e",code).then(result=>result.stdout.trim());
+  const pre=(await request(path+"backups",{action:"create"})).backups[0].id;
+  const uploadMulti=async(hash="")=>{
+    const r=await fetch(origin+`/api/${path}extensions?name=bundle.zip${hash?"&install="+hash:""}`,{method:"POST",
+      headers:{origin,cookie,"Content-Type":"application/octet-stream"},body:multiZip()});
+    const result=await r.json();
+    if(!r.ok)throw Error(result.error);
+    return result;
+  };
+  const multiPlan=await uploadMulti();
+  assert.deepEqual(multiPlan.order,["beta","alpha"]);
+  assert.deepEqual(multiPlan.resources.map((r:{name:string})=>r.name),["alpha","beta"]);
+  assert.deepEqual(multiPlan.missing,[]);
+  assert.deepEqual(multiPlan.blocked,[]);
+  await uploadMulti(multiPlan.hash);
+  assert.deepEqual(JSON.parse(await dataNode('console.log(require("fs").readFileSync("/data/.spielhafen-resources.json","utf8"))')),["beta","alpha"]);
+  assert.equal(await dataNode('const fs=require("fs");console.log(fs.existsSync("/data/resources/alpha/server.lua")&&fs.existsSync("/data/resources/beta/init.lua")&&!fs.existsSync("/data/README.md"))'),"true");
+  assert.ok((await uploadMulti()).blocked.includes("exists"));
+  await request(path+"backups",{action:"restore",id:pre});
+  assert.equal(await dataNode('const fs=require("fs");console.log(!fs.existsSync("/data/resources/alpha")&&!fs.existsSync("/data/resources/beta")&&!fs.existsSync("/data/.spielhafen-resources.json"))'),"true");
+  await request(path+"backups",{action:"delete",id:pre});
   const {id:independent}=await request("databases",{action:"create",name:"Test SQL",engine:"mariadb"});
   temporary=independent;
   const assignment={action:"assign",id:independent,kind:"fivem",owner,password};
@@ -156,6 +188,10 @@ try{
   if(child.exitCode===null){const exited=once(child,"exit");child.kill();await exited;}
   if(temporary)await database(owner,"mariadb","0".repeat(64),temporary).destroy(container);
   await database(owner,"mariadb","0".repeat(64)).destroy(container);
+  try{
+    const backups=(await docker("volume","ls","-q","--filter","name=spielhafen-backup-fivem-")).stdout.trim().split(/\r?\n/).filter(Boolean);
+    for(const name of backups)if(name.startsWith("spielhafen-backup-fivem-"+owner+"-"))await docker("volume","rm",name);
+  }catch{}
   await docker("rm","-f",container);
   await docker("volume","rm",container);
   await rm(root,{recursive:true,force:true});

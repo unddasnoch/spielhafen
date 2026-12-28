@@ -31,11 +31,14 @@ test("Erweiterungen: FiveM erkennt statische Abhängigkeiten, ohne Skripte und S
     {name:"police/install.sh",data:Buffer.from("exit 1")},
     {name:"police/tables.sql",data:Buffer.from("DROP TABLE old; CREATE TABLE IF NOT EXISTS `jobs`(id int);")}
   ]);
-  const {report,payload}=await inspectExtension("fivem","demo.zip",zip);
+  const {report,bundles}=await inspectExtension("fivem","demo.zip",zip);
   assert.equal(report.resource,"police");
+  assert.deepEqual(report.resources?.map(resource=>resource.name),["police"]);
+  assert.deepEqual(report.order,["police"]);
   assert.deepEqual(report.dependencies,["es_extended","oxmysql"]);
   assert.deepEqual(report.sql,[{path:"police/tables.sql",tables:["jobs"],destructive:true}]);
-  assert.deepEqual(payload.map(f=>f.path),["fxmanifest.lua","server.lua"]);
+  assert.deepEqual(bundles.map(bundle=>bundle.name),["police"]);
+  assert.deepEqual(bundles[0].files.map(file=>file.path),["fxmanifest.lua","server.lua"]);
   assert.ok(report.database);
   assert.deepEqual(report.blocked,[]);
 });
@@ -43,8 +46,39 @@ test("Erweiterungen: Mehrdeutige Manifeste, Pfade und Namenskollisionen werden a
   const files=(...names:string[])=>makeZip(names.map(name=>({name,data:Buffer.from("x")})));
   await assert.rejects(inspectExtension("fivem","demo.zip",files("A.lua","a.lua")));
   await assert.rejects(inspectExtension("fivem","demo.zip",files("../fxmanifest.lua")));
-  assert.ok((await inspectExtension("fivem","demo.zip",files("a/fxmanifest.lua","b/fxmanifest.lua"))).report.blocked.includes("manifest"));
+  const bundle=await inspectExtension("fivem","demo.zip",files("a/fxmanifest.lua","b/fxmanifest.lua"));
+  assert.deepEqual(bundle.report.resources?.map(resource=>resource.name),["a","b"]);
+  assert.deepEqual(bundle.report.blocked,[]);
+  assert.ok((await inspectExtension("fivem","demo.zip",files("a/fxmanifest.lua","a/__resource.lua"))).report.blocked.includes("manifest"));
+  assert.ok((await inspectExtension("fivem","demo.zip",files("outer/fxmanifest.lua","outer/inner/fxmanifest.lua"))).report.blocked.includes("nested"));
+  assert.ok((await inspectExtension("fivem","demo.zip",files("fxmanifest.lua","mod/fxmanifest.lua"))).report.blocked.includes("layout"));
+  assert.ok((await inspectExtension("fivem","demo.zip",files("one/police/fxmanifest.lua","two/police/fxmanifest.lua"))).report.blocked.includes("duplicate"));
+  const cycle=makeZip([{name:"a/fxmanifest.lua",data:Buffer.from("dependency 'b'")},{name:"b/fxmanifest.lua",data:Buffer.from("dependency 'a'")}]);
+  assert.ok((await inspectExtension("fivem","demo.zip",cycle)).report.blocked.includes("cycle"));
   assert.ok((await inspectExtension("openmp","demo.zip",files("plugins/mysql.dll"))).report.warnings.includes("windows"));
+});
+test("Erweiterungen: FiveM-Paket mit mehreren Ressourcen sortiert Abhängigkeiten",async()=>{
+  const zip=makeZip([
+    {name:"release/resources/[esx]/jobs/fxmanifest.lua",data:Buffer.from("fx_version 'cerulean'\ngame 'gta5'\ndependencies {'es_extended'}\n")},
+    {name:"release/resources/[esx]/jobs/server/main.lua",data:Buffer.from("local lib = '@oxmysql/lib/MySQL.lua'")},
+    {name:"release/resources/oxmysql/fxmanifest.lua",data:Buffer.from("fx_version 'cerulean'\ngame 'gta5'")},
+    {name:"release/resources/oxmysql/README.md",data:Buffer.from("readme")},
+    {name:"release/resources/oxmysql/install.sql",data:Buffer.from("CREATE TABLE users(id INT);")},
+    {name:"release/resources/[core]/es_extended/fxmanifest.lua",data:Buffer.from("fx_version 'cerulean'\ngame 'gta5'\ndependencies {'oxmysql'}\n")},
+    {name:"release/resources/[core]/es_extended/client.lua",data:Buffer.from("CreateThread(function() end)")},
+    {name:"release/README-pack.txt",data:Buffer.from("outside")}
+  ]);
+  const {report,bundles}=await inspectExtension("fivem","pack.zip",zip);
+  assert.deepEqual(report.resources?.map(resource=>resource.name),["jobs","oxmysql","es_extended"]);
+  assert.deepEqual(report.order,["oxmysql","es_extended","jobs"]);
+  assert.deepEqual(report.resources?.find(resource=>resource.name==="jobs")?.dependencies,["es_extended","oxmysql"]);
+  assert.deepEqual(report.sql.map(sql=>sql.path),["release/resources/oxmysql/install.sql"]);
+  assert.ok(report.warnings.includes("excluded"));
+  assert.ok(report.database);
+  assert.deepEqual(report.blocked,[]);
+  assert.deepEqual(bundles.map(bundle=>bundle.name),["oxmysql","es_extended","jobs"]);
+  assert.deepEqual(bundles.find(bundle=>bundle.name==="oxmysql")?.files.map(file=>file.path),["fxmanifest.lua","README.md"]);
+  assert.deepEqual(bundles.find(bundle=>bundle.name==="jobs")?.files.map(file=>file.path),["fxmanifest.lua","server/main.lua"]);
 });
 test("Erweiterungen: Minecraft unterscheidet optionale und erforderliche Plugins",async()=>{
   const jar=makeZip([{name:"plugin.yml",data:Buffer.from("name: Demo\nmain: org.test.Main\ndepend: [Vault]\nsoftdepend: [WorldEdit]\n")},{name:"org/test/Main.class",data:Buffer.from("demo")}]);

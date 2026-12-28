@@ -86,29 +86,53 @@ export async function fivemResources(target:ManagedServer){
     console.log(JSON.stringify({items,enabled}));
   `)) as {items:string[];enabled:string[]};
 }
-export async function addFivemResource(target:ManagedServer,resource:string,files:ZipFile[]){
-  if(target.kind!=="fivem"||!/^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,79}$/.test(resource))throw Error("Ungültige Ressource.");
+export async function addFivemResources(target:ManagedServer,resources:{name:string;files:ZipFile[]}[]){
+  if(target.kind!=="fivem"||!resources.length||resources.length>32)throw Error("Ungültige Ressourcenliste.");
+  const names=new Set<string>();
+  for(const resource of resources){
+    if(!/^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,79}$/.test(resource.name)||names.has(resource.name.toLowerCase())||!resource.files.length)
+      throw Error("Ungültige oder doppelte Ressource.");
+    names.add(resource.name.toLowerCase());
+  }
   await requireStopped(target);
   const {items,enabled}=await fivemResources(target);
-  if(items.some(n=>n.toLowerCase()===resource.toLowerCase())||enabled.length>=128)throw Error("Ressource vorhanden oder Startliste voll.");
-  const input=JSON.stringify(files.map(f=>[f.path,f.data.toString("base64")]));
+  if(resources.some(resource=>items.some(name=>name.toLowerCase()===resource.name.toLowerCase()))||enabled.length+resources.length>128)
+    throw Error("Ressource vorhanden oder Startliste voll.");
+  const input=JSON.stringify(resources.map(resource=>({name:resource.name,files:resource.files.map(f=>[f.path,f.data.toString("base64")])})));
   await runHelper(target,`
     const fs=require("node:fs"),path=require("node:path"),random=require("node:crypto").randomUUID();
-    const dest="/data/resources/"+process.argv[1],tmp="/data/.stage-"+random,list="/data/.spielhafen-resources.json";
-    if(!fs.lstatSync("/data/resources").isDirectory()||fs.lstatSync(dest,{throwIfNoEntry:false}))throw Error("Ziel belegt.");
+    const destRoot="/data/resources",tmp="/data/.stage-"+random,list="/data/.spielhafen-resources.json";
+    const resources=JSON.parse(fs.readFileSync(0,"utf8")),names=new Set();
+    if(!Array.isArray(resources)||!resources.length||resources.length>32)throw Error("Ungültige Ressourcenliste.");
+    for(const resource of resources){
+      if(!/^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,79}$/.test(resource.name)||names.has(resource.name.toLowerCase())||!Array.isArray(resource.files)||!resource.files.length)throw Error("Ungültige Ressource.");
+      names.add(resource.name.toLowerCase());
+    }
+    if(!fs.lstatSync(destRoot).isDirectory())throw Error("Ressourcenverzeichnis fehlt.");
     fs.mkdirSync(tmp);
+    const moved=[];
     try{
-      for(const [rel,data] of JSON.parse(fs.readFileSync(0,"utf8"))){
-        if(rel.split("/").some(part=>!part||part.startsWith("."))||rel.includes("\\\\"))throw Error("Ungültiger Ressourcenpfad.");
-        const file=path.join(tmp,rel);
-        fs.mkdirSync(path.dirname(file),{recursive:true});
-        fs.writeFileSync(file,Buffer.from(data,"base64"),{flag:"wx"});
+      for(const resource of resources){
+        if(fs.lstatSync(destRoot+"/"+resource.name,{throwIfNoEntry:false}))throw Error("Ziel belegt.");
+        fs.mkdirSync(tmp+"/"+resource.name);
+        for(const [rel,data] of resource.files){
+          if(typeof rel!=="string"||rel.split("/").some(part=>!part||part.startsWith("."))||rel.includes("\\\\")||rel.includes("\\0"))throw Error("Ungültiger Ressourcenpfad.");
+          const file=path.join(tmp,resource.name,rel);
+          fs.mkdirSync(path.dirname(file),{recursive:true});
+          fs.writeFileSync(file,Buffer.from(data,"base64"),{flag:"wx"});
+        }
       }
-      fs.writeFileSync(list+"."+random,process.argv[2],{flag:"wx"});
-      fs.renameSync(tmp,dest);
-      fs.renameSync(list+"."+random,list);
-    }finally{fs.rmSync(tmp,{force:true,recursive:true});fs.rmSync(list+"."+random,{force:true});}
-  `,[resource,JSON.stringify([...enabled,resource])],{write:true,input});
+      const listTmp=list+"."+random;fs.writeFileSync(listTmp,process.argv[1],{flag:"wx"});
+      for(const resource of resources){fs.renameSync(tmp+"/"+resource.name,destRoot+"/"+resource.name);moved.push(resource.name);}
+      fs.renameSync(listTmp,list);
+    }catch(error){
+      for(const name of moved)fs.rmSync(destRoot+"/"+name,{force:true,recursive:true});
+      fs.rmSync(list+"."+random,{force:true});throw error;
+    }finally{fs.rmSync(tmp,{force:true,recursive:true});}
+  `,[JSON.stringify([...enabled,...resources.map(resource=>resource.name)])],{write:true,input});
+}
+export async function addFivemResource(target:ManagedServer,resource:string,files:ZipFile[]){
+  await addFivemResources(target,[{name:resource,files}]);
 }
 /** Schreibt eine Dateiliste als tar.gz in ein Zielverzeichnis des Servervolumes (ersetzt das Zielverzeichnis). */
 export async function writeVolumeTree(target:ManagedServer,dest:string,files:{path:string;data:Buffer}[]){

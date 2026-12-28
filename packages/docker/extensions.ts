@@ -4,10 +4,12 @@ import {readZipFiles,type ZipFile} from "./mods.ts";
 import {checkAmx,inspectOmpPackage} from "./openmp.ts";
 
 export type ExtensionKind="fivem"|"openmp"|"minecraft";
+export type ExtensionResource={name:string;dependencies:string[];files:number;size:number};
+export type ExtensionBundle={name:string;files:ZipFile[]};
 export type ExtensionReport={
   hash:string;kind:ExtensionKind;count:number;size:number;items:string[];dependencies:string[];optional:string[];
   sql:{path:string;tables:string[];destructive:boolean}[];warnings:string[];blocked:string[];
-  resource?:string;plugin?:string;mode?:string;database:boolean;
+  resource?:string;resources?:ExtensionResource[];order?:string[];plugin?:string;mode?:string;database:boolean;
 };
 const namePattern=/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}$/;
 const unique=(values:string[])=>[...new Set(values.filter(s=>namePattern.test(s)))].slice(0,100);
@@ -18,15 +20,40 @@ function text(data:Buffer){
 function names(value:unknown){
   return unique(Array.isArray(value)?value.filter((s):s is string=>typeof s==="string"):[]);
 }
+function stripLuaComments(source:string){
+  return source.replace(/--\[\[[\s\S]*?\]\]/g,"").replace(/--[^\n]*/g,"");
+}
 function luaDependencies(source:string){
   // Only literal declarations. Never evaluate Lua or resolve external paths.
-  const lua=source.replace(/--\[\[[\s\S]*?\]\]/g,"").replace(/--[^\n]*/g,"");
+  const lua=stripLuaComments(source);
   const result:string[]=[];
   for(const match of lua.matchAll(/\bdependency\s*\(?\s*['"]([\w.-]+)['"]/g))result.push(match[1]);
   for(const group of lua.matchAll(/\bdependencies\s*\(?\s*\{([^}]*)\}/g))
     for(const word of group[1].matchAll(/['"]([\w.-]+)['"]/g))result.push(word[1]);
   for(const ref of lua.matchAll(/['"]@([\w.-]+)\//g))result.push(ref[1]);
   return unique(result);
+}
+function luaAtReferences(source:string){
+  return unique([...stripLuaComments(source).matchAll(/['"]@([\w.-]+)\//g)].map(match=>match[1]));
+}
+function sortFivemResources(entries:{name:string;dependencies:string[]}[]){
+  const byName=new Map(entries.map(entry=>[entry.name.toLowerCase(),entry]));
+  const states=new Map<string,number>(),order:string[]=[];
+  let cycle=false;
+  const visit=(key:string)=>{
+    const state=states.get(key);
+    if(state===1){cycle=true;return;}
+    if(state===2)return;
+    states.set(key,1);
+    for(const dep of byName.get(key)!.dependencies){
+      const next=dep.toLowerCase();
+      if(byName.has(next))visit(next);
+    }
+    states.set(key,2);
+    order.push(byName.get(key)!.name);
+  };
+  for(const entry of entries)visit(entry.name.toLowerCase());
+  return {order,cycle};
 }
 export async function inspectExtension(kind:ExtensionKind,name:string,bytes:Buffer){
   if(!/^[^/\\:\x00-\x1f]{1,180}\.(zip|jar|amx)$/i.test(name)||name.startsWith("."))throw Error("Ungültiger Paketname.");
@@ -36,7 +63,7 @@ export async function inspectExtension(kind:ExtensionKind,name:string,bytes:Buff
   const report:ExtensionReport={kind,hash:createHash("sha256").update(bytes).digest("hex"),count:files.length,size:0,items:[],
     dependencies:[],optional:[],sql:[],warnings:[],blocked:[],database:false};
   const seen=new Set<string>();
-  const payload:ZipFile[]=[];
+  const bundles:ExtensionBundle[]=[];
   for(const f of files){
     const path=f.path.normalize("NFC").toLowerCase();
     if(path.length>240||/[:\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(path)||seen.has(path)||
@@ -52,25 +79,55 @@ export async function inspectExtension(kind:ExtensionKind,name:string,bytes:Buff
     if(/(^|\/)(\.env[^/]*|server\.cfg|[^/]*\.(pem|key))$/.test(path))report.warnings.push("sensitive");
   }
   if(kind==="fivem"){
-    const manifests=files.filter(f=>/(^|\/)(fxmanifest\.lua|__resource\.lua)$/.test(f.path));
-    if(manifests.length!==1)report.blocked.push("manifest");
+    const manifests=files.filter(f=>/(^|\/)(fxmanifest\.lua|__resource\.lua)$/i.test(f.path));
+    if(!manifests.length)report.blocked.push("manifest");
     else{
-      const manifest=manifests[0],prefix=manifest.path.slice(0,manifest.path.lastIndexOf("/")+1);
-      const resource=prefix?prefix.split("/").at(-2)!:name.slice(0,-4);
-      if(!namePattern.test(resource))report.blocked.push("name");
-      report.resource=resource;
-      report.items.push(manifest.path);
-      const lua=text(manifest.data);
-      report.dependencies=luaDependencies(lua);
-      if(/\bgame\s*['"](?:rdr3|gta4)['"]/.test(lua)&&!lua.includes("gta5"))report.blocked.push("game");
-      for(const f of files){
-        if(!f.path.startsWith(prefix)||/\.(sql|bat|cmd|exe|ps1|msi|sh|pem|key)$/i.test(f.path)||/(^|\/)server\.cfg$/i.test(f.path))continue;
-        const path=f.path.slice(prefix.length);
-        if(path.split("/").some(part=>part.startsWith(".")))continue;
-        payload.push({path,data:f.data});
+      const byPrefix=new Map<string,ZipFile[]>();
+      for(const manifest of manifests){
+        const prefix=manifest.path.slice(0,manifest.path.lastIndexOf("/")+1);
+        byPrefix.set(prefix,[...(byPrefix.get(prefix)??[]),manifest]);
       }
-      if(payload.length!==files.length)report.warnings.push("excluded");
-      report.database=resource==="oxmysql"||report.dependencies.some(d=>/^(oxmysql|mysql-async|ghmattimysql)$/i.test(d));
+      if([...byPrefix.values()].some(list=>list.length>1))report.blocked.push("manifest");
+      const entries=[...byPrefix.entries()].map(([prefix,list])=>{
+        const resourceName=prefix?prefix.split("/").at(-2)!:name.slice(0,-4);
+        return {prefix,name:resourceName,manifest:list[0]};
+      });
+      if(byPrefix.has("")&&byPrefix.size>1)report.blocked.push("layout");
+      for(const entry of entries)if(!namePattern.test(entry.name))report.blocked.push("name");
+      if(new Set(entries.map(e=>e.name.toLowerCase())).size!==entries.length)report.blocked.push("duplicate");
+      if(entries.some(a=>a.prefix&&entries.some(b=>b.prefix!==a.prefix&&b.prefix.startsWith(a.prefix))))report.blocked.push("nested");
+      const pending: {name:string;prefix:string;files:ZipFile[];dependencies:string[];manifest:ZipFile}[]=[];
+        for(const entry of entries){
+          const lua=text(entry.manifest.data);
+          if(/\bgame\s*['"](?:rdr3|gta4)['"]/.test(lua)&&!lua.includes("gta5"))report.blocked.push("game");
+          const dependencies=new Set(luaDependencies(lua)),resourceFiles:ZipFile[]=[];
+          let scannedBytes=0;
+          for(const f of files){
+            if(!f.path.startsWith(entry.prefix))continue;
+            const rel=entry.prefix?f.path.slice(entry.prefix.length):f.path;
+            if(!rel||/\.(sql|bat|cmd|exe|ps1|msi|sh|pem|key)$/i.test(rel)||/(^|\/)server\.cfg$/i.test(rel))continue;
+            if(rel.split("/").some(part=>part.startsWith(".")))continue;
+            resourceFiles.push({path:rel,data:f.data});
+            if(/\.lua$/i.test(rel)&&f.data.length<=524288&&scannedBytes+f.data.length<=4*1024*1024){
+              scannedBytes+=f.data.length;
+              for(const dep of luaAtReferences(f.data.toString("utf8")))dependencies.add(dep);
+            }
+          }
+          pending.push({...entry,files:resourceFiles,dependencies:[...dependencies]});
+        }
+        const allInside=entries.length>1&&files.every(f=>entries.some(entry=>entry.prefix&&f.path.startsWith(entry.prefix)));
+        if(!allInside)report.warnings.push("excluded");
+        const {order,cycle}=sortFivemResources(pending);
+        if(cycle)report.blocked.push("cycle");
+        report.resources=pending.map(({name:resourceName,files:resourceFiles,dependencies})=>({
+          name:resourceName,dependencies,files:resourceFiles.length,size:resourceFiles.reduce((sum,f)=>sum+f.data.length,0)
+        }));
+        report.order=order;
+        if(pending.length===1)report.resource=pending[0].name;
+        for(const resourceName of order)bundles.push({name:resourceName,files:pending.find(resource=>resource.name===resourceName)!.files});
+        report.items=manifests.map(f=>f.path);
+        report.dependencies=unique(pending.flatMap(resource=>resource.dependencies));
+        report.database=pending.some(resource=>resource.name==="oxmysql"||resource.dependencies.some(dep=>/^(oxmysql|mysql-async|ghmattimysql)$/i.test(dep)));
     }
   }else if(kind==="openmp"){
     if(amx){checkAmx(bytes);report.items.push(name);report.mode="custom";report.warnings.push("omp-config");}
@@ -111,5 +168,6 @@ export async function inspectExtension(kind:ExtensionKind,name:string,bytes:Buff
   report.database ||= report.sql.length>0;
   report.items=report.items.slice(0,100);
   report.warnings=[...new Set(report.warnings)];
-  return {report,payload,files};
+  report.blocked=[...new Set(report.blocked)];
+  return {report,bundles,files};
 }
