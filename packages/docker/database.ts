@@ -42,16 +42,17 @@ async function input(args:string[],data:string){
     child.stdin.end(data);
   });
 }
-export function database(owner:string,engine:Engine,password:string){
+export function database(owner:string,engine:Engine,password:string,resource=owner){
   z.uuid().parse(owner);
+  z.uuid().parse(resource);
   z.enum(["mariadb","mysql"]).parse(engine);
   if(!/^[a-f0-9]{64}$/.test(password))throw Error("Ungültiger Datenbankschlüssel.");
-  const name=`spielhafen-db-${owner}`,label="spielhafen.database.owner";
+  const name=`spielhafen-db-${resource}`,label="spielhafen.database.owner";
   const client=engine==="mysql"?"mysql":"mariadb";
   const dump=engine==="mysql"?"mysqldump":"mariadb-dump";
   async function check(type:"container"|"network"|"volume"){
     const field=type==="container"?"Config.Labels":"Labels";
-    if(await docker(type,"inspect","--format",`{{index .${field} "${label}"}}`,name)!==owner)
+    if(await docker(type,"inspect","--format",`{{index .${field} "${label}"}}`,name)!==resource)
       throw Error("Falscher Datenbank-Eigentümer.");
   }
   async function query(sql:string){
@@ -142,8 +143,8 @@ export function database(owner:string,engine:Engine,password:string){
       await ready();
     }
   }
-  async function destroy(container:string){
-    if(!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/.test(container))throw Error("Ungültiger Spielcontainer.");
+  async function destroy(container?:string){
+    if(container!==undefined&&!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/.test(container))throw Error("Ungültiger Spielcontainer.");
     const resources=["container","network","volume"] as const;
     const present=new Set<string>();
     for(const type of resources){
@@ -151,7 +152,7 @@ export function database(owner:string,engine:Engine,password:string){
         await docker(type,"ls","--format","{{.Name}}");
       if(list.split(/\r?\n/).includes(name)){await check(type);present.add(type);}
     }
-    if(present.has("network")){
+    if(container&&present.has("network")){
       const networks=JSON.parse(await docker("inspect","--format","{{json .NetworkSettings.Networks}}",container));
       if(Object.hasOwn(networks,name))await docker("network","disconnect",name,container);
     }
@@ -159,13 +160,27 @@ export function database(owner:string,engine:Engine,password:string){
   }
   return {name,query,ready,remove,
     status,connect,control,destroy,backup,restore,
+    async browse(table?:string,offset=0){
+      const tables=(await query("SELECT TABLE_NAME FROM information_schema.tables WHERE table_schema='game' AND table_type='BASE TABLE' ORDER BY table_name LIMIT 1000;"))
+        .split(/\r?\n/).filter(s=>/^[a-zA-Z0-9_$-]{1,64}$/.test(s));
+      if(!table)return {tables};
+      if(!tables.includes(table))throw Error("Tabelle nicht gefunden.");
+      z.int().min(0).max(1000000).parse(offset);
+      const columns=(await query(`SELECT COLUMN_NAME FROM information_schema.columns WHERE table_schema='game' AND table_name='${table}' ORDER BY ordinal_position LIMIT 50;`))
+        .split(/\r?\n/).filter(s=>/^[a-zA-Z0-9_$-]{1,64}$/.test(s));
+      if(!columns.length)throw Error("Keine unterstützten Spalten.");
+      const fields=columns.map(c=>`IFNULL(HEX(LEFT(CAST(\`${c}\` AS CHAR CHARACTER SET utf8mb4),256)),'-')`).join(",");
+      const result=await query(`SELECT ${fields} FROM \`${table}\` LIMIT 26 OFFSET ${offset};`);
+      const rows=result?result.replace(/\r?\n$/,"").split(/\r?\n/).map(line=>line.split("\t").map(cell=>cell==="-"?null:Buffer.from(cell,"hex").toString("utf8"))):[];
+      return {tables,table,columns,rows:rows.slice(0,25),offset,more:rows.length>25};
+    },
     async rotate(next:string){
       if(!/^[a-f0-9]{64}$/.test(next))throw Error("Ungültiger Datenbankschlüssel.");
       await query(engine==="mysql"?`ALTER USER USER() IDENTIFIED BY '${next}';`:`SET PASSWORD = PASSWORD('${next}');`);
     },
     async create(){
       const created:("network"|"volume"|"container")[]=[];
-      const tag=`${label}=${owner}`;
+      const tag=`${label}=${resource}`;
       try{
         await docker("network","create","--internal","--opt","com.docker.network.bridge.gateway_mode_ipv4=isolated","--label",tag,name);
         created.unshift("network");

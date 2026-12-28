@@ -2,6 +2,21 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.52.0] - 2026-12-28
+
+### Added
+- Hauptmenü „Datenbanken“ mit Übersicht, unabhängiger Erstellung und dauerhafter Zuweisung zu Minecraft, FiveM oder open.mp.
+- Schreibgeschützte Tabellenvorschau mit Seitensuche, manuelle SQL-Sicherungen und SQL-Download.
+
+### Changed
+- Ressourcen und Tresorschlüssel behalten bei der Zuweisung ihre eigene ID. Der Server-Reiter bleibt verfügbar.
+
+### Fixed
+- Die Löschprüfung schützt manuelle SQL-Sicherungen vor versehentlichem Verlust.
+
+### Known issues
+- Keine zusätzlichen SQL-Benutzer, kein Import externer SQL-Dateien. Die Vorschau zeigt einfache Tabellennamen, maximal 50 Spalten und 256 Zeichen pro Wert. SQL-Dateien enthalten unverschlüsselte Daten.
+
 ## [0.51.0] - 2026-12-28
 
 ### Added

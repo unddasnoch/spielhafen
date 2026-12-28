@@ -40,10 +40,23 @@ try{
   db.prepare("INSERT OR REPLACE INTO settings VALUES(?,?)").run("fivem",JSON.stringify([{owner,container,name:"Test",port:33114,edition:"enhanced",build:"182"}]));
   db.close();
   const action=(action:string,extra:object={})=>request(path+"database",{action,...extra});
-  assert.ok((await action("create",{engine:"mariadb"})).available);
+  const {id:independent}=await request("databases",{action:"create",name:"Test SQL",engine:"mariadb"});
+  const assignment={action:"assign",id:independent,kind:"fivem",owner,password};
+  const freePath=`my-servers/independent/${independent}/database`;
+  await request(freePath,{action:"backup"});
+  const manual=(await request(freePath)).copies[0].id;
+  assert.ok((await request("databases")).list.some((row:{owner:string})=>row.owner===independent));
+  await assert.rejects(request("databases",{...assignment,password:"wrong"}));
+  await request("databases",assignment);
+  await assert.rejects(request("databases",assignment));
+  assert.ok((await request(path+"database")).available);
   await assert.rejects(action("credentials",{password:"wrong"}));
-  const sql=database(owner,"mariadb",(await action("credentials",{password})).password);
+  const sql=database(owner,"mariadb",(await action("credentials",{password})).password,independent);
   await sql.query("CREATE TABLE sample(id INT); INSERT INTO sample VALUES(42);");
+  assert.equal((await request(path+"database/tables?table=sample")).rows[0][0],"42");
+  const download=await fetch(origin+`/api/${path}database/export?id=${manual}`,{headers:{cookie}});
+  assert.ok(download.ok&&(await download.text()).includes("Dump completed"));
+  await request(path+"database",{action:"drop-copy",id:manual,password});
   const {backups}=await request(path+"backups",{action:"create"});
   const id=backups[0].id;
   await sql.query("DELETE FROM sample;");
@@ -51,6 +64,8 @@ try{
   assert.equal((await sql.query("SELECT id FROM sample;")).trim(),"42");
   await request(path+"backups",{action:"delete",id});
   await action("rotate",{password});
+  await action("delete",{password});
+  assert.ok((await action("create",{engine:"mariadb"})).available);
   await action("delete",{password});
   console.log("API: create, auth, backup, restore, rotate, delete OK");
 }finally{

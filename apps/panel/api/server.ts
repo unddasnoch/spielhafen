@@ -4,7 +4,7 @@ import {agreements,changeWorldExposure,changeWorldPort,createWorld,discardWorld,
 import cookie from "@fastify/cookie";
 import { DatabaseSync } from "node:sqlite";
 import { argon2Sync, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from "node:fs";
 import {networkInterfaces, totalmem} from "node:os";
 import {execFile,spawn} from "node:child_process";
 import {promisify} from "node:util";
@@ -1729,8 +1729,74 @@ function protectDatabase(owner:string){
 }
 function linkedSql(owner:string){
   const engine=get<Engine>(`database:${owner}`);
-  return engine?database(owner,engine,vault.databasePassword(owner)):null;
+  const resource=databaseId(owner);
+  return engine?database(owner,engine,vault.databasePassword(resource),resource):null;
 }
+const databaseId=(owner:string)=>get<string>(`database-id:${owner}`)??owner;
+const sqlKinds=["minecraft","fivem","openmp"] as const;
+type Independent={id:string;name:string;engine:Engine};
+const independent=()=>get<Independent[]>("independent-databases")??[];
+function sqlTransaction(fn:()=>void){
+  db.exec("BEGIN IMMEDIATE");
+  try{fn();db.exec("COMMIT");}catch(error){db.exec("ROLLBACK");throw error;}
+}
+app.get("/api/databases",async()=>{
+  const rows=allManagedTargets().filter(t=>t.kind==="minecraft"||t.kind==="openmp"||t.kind==="fivem").map(({kind,server})=>({
+    owner:server.owner,kind,server:server.name,name:get<string>(`database-name:${server.owner}`)??server.name,
+    engine:get<Engine>(`database:${server.owner}`)
+  }));
+  const pool=independent().map(({id,name,engine})=>({owner:id,kind:"independent",server:null,name,engine}));
+  return {list:await Promise.all([...rows,...pool].map(async row=>{
+    const state=row.kind==="independent"?"stopped":await managedRunningState(managedServer(row.kind as ManagedKind,row.owner));
+    try{
+      const status=row.engine?await linkedSql(row.owner)!.status():null;
+      return {...row,state,...status};
+    }catch{return {...row,state,unknown:true};}
+  }))};
+});
+app.post("/api/databases",async req=>{
+  const body=z.discriminatedUnion("action",[
+    z.strictObject({action:z.literal("create"),name:z.string().trim().min(1).max(64),engine:z.enum(["mariadb","mysql"])}),
+    z.strictObject({action:z.literal("assign"),id:z.uuid(),kind:z.enum(sqlKinds),owner:z.uuid(),password:z.string().min(1).max(256)})
+  ]).parse(req.body);
+  if(step)throw Error("Ein Vorgang läuft bereits.");
+  step="Datenbank verwalten";
+  try{
+    const pool=independent();
+    if(body.action==="create"){
+      if(pool.some(row=>row.name.toLowerCase()===body.name.toLowerCase()))throw Error("Name bereits vergeben.");
+      const id=randomUUID(),sql=database(id,body.engine,vault.databasePassword(id,true));
+      try{
+        await sql.create();
+        sqlTransaction(()=>{
+          set(`database:${id}`,body.engine);
+          set("independent-databases",[...pool,{id,name:body.name,engine:body.engine}]);
+        });
+      }catch(error){
+        await sql.destroy();
+        vault.remove("database-password",id);
+        throw error;
+      }
+      return {id};
+    }
+    checkAdminPassword(body.password);
+    const row=pool.find(r=>r.id===body.id);
+    if(!row)throw Error("Keine freie Datenbank gefunden.");
+    const target=managedServer(body.kind,body.owner);
+    if(get(`database:${body.owner}`))throw Error("Server hat bereits eine Datenbank.");
+    if(await managedRunningState(target)!=="stopped")throw Error("Spielserver zuerst stoppen.");
+    const sql=database(body.owner,row.engine,vault.databasePassword(row.id),row.id);
+    await sql.connect(target.server.container,managedVolume(body.kind,body.owner).label);
+    sqlTransaction(()=>{
+      set(`database:${body.owner}`,row.engine);
+      set(`database-id:${body.owner}`,row.id);
+      set(`database-name:${body.owner}`,row.name);
+      set(`database:${row.id}`,null);
+      set("independent-databases",pool.filter(r=>r!==row));
+    });
+    return {ok:true};
+  }finally{step="";}
+});
 async function saveSql(owner:string){
   const sql=linkedSql(owner);
   if(!sql)return;
@@ -1752,32 +1818,58 @@ function sqlCopies(kind:ManagedKind,owner:string){
   return records.flatMap(b=>b.sql?[b.sql]:[]);
 }
 async function prepareDatabase(kind:ManagedKind,server:{owner:string;container:string}){
-  const engine=get<Engine>(`database:${server.owner}`);
-  if(!engine)return;
-  const sql=database(server.owner,engine,vault.databasePassword(server.owner));
+  const sql=linkedSql(server.owner);
+  if(!sql)return;
   if(!(await sql.status()).running)await sql.control("start");
   else await sql.ready();
   await sql.connect(server.container,managedVolume(kind,server.owner).label);
 }
 const databaseRoute="/api/my-servers/:kind/:owner/database";
 function databaseTarget(req:{params:unknown}){
+  const free=z.strictObject({kind:z.literal("independent"),owner:z.uuid()}).safeParse(req.params);
+  if(free.success){
+    const owner=free.data.owner,row=independent().find(r=>r.id===owner);
+    if(!row)throw Error("Datenbank nicht gefunden.");
+    return {owner,kind:null,target:null,key:`database:${owner}`,engine:row.engine};
+  }
   const {kind,owner}=managedParams(req);
   if(!["minecraft","fivem","openmp"].includes(kind))throw Error("Datenbank nicht unterstützt.");
   const key=`database:${owner}`;
   return {kind,owner,key,target:managedServer(kind,owner),engine:get<Engine>(key)};
 }
+const manualCopies=(resource:string)=>get<SqlBackup[]>(`sql-copies:${resource}`)??[];
+app.get(`${databaseRoute}/export`,async(req,reply)=>{
+  const {kind,owner,engine}=databaseTarget(req);
+  const {id}=z.strictObject({id:z.uuid()}).parse(req.query);
+  const resource=databaseId(owner);
+  const manual=manualCopies(resource).some(copy=>copy.id===id);
+  if(!engine||!manual&&(!kind||!sqlCopies(kind,owner).some(copy=>copy.id===id)))throw Error("SQL-Sicherung fehlt.");
+  return reply.type("application/octet-stream").header("Content-Disposition",`attachment; filename="spielhafen-${id}.sql"`)
+    .send(createReadStream(sqlFile(data,manual?resource:owner,id)));
+});
+app.get(`${databaseRoute}/tables`,async req=>{
+  const {owner}=databaseTarget(req);
+  const {table,offset}=z.strictObject({table:z.string().max(64).optional(),offset:z.coerce.number().int().min(0).max(1000000).default(0)}).parse(req.query);
+  const sql=linkedSql(owner);
+  if(!sql)throw Error("Keine Datenbank vorhanden.");
+  return sql.browse(table,offset);
+});
 app.get(databaseRoute,async req=>{
-  const {owner,engine}=databaseTarget(req);
+  const {owner,engine,kind}=databaseTarget(req);
   if(!engine)return {engine:null};
-  try{return {...await database(owner,engine,vault.databasePassword(owner)).status(),copies:sqlCopies(managedParams(req).kind,owner).map(({id,at,engine})=>({id,at,engine}))};}
+  try{return {...await linkedSql(owner)!.status(),copies:[
+    ...manualCopies(databaseId(owner)).map(({id,at,engine})=>({id,at,engine,manual:true})),
+    ...(kind?sqlCopies(kind,owner).map(({id,at,engine})=>({id,at,engine})):[])
+  ]};}
   catch{return {engine,unknown:true};}
 });
 app.post(databaseRoute,async(req,reply)=>{
   const {kind,owner,key,target,engine}=databaseTarget(req);
+  const resource=databaseId(owner);
   const body=z.discriminatedUnion("action",[
     z.strictObject({action:z.literal("create"),engine:z.enum(["mariadb","mysql"])}),
-    z.strictObject({action:z.enum(["start","restart","stop"])}),
-    z.strictObject({action:z.literal("restore"),id:z.uuid(),password:z.string().min(1).max(256)}),
+    z.strictObject({action:z.enum(["start","restart","stop","backup"])}),
+    z.strictObject({action:z.enum(["restore","drop-copy"]),id:z.uuid(),password:z.string().min(1).max(256)}),
     z.strictObject({action:z.enum(["delete","credentials","rotate"]),password:z.string().min(1).max(256)})
   ]).parse(req.body);
   if(step)throw Error("Ein Vorgang läuft bereits.");
@@ -1786,11 +1878,11 @@ app.post(databaseRoute,async(req,reply)=>{
     if("password" in body)checkAdminPassword(body.password);
     if(body.action==="credentials"){
       if(!engine)throw Error("Keine Datenbank vorhanden.");
-      return reply.header("Cache-Control","no-store").send({password:vault.databasePassword(owner)});
+      return reply.header("Cache-Control","no-store").send({password:vault.databasePassword(resource)});
     }
-    if(await managedRunningState(target)!=="stopped")throw Error("Spielserver zuerst stoppen.");
+    if(target&&await managedRunningState(target)!=="stopped")throw Error("Spielserver zuerst stoppen.");
     if(body.action==="create"){
-      if(engine)throw Error("Datenbank bereits vorhanden.");
+      if(engine||!target||!kind)throw Error("Datenbank bereits vorhanden.");
       const sql=database(owner,body.engine,vault.databasePassword(owner,true));
       await sql.create();
       set(key,body.engine);
@@ -1798,29 +1890,51 @@ app.post(databaseRoute,async(req,reply)=>{
       return sql.status();
     }
     if(!engine)throw Error("Keine Datenbank vorhanden.");
-    const sql=database(owner,engine,vault.databasePassword(owner));
+    const sql=linkedSql(owner)!;
     if(body.action==="rotate"){
-      const next=vault.pendingDatabasePassword(owner,true)!;
-      const changed=database(owner,engine,next);
+      const next=vault.pendingDatabasePassword(resource,true)!;
+      const changed=database(owner,engine,next,resource);
       if(!(await changed.status()).available)await sql.rotate(next);
       if(!(await changed.status()).available)throw Error("Passwortwechsel nicht bestätigt. Bitte erneut versuchen.");
-      vault.commitDatabasePassword(owner);
+      vault.commitDatabasePassword(resource);
       return {ok:true};
     }
-    if(body.action==="restore"){
-      const saved=sqlCopies(kind,owner).find(b=>b.id===body.id);
+    const manual=manualCopies(resource);
+    const direct=database(resource,engine,vault.databasePassword(resource));
+    if(body.action==="backup"){
+      if(manual.length>=10)throw Error("Maximal zehn manuelle SQL-Sicherungen.");
+      const saved=await direct.backup(data);
+      try{set(`sql-copies:${resource}`,[saved,...manual]);}
+      catch(error){dropSql(resource,saved);throw error;}
+      return {ok:true};
+    }
+    if(body.action==="restore"||body.action==="drop-copy"){
+      const own=manual.find(b=>b.id===body.id);
+      if(body.action==="drop-copy"){
+        if(!own)throw Error("Manuelle Sicherung fehlt.");
+        dropSql(resource,own);
+        set(`sql-copies:${resource}`,manual.filter(b=>b!==own));
+        return {ok:true};
+      }
+      const saved=own||(kind&&sqlCopies(kind,owner).find(b=>b.id===body.id));
       if(!saved)throw Error("SQL-Sicherung fehlt.");
-      await sql.restore(data,saved,async()=>{});
+      await (own?direct:sql).restore(data,saved,async()=>{});
       return sql.status();
     }
     if(body.action==="delete"){
-      await sql.destroy(target.server.container);
-      set(key,null);
-      vault.remove("database-password",owner);
-      vault.remove("database-pending",owner);
+      if(manual.length)throw Error("Manuelle SQL-Sicherungen zuerst herunterladen und entfernen.");
+      await sql.destroy(target?.server.container);
+      sqlTransaction(()=>{
+        set(key,null);
+        set(`database-id:${owner}`,null);
+        set(`database-name:${owner}`,null);
+        if(!target)set("independent-databases",independent().filter(row=>row.id!==owner));
+        vault.remove("database-password",resource);
+        vault.remove("database-pending",resource);
+      });
       return {engine:null};
     }
-    if(body.action==="start")await prepareDatabase(kind,target.server);
+    if(body.action==="start"&&target&&kind)await prepareDatabase(kind,target.server);
     else await sql.control(body.action);
     return sql.status();
   }finally{step="";}

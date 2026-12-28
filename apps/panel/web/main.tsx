@@ -15,6 +15,7 @@ import {NetworkChoice,type Exposure} from "./network.tsx";
 import {SetupGuide} from "./setup-guide.tsx";
 import {FiveMPanel} from "./fivem.tsx";
 import {MyServers} from "./my-servers.tsx";
+import {DatabaseManager,databaseTitle} from "./database.tsx";
 import {KeylessSteamGame,KEYLESS_GAMES} from "./steam-game.tsx";
 import {TerrariaPanel} from "./terraria.tsx";
 import {VenicePanel} from "./venice.tsx";
@@ -188,7 +189,7 @@ function App(){
       {message}<button className="quiet" onClick={()=>uploadDialog.current?.close()}>Schließen</button>
     </dialog>
     <header><strong><span>◈</span> Spielhafen</strong>
-      {auth?.authenticated&&auth.onboarded&&<nav className="top">{["Start","Meine Server","Katalog","Tresor","System","Patch Notes"].map(v=>
+      {auth?.authenticated&&auth.onboarded&&<nav className="top">{["Start","Meine Server","Katalog",databaseTitle,"Tresor","System","Patch Notes"].map(v=>
         <button key={v} disabled={busy} aria-current={(inCatalog?"Katalog":page)===v?"page":undefined} onClick={()=>go(v)}>{v}</button>)}</nav>}
       {auth?.authenticated&&auth.onboarded&&<button className="quiet" onClick={()=>run(async()=>{await api("logout",{});location.reload();})}>Abmelden</button>}
     </header>
@@ -199,6 +200,7 @@ function App(){
      !auth?.authenticated ? <LoginCard onAuthenticated={setAuth}/>:page==="System"?<SystemPage/>:page==="Patch Notes"?<><div className="server-page-heading"><div><small>AKTUELLES</small><h2>Patch Notes</h2><p>Was ist neu im Panel? Alle Änderungen seit Version 0.1.0 – die neueste Version steht oben.</p></div><button className="quiet" onClick={()=>go("Start")}>Zur Startseite</button></div><StartInfo/></>:page==="Tresor"?<Secrets/>:page==="open.mp"?<>{message}<OpenMP busy={busy} step={s?.step} run={run} onNavigate={go}/></>:<>
       {page==="Modpacks"?<>{importButton}<p>Lokales Serverpack oder Modrinth-Datei bis 128 MiB. Startskripte, Welt und Zugangsdaten vor dem Upload aus dem Archiv entfernen.</p>{message}<Packs loader={loader} change={change} locked={busy||!!d} start={startPack}/>
         {d&&<button onClick={()=>go("Minecraft")}>Installation fortsetzen</button>}</>:<>
+      {page===databaseTitle&&<DatabaseManager locked={busy||!!s?.step}/>}
       {page==="Start"&&<><div className="harbor" data-game={startHero.title}>
         <img className="harbor-bg" src={`/brands/${startHero.image}`} alt="" aria-hidden="true" draggable={false}/>
         <div className="harbor-content"><small>SPIELHAFEN / ÜBERSICHT</small>

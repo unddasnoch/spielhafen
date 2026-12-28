@@ -30,6 +30,8 @@ await Promise.allSettled((["mysql","mariadb"] as const).map(async engine=>{
     await probe(db.name);
     await assert.rejects(probe("bridge"),{code:2});
     await db.query("CREATE TABLE sample(id INT); INSERT INTO sample VALUES(42);");
+    assert.deepEqual((await db.browse("sample")).rows,[["42"]]);
+    await assert.rejects(db.browse("missing"));
     const sql=await db.backup(dir);
     await db.query("DROP TABLE sample;");
     await db.control("stop");

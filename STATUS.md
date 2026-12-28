@@ -1,4 +1,6 @@
-# Arbeitsstand, Version 0.51.0, 28.12.2026
+# Arbeitsstand, Version 0.52.0, 28.12.2026
+
+**Zentrale Verwaltung:** Hauptmenü Datenbanken (`DatabaseManager`, `/api/databases`). Unabhängige Instanzen mit eigener Ressourcen-ID und dauerhafter Zuweisung zu einem gestoppten Spielserver. Alte Zuordnungen bleiben gültig. Manuelle Sicherungen (maximal zehn pro Datenbank) bleiben beim Zuweisen erhalten und blockieren das Löschen, bis sie entfernt wurden. Separater SQL-Download, schreibgeschützte Tabellenvorschau mit Seitensuche. Keine SQL-Benutzerverwaltung oder externen SQL-Uploads. Live geprüft: unabhängige MariaDB erstellen, Admin-Prüfung, Zuweisung, Doppelzuweisung abgelehnt, Sicherung nach Zuweisung herunterladen, Tabellendaten lesen, Löschen und direkte Neuerstellung. Vorschau mit beiden Engines geprüft.
 
 **Datenbank-Manager:** Minecraft, FiveM und open.mp haben einen Reiter „Datenbank“ (DE/EN). `apps/panel/api/server.ts` verwaltet die Zuordnung `database:<owner>`; `packages/docker/database.ts` verwaltet MariaDB 11.4 bzw. MySQL 8.4 mit isolierter Bridge, 1 CPU, 1 GiB RAM und ohne veröffentlichte Ports. Neue Container werden vor dem Spielstart verbunden. Benutzer und Schema `game`, Host `database:3306`. Das Passwort liegt im Tresor; Kopieren in die Zwischenablage, Wechsel, SQL-Import und Löschen erfordern das Admin-Passwort. Plugin-Einrichtung manuell. Spielserver mit verknüpfter Datenbank sind gegen Löschen gesperrt.
 
