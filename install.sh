@@ -11,6 +11,7 @@ BIND="${PANEL_BIND:-}"
 PUBLIC_HOST="${PANEL_PUBLIC_HOST:-}"
 ASSUME_YES=0
 CHECK_ONLY=0
+LAN_FIREWALL=0
 
 if [ -t 1 ]; then C_OK=$'\033[32m'; C_WARN=$'\033[33m'; C_FAIL=$'\033[31m'; C_B=$'\033[1m'; C_0=$'\033[0m'; else C_OK=""; C_WARN=""; C_FAIL=""; C_B=""; C_0=""; fi
 say(){ printf '%s\n' "$*"; }
@@ -35,6 +36,9 @@ Spielhafen – Installation und Ersteinrichtung
                                127.0.0.1 = nur dieser Rechner).
   ./install.sh --public-host panel.example.de
                                Öffentlicher Hostname (Reverse Proxy/HTTPS).
+  ./install.sh --lan-firewall  Optional: Docker-Ports per DOCKER-USER-Regel nur aus
+                               privaten Netzen (LAN/localhost) erreichbar machen.
+                               Nicht für Unraid/TrueNAS oder öffentliche VPS gedacht.
   ./install.sh --help          Diese Hilfe.
 
 Ablauf: Link öffnen → Konto anlegen → Weg wählen (LOKAL, VPS-PANEL oder LTE/5G · CGNAT)
@@ -57,6 +61,7 @@ while [ $# -gt 0 ]; do
     --bind=*) BIND="${1#*=}" ;;
     --public-host) [ $# -ge 2 ] || die "--public-host braucht einen Host."; PUBLIC_HOST="$2"; shift ;;
     --public-host=*) PUBLIC_HOST="${1#*=}" ;;
+    --lan-firewall) LAN_FIREWALL=1 ;;
     -h|--help) usage; exit 0 ;;
     *) die "Unbekannte Option: $1 (--help zeigt die Hilfe)" ;;
   esac
@@ -87,6 +92,7 @@ if [ -f /etc/os-release ]; then
 fi
 IS_UNRAID=0; [ -f /etc/unraid-version ] && IS_UNRAID=1
 IS_CASAOS=0; { have casaos || [ -f /etc/casaos-release ] || [ -d /casaos ]; } && IS_CASAOS=1
+IS_TRUENAS=0; { [ -f /etc/truenas-release ] || { [ -f /etc/version ] && grep -qi truenas /etc/version 2>/dev/null; }; } && IS_TRUENAS=1
 HAS_APT=0; have apt-get && HAS_APT=1
 
 SUDO=""
@@ -246,6 +252,67 @@ collect_ips(){
   printf '%s\n' "$raw" | grep -E '^([0-9]{1,3}\.){3}[0-9]{1,3}$' | grep -v '^127\.' | awk '!seen[$0]++' | head -n 4 || true
 }
 
+firewall_kind(){
+  if [ "$IS_UNRAID" = 1 ]; then printf 'unraid'
+  elif [ "$IS_TRUENAS" = 1 ]; then printf 'truenas'
+  elif have ufw; then printf 'ufw'
+  elif have firewall-cmd; then printf 'firewalld'
+  elif have iptables; then printf 'iptables'
+  else printf 'unknown'; fi
+}
+firewall_hints(){
+  step "Firewall und Docker"
+  say "  Docker veröffentlicht Ports über eigene iptables-Regeln und umgeht damit UFW/firewalld."
+  say "  Spielports bleiben mit „Nur dieser PC“ lokal; „LAN / Netzwerk“ öffnet sie im ganze LAN."
+  case "$(firewall_kind)" in
+    ufw)
+      if run_priv ufw status 2>/dev/null | grep -qi 'Status: active'; then
+        warn "UFW ist aktiv – veröffentlichte Docker-Ports werden davon aber nicht blockiert."
+      else
+        ok "UFW ist nicht aktiv."
+      fi
+      say "     Optional (nur private Quellen): ./install.sh --lan-firewall"
+      say "     Oder nur die gewünschten Ports freigeben und Panel nicht direkt ins Internet stellen." ;;
+    firewalld)
+      warn "firewalld schützt veröffentlichte Docker-Ports nicht automatisch."
+      say "     Optional (nur private Quellen): ./install.sh --lan-firewall" ;;
+    unraid)
+      say "  Unraid: Docker-Ports werden über die Unraid-Firewall (Settings → Network Settings) verwaltet."
+      say "     Nur benötigte Ports veröffentlichen; keine automatische DOCKER-USER-Regel in diesem Skript." ;;
+    truenas)
+      say "  TrueNAS SCALE: Portfreigaben und Firewall-Regeln über Apps/System → Network verwalten."
+      say "     Keine automatische DOCKER-USER-Regel in diesem Skript." ;;
+    *)
+      if have iptables; then
+        say "     Optional (nur private Quellen): ./install.sh --lan-firewall"
+      else
+        say "     Host-Firewall des Systems prüfen; Docker umgeht UFW/firewalld."
+      fi ;;
+  esac
+  say "  Panel-Port ${PORT}: für Fernzugriff Reverse Proxy mit HTTPS nutzen, nicht direkt öffentlich freigeben."
+}
+apply_lan_firewall(){
+  if [ "$IS_UNRAID" = 1 ] || [ "$IS_TRUENAS" = 1 ]; then
+    warn "--lan-firewall wird auf Unraid/TrueNAS nicht automatisch angewendet. Bitte die Host-Firewall-Oberfläche nutzen."
+    return 0
+  fi
+  if ! have iptables; then warn "iptables fehlt – --lan-firewall wird übersprungen."; return 0; fi
+  if ! run_priv iptables -L DOCKER-USER -n >/dev/null 2>&1; then
+    warn "DOCKER-USER-Kette fehlt – --lan-firewall wird übersprungen."
+    return 0
+  fi
+  step "DOCKER-USER-Regel: Docker-Ports nur aus privaten Netzen"
+  run_priv iptables -C DOCKER-USER -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2>/dev/null || run_priv iptables -I DOCKER-USER 1 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+  local net
+  for net in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 127.0.0.0/8 169.254.0.0/16; do
+    run_priv iptables -C DOCKER-USER -s "$net" -j RETURN 2>/dev/null || run_priv iptables -I DOCKER-USER 1 -s "$net" -j RETURN
+  done
+  run_priv iptables -C DOCKER-USER -j DROP 2>/dev/null || run_priv iptables -A DOCKER-USER -j DROP
+  ok "DOCKER-USER-Regel aktiv: veröffentlichte Docker-Ports nur aus lokalen/privaten Netzen."
+  warn "Regeln gelten bis zum Neustart. Zum dauerhaften Speichern ./install.sh --lan-firewall erneut ausführen oder iptables-persistent bzw. die Firewall-Oberfläche des Hosts nutzen."
+}
+if [ "$LAN_FIREWALL" = 1 ] && [ "$CHECK_ONLY" != 1 ]; then apply_lan_firewall; fi
+
 if [ "$USE_PLAIN" = 1 ]; then
   # ----- Direkter Docker-Start (Unraid & Hosts ohne Compose-Plugin) -----
   if [ -n "${SPIELHAFEN_APP_DIR:-}" ]; then APP_DIR="$SPIELHAFEN_APP_DIR"
@@ -387,4 +454,6 @@ say "  Logs:         $(panel_logs_cmd)"
 say "  Update:       ./install.sh erneut ausführen"
 say "  Firewall:     Port ${PORT} freigeben, wenn du von anderen Geräten zugreifen willst."
 say "  HTTPS/Domain: ./install.sh --public-host panel.deinedomain.de (Reverse Proxy davor)."
+say ""
+firewall_hints
 say ""

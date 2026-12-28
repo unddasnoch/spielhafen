@@ -28,7 +28,7 @@ type UpdateInfo={at:number;available:boolean|null;current:string;latest?:string;
 type Item={owner:string;kind:string;game:string;brand?:string;name:string;port:number;
   protocol:string;ports:{port:number;protocol:string}[];exposure?:"local"|"network";addresses?:string[];state:"running"|"stopped"|"unknown";players:{online:number;max:number}|null;
   resources?:{cpuPercent:number;memoryUsage:string;memoryLimit:string;memoryPercent:number}|null;details?:string[];maxClients?:number;
-  update?:UpdateInfo|null;autoUpdate?:boolean;modsSupported?:boolean;
+  update?:UpdateInfo|null;autoUpdate?:boolean;modsSupported?:boolean;edition?:string;
   limits?:{cpuCores:number|null;memoryMiB:number|null;autoRestart:boolean};
   limitDefaults?:{cpuCores:number|null;memoryMiB:number|null}};
 type Inventory={list:Item[];updatesChecking?:boolean;lastCheck?:number};
@@ -213,15 +213,17 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
   const [name,setName]=useState(item.name),[maxClients,setMaxClients]=useState(item.maxClients??8);
   const limits=item.limits??{cpuCores:item.limitDefaults?.cpuCores??null,memoryMiB:item.limitDefaults?.memoryMiB??null,autoRestart:false};
   const [cpuLimit,setCpuLimit]=useState<number|null>(limits.cpuCores),[memoryLimit,setMemoryLimit]=useState<number|null>(limits.memoryMiB),[limitMsg,setLimitMsg]=useState("");
+  const [ompRcon,setOmpRcon]=useState(""),[ompRconMsg,setOmpRconMsg]=useState("");
+  const ompRconOk=/^[A-Za-z0-9]{8,32}$/.test(ompRcon)&&!/^change-?me\d*$/i.test(ompRcon);
   const resourceHost=useResourceHost();
   const limitChoice:ResourceChoice={cpuCores:cpuLimit,memoryMiB:memoryLimit};
   const limitsChanged=cpuLimit!==limits.cpuCores||memoryLimit!==limits.memoryMiB;
-  const databaseSupported=["minecraft","fivem","openmp"].includes(item.kind),extensionsSupported=databaseSupported||["rust","cs2"].includes(item.kind);
+  const databaseSupported=["minecraft","fivem","openmp"].includes(item.kind),extensionsSupported=databaseSupported||["rust","cs2"].includes(item.kind)||(item.kind==="terraria"&&item.edition==="tshock");
   const [tab,setTab]=useState<"Übersicht"|"Einstellungen"|"Konfiguration"|"Mods"|"Dateien"|"Spieler"|"Terminal"|"Backups"|"Automation"|"Datenbank"|"Erweiterungen">("Übersicht");
   const consoleProfile=consoleSupport(item.kind),playerManager=consoleProfile.players?.list?consoleProfile.players:undefined;
   useEffect(()=>{setPort(item.port);setName(item.name);setMaxClients(item.maxClients??8);},[item.port,item.owner,item.name,item.maxClients]);
   useEffect(()=>{setCpuLimit(limits.cpuCores);setMemoryLimit(limits.memoryMiB);},[item.owner,limits.cpuCores,limits.memoryMiB]);
-  useEffect(()=>{setLimitMsg("");},[item.owner]);
+  useEffect(()=>{setLimitMsg("");setOmpRcon("");setOmpRconMsg("");},[item.owner]);
   useEffect(()=>{if(tab==="Mods"&&!item.modsSupported)setTab("Übersicht");},[item.owner,item.modsSupported,tab]);
   const isRunning=item.state==="running",unknown=item.state==="unknown";
   const portCheck=usePortCheck({kind:item.kind,owner:item.owner,port,enabled:tab==="Einstellungen"&&!locked&&!unknown&&!isRunning});
@@ -276,6 +278,13 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
   }
   async function uploadOmp(file:File){
     await run(async()=>{await api("openmp?id="+item.owner,file);await refresh();});
+  }
+  async function saveOmpRcon(){
+    setOmpRconMsg("");
+    await run(async()=>{
+      await api("openmp",{action:"rcon",id:item.owner,rconPassword:ompRcon});
+      setOmpRcon("");setOmpRconMsg("RCON-Passwort geändert. Es gilt nach dem nächsten Serverstart.");
+    });
   }
   const statusLabel=unknown?"Unbekannt":isRunning?"Online":"Gestoppt";
   const exposedLabel=item.exposure==="network"?"LAN / Netzwerk":"Nur dieser PC";
@@ -371,6 +380,13 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
             <FilePicker compact accept=".amx" disabled={locked||unknown||isRunning} title="Eigene AMX-Datei auswählen" hint="Kompilierte .amx bis 16 MiB · hier ablegen oder auswählen" onSelect={file=>void uploadOmp(file)}/>
           </fieldset>
           {isRunning&&<p role="status">open.mp zuerst stoppen, um Gamemode oder Dateien zu ändern.</p>}
+          <h3>RCON-Passwort ändern</h3>
+          <p>Nur bei gestopptem Server. Das neue Passwort wird in der open.mp-Konfiguration gespeichert und gilt nach dem nächsten Serverstart.</p>
+          <fieldset className="settings" disabled={locked||unknown||isRunning}>
+            <label>Neues RCON-Passwort<input type="password" value={ompRcon} minLength={8} maxLength={32} autoComplete="new-password" spellCheck={false} placeholder="8–32 Zeichen, Buchstaben und Zahlen" onChange={e=>{setOmpRcon(e.target.value);setOmpRconMsg("");}} aria-invalid={ompRcon.length>0&&!ompRconOk||undefined}/></label>
+            <button disabled={!ompRconOk||locked||unknown||isRunning} onClick={()=>void saveOmpRcon()}>RCON-Passwort speichern</button>
+          </fieldset>
+          {ompRconMsg&&<p role="status">{ompRconMsg}</p>}
         </>}
       </section>)}
     {tab==="Mods"&&item.modsSupported&&<ModsTab kind={item.kind} owner={item.owner} state={item.state} locked={locked} run={run}/>}

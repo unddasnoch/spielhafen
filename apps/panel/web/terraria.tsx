@@ -7,11 +7,11 @@ import {ResourceFields,useResourceDefaults,validResourceChoice,type ResourceChoi
 import {english} from "./language.ts";
 
 type State={template:{id:string;name:string;diskMiB:number|"auto";ports:{id:string;container:number;protocol:string}[]}};
-type Edition="vanilla"|"tmodloader";
+type Edition="vanilla"|"tmodloader"|"tshock";
 
 export function TerrariaPanel({locked,run,onNavigate,edition="vanilla"}:{locked:boolean;run:(fn:()=>Promise<void>)=>Promise<void>;onNavigate?:(page:string)=>void;edition?:Edition}){
-  const tmod=edition==="tmodloader",label=tmod?"Terraria tModLoader":"Terraria";
-  const [status,set]=useState<State>(),[name,rename]=useState(tmod?(english?"My tModLoader server":"Mein tModLoader-Server"):"Mein Terraria-Server"),[port,edit]=useState(7777);
+  const tmod=edition==="tmodloader",tshock=edition==="tshock",label=tmod?"Terraria tModLoader":tshock?"Terraria TShock":"Terraria";
+  const [status,set]=useState<State>(),[name,rename]=useState(tmod?(english?"My tModLoader server":"Mein tModLoader-Server"):tshock?(english?"My TShock server":"Mein TShock-Server"):(english?"My Terraria server":"Mein Terraria-Server")),[port,edit]=useState(7777);
   const [exposure,setExposure]=useState<Exposure>("local"),[installing,setInstalling]=useState(false),[error,warn]=useState("");
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults("terraria");
   const [resources,setResources]=useState<ResourceChoice>();
@@ -26,7 +26,7 @@ export function TerrariaPanel({locked,run,onNavigate,edition="vanilla"}:{locked:
     await run(async()=>{
       try{
         await api("terraria",{action:"install",name:name.trim(),port,exposure,
-          ...(tmod?{edition:"tmodloader"}:{}),
+          ...(edition!=="vanilla"?{edition}:{}),
           ...(resources?{cpuCores:resources.cpuCores,memoryMiB:resources.memoryMiB}:{})});
         onNavigate?.("Meine Server");
       }catch(e){
@@ -37,12 +37,17 @@ export function TerrariaPanel({locked,run,onNavigate,edition="vanilla"}:{locked:
   }
   const disk=status?.template.diskMiB;
   return <>
-    <small>{tmod?"TMODLOADER · DEDICATED SERVER · LINUX · MIT MOD-VERWALTUNG":"OFFIZIELLER DEDICATED SERVER · LINUX · OHNE API-KEY ODER TOKEN"}</small><h1>{label}</h1>
+    <small>{tmod?"TMODLOADER · DEDICATED SERVER · LINUX · MIT MOD-VERWALTUNG":tshock?"TSHOCK · SERVERPLATTFORM FÜR TERRARIA · RECHTE, ANTI-CHEAT UND PLUGINS":"OFFIZIELLER DEDICATED SERVER · LINUX · OHNE API-KEY ODER TOKEN"}</small><h1>{label}</h1>
     <SetupGuide steps={tmod?[
       {title:"Voraussetzungen und Verbindung",details:"Freien Speicher und TCP-Port prüfen. Netzwerkzugriff bleibt standardmäßig lokal.",state:installing?"done":"current"},
       {title:"tModLoader installieren und starten",details:"Das Panel lädt das offizielle tModLoader-Release von GitHub mit geprüfter SHA-256-Prüfsumme, richtet eine neue Welt ein und startet den Server. Es ist kein Steam-Konto und kein Token nötig.",state:installing?"current":"waiting"},
       {title:"Mods und Einstellungen anpassen",details:"Unter „Meine Server“ → „Mods“ nimmst du .tmod-Dateien auf und aktivierst oder deaktivierst sie. Konfiguration, Dateien, Logs und Backups findest du ebenfalls dort. Die erste Weltgenerierung kann einen Moment dauern.",state:"waiting"},
       {title:"Verbinden und testen",details:"Nach dem Start die angezeigte Adresse und den TCP-Port in tModLoader unter Mehrspieler → Über IP beitreten verwenden. Spieler brauchen dieselbe tModLoader-Version und dieselben Mods. Ein echter Clientbeitritt wird separat bestätigt.",state:"waiting"}
+    ]:tshock?[
+      {title:"Voraussetzungen und Verbindung",details:"Freien Speicher und TCP-Port prüfen. Netzwerkzugriff bleibt standardmäßig lokal.",state:installing?"done":"current"},
+      {title:"TShock installieren und starten",details:"Das Panel lädt das offizielle TShock-Linux-Release für die passende Terraria-Version von GitHub mit geprüfter SHA-256-Prüfsumme, legt eine neue Welt an und startet den Server. Kein Steam-Konto und kein Token nötig.",state:installing?"current":"waiting"},
+      {title:"TShock einrichten und Plugins verwalten",details:"Beim ersten Start erscheint im Server-Log ein Setup-Code. In Terraria verbinden, mit /setup <Code> den Besitzer anlegen und die Einrichtung mit /setup abschließen. Plugins (.dll oder ZIP) kommen unter „Meine Server“ → „Erweiterungen“ in ServerPlugins; TShock-Serverdateien und Einstellungen liegen im Ordner server/. Die erste Weltgenerierung dauert etwa zwei Minuten.",state:"waiting"},
+      {title:"Verbinden und testen",details:"Nach dem Start die angezeigte Adresse und den TCP-Port im normalen Terraria unter Mehrspieler → Über IP beitreten verwenden. Spieler brauchen keinen Mod-Client, nur dieselbe Terraria-Version. Ein echter Clientbeitritt wird separat bestätigt.",state:"waiting"}
     ]:[
       {title:"Voraussetzungen und Verbindung",details:"Freien Speicher und TCP-Port prüfen. Netzwerkzugriff bleibt standardmäßig lokal.",state:installing?"done":"current"},
       {title:"Server installieren und starten",details:"Das Panel lädt das offizielle Terraria-Serverpaket direkt von terraria.org, richtet eine neue Welt ein und startet den Server. Es ist kein API-Key und kein Token nötig.",state:installing?"current":"waiting"},
@@ -54,6 +59,7 @@ export function TerrariaPanel({locked,run,onNavigate,edition="vanilla"}:{locked:
       <p>{typeof disk==="number"?`${disk/1024} GiB freier Docker-Speicher und mindestens 2 GiB Docker-RAM erforderlich.`:"Speicherbedarf wird geprüft."} Standardmäßig nur lokal erreichbar.</p>
       <p className="setting-note">{tmod
         ?"tModLoader ist der offizielle Mod-Loader für Terraria (Basis Terraria 1.4.4) und benötigt kein Steam-Konto und keinen Token. Das Panel lädt das Release von GitHub; eigene Mods (.tmod), Welten, Konfiguration und Backups bleiben im Docker-Volume."
+        :tshock?"TShock ist eine Serverplattform für normales Terraria mit Rechten, Anti-Cheat und Plugins; Spieler brauchen keinen Mod-Client. Das Panel lädt das offizielle Linux-Release von GitHub mit SHA-256-Prüfung. Eigene Welten, TShock-Datenbank, Plugins, Konfiguration und Backups bleiben im Docker-Volume."
         :"Terraria benötigt offiziell keinen API-Key und kein Server-Token. Der Download erfolgt ohne Steam-Anmeldung über das offizielle Paket von terraria.org. Eigene Welten, Konfiguration und Backups bleiben im Docker-Volume."}</p>
       <fieldset className="setup-form" disabled={locked||installing}>
         <div className="setup-fields">

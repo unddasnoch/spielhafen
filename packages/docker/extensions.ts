@@ -3,7 +3,7 @@ import {parse} from "yaml";
 import {readZipFiles,type ZipFile} from "./mods.ts";
 import {checkAmx,inspectOmpPackage} from "./openmp.ts";
 
-export type ExtensionKind="fivem"|"openmp"|"minecraft"|"rust"|"cs2";
+export type ExtensionKind="fivem"|"openmp"|"minecraft"|"rust"|"cs2"|"tshock";
 export type ExtensionResource={name:string;dependencies:string[];provides?:string[];files:number;size:number};
 export type ExtensionBundle={name:string;files:ZipFile[]};
 export type ExtensionReport={
@@ -64,9 +64,9 @@ function sortFivemResources(entries:{name:string;dependencies:string[];provides?
   return {order,cycle};
 }
 export async function inspectExtension(kind:ExtensionKind,name:string,bytes:Buffer){
-  if(!/^[^/\\:\x00-\x1f]{1,180}\.(zip|jar|amx|cs)$/i.test(name)||name.startsWith("."))throw Error("Ungültiger Paketname.");
+  if(!/^[^/\\:\x00-\x1f]{1,180}\.(zip|jar|amx|cs|dll)$/i.test(name)||name.startsWith("."))throw Error("Ungültiger Paketname.");
   const amx=kind==="openmp"&&/\.amx$/i.test(name);
-  const rawSource=kind==="rust"&&/\.cs$/i.test(name);
+  const rawSource=kind==="rust"&&/\.cs$/i.test(name)||kind==="tshock"&&/\.dll$/i.test(name);
   if(!amx&&!rawSource&&!name.toLowerCase().endsWith(kind==="minecraft"?".jar":".zip"))throw Error("Falscher Dateityp für diesen Server.");
   const files=amx||rawSource?[{path:name,data:bytes}]:await readZipFiles(bytes,{maxEntries:10000,maxFile:64*1024*1024,maxTotal:192*1024*1024});
   const report:ExtensionReport={kind,hash:createHash("sha256").update(bytes).digest("hex"),count:files.length,size:0,items:[],
@@ -234,6 +234,28 @@ export async function inspectExtension(kind:ExtensionKind,name:string,bytes:Buff
     if(bundles.length&&used.size<files.length)report.warnings.push("excluded");
     if(bundles.length===1)report.resource=bundles[0].name;
     report.resources??=[];
+  }else if(kind==="tshock"){
+    const candidates=(rawSource?files:files.filter(file=>/\.dll$/i.test(file.path))).filter(file=>!file.path.split("/").some(part=>part.startsWith(".")));
+    if(!candidates.length)report.blocked.push("tshock-plugin");
+    else if(candidates.length>32)throw Error("Mehr als 32 TShock-Plugins pro Paket.");
+    else{
+      const pending:{name:string;fileName:string;data:Buffer}[]=[],lower=new Set<string>();
+      if(!rawSource&&files.length!==candidates.length)report.warnings.push("excluded");
+      for(const file of candidates){
+        const fileName=file.path.split("/").at(-1)!;
+        if(!/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}\.dll$/i.test(fileName)||file.data.length<64||file.data.length>16*1024*1024||file.data[0]!==0x4d||file.data[1]!==0x5a){report.blocked.push("tshock-plugin");continue;}
+        if(fileName.toLowerCase()==="tshockapi.dll"){report.blocked.push("tshock-core");continue;}
+        if(lower.has(fileName.toLowerCase())){report.blocked.push("duplicate");continue;}
+        lower.add(fileName.toLowerCase());
+        pending.push({name:fileName.slice(0,-4),fileName,data:file.data});
+      }
+      if(pending.length){
+        report.resources=pending.map(plugin=>({name:plugin.name,dependencies:[],provides:[],files:1,size:plugin.data.length}));
+        if(pending.length===1)report.resource=pending[0].name;
+        for(const plugin of pending)bundles.push({name:plugin.name,files:[{path:plugin.fileName,data:plugin.data}]});
+        report.items=pending.map(plugin=>`ServerPlugins/${plugin.fileName}`);
+      }
+    }
   }else{
     const descriptor=files.find(f=>f.path==="paper-plugin.yml")??files.find(f=>f.path==="plugin.yml");
     if(!descriptor)report.blocked.push("plugin");

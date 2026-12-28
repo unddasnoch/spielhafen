@@ -1,4 +1,5 @@
 import {useEffect,useState} from "react";
+import QRCode from "qrcode";
 import {api} from "./main.tsx";
 import type {AuthState} from "./setup-wizard.tsx";
 import {confirmDialog} from "./confirm.tsx";
@@ -67,7 +68,7 @@ export function LoginCard({onAuthenticated}:{onAuthenticated:(auth:AuthState)=>v
 // ---------- Kontosicherheit im Reiter „System“ ----------
 type AccountSession={id:string;created:number;expires:number;lastSeen:number;ip:string;userAgent:string;current:boolean};
 type AccountState={passwordChangedAt:number|null;twoFactorEnabled:boolean;recoveryCodesRemaining:number;currentSessionId:string;sessions:AccountSession[]};
-type TotpSetup={formatted:string;otpauth:string};
+type TotpSetup={formatted:string;otpauth:string;qr:string};
 
 function deviceLabel(userAgent:string){
   if(!userAgent)return english?"Unknown device":"Unbekanntes Gerät";
@@ -141,7 +142,9 @@ export function AccountSecurity(){
       const result=await api("account/2fa/setup",{password:values.password});
       form.reset();
       setRecoveryCodes(null);
-      setSetup({formatted:String(result.formatted),otpauth:String(result.otpauth)});
+      const otpauth=String(result.otpauth);
+      const qr=await QRCode.toDataURL(otpauth,{width:220,margin:1,errorCorrectionLevel:"M"});
+      setSetup({formatted:String(result.formatted),otpauth,qr});
     });
   }
   function enableTotp(form:HTMLFormElement){
@@ -233,7 +236,8 @@ export function AccountSecurity(){
             <div className="form-actions"><button disabled={busy}>Einrichtung starten</button></div>
           </form>}
           {!enabled&&setup&&<div className="security-setup">
-            <p>Öffne deine Authenticator-App, wähle „Konto hinzufügen“ und trage den Schlüssel ein. Alternativ kannst du den Einrichtungs-Link in einer App auf demselben Gerät öffnen.</p>
+            <p>Scanne den QR-Code mit deiner Authenticator-App (Konto hinzufügen → QR-Code scannen). Alternativ kannst du den Schlüssel oder Einrichtungs-Link manuell eintragen.</p>
+            {setup.qr&&<img className="totp-qr" src={setup.qr} width={220} height={220} alt={english?"QR code for your authenticator app":"QR-Code für deine Authenticator-App"}/>}
             <dl className="security-secret">
               <div><dt>Schlüssel</dt><dd><code>{setup.formatted}</code><button type="button" className="quiet" onClick={()=>void copy(setup.formatted)}>Kopieren</button></dd></div>
               <div><dt>Einrichtungs-Link</dt><dd><code className="security-uri">{setup.otpauth}</code><button type="button" className="quiet" onClick={()=>void copy(setup.otpauth)}>Kopieren</button></dd></div>

@@ -24,7 +24,7 @@ import {consoleLine,consoleOutput,sendConsole} from "../../../packages/docker/pa
 import {Vault,keyPath,kinds} from "../../../packages/secrets/vault.ts";
 import {database,sqlFile,sqlUser,sqlRole,type Engine,type SqlBackup} from "../../../packages/docker/database.ts";
 import {inspectExtension,type ExtensionKind} from "../../../packages/docker/extensions.ts";
-import {fivemResources,addFivemResources,fivemExtensionMeta,saveFivemExtensionMeta,rustPluginInventory,addRustPlugins,cs2PluginInventory,addCs2Plugins} from "../../../packages/docker/mods.ts";
+import {fivemResources,addFivemResources,fivemExtensionMeta,saveFivemExtensionMeta,rustPluginInventory,addRustPlugins,cs2PluginInventory,addCs2Plugins,tshockPluginInventory,addTShockPlugins} from "../../../packages/docker/mods.ts";
 import {fivemLibrary,fetchLibraryRelease,downloadLibraryRelease,libraryItem,resolveLibraryDependencies} from "../../../packages/docker/extension-library.ts";
 import {formatSecret,generateRecoveryCodes,generateTotpSecret,otpauthUrl,recoveryCodeHash,verifyTotp} from "../../../packages/auth/totp.ts";
 import {blockedFor,clearThrottle,recordFailure,type ThrottleState} from "../../../packages/auth/throttle.ts";
@@ -36,7 +36,7 @@ import {applyOverlayZip,applyPack,minecraftModContext,mods,packContainer,packSpa
 import {modsAdd,modsAddId,modsOverview,modsRemove,modsSupported,modsToggle,type ModEntry,type ModsOverview} from "../../../packages/docker/mods.ts";
 import {fetchCurseForgeMods,fetchSteamWorkshopDetails,type ModMetadata} from "../../../packages/sources/mod-metadata.ts";
 import {downloadModrinthFile,planModrinthInstall,searchModrinthMods} from "../../../packages/sources/modrinth-mods.ts";
-import {changeOmpExposure,changeOmpPort,configureOmp,configureOmpPackage,discardOmp,installOmp,ompControl,ompPing,ompRunning,ompVersion,validateOmpRconPassword,type Omp,type OmpStart} from "../../../packages/docker/openmp.ts";
+import {changeOmpExposure,changeOmpPort,changeOmpRconPassword,configureOmp,configureOmpPackage,discardOmp,installOmp,ompControl,ompPing,ompRunning,ompVersion,validateOmpRconPassword,type Omp,type OmpStart} from "../../../packages/docker/openmp.ts";
 import {exposureSchema,isWildcardBind,parseDockerPortOutput,portFree,privateIp,type Exposure} from "../../../packages/docker/network.ts";
 import {cancellableInstall,cancelInstall,installCancelable,installCancelling,InstallCancelled} from "../../../packages/docker/cancellation.ts";
 import {changeFivemPort,fivemAgreements,fivemControl,fivemInspect,fivemPreflight,fivemState,installFivem,type Edition,type FiveM} from "../../../packages/docker/fivem.ts";
@@ -1664,8 +1664,8 @@ app.get("/api/my-servers",async()=>{
     })))),
     Promise.all((get<TerrariaWorld[]>("terraria")??[]).map(async w=>{
       const current=await terrariaDisplay(w).catch(()=>"unknown");
-      const running=current==="running",tmod=w.edition==="tmodloader",label=terrariaEditionLabel(w.edition);
-      return {owner:w.owner,kind:"terraria",game:label,brand:tmod?"terraria-tmodloader":"terraria",name:w.name,port:w.port,protocol:"TCP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
+      const running=current==="running",tmod=w.edition==="tmodloader",tshock=w.edition==="tshock",label=terrariaEditionLabel(w.edition);
+      return {owner:w.owner,kind:"terraria",edition:w.edition??"vanilla",game:label,brand:tmod?"terraria-tmodloader":tshock?"terraria-tshock":"terraria",name:w.name,port:w.port,protocol:"TCP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
         state:current==="unknown"?"unknown":running?"running":"stopped",players:null,resources:await resourceUsage({kind:"terraria",server:w},running),
         details:[`${label} ${w.version}`,`Dockerstatus: ${current}`,`Port: ${w.port}/TCP`]};
     })),
@@ -2238,15 +2238,17 @@ async function modsView(target:ManagedServer){
 }
 app.post("/api/my-servers/:kind/:owner/extensions",{bodyLimit:64*1024*1024},async req=>{
   const {kind,owner}=managedParams(req);
-  if(!["minecraft","openmp","fivem","rust","cs2"].includes(kind))throw Error("Spiel nicht unterstützt.");
+  if(!["minecraft","openmp","fivem","rust","cs2","terraria"].includes(kind))throw Error("Spiel nicht unterstützt.");
   const {name,install}=z.strictObject({name:z.string().max(184),install:z.string().regex(/^[a-f0-9]{64}$/).optional()}).parse(req.query);
   if(!Buffer.isBuffer(req.body))throw Error("Paket auswählen.");
   if(step)throw Error("Ein Vorgang läuft bereits.");
   step=install?"Erweiterung sichern und installieren":"Erweiterung prüfen";
   try{
     const target=managedServer(kind,owner);
+    const extensionKind:ExtensionKind|undefined=kind==="terraria"?(target.kind==="terraria"&&target.server.edition==="tshock"?"tshock":undefined):kind as ExtensionKind;
+    if(!extensionKind)throw Error("Spiel nicht unterstützt.");
     if(await managedRunningState(target)!=="stopped")throw Error("Server zuerst stoppen.");
-    const {report,bundles}=await inspectExtension(kind as ExtensionKind,name,req.body);
+    const {report,bundles}=await inspectExtension(extensionKind,name,req.body);
     const dbEngine=get<Engine>(`database:${owner}`);
     let installed:string[]=[],enabled:string[]=[],missing:string[]=[],order:string[]|undefined;
     if(target.kind==="fivem"){
@@ -2287,6 +2289,11 @@ app.post("/api/my-servers/:kind/:owner/extensions",{bodyLimit:64*1024*1024},asyn
       if(!inventory.installed)report.blocked.push("framework");
       const existing=new Set(inventory.plugins.map(plugin=>plugin.toLowerCase()));
       if((report.resources??[]).some(resource=>existing.has(resource.name.toLowerCase())))report.blocked.push("exists");
+    }else if(extensionKind==="tshock"&&target.kind==="terraria"){
+      const inventory=await tshockPluginInventory(target);
+      if(!inventory.installed)report.blocked.push("framework");
+      const existing=new Set(inventory.plugins.map(plugin=>plugin.toLowerCase()));
+      if((report.resources??[]).some(resource=>existing.has(`${resource.name}.dll`.toLowerCase())))report.blocked.push("exists");
     }
     if(!install){
       const tables=dbEngine&&report.sql.length?await linkedSql(owner)!.browse().then(r=>r.tables).catch(()=>null):null;
@@ -2297,7 +2304,7 @@ app.post("/api/my-servers/:kind/:owner/extensions",{bodyLimit:64*1024*1024},asyn
     if(target.kind==="minecraft"){
       await backup(target.server,"manual");
       await mods(target.server,name,req.body);
-    }else if(target.kind==="fivem"||target.kind==="openmp"||target.kind==="rust"||target.kind==="cs2"){
+    }else if(target.kind==="fivem"||target.kind==="openmp"||target.kind==="rust"||target.kind==="cs2"||extensionKind==="tshock"){
       const key=`managed-backups:${kind}:${owner}`,copies=get<ManagedBackup[]>(key)??[];
       if(copies.length>=10)throw Error("Maximal zehn Sicherungen. Zuerst eine alte Sicherung löschen.");
       const saved=await createManagedBackup(target);
@@ -2309,6 +2316,7 @@ app.post("/api/my-servers/:kind/:owner/extensions",{bodyLimit:64*1024*1024},asyn
         if(target.kind==="fivem")await addFivemResources(target,bundles);
         else if(target.kind==="rust")await addRustPlugins(target,bundles);
         else if(target.kind==="cs2")await addCs2Plugins(target,bundles);
+        else if(extensionKind==="tshock"&&target.kind==="terraria")await addTShockPlugins(target,bundles);
         else if(target.kind==="openmp"){
           const next=/\.amx$/i.test(name)?await configureOmp(target.server,"custom",req.body):await configureOmpPackage(target.server,req.body);
           set("openmp",ompList().map(i=>i.owner===owner?next:i));
@@ -2995,13 +3003,13 @@ app.get("/api/terraria",async()=>({
 app.post("/api/terraria",async req=>{
   if(step)throw Error("Ein Vorgang läuft bereits.");
   const body=z.discriminatedUnion("action",[
-    z.strictObject({action:z.literal("install"),name:serverName,port:z.int().min(1024).max(65535),exposure:exposureSchema,cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional(),edition:z.enum(["vanilla","tmodloader"]).optional()}),
+    z.strictObject({action:z.literal("install"),name:serverName,port:z.int().min(1024).max(65535),exposure:exposureSchema,cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional(),edition:z.enum(["vanilla","tmodloader","tshock"]).optional()}),
     z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
     z.strictObject({action:z.literal("exposure"),id:z.uuid(),exposure:exposureSchema}),
     z.strictObject({action:z.literal("delete"),id:z.uuid(),confirm:z.string()})
   ]).parse(req.body);
   started=Date.now();
-  const edition:TerrariaEdition=body.action==="install"&&body.edition==="tmodloader"?"tmodloader":"vanilla";
+  const edition:TerrariaEdition=body.action==="install"?body.edition??"vanilla":"vanilla";
   reportStep(terrariaEditionLabel(edition)+" · "+({install:"Voraussetzungen prüfen",exposure:"Netzwerkzugriff umstellen",start:"Server starten",stop:"Server stoppen",delete:"Server löschen"})[body.action]);
   try{
     const list=()=>get<TerrariaWorld[]>("terraria")??[];
@@ -3286,7 +3294,8 @@ app.post("/api/openmp",{bodyLimit:134217728},async req=>{
       z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
       z.strictObject({action:z.literal("exposure"),id:z.uuid(),exposure:exposureSchema}),
       z.strictObject({action:z.literal("delete"),id:z.uuid(),confirm:serverName}),
-      z.strictObject({action:z.literal("mode"),id:z.uuid(),mode:z.enum(["gungame","derby","simpletdm"])})
+      z.strictObject({action:z.literal("mode"),id:z.uuid(),mode:z.enum(["gungame","derby","simpletdm"])}),
+      z.strictObject({action:z.literal("rcon"),id:z.uuid(),rconPassword:z.string().min(1).max(256)})
     ]).parse(req.body);
     if(body.action==="install")return await install(body.name,body.port,body.exposure,{mode:"gungame"},body.rconPassword,{cpuCores:body.cpuCores,memoryMiB:body.memoryMiB});
     const i=list.find(v=>v.owner===body.id);
@@ -3297,6 +3306,8 @@ app.post("/api/openmp",{bodyLimit:134217728},async req=>{
     }else if(body.action==="mode"){
       const next=await configureOmp(i,body.mode);
       set("openmp",list.map(v=>v===i?next:v));
+    }else if(body.action==="rcon"){
+      await changeOmpRconPassword(i,body.rconPassword);
     }else{
       if(body.action==="delete"&&body.confirm!==i.name)throw Error("Servername stimmt nicht überein.");
       if(body.action==="delete")protectDatabase(i.owner);

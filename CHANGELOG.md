@@ -2,6 +2,28 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.59.0] - 2026-12-28
+
+### Added
+- Eigenes **Terraria TShock**-Profil im Katalog und Serverpanel. Installation des offiziellen TShock-Linux-Release passend zur Terraria-Version von GitHub mit SHA-256-Prüfsumme, eigenes Docker-Image mit .NET-9-Laufzeit, neue Welt mit ca. zwei Minuten Generierung, Start/Stopp, Updateprüfung und Backup über die vorhandene Terraria-Verwaltung. Ersteinrichtung erfolgt wie bei TShock üblich mit dem Setup-Code im Serverlog und `/setup` im Spiel.
+- **TShock-Pluginverwaltung** im Reiter „Erweiterungen“ für das TShock-Profil: `.dll` oder ZIP mit mehreren `.dll`, Prüfung, Staging-Installation nach `server/ServerPlugins`, Schutz der `TShockAPI.dll`, Duplikatschutz und Backup/Rollback.
+- **QR-Code für die Zwei-Faktor-Einrichtung** in „System → Sicherheit“; der otpauth-Link wird als PNG in der Oberfläche angezeigt, Schlüssel und Link bleiben zusätzlich kopierbar.
+- **open.mp-RCON-Passwort ändern** im Serverreiter „Konfiguration“ bei gestopptem Server; das neue Passwort wird in der bestehenden `config.json` gespeichert und gilt nach dem nächsten Start.
+- **Firewall-Hinweise im Installer** mit hostabhängiger Anleitung für Ubuntu/Debian (UFW), firewalld, Unraid und TrueNAS SCALE. Option `--lan-firewall` fügt auf Ubuntu/Debian eine idempotente DOCKER-USER-Regel hinzu, die veröffentlichte Docker-Ports nur aus lokalen/privaten Netzen erlaubt; nichts davon läuft im Panel-Container.
+
+### Changed
+- Erweiterungsmanager kennt nun zusätzlich das TShock-Profil; Terraria-TShock-Server erhalten den Reiter „Erweiterungen“, nicht aber den Datenbank-Reiter.
+- `qrcode` als Abhängigkeit für die lokale QR-Erzeugung im Browser ergänzt.
+
+### Fixed
+- TShock-Start wartet auf sauberes Herunterfahren über die Konsole; der getestete Stopp liefert Exit-Code 0 und speichert die Welt.
+- Neue UI-Texte für TShock, RCON und QR-Code auf Deutsch/Englisch ergänzt.
+
+### Known issues
+- TShock-Ersteinrichtung (`/setup <Code>`) und Plugin-Kompatibilität müssen vom Nutzer im Spiel bzw. mit echten TShock-Plugins geprüft werden; das Panel installiert keine TShock-Plugins aus einer Bibliothek. TShock-Weltgenerierung dauert etwa zwei Minuten.
+- `--lan-firewall` gilt bis zum Neustart, ist nicht für Unraid/TrueNAS oder öffentliche VPS gedacht und ersetzt keine Host-Firewall-Persistenz. Es wurde nur syntaktisch geprüft, nicht auf einem echten UFW-/iptables-Host angewendet.
+- SQL-Schema-Migrationen, Views, Prozeduren und Trigger bleiben offen. Echte Clientbeitritte für Terraria/TShock, FiveM/ESX, Rust und CS2 stehen weiterhin aus.
+
 ## [0.58.0] - 2026-12-28
 
 ### Added

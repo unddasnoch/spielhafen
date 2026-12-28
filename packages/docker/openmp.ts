@@ -97,6 +97,23 @@ export async function ompControl(i:Omp,action:"stop"|"start"|"delete"){
     await docker("rm",i.container);await docker("volume","rm",volume);
   }
 }
+export async function changeOmpRconPassword(i:Omp,password:string){
+  const next=validateOmpRconPassword(password);
+  if(await ompRunning(i))throw Error("Server zuerst stoppen.");
+  const dir=await mkdtemp(join(tmpdir(),"omp-rcon-"));
+  try{
+    await docker("cp",`${i.container}:/srv/Server/config.json`,join(dir,"config.json"));
+    let config:Record<string,unknown>;
+    try{
+      const parsed=JSON.parse(await readFile(join(dir,"config.json"),"utf8"));
+      if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))throw Error();
+      config=parsed as Record<string,unknown>;
+    }catch{throw Error("open.mp-Konfiguration ist nicht lesbar.");}
+    config.rcon=rconConfig(config.rcon&&typeof config.rcon==="object"?config.rcon as RconConfig:undefined,next);
+    await writeFile(join(dir,"config.json"),JSON.stringify(config));
+    await docker("cp",join(dir,"config.json"),`${i.container}:/srv/Server/config.json`);
+  }finally{await rm(dir,{recursive:true,force:true});}
+}
 export async function configureOmp(i:Omp,mode:string,bytes?:Buffer,rconPassword?:string){
   if(await ompRunning(i))throw Error("Server zuerst stoppen.");
   if(bytes)checkAmx(bytes);

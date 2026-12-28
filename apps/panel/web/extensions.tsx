@@ -23,8 +23,10 @@ const notes:Record<string,string>={
   nested:t("Eine Ressource enthält eine weitere Ressource. Verschachtelte Ressourcenordner werden nicht installiert.","One resource contains another resource. Nested resource folders are not installed."),
   duplicate:t("Mehrere Ressourcen tragen denselben Namen. Ordnernamen eindeutig machen.","Multiple resources share the same name. Use unique folder names."),
   cycle:t("Ressourcen verweisen wechselseitig aufeinander. Abhängigkeiten prüfen.","Resources depend on each other in a cycle. Check dependencies."),
-  framework:t("Erforderliches Plugin-Framework (Oxide/uMod 2.0 bei Rust bzw. Metamod + CounterStrikeSharp bei CS2) wurde im Servervolume nicht gefunden. Zuerst das Framework installieren.",
-    "Required plugin framework (Oxide/uMod 2.0 for Rust or Metamod + CounterStrikeSharp for CS2) was not found in the server volume. Install the framework first."),
+  framework:t("Erforderliches Plugin-Framework (Oxide/uMod 2.0 bei Rust, Metamod + CounterStrikeSharp bei CS2 oder TShock bei Terraria) wurde im Servervolume nicht gefunden. Zuerst das Framework installieren bzw. das passende Serverprofil starten.",
+    "Required plugin framework (Oxide/uMod 2.0 for Rust, Metamod + CounterStrikeSharp for CS2 or TShock for Terraria) was not found in the server volume. Install the framework or start the matching server profile first."),
+  "tshock-plugin":t("Keine gültige TShock-Plugin-Datei (.dll) erkannt.","No valid TShock plugin file (.dll) detected."),
+  "tshock-core":t("TShockAPI.dll ist Teil des TShock-Kerns und darf nicht als Plugin hochgeladen werden.","TShockAPI.dll is part of the TShock core and cannot be uploaded as a plugin."),
   "rust-plugin":t("Keine gültige Rust-Oxide/Carbon-Plugin-Quelldatei (.cs) erkannt.","No valid Rust Oxide/Carbon plugin source file (.cs) detected."),
   "css-layout":t("CS2-Plugin muss als Ordner mit gleichnamiger DLL unter plugins/<Name>/<Name>.dll vorliegen (auch im addons/counterstrikesharp-Layout).",
     "CS2 plugin must be a folder with a matching DLL at plugins/<Name>/<Name>.dll (or inside the addons/counterstrikesharp layout)."),
@@ -41,8 +43,8 @@ export function Extensions({kind,owner,disabled}:{kind:string;owner:string;disab
   const [error,setError]=useState(""),[message,setMessage]=useState(""),[password,setPassword]=useState("");
   const [revision,setRevision]=useState(0);
   const [library,setLibrary]=useState<LibraryEntry[]>(),[libraryError,setLibraryError]=useState(""),[libraryBusy,setLibraryBusy]=useState(false);
-  const path=`my-servers/${kind}/${owner}`,accept=kind==="minecraft"?".jar":kind==="openmp"?".zip,.amx":kind==="rust"?".cs,.zip":".zip";
-  const label=kind==="minecraft"?"Paper / Purpur":kind==="fivem"?"FiveM":kind==="openmp"?"open.mp":kind==="rust"?"Rust · Oxide/uMod":"Counter-Strike 2 · CounterStrikeSharp";
+  const path=`my-servers/${kind}/${owner}`,accept=kind==="minecraft"?".jar":kind==="openmp"?".zip,.amx":kind==="rust"?".cs,.zip":kind==="terraria"?".dll,.zip":".zip";
+  const label=kind==="minecraft"?"Paper / Purpur":kind==="fivem"?"FiveM":kind==="openmp"?"open.mp":kind==="rust"?"Rust · Oxide/uMod":kind==="terraria"?"Terraria TShock":"Counter-Strike 2 · CounterStrikeSharp";
   async function loadLibrary(){
     if(kind!=="fivem")return;
     setLibraryBusy(true);setLibraryError("");

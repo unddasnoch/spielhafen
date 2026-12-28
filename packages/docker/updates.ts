@@ -7,7 +7,7 @@ import type {Release} from "../sources/paper.ts";
 import type {Instance} from "./paper.ts";
 import {compareVersions,type UpdateCheck} from "./versions.ts";
 import {GAME_IDS} from "./steam-games.ts";
-import {terrariaRelease,tmodloaderRelease,type TerrariaWorld} from "./terraria.ts";
+import {terrariaRelease,tmodloaderRelease,tshockRelease,type TerrariaWorld} from "./terraria.ts";
 import type {ManagedKind} from "./management.ts";
 
 const exec=promisify(execFile);
@@ -143,6 +143,12 @@ export async function checkTerrariaUpdate(w:TerrariaWorld):Promise<UpdateCheck>{
     const newer=compareVersions(remote.version,w.version)>0;
     return {available:newer,current:w.version,latest:remote.version,canUpdate:true,
       detail:newer?`tModLoader ${remote.version} ist verfügbar. Konfiguration, Mods und Welten bleiben erhalten.`:"tModLoader ist aktuell."};
+  }
+  if(w.edition==="tshock"){
+    const remote=await tshockRelease();
+    const newer=compareVersions(remote.version,w.version)>0;
+    return {available:newer,current:w.version,latest:remote.version,canUpdate:true,
+      detail:newer?`TShock ${remote.version} (Terraria ${remote.terrariaVersion}) ist verfügbar. Konfiguration, Welten, Rechte und Plugins unter ServerPlugins bleiben erhalten.`:"TShock ist aktuell."};
   }
   const remote=await terrariaRelease();
   const newer=compareVersions(remote.version,w.version)>0;

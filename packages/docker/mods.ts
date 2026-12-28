@@ -266,6 +266,54 @@ export async function addCs2Plugins(target:ManagedServer,bundles:{name:string;fi
     finally{fs.rmSync(stage,{force:true,recursive:true});}
   `,[],{write:true,input});
 }
+export async function tshockPluginInventory(target:ManagedServer){
+  if(target.kind!=="terraria"||(target.server as TerrariaWorld).edition!=="tshock")throw Error("TShock erforderlich.");
+  return JSON.parse(await runHelper(target,`
+    const fs=require("node:fs"),dir="/data/server/ServerPlugins",core=dir+"/TShockAPI.dll";
+    const stat=fs.lstatSync(dir,{throwIfNoEntry:false}),coreStat=fs.lstatSync(core,{throwIfNoEntry:false});
+    if(!stat||!stat.isDirectory()||fs.lstatSync(dir).isSymbolicLink()||!coreStat||!coreStat.isFile())
+      console.log(JSON.stringify({installed:false,plugins:[]}));
+    else{
+      const plugins=[];
+      for(const entry of fs.readdirSync(dir,{withFileTypes:true}))
+        if(entry.isFile()&&/\\.dll$/i.test(entry.name)&&entry.name.toLowerCase()!=="tshockapi.dll"&&!entry.name.startsWith("."))plugins.push(entry.name);
+      console.log(JSON.stringify({installed:true,plugins:plugins.slice(0,500)}));
+    }
+  `)) as {installed:boolean;plugins:string[]};
+}
+export async function addTShockPlugins(target:ManagedServer,bundles:{name:string;files:ZipFile[]}[]){
+  if(target.kind!=="terraria"||(target.server as TerrariaWorld).edition!=="tshock"||!bundles.length||bundles.length>32)throw Error("Ungültige TShock-Pluginliste.");
+  const files:ZipFile[]=[];
+  for(const bundle of bundles){
+    if(!/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$/.test(bundle.name)||bundle.name.toLowerCase()==="tshockapi"||bundle.files.length!==1)throw Error("Ungültiges TShock-Plugin.");
+    const file=bundle.files[0];
+    if(file.path!==`${bundle.name}.dll`||file.data.length<64||file.data.length>16*1024*1024||file.data[0]!==0x4d||file.data[1]!==0x5a)throw Error("Ungültige TShock-Plugin-Datei.");
+    files.push(file);
+  }
+  await requireStopped(target);
+  const inventory=await tshockPluginInventory(target);
+  if(!inventory.installed)throw Error("TShock nicht im Servervolume gefunden. Zuerst das TShock-Profil installieren und starten.");
+  const existing=new Set(inventory.plugins.map(name=>name.toLowerCase()));
+  if(files.some(file=>existing.has(file.path.toLowerCase())))throw Error("TShock-Plugin bereits vorhanden.");
+  const input=JSON.stringify(files.map(file=>[file.path,file.data.toString("base64")]));
+  await runHelper(target,`
+    const fs=require("node:fs"),random=require("node:crypto").randomUUID();
+    const dir="/data/server/ServerPlugins",stage="/data/.plugin-stage-"+random,items=JSON.parse(fs.readFileSync(0,"utf8"));
+    if(!Array.isArray(items)||!items.length||items.length>32)throw Error("Ungültige Pluginliste.");
+    const core=fs.lstatSync(dir+"/TShockAPI.dll",{throwIfNoEntry:false});
+    if(!fs.lstatSync(dir).isDirectory()||fs.lstatSync(dir).isSymbolicLink()||!core||!core.isFile())throw Error("TShock-Pluginverzeichnis fehlt.");
+    fs.mkdirSync(stage);
+    const moved=[];
+    try{
+      for(const [name,data] of items){
+        if(!/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}\\.dll$/i.test(name)||name.toLowerCase()==="tshockapi.dll"||fs.lstatSync(dir+"/"+name,{throwIfNoEntry:false}))throw Error("Pluginname ungültig oder belegt.");
+        fs.writeFileSync(stage+"/"+name,Buffer.from(data,"base64"),{flag:"wx",mode:420});
+      }
+      for(const [name] of items){fs.renameSync(stage+"/"+name,dir+"/"+name);moved.push(name);}
+    }catch(error){for(const name of moved)fs.rmSync(dir+"/"+name,{force:true});throw error;}
+    finally{fs.rmSync(stage,{force:true,recursive:true});}
+  `,[],{write:true,input});
+}
 export async function saveFivemExtensionMeta(target:ManagedServer,meta:FivemLibraryMeta){
   if(target.kind!=="fivem")throw Error("FiveM erforderlich.");
   const input=JSON.stringify(meta);
