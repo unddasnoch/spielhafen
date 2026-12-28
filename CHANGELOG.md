@@ -2,6 +2,22 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.53.0] - 2026-12-28
+
+### Added
+- Bis zu 20 zusätzliche SQL-Konten je Datenbank mit den Rechten Lesen, Schreiben oder Tabellenstruktur. Passwörter werden im Tresor gespeichert.
+- Externe SQL-Dateien bis 64 MiB in einer temporären Datenbank prüfen und als Sicherung ablegen. Erst eine bestätigte Wiederherstellung ersetzt die Daten.
+- Einzelne Tabellenwerte bearbeiten, einschließlich NULL. Der alte Wert und ein einfacher Primärschlüssel werden beim Speichern geprüft.
+
+### Changed
+- Datenbankdetails in Verbindung, Tabellen, Benutzer und Sicherungen & Import aufgeteilt. Die erste Benutzerverwaltung richtet während eines kurzen Datenbank-Neustarts ein lokales Verwaltungskonto ein.
+
+### Fixed
+- Die zentrale Aktualisierung lädt auch die ausgewählten Datenbankdetails neu. Schmalere Fenster verwenden ein einspaltiges Layout.
+
+### Known issues
+- Nur vertrauenswürdige SQL-Dateien mit Tabellen und Daten für `game` importieren. Keine Views, Routinen, Trigger oder Events. Die Vorschau begrenzt Spalten und Werte; zusammengesetzte Schlüssel und Binärdaten sind schreibgeschützt. Bestehende Benutzersitzungen nach Rechteänderungen durch Neustart beenden.
+
 ## [0.52.0] - 2026-12-28
 
 ### Added

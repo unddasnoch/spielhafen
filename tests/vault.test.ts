@@ -25,6 +25,15 @@ test("Tresor: Speicherung, Prüfung, Ersetzen und Serverbindung",async t=>{
   v.commitDatabasePassword(ownerId);
   assert.equal(v.databasePassword(ownerId),nextPassword);
   assert.equal(v.pendingDatabasePassword(ownerId),null);
+  const sqlKey=v.sqlKey(ownerId,"reader",true);
+  assert.equal(new Vault(db,key).sqlKey(ownerId,"reader"),sqlKey);
+  assert.ok(v.sqlKey(ownerId,undefined,true)!==sqlKey);
+  assert.throws(()=>v.sqlKey(randomUUID(),"reader"));
+  assert.throws(()=>v.sqlKey(ownerId,"invalid name",true));
+  assert.equal(kinds.safeParse("sql-manager").success,false);
+  assert.equal(kinds.safeParse("sql-user").success,false);
+  v.remove("sql-user",`${ownerId}:reader`);
+  v.remove("sql-manager",ownerId);
   assert.notEqual(v.databasePassword(randomUUID(),true),password);
   assert.equal(kinds.safeParse("database-password").success,false);
   assert.ok(!readFileSync(file).includes(Buffer.from(password,"hex")));

@@ -3,15 +3,18 @@ import {promisify} from "node:util";
 import {setTimeout as delay} from "node:timers/promises";
 import {z} from "zod";
 import {createReadStream,createWriteStream} from "node:fs";
-import {mkdir,rm} from "node:fs/promises";
+import {mkdir,rm,writeFile,rename} from "node:fs/promises";
 import {join} from "node:path";
-import {createHash,randomUUID} from "node:crypto";
+import {createHash,randomUUID,randomBytes} from "node:crypto";
 import {pipeline} from "node:stream/promises";
 import {once} from "node:events";
 
 export const engines={mariadb:"mariadb:11.4",mysql:"mysql:8.4"} as const;
 export type Engine=keyof typeof engines;
-export type SqlBackup={id:string;engine:Engine;hash:string;at:number};
+export const sqlUser=z.string().regex(/^[a-z][a-z0-9_]{1,23}$/);
+export const sqlRole=z.enum(["read","write","schema"]);
+const grants={read:"SELECT",write:"SELECT,INSERT,UPDATE,DELETE",schema:"SELECT,INSERT,UPDATE,DELETE,CREATE,ALTER,INDEX,DROP"};
+export type SqlBackup={id:string;engine:Engine;hash:string;at:number;imported?:boolean};
 export function sqlFile(data:string,owner:string,id:string){
   return join(data,"sql",z.uuid().parse(owner),z.uuid().parse(id)+".sql");
 }
@@ -55,15 +58,61 @@ export function database(owner:string,engine:Engine,password:string,resource=own
     if(await docker(type,"inspect","--format",`{{index .${field} "${label}"}}`,name)!==resource)
       throw Error("Falscher Datenbank-Eigentümer.");
   }
-  async function query(sql:string){
+  async function query(sql:string,account="game",secret=password,socket=false){
     await check("container");
-    const command=`${client} --batch --skip-column-names --binary-mode`;
+    if(!/^[a-z][a-z0-9_]{1,31}$/.test(account)||!/^[a-f0-9]{64}$/.test(secret))throw Error("Ungültiges SQL-Konto.");
+    const command=`${client} --batch --skip-column-names --binary-mode --local-infile=0 --default-character-set=utf8mb4`;
     return input(["exec","-i",name,"sh","-ec",
-      `read -r MYSQL_PWD; export MYSQL_PWD; exec ${command} -u game -h 127.0.0.1 game`],password+"\n"+sql);
+      `read -r MYSQL_PWD; export MYSQL_PWD; exec ${command} -u ${account} ${socket?"--protocol=socket":"-h 127.0.0.1"} game`],secret+"\n"+sql);
+  }
+  // Existing installations use an unknown random root password. Provision a
+  // socket-only account once, with the original image, offline and without ports.
+  async function manager(key:string){
+    if(!/^[a-f0-9]{64}$/.test(key))throw Error("Ungültiger Verwaltungsschlüssel.");
+    const run=(text:string)=>query(text,"spielhafen_local",key,true);
+    if((await run("SELECT 1;").catch(()=>"")).trim()==="1")return run;
+    await check("volume");
+    if(!(await status()).available)throw Error("Datenbank zuerst starten.");
+    const image=await docker("inspect","--format","{{.Image}}",name);
+    if(!/^sha256:[a-f0-9]{64}$/.test(image))throw Error("Unbekanntes Datenbank-Image.");
+    const init=`CREATE USER IF NOT EXISTS 'spielhafen_local'@'localhost' IDENTIFIED BY '${key}';\n`+
+      `GRANT CREATE USER ON *.* TO 'spielhafen_local'@'localhost';\n`+
+      `GRANT ${grants.schema} ON game.* TO 'spielhafen_local'@'localhost' WITH GRANT OPTION;\n`;
+    await control("stop");
+    let temp="";
+    try{
+      temp=await docker("run","-d","--network","none","--user","mysql","--log-driver","none","--memory","1g",
+        "--mount",`type=volume,source=${name},target=/var/lib/mysql`,"--tmpfs","/tmp:rw,noexec,nosuid,mode=1777",
+        "--entrypoint","sh",image,"-ec",`while [ ! -f /tmp/init.sql ]; do sleep 1; done
+          exec ${engine==="mysql"?"mysqld":"mariadbd"} --skip-networking --socket=/tmp/maintenance.sock --pid-file=/tmp/server.pid --init-file=/tmp/init.sql`);
+      await input(["exec","-i",temp,"sh","-ec","umask 077; cat >/tmp/init.tmp && mv /tmp/init.tmp /tmp/init.sql"],init);
+      let ok=false;
+      for(let i=0;i<45;i++){
+        await delay(1000);
+        const result=await input(["exec","-i",temp,"sh","-ec",`read -r MYSQL_PWD; export MYSQL_PWD; exec ${client} -N -B -u spielhafen_local --socket=/tmp/maintenance.sock game`],key+"\nSELECT 1;").catch(()=>"");
+        if(result.trim()==="1"){ok=true;break;}
+        if(await docker("inspect","--format","{{.State.Running}}",temp)!=="true")break;
+      }
+      if(!ok)throw Error("Lokales Verwaltungskonto konnte nicht eingerichtet werden.");
+    }finally{
+      if(temp){await docker("stop","-t","60",temp);await docker("rm",temp);}
+      await control("start");
+    }
+    return run;
+  }
+  async function user(key:string,login:string,role:z.infer<typeof sqlRole>|"delete",secret:string){
+    const account=`'sh_${sqlUser.parse(login)}'@'%'`;
+    if(!/^[a-f0-9]{64}$/.test(secret))throw Error("Ungültiges Passwort.");
+    const run=await manager(key);
+    if(role==="delete"){await run(`DROP USER IF EXISTS ${account};`);return;}
+    const rights=grants[sqlRole.parse(role)];
+    await run(`DROP USER IF EXISTS ${account};
+      CREATE USER ${account} IDENTIFIED BY '${secret}';
+      GRANT ${rights} ON game.* TO ${account};`);
   }
   async function transfer(file:string,restore:boolean){
     await check("container");
-    const command=restore?`${client} --binary-mode -u game -h 127.0.0.1`:
+    const command=restore?`${client} --binary-mode --local-infile=0 -u game -h 127.0.0.1`:
       `${dump} -u game -h 127.0.0.1 --single-transaction --no-tablespaces --hex-blob --skip-lock-tables --add-drop-database --databases game`;
     const child=spawn("docker",["exec","-i",name,"sh","-ec",`read -r MYSQL_PWD; export MYSQL_PWD; exec ${command}`],
       {windowsHide:true,stdio:["pipe","pipe","ignore"],timeout:1800000});
@@ -158,21 +207,69 @@ export function database(owner:string,engine:Engine,password:string,resource=own
     }
     for(const type of resources)if(present.has(type))await remove(type);
   }
-  return {name,query,ready,remove,
-    status,connect,control,destroy,backup,restore,
-    async browse(table?:string,offset=0){
+  async function importFile(data:string,bytes:Buffer){
+    if(!bytes.length||bytes.length>64*1024*1024||bytes.includes(0))throw Error("SQL-Textdatei bis 64 MiB erforderlich.");
+    const stageId=randomUUID(),stage=database(stageId,engine,randomBytes(32).toString("hex"));
+    const dir=join(data,"sql",stageId),file=join(dir,"input.sql");
+    await mkdir(dir,{recursive:true,mode:0o700});
+    try{
+      await writeFile(file,bytes,{flag:"wx",mode:0o600});
+      await stage.create();
+      try{
+        await stage.loadFile(file);
+        const count=await stage.query(`SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='game' AND table_type='BASE TABLE';
+          SELECT COUNT(*) FROM information_schema.views WHERE table_schema='game';
+          SELECT COUNT(*) FROM information_schema.triggers WHERE trigger_schema='game';
+          SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema='game';
+          SELECT COUNT(*) FROM information_schema.events WHERE event_schema='game';`);
+        if(!/^[1-9]\d*\n0\n0\n0\n0$/.test(count.trim()))throw Error("Nur Tabellen und Daten der Datenbank game werden unterstützt.");
+        const saved=await stage.backup(data);
+        await mkdir(join(data,"sql",owner),{recursive:true,mode:0o700});
+        await rename(sqlFile(data,stageId,saved.id),sqlFile(data,owner,saved.id));
+        return saved;
+      }finally{await stage.destroy();}
+    }finally{await rm(dir,{recursive:true,force:true});}
+  }
+  async function browse(table?:string,offset=0){
       const tables=(await query("SELECT TABLE_NAME FROM information_schema.tables WHERE table_schema='game' AND table_type='BASE TABLE' ORDER BY table_name LIMIT 1000;"))
         .split(/\r?\n/).filter(s=>/^[a-zA-Z0-9_$-]{1,64}$/.test(s));
-      if(!table)return {tables};
+      if(!table)return {tables,columns:[],rows:[],editable:[] as string[],primary:""};
       if(!tables.includes(table))throw Error("Tabelle nicht gefunden.");
       z.int().min(0).max(1000000).parse(offset);
-      const columns=(await query(`SELECT COLUMN_NAME FROM information_schema.columns WHERE table_schema='game' AND table_name='${table}' ORDER BY ordinal_position LIMIT 50;`))
-        .split(/\r?\n/).filter(s=>/^[a-zA-Z0-9_$-]{1,64}$/.test(s));
+      const meta=(await query(`SELECT COLUMN_NAME,COLUMN_KEY,DATA_TYPE,EXTRA FROM information_schema.columns WHERE table_schema='game' AND table_name='${table}' ORDER BY ordinal_position;`))
+        .trimEnd().split(/\r?\n/).map(s=>s.split("\t"));
+      const keys=meta.filter(m=>m[1]==="PRI");
+      const columns=meta.slice(0,50).map(m=>m[0]).filter(s=>/^[a-zA-Z0-9_$-]{1,64}$/.test(s));
+      const primary=keys.length===1&&columns.includes(keys[0][0])&&/^(tinyint|smallint|mediumint|int|bigint|varchar|char)$/.test(keys[0][2])?keys[0][0]:"";
+      const editable=primary?meta.filter(([column,,type,extra])=>column!==primary&&columns.includes(column)&&!extra?.includes("GENERATED")&&
+        /^(tinyint|smallint|mediumint|int|bigint|decimal|varchar|char|text|tinytext|mediumtext|longtext|date|datetime)$/.test(type)).map(m=>m[0]):[];
       if(!columns.length)throw Error("Keine unterstützten Spalten.");
       const fields=columns.map(c=>`IFNULL(HEX(LEFT(CAST(\`${c}\` AS CHAR CHARACTER SET utf8mb4),256)),'-')`).join(",");
       const result=await query(`SELECT ${fields} FROM \`${table}\` LIMIT 26 OFFSET ${offset};`);
       const rows=result?result.replace(/\r?\n$/,"").split(/\r?\n/).map(line=>line.split("\t").map(cell=>cell==="-"?null:Buffer.from(cell,"hex").toString("utf8"))):[];
-      return {tables,table,columns,rows:rows.slice(0,25),offset,more:rows.length>25};
+      return {tables,table,columns,rows:rows.slice(0,25),offset,more:rows.length>25,primary,editable};
+  }
+  async function edit(table:string,column:string,id:string,old:string|null,value:string|null){
+    const {primary,editable}=await browse(table);
+    if(!primary||!editable.includes(column))throw Error("Spalte oder Primärschlüssel nicht unterstützt.");
+    const hex=(v:string)=>Buffer.from(v).toString("hex").toUpperCase();
+    const match=(c:string,v:string|null)=>v===null?`\`${c}\` IS NULL`:`HEX(CAST(\`${c}\` AS CHAR CHARACTER SET utf8mb4))='${hex(v)}'`;
+    const literal=value===null?"NULL":`CONVERT(X'${hex(value)}' USING utf8mb4)`;
+    const result=await query(`SET SESSION sql_mode='STRICT_ALL_TABLES,NO_ENGINE_SUBSTITUTION';
+      UPDATE \`${table}\` SET \`${column}\`=${literal} WHERE ${match(primary,id)} AND ${match(column,old)} LIMIT 1;
+      SELECT ROW_COUNT();`);
+    if(result.trim()!=="1")throw Error("Wert unverändert, gekürzt oder inzwischen geändert. Tabelle neu laden.");
+  }
+  return {name,query,ready,remove,browse,edit,importFile,
+    status,connect,control,destroy,backup,restore,user,
+    async loadFile(file:string){
+      await check("container");
+      const child=spawn("docker",["exec","-i",name,"sh","-ec",`read -r MYSQL_PWD; export MYSQL_PWD; exec ${client} --binary-mode --local-infile=0 --default-character-set=utf8mb4 -u game -h 127.0.0.1 game`],
+        {windowsHide:true,stdio:["pipe","ignore","ignore"],timeout:180000});
+      const done=once(child,"close");
+      child.stdin.write(password+"\n");
+      const [[code]]=await Promise.all([done,pipeline(createReadStream(file),child.stdin)]);
+      if(code!==0)throw Error("SQL-Datei konnte in der Testdatenbank nicht importiert werden.");
     },
     async rotate(next:string){
       if(!/^[a-f0-9]{64}$/.test(next))throw Error("Ungültiger Datenbankschlüssel.");

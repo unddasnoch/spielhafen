@@ -25,6 +25,7 @@ async function request(path:string,body?:object){
   return result;
 }
 const path=`my-servers/fivem/${owner}/`;
+let temporary="";
 try{
   let output="";
   for await(const chunk of child.stdout.iterator({destroyOnReturn:false})){
@@ -41,6 +42,7 @@ try{
   db.close();
   const action=(action:string,extra:object={})=>request(path+"database",{action,...extra});
   const {id:independent}=await request("databases",{action:"create",name:"Test SQL",engine:"mariadb"});
+  temporary=independent;
   const assignment={action:"assign",id:independent,kind:"fivem",owner,password};
   const freePath=`my-servers/independent/${independent}/database`;
   await request(freePath,{action:"backup"});
@@ -64,12 +66,28 @@ try{
   assert.equal((await sql.query("SELECT id FROM sample;")).trim(),"42");
   await request(path+"backups",{action:"delete",id});
   await action("rotate",{password});
+  await action("user",{login:"reader",role:"read",password});
+  assert.ok((await action("user-password",{login:"reader",password})).password.length===64);
+  await action("remove-user",{login:"reader",password});
+  const {token}=await action("import",{password});
+  const upload=()=>fetch(origin+`/api/${path}database/import`,{method:"POST",headers:{origin,cookie,"Content-Type":"application/octet-stream","x-sql-upload":token},
+    body:Buffer.from("CREATE TABLE players(id INT PRIMARY KEY,nick VARCHAR(64)); INSERT INTO players VALUES(1,'Sky');")});
+  const imported=await upload();
+  assert.ok(imported.ok);
+  assert.equal((await upload()).status,400);
+  const copy=(await imported.json()).id;
+  assert.equal((await request(path+"database/tables?table=sample")).rows[0][0],"42");
+  await action("restore",{password,id:copy});
+  await action("edit",{password,table:"players",column:"nick",id:"1",old:"Sky",value:"Moon"});
+  assert.equal((await request(path+"database/tables?table=players")).rows[0][1],"Moon");
+  await action("drop-copy",{password,id:copy});
   await action("delete",{password});
   assert.ok((await action("create",{engine:"mariadb"})).available);
   await action("delete",{password});
   console.log("API: create, auth, backup, restore, rotate, delete OK");
 }finally{
   if(child.exitCode===null){const exited=once(child,"exit");child.kill();await exited;}
+  if(temporary)await database(owner,"mariadb","0".repeat(64),temporary).destroy(container);
   await database(owner,"mariadb","0".repeat(64)).destroy(container);
   await docker("rm","-f",container);
   await docker("volume","rm",container);

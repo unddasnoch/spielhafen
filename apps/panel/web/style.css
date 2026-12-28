@@ -245,8 +245,17 @@ h3{margin:30px 0 12px}
 .db-detail .server-tab-panel{display:grid;gap:12px;min-width:0}
 .db-preview{min-width:0;max-width:100%}
 .db-preview>div{overflow-x:auto}
+.db-panel.server-tab-panel,.db-users,.db-preview{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.db-panel.server-tab-panel :is(p,h3,h4){margin:0}
+.db-panel.server-tab-panel fieldset{margin:0;min-width:0;display:grid;gap:10px;padding:12px;border:1px solid #304754;border-radius:12px}
+.db-nav,.db-users>div,.db-panel label.db-null{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.db-nav button{flex:1 1 auto;padding:10px}
+.db-panel .db-null input{width:auto;margin:0}
+.db-preview textarea{min-height:5rem;height:6rem}
+.db-preview :is(td,th){max-width:320px;overflow:auto}
+.db-panel :is(input,textarea,select){min-width:0;max-width:100%}
 .db-preview td,.db-preview th{padding:8px 12px;text-align:left;white-space:pre;border-bottom:1px solid #304754}
-@media(max-width:760px){.db-layout{grid-template-columns:1fr}}
+@media(max-width:950px){.db-layout{grid-template-columns:minmax(0,1fr)}.db-detail{padding:12px}}
 .cards.server-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0}
 .cards.server-list article.server-card{position:relative;gap:0;min-width:0;padding:20px;background:linear-gradient(155deg,#172a36,#111d27 75%);border-color:#2b414e;border-radius:20px;box-shadow:0 12px 28px #03091033;transition:border-color .18s,box-shadow .18s,transform .18s}
 .cards.server-list article.server-card:hover{transform:translateY(-2px);border-color:#477a78;box-shadow:0 18px 34px #03091055}

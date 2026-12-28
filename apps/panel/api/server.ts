@@ -22,7 +22,7 @@ import {mergeConfig} from "../../../packages/config/merge.ts";
 import {cloneBackup,dropBackup,generateDefaults,rollback,snapshot as snapshotFiles,type Backup} from "../../../packages/docker/paper.ts";
 import {consoleLine,consoleOutput,sendConsole} from "../../../packages/docker/paper.ts";
 import {Vault,keyPath,kinds} from "../../../packages/secrets/vault.ts";
-import {database,sqlFile,type Engine,type SqlBackup} from "../../../packages/docker/database.ts";
+import {database,sqlFile,sqlUser,sqlRole,type Engine,type SqlBackup} from "../../../packages/docker/database.ts";
 import {formatSecret,generateRecoveryCodes,generateTotpSecret,otpauthUrl,recoveryCodeHash,verifyTotp} from "../../../packages/auth/totp.ts";
 import {blockedFor,clearThrottle,recordFailure,type ThrottleState} from "../../../packages/auth/throttle.ts";
 import {readPlan,planPorts,type StoredPlan} from "../../../packages/templates/blueprint.ts";
@@ -1854,11 +1854,31 @@ app.get(`${databaseRoute}/tables`,async req=>{
   if(!sql)throw Error("Keine Datenbank vorhanden.");
   return sql.browse(table,offset);
 });
+type SqlAccount={login:string;role:z.infer<typeof sqlRole>};
+const sqlAccounts=(id:string)=>get<SqlAccount[]>(`sql-users:${id}`)??[];
+let sqlUpload:{token:string;resource:string;session:string;expires:number}|undefined;
+app.post(`${databaseRoute}/import`,{bodyLimit:64*1024*1024},async req=>{
+  const {owner,engine,target}=databaseTarget(req),resource=databaseId(owner);
+  if(!engine||!sqlUpload||sqlUpload.expires<Date.now()||sqlUpload.resource!==resource||
+    sqlUpload.token!==req.headers["x-sql-upload"]||sqlUpload.session!==currentSession(req)?.key)throw Error("Import erneut bestätigen.");
+  sqlUpload=undefined;
+  if(step||!Buffer.isBuffer(req.body))throw Error("SQL-Import nicht möglich.");
+  const copies=manualCopies(resource);
+  if(copies.length>=10)throw Error("Maximal zehn manuelle SQL-Sicherungen.");
+  step="SQL-Datei in separater Datenbank prüfen";
+  try{
+    if(target&&await managedRunningState(target)!=="stopped")throw Error("Spielserver zuerst stoppen.");
+    const saved=await database(resource,engine,vault.databasePassword(resource)).importFile(data,req.body);
+    try{set(`sql-copies:${resource}`,[{...saved,imported:true},...copies]);}
+    catch(error){dropSql(resource,saved);throw error;}
+    return {ok:true,id:saved.id};
+  }finally{step="";}
+});
 app.get(databaseRoute,async req=>{
   const {owner,engine,kind}=databaseTarget(req);
   if(!engine)return {engine:null};
-  try{return {...await linkedSql(owner)!.status(),copies:[
-    ...manualCopies(databaseId(owner)).map(({id,at,engine})=>({id,at,engine,manual:true})),
+  try{return {...await linkedSql(owner)!.status(),users:sqlAccounts(databaseId(owner)),copies:[
+    ...manualCopies(databaseId(owner)).map(({id,at,engine,imported})=>({id,at,engine,manual:true,imported})),
     ...(kind?sqlCopies(kind,owner).map(({id,at,engine})=>({id,at,engine})):[])
   ]};}
   catch{return {engine,unknown:true};}
@@ -1866,7 +1886,12 @@ app.get(databaseRoute,async req=>{
 app.post(databaseRoute,async(req,reply)=>{
   const {kind,owner,key,target,engine}=databaseTarget(req);
   const resource=databaseId(owner);
+  const password=z.string().min(1).max(256);
   const body=z.discriminatedUnion("action",[
+    z.strictObject({action:z.literal("import"),password}),
+    z.strictObject({action:z.literal("edit"),password,table:z.string().max(64),column:z.string().max(64),id:z.string().max(512),old:z.string().max(512).nullable(),value:z.string().max(2048).nullable()}),
+    z.strictObject({action:z.literal("user"),password,login:sqlUser,role:sqlRole}),
+    z.strictObject({action:z.enum(["user-password","remove-user"]),password,login:sqlUser}),
     z.strictObject({action:z.literal("create"),engine:z.enum(["mariadb","mysql"])}),
     z.strictObject({action:z.enum(["start","restart","stop","backup"])}),
     z.strictObject({action:z.enum(["restore","drop-copy"]),id:z.uuid(),password:z.string().min(1).max(256)}),
@@ -1891,6 +1916,27 @@ app.post(databaseRoute,async(req,reply)=>{
     }
     if(!engine)throw Error("Keine Datenbank vorhanden.");
     const sql=linkedSql(owner)!;
+    if(body.action==="import"){
+      sqlUpload={token:token(),resource,session:currentSession(req)!.key,expires:Date.now()+120000};
+      return {token:sqlUpload.token};
+    }
+    if(body.action==="edit"){
+      await sql.edit(body.table,body.column,body.id,body.old,body.value);
+      return {ok:true};
+    }
+    if("login" in body){
+      const users=sqlAccounts(resource),existing=users.find(u=>u.login===body.login);
+      if(body.action!=="user"&&!existing)throw Error("Benutzer nicht gefunden.");
+      if(body.action==="user-password")return {password:vault.sqlKey(resource,body.login)};
+      if(!existing&&users.length>=20)throw Error("Maximal 20 zusätzliche Benutzer.");
+      const secret=vault.sqlKey(resource,body.login,!existing);
+      const remaining=users.filter(u=>u!==existing);
+      await sql.user(vault.sqlKey(resource,undefined,true),body.login,body.action==="user"?body.role:"delete",secret);
+      if(body.action==="user")remaining.push({login:body.login,role:body.role});
+      else vault.remove("sql-user",`${resource}:${body.login}`);
+      set(`sql-users:${resource}`,remaining);
+      return {ok:true};
+    }
     if(body.action==="rotate"){
       const next=vault.pendingDatabasePassword(resource,true)!;
       const changed=database(owner,engine,next,resource);
@@ -1931,6 +1977,9 @@ app.post(databaseRoute,async(req,reply)=>{
         if(!target)set("independent-databases",independent().filter(row=>row.id!==owner));
         vault.remove("database-password",resource);
         vault.remove("database-pending",resource);
+        vault.remove("sql-manager",resource);
+        for(const user of sqlAccounts(resource))vault.remove("sql-user",`${resource}:${user.login}`);
+        set(`sql-users:${resource}`,null);
       });
       return {engine:null};
     }
