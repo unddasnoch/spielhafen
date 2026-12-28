@@ -33,7 +33,7 @@ import {modsAdd,modsAddId,modsOverview,modsRemove,modsSupported,modsToggle,type 
 import {fetchCurseForgeMods,fetchSteamWorkshopDetails,type ModMetadata} from "../../../packages/sources/mod-metadata.ts";
 import {downloadModrinthFile,planModrinthInstall,searchModrinthMods} from "../../../packages/sources/modrinth-mods.ts";
 import {changeOmpExposure,changeOmpPort,configureOmp,configureOmpPackage,discardOmp,installOmp,ompControl,ompPing,ompRunning,ompVersion,validateOmpRconPassword,type Omp,type OmpStart} from "../../../packages/docker/openmp.ts";
-import {exposureSchema,portFree,privateIp,type Exposure} from "../../../packages/docker/network.ts";
+import {exposureSchema,isWildcardBind,parseDockerPortOutput,portFree,privateIp,type Exposure} from "../../../packages/docker/network.ts";
 import {cancellableInstall,cancelInstall,installCancelable,installCancelling,InstallCancelled} from "../../../packages/docker/cancellation.ts";
 import {changeFivemPort,fivemAgreements,fivemControl,fivemInspect,fivemPreflight,fivemState,installFivem,type Edition,type FiveM} from "../../../packages/docker/fivem.ts";
 import {createManagedBackup,deleteManagedBackup,exportManagedBackup,MANAGED_KINDS,managedConfigSpecs,managedFile,managedFiles,managedLogs,managedResourceUsage,managedRunningState,managedVolume,readManagedConfig,replaceVolume,restoreManagedBackup,writeManagedConfig,writeManagedFile,type ManagedBackup,type ManagedKind,type ManagedServer} from "../../../packages/docker/management.ts";
@@ -2153,6 +2153,97 @@ app.post("/api/port-check",async req=>{
   }
   return {...first,message:`${first.message} Kein freier Port im Suchbereich. Bitte wähle einen anderen Grundport.`};
 });
+type PortOverviewEntry={port:number;protocol:"tcp"|"udp";container?:number;label?:string;listeners:string[];free?:boolean|null;conflict?:string};
+type PortOverviewRow={owner:string;kind:string;game:string;name:string;basePort:number;exposure:"local"|"network";state:"running"|"stopped"|"unknown";ports:PortOverviewEntry[];warning?:string};
+function portServerGameLabel(target:ManagedServer):string{
+  switch(target.kind){
+    case "minecraft":return `Minecraft (${target.server.release.kind??"paper"})`;
+    case "fivem":return `FiveM ${target.server.edition.toUpperCase()}`;
+    case "openmp":return "open.mp";
+    case "terraria":return terrariaEditionLabel(target.server.edition);
+    case "venice-unleashed":return "Battlefield 3 · Venice Unleashed";
+    case "enshrouded":return "Enshrouded";
+    case "cs2":return "Counter-Strike 2";
+    default:
+      if(isDirectGameId(target.kind))return directAdapter(target.kind)!.label;
+      if(isGameId(target.kind))return templateForGame(target.kind).name;
+      return target.kind;
+  }
+}
+function portServerName(target:ManagedServer):string{
+  switch(target.kind){
+    case "minecraft":case "fivem":case "openmp":case "terraria":case "venice-unleashed":
+      return (target.server as {name?:string}).name?.trim()||portServerGameLabel(target);
+    default:{
+      if(isDirectGameId(target.kind)){
+        const name=(target.server as {name?:string}).name?.trim();
+        if(name)return name;
+      }
+      return portServerGameLabel(target);
+    }
+  }
+}
+/** Übersicht aller reservierten Serverports, ihrer Docker-Listener und möglicher Konflikte. */
+async function portsOverview(){
+  const targets=allManagedTargets(),reserved=allReservedPorts();
+  const occupants=new Map<string,{id:string;label:string}[]>();
+  const occupy=(key:string,id:string,label:string)=>{
+    const list=occupants.get(key)??[];
+    if(!list.some(item=>item.id===id))list.push({id,label});
+    occupants.set(key,list);
+  };
+  for(const r of reserved)occupy(`${r.port}/${r.protocol}`,`${r.kind}:${r.owner}`,r.name);
+  occupy(`${port}/tcp`,"panel","Spielhafen-Panel");
+  let totalPorts=0,published=0,conflicts=0,warnings=0;
+  const rows:PortOverviewRow[]=[];
+  for(const target of targets){
+    const state=await managedRunningState(target);
+    const ownId=`${target.kind}:${target.server.owner}`;
+    const exposure:("local"|"network")=(target.server as {exposure?:Exposure}).exposure??"local";
+    const bindings=new Map<string,string[]>();
+    if(state==="running"){
+      try{
+        const {stdout}=await execFileAsync("docker",["port",target.server.container],{timeout:15000,windowsHide:true});
+        for(const item of parseDockerPortOutput(String(stdout))){
+          const key=`${item.hostPort}/${item.protocol}`,list=bindings.get(key)??[];
+          if(!list.includes(item.hostIp))list.push(item.hostIp);
+          bindings.set(key,list);
+        }
+      }catch{}
+    }
+    const rowWarnings:string[]=[],ports:PortOverviewEntry[]=[];
+    for(const def of portCandidateDefs(target.kind)){
+      totalPorts++;
+      const protocol=String(def.protocol).toLowerCase() as "tcp"|"udp";
+      const hostPort=target.server.port+(def.hostOffset??0),key=`${hostPort}/${protocol}`;
+      const other=(occupants.get(key)??[]).filter(item=>item.id!==ownId);
+      const entry:PortOverviewEntry={port:hostPort,protocol,listeners:bindings.get(key)??[]};
+      if(def.container!==undefined)entry.container=def.container;
+      if(def.id)entry.label=def.id;
+      if(other.length){entry.conflict=other.map(item=>item.label).join(", ");conflicts++;}
+      if(state==="running"){
+        if(entry.listeners.length)published++;
+        if(entry.listeners.some(isWildcardBind)&&exposure!=="network")
+          rowWarnings.push(`Port ${hostPort}/${protocol.toUpperCase()} ist an alle Schnittstellen gebunden, obwohl „Nur dieser PC“ gewählt ist.`);
+      }else if(state==="stopped"){
+        const free=await portFree(hostPort,protocol).catch(()=>false);
+        entry.free=free;
+        if(!free)rowWarnings.push(`Port ${hostPort}/${protocol.toUpperCase()} ist außerhalb des Panels belegt.`);
+      }
+      ports.push(entry);
+    }
+    if(state==="running"&&ports.length&&ports.some(entry=>entry.listeners.length===0))
+      rowWarnings.push("Docker meldet für mindestens einen reservierten Port keinen Listener (Server startet vielleicht noch).");
+    if(state==="unknown")rowWarnings.push("Serverstatus unbekannt; Listener und Verfügbarkeit können nicht geprüft werden.");
+    const warning=rowWarnings.length?[...new Set(rowWarnings)].join(" "):undefined;
+    if(warning)warnings++;
+    rows.push({owner:target.server.owner,kind:target.kind,game:portServerGameLabel(target),name:portServerName(target),basePort:target.server.port,exposure,state,ports,...(warning?{warning}:{})});
+  }
+  rows.sort((a,b)=>`${a.name} ${a.game}`.localeCompare(`${b.name} ${b.game}`,"de"));
+  const panelExposure:("local"|"network")=listenHost==="0.0.0.0"||listenHost==="::"||listenHost===":::"?"network":"local";
+  return {at:Date.now(),panel:{port,bind:listenHost,exposure:panelExposure},summary:{servers:targets.length,ports:totalPorts,published,conflicts,warnings},servers:rows};
+}
+app.get("/api/ports",async()=>await portsOverview());
 app.post("/api/my-servers",async req=>{
   const body=z.strictObject({action:z.enum(["port-check","port"]),kind:z.enum(MANAGED_KINDS),owner:z.uuid(),port:z.int().min(1024).max(65535)}).parse(req.body);
   if(step)throw Error("Ein Vorgang läuft bereits. Bitte warten.");

@@ -285,6 +285,13 @@ test("Setup-API: Code-Refresh, weitere Wege, VPN-/Relay-Geheimnisse und Fix-Hinw
   assert.equal(r.body.servers.total,0);
   assert.equal(r.body.nodes,null,"ohne Node-Flotte keine Node-Kachel");
   assert.equal((await call(port,"/api/overview")).status,401,"Übersicht erfordert Anmeldung");
+  // Port-Übersicht: ohne Server nur Panel-Port und leere Summen; erfordert Anmeldung.
+  r=await call(port,"/api/ports",{cookie});
+  assert.equal(r.status,200);
+  assert.deepEqual(r.body.panel,{port,bind:"127.0.0.1",exposure:"local"});
+  assert.deepEqual(r.body.summary,{servers:0,ports:0,published:0,conflicts:0,warnings:0});
+  assert.deepEqual(r.body.servers,[]);
+  assert.equal((await call(port,"/api/ports")).status,401,"Port-Übersicht erfordert Anmeldung");
   // Netzwerk-Aufschlüsselung: Host-Wert + Container-Liste (leer, wenn nichts läuft) bzw. klarer Hinweis ohne Docker.
   r=await call(port,"/api/overview/network",{cookie});
   assert.equal(r.status,200);

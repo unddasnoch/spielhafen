@@ -2,6 +2,24 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.50.0] - 2026-12-28
+
+### Added
+- **Port-Übersicht im Systembereich** als eigener Reiter „Ports“ (`GET /api/ports`, `apps/panel/web/ports.tsx`): alle reservierten Serverports je Server mit Hostport, Protokoll, optionalem Portnamen und internem Container-Port, tatsächlichen Docker-Listenern (aus `docker port`, alte und neue Ausgabeformate inklusive IPv6), Serverstatus, Netzwerkfreigabe („Nur dieser PC“ / „LAN / Netzwerk“) sowie Zusammenfassung (Serverports, veröffentlichte Listener, Konflikte, Panel-Port).
+- Konflikt- und Warnhinweise: doppelt reservierte Ports bzw. Kollision mit dem Panel-Port, „Frei“/„Fremd belegt“ bei gestoppten Servern, öffentliche Bindung (`0.0.0.0`/`::`) trotz „Nur dieser PC“, fehlende Docker-Listener bei laufendem Container und unbekannter Serverstatus. Aktualisiert sich alle 7 Sekunden und per „Aktualisieren“-Schaltfläche.
+- `parseDockerPortOutput` und `isWildcardBind` in `packages/docker/network.ts` (getestet für Legacy- und neue Docker-Ausgabe).
+
+### Changed
+- **System-Reiter in Tabs aufgeteilt:** „Weg & Zugriff“, „Ports“, „Systemcheck“, „Sicherheit“ und „Sprache“ statt einer langen Fläche. Jeder Tab zeigt nur seinen Bereich; die Speichern-Fußzeile für Weg/Zugriff bleibt im Tab „Weg & Zugriff“, der Prüfen-Button oben bleibt für alle Tabs erreichbar.
+- Neue Oberflächentexte auf Deutsch und Englisch.
+
+### Fixed
+- Keine bekannten Fehler geändert; die Portübersicht ergänzt die bestehende automatische Portprüfung um eine dauerhafte Gesamtansicht.
+
+### Known issues
+- Die Port-Übersicht ist eine Momentaufnahme (Auto-Aktualisierung alle 7 s); Konflikte werden nur zwischen Panel-Reservierungen und Panel-Port erkannt, fremde Programme werden bei gestoppten Servern über die Frei-Prüfung, bei laufenden Servern nur über die tatsächlichen Docker-Listener sichtbar.
+- Listener erscheinen erst, wenn der Container läuft und Docker die Ports veröffentlicht hat; die Host-Firewall bleibt separat zu verwalten.
+
 ## [0.49.0] - 2026-12-28
 
 ### Added

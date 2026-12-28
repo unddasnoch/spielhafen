@@ -6,6 +6,7 @@ import {
 import {api} from "./main.tsx";
 import {toast} from "./toast.tsx";
 import {AccountSecurity} from "./account.tsx";
+import {PortsOverview} from "./ports.tsx";
 
 export type AuthState={setup:boolean;authenticated:boolean;onboarded?:boolean};
 type ProfileDetails={vpnProvider?:VpnProvider;vpnAddress?:string};
@@ -773,7 +774,10 @@ function LanguageSettings(){
     {error&&<p role="alert">{de?"Sprache konnte nicht gespeichert werden. Verbindung prüfen und erneut versuchen.":"Could not save the language. Check your connection and try again."}</p>}
   </section>;
 }
+type SystemTab="path"|"ports"|"check"|"security"|"language";
+const SYSTEM_TABS:[SystemTab,string][]=[["path","Weg & Zugriff"],["ports","Ports"],["check","Systemcheck"],["security","Sicherheit"],["language","Sprache"]];
 export function SystemPage(){
+  const [tab,setTab]=useState<SystemTab>("path");
   const [path,setPath]=useState<SetupPath>("local");
   const [access,setAccess]=useState<AccessMode>("local");
   const [publicHost,setPublicHost]=useState("");
@@ -860,12 +864,21 @@ export function SystemPage(){
   return <>
     <div className="server-page-heading">
       <div><small>SYSTEM & ZUGRIFF</small><h2>System</h2>
-        <p>Dein Weg, Zugriff und Systemstatus – jederzeit änderbar, ohne Server oder Daten zu verlieren.</p></div>
+        <p>Dein Weg, Zugriff, Ports, Systemstatus und Sicherheit – in Reitern sortiert und jederzeit änderbar, ohne Server oder Daten zu verlieren.</p></div>
       <button className="quiet" disabled={busy||loading||checking} onClick={()=>void refresh()}><SetupIcon name="refresh" size={16}/> {checking?"Prüfe …":"Prüfen"}</button>
     </div>
     {error&&<p role="alert">{error}</p>}
-    <LanguageSettings/>
-    {loading?<p className="setting-note">System wird geprüft …</p>:<>
+    <nav className="server-tabs" aria-label="Systembereiche">
+      {SYSTEM_TABS.map(([value,label])=><button key={value} type="button" className={tab===value?"current":"quiet"} aria-pressed={tab===value} onClick={()=>setTab(value)}>{label}</button>)}
+    </nav>
+    {tab==="language"&&<LanguageSettings/>}
+    {tab==="ports"&&<PortsOverview/>}
+    {tab==="security"&&<AccountSecurity/>}
+    {tab==="check"&&<section className="system-section">
+      <h2>Systemcheck</h2>
+      {loading?<p className="setting-note">System wird geprüft …</p>:check?<CheckReportView report={check} actions={check.actions} onAction={()=>dockerFix.setOpen(true)}/>:<p className="setting-note">Noch kein Prüfergebnis.</p>}
+    </section>}
+    {tab==="path"&&(loading?<p className="setting-note">System wird geprüft …</p>:<div className="system-tab-panel">
       <section className="system-section">
         <h2>Dein Weg</h2>
         <p>Der Wechsel gilt sofort nach dem Speichern. Laufende Server, Daten und Backups bleiben erhalten. Weitere Wege findest du unter „Weitere Optionen anzeigen“.</p>
@@ -893,18 +906,13 @@ export function SystemPage(){
           <p className="setting-note">Der Host-Filter erlaubt nur Loopback{access!=="local"||!localPanel?", LAN-Adressen":""}{check.publicHost?", die Domain":""}{check.vpnAddress?", die VPN-Adresse":""} – fremde Host-Header werden mit 403 abgelehnt. Änderungen wirken sofort nach dem Speichern.</p>
         </div>}
       </section>
-      <section className="system-section">
-        <h2>Systemcheck</h2>
-        {check?<CheckReportView report={check} actions={check.actions} onAction={()=>dockerFix.setOpen(true)}/>:<p className="setting-note">Noch kein Prüfergebnis.</p>}
-      </section>
       <div className="wizard-footer system-footer">
         {saved?<p role="status" className="inline-success">{saved}</p>:<p className="setting-note">Weg oder Zugriff ändern und speichern – der Systemcheck aktualisiert sich automatisch.</p>}
         <div className="wizard-actions">
           <button type="button" disabled={busy} onClick={()=>void save()}>{busy?"Speichert …":"Speichern"}</button>
         </div>
       </div>
-    </>}
-    <AccountSecurity/>
+    </div>)}
     <DockerFixDialog check={check} fix={dockerFix}/>
   </>;
 }

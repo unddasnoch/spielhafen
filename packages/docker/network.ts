@@ -28,3 +28,29 @@ export function privateIp(value:string){
   if(a.length!==4||a.some(x=>!Number.isInteger(x)||x<0||x>255))return false;
   return a[0]===10||a[0]===192&&a[1]===168||a[0]===172&&a[1]>=16&&a[1]<=31;
 }
+export type PublishedPort={hostIp:string;hostPort:number;containerPort:number;protocol:"tcp"|"udp"};
+export function isWildcardBind(hostIp:string){
+  return hostIp==="0.0.0.0"||hostIp==="::"||hostIp===":::";
+}
+/**
+ * Liest die Ausgabe von `docker port <container>`: ältere Docker-Versionen schreiben
+ * `127.0.0.1:25565->25565/tcp`, neuere `25565/tcp -> 127.0.0.1:25565` (inkl. `[::]`).
+ */
+export function parseDockerPortOutput(output:string):PublishedPort[]{
+  const normalizedHost=(value:string)=>value.replace(/^\[/,"").replace(/\]$/,"").toLowerCase();
+  const bindings:PublishedPort[]=[];
+  for(const raw of output.split(/\r?\n/)){
+    const line=raw.trim();
+    if(!line)continue;
+    const legacy=/^(\[[0-9a-fA-F:]+\]|[^:\s]+):(\d+)->(\d+)\/(tcp|udp)$/.exec(line);
+    if(legacy){
+      bindings.push({hostIp:normalizedHost(legacy[1]),hostPort:Number(legacy[2]),containerPort:Number(legacy[3]),protocol:legacy[4] as "tcp"|"udp"});
+      continue;
+    }
+    const current=/^(\d+)\/(tcp|udp)\s*->\s*(\[[0-9a-fA-F:]+\]|[^:\s]+):(\d+)$/.exec(line);
+    if(current){
+      bindings.push({hostIp:normalizedHost(current[3]),hostPort:Number(current[4]),containerPort:Number(current[1]),protocol:current[2] as "tcp"|"udp"});
+    }
+  }
+  return bindings;
+}

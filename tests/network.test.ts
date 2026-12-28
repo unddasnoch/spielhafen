@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {createServer} from "node:net";
 import {createSocket} from "node:dgram";
-import {bindAddress,portFree,portMapping,privateIp} from "../packages/docker/network.ts";
+import {bindAddress,isWildcardBind,parseDockerPortOutput,portFree,portMapping,privateIp} from "../packages/docker/network.ts";
 
 test("Netzwerkbindung: Standard nur lokal, LAN explizit auf IPv4-Wildcard",()=>{
   assert.equal(bindAddress(undefined),"127.0.0.1");
@@ -24,6 +24,26 @@ test("Netzwerkbindung: IPv4/TCP- und UDP-Portbelegung erkennen",async t=>{
   t.after(()=>{try{udp.close();}catch{}});
   assert.equal(await portFree(up,"udp"),false);
   assert.equal(await portFree(0,"udp"),false);
+});
+
+test("Docker-Portausgabe: alte und neue Schreibweise samt IPv6-Wildcard lesen",()=>{
+  const legacy=["127.0.0.1:25565->25565/tcp","0.0.0.0:27015->27015/udp","[::]:27015->27015/udp","", "kein-port"].join("\n");
+  assert.deepEqual(parseDockerPortOutput(legacy),[
+    {hostIp:"127.0.0.1",hostPort:25565,containerPort:25565,protocol:"tcp"},
+    {hostIp:"0.0.0.0",hostPort:27015,containerPort:27015,protocol:"udp"},
+    {hostIp:"::",hostPort:27015,containerPort:27015,protocol:"udp"},
+  ]);
+  const current=["80/tcp -> 127.0.0.1:31961","81/udp -> 0.0.0.0:31962","81/udp -> [::]:31962"].join("\r\n");
+  assert.deepEqual(parseDockerPortOutput(current),[
+    {hostIp:"127.0.0.1",hostPort:31961,containerPort:80,protocol:"tcp"},
+    {hostIp:"0.0.0.0",hostPort:31962,containerPort:81,protocol:"udp"},
+    {hostIp:"::",hostPort:31962,containerPort:81,protocol:"udp"},
+  ]);
+  assert.deepEqual(parseDockerPortOutput(""),[]);
+  assert.equal(isWildcardBind("0.0.0.0"),true);
+  assert.equal(isWildcardBind("::"),true);
+  assert.equal(isWildcardBind("127.0.0.1"),false);
+  assert.equal(isWildcardBind("192.168.1.5"),false);
 });
 
 test("LAN-Hinweise: nur private IPv4-Adressen anzeigen",()=>{
