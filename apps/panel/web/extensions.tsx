@@ -23,6 +23,13 @@ const notes:Record<string,string>={
   nested:t("Eine Ressource enthält eine weitere Ressource. Verschachtelte Ressourcenordner werden nicht installiert.","One resource contains another resource. Nested resource folders are not installed."),
   duplicate:t("Mehrere Ressourcen tragen denselben Namen. Ordnernamen eindeutig machen.","Multiple resources share the same name. Use unique folder names."),
   cycle:t("Ressourcen verweisen wechselseitig aufeinander. Abhängigkeiten prüfen.","Resources depend on each other in a cycle. Check dependencies."),
+  framework:t("Erforderliches Plugin-Framework (Oxide/uMod 2.0 bei Rust bzw. Metamod + CounterStrikeSharp bei CS2) wurde im Servervolume nicht gefunden. Zuerst das Framework installieren.",
+    "Required plugin framework (Oxide/uMod 2.0 for Rust or Metamod + CounterStrikeSharp for CS2) was not found in the server volume. Install the framework first."),
+  "rust-plugin":t("Keine gültige Rust-Oxide/Carbon-Plugin-Quelldatei (.cs) erkannt.","No valid Rust Oxide/Carbon plugin source file (.cs) detected."),
+  "css-layout":t("CS2-Plugin muss als Ordner mit gleichnamiger DLL unter plugins/<Name>/<Name>.dll vorliegen (auch im addons/counterstrikesharp-Layout).",
+    "CS2 plugin must be a folder with a matching DLL at plugins/<Name>/<Name>.dll (or inside the addons/counterstrikesharp layout)."),
+  "css-extras":t("configs, shared oder gamedata werden nicht automatisch kopiert; vorhandene Einstellungen bleiben unangetastet. Benötigte Shared-Bibliotheken bei Bedarf separat installieren.",
+    "configs, shared or gamedata are not copied automatically; existing settings stay untouched. Install required shared libraries separately if needed."),
   exists:t("Bereits vorhanden. Automatisches Überschreiben gesperrt.","Already present. Automatic overwrite blocked."),
   dependencies:t("Erforderliche Abhängigkeiten fehlen oder sind nicht in der Startliste.","Required dependencies are missing or absent from the startup list."),
   loader:t("Dieser Import unterstützt Paper und Purpur. Für Mods den Mods-Reiter verwenden.","This import supports Paper and Purpur. Use Mods for other loaders."),
@@ -34,7 +41,8 @@ export function Extensions({kind,owner,disabled}:{kind:string;owner:string;disab
   const [error,setError]=useState(""),[message,setMessage]=useState(""),[password,setPassword]=useState("");
   const [revision,setRevision]=useState(0);
   const [library,setLibrary]=useState<LibraryEntry[]>(),[libraryError,setLibraryError]=useState(""),[libraryBusy,setLibraryBusy]=useState(false);
-  const path=`my-servers/${kind}/${owner}`,accept=kind==="minecraft"?".jar":kind==="openmp"?".zip,.amx":".zip";
+  const path=`my-servers/${kind}/${owner}`,accept=kind==="minecraft"?".jar":kind==="openmp"?".zip,.amx":kind==="rust"?".cs,.zip":".zip";
+  const label=kind==="minecraft"?"Paper / Purpur":kind==="fivem"?"FiveM":kind==="openmp"?"open.mp":kind==="rust"?"Rust · Oxide/uMod":"Counter-Strike 2 · CounterStrikeSharp";
   async function loadLibrary(){
     if(kind!=="fivem")return;
     setLibraryBusy(true);setLibraryError("");
@@ -97,7 +105,7 @@ export function Extensions({kind,owner,disabled}:{kind:string;owner:string;disab
     <p>{t("Paket vor der Installation auf Struktur und erkennbare Abhängigkeiten prüfen. Die Analyse führt keinen Code aus und ist kein Virenscan.",
       "Review package structure and detectable dependencies before installing. Analysis runs no code and is not a malware scan.")}</p>
     {disabled&&<p>{t("Für die Prüfung den Server stoppen und laufende Vorgänge abwarten.","Stop the game and wait for active tasks before scanning.")}</p>}
-    <label>{kind==="minecraft"?"Paper / Purpur":kind==="fivem"?"FiveM":"open.mp"} · {accept} · 64 MiB
+    <label>{label} · {accept} · 64 MiB
       <input type="file" accept={accept} disabled={disabled||working} onChange={e=>{setFile(e.target.files?.[0]);setPlan(undefined);setError("");setMessage("");setPassword("");}}/>
     </label>
     <button disabled={working||disabled||!file} onClick={()=>submit("scan")}>{t("Paket prüfen","Analyze package")}</button>

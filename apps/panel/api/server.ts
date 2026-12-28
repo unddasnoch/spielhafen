@@ -23,8 +23,8 @@ import {cloneBackup,dropBackup,generateDefaults,rollback,snapshot as snapshotFil
 import {consoleLine,consoleOutput,sendConsole} from "../../../packages/docker/paper.ts";
 import {Vault,keyPath,kinds} from "../../../packages/secrets/vault.ts";
 import {database,sqlFile,sqlUser,sqlRole,type Engine,type SqlBackup} from "../../../packages/docker/database.ts";
-import {inspectExtension} from "../../../packages/docker/extensions.ts";
-import {fivemResources,addFivemResources,fivemExtensionMeta,saveFivemExtensionMeta} from "../../../packages/docker/mods.ts";
+import {inspectExtension,type ExtensionKind} from "../../../packages/docker/extensions.ts";
+import {fivemResources,addFivemResources,fivemExtensionMeta,saveFivemExtensionMeta,rustPluginInventory,addRustPlugins,cs2PluginInventory,addCs2Plugins} from "../../../packages/docker/mods.ts";
 import {fivemLibrary,fetchLibraryRelease,downloadLibraryRelease,libraryItem,resolveLibraryDependencies} from "../../../packages/docker/extension-library.ts";
 import {formatSecret,generateRecoveryCodes,generateTotpSecret,otpauthUrl,recoveryCodeHash,verifyTotp} from "../../../packages/auth/totp.ts";
 import {blockedFor,clearThrottle,recordFailure,type ThrottleState} from "../../../packages/auth/throttle.ts";
@@ -2238,7 +2238,7 @@ async function modsView(target:ManagedServer){
 }
 app.post("/api/my-servers/:kind/:owner/extensions",{bodyLimit:64*1024*1024},async req=>{
   const {kind,owner}=managedParams(req);
-  if(kind!=="minecraft"&&kind!=="openmp"&&kind!=="fivem")throw Error("Spiel nicht unterstützt.");
+  if(!["minecraft","openmp","fivem","rust","cs2"].includes(kind))throw Error("Spiel nicht unterstützt.");
   const {name,install}=z.strictObject({name:z.string().max(184),install:z.string().regex(/^[a-f0-9]{64}$/).optional()}).parse(req.query);
   if(!Buffer.isBuffer(req.body))throw Error("Paket auswählen.");
   if(step)throw Error("Ein Vorgang läuft bereits.");
@@ -2246,7 +2246,7 @@ app.post("/api/my-servers/:kind/:owner/extensions",{bodyLimit:64*1024*1024},asyn
   try{
     const target=managedServer(kind,owner);
     if(await managedRunningState(target)!=="stopped")throw Error("Server zuerst stoppen.");
-    const {report,bundles}=await inspectExtension(kind,name,req.body);
+    const {report,bundles}=await inspectExtension(kind as ExtensionKind,name,req.body);
     const dbEngine=get<Engine>(`database:${owner}`);
     let installed:string[]=[],enabled:string[]=[],missing:string[]=[],order:string[]|undefined;
     if(target.kind==="fivem"){
@@ -2277,6 +2277,16 @@ app.post("/api/my-servers/:kind/:owner/extensions",{bodyLimit:64*1024*1024},asyn
         if(missing.length)report.blocked.push("dependencies");
         report.warnings.push("filenames");
       }
+    }else if(target.kind==="rust"){
+      const inventory=await rustPluginInventory(target);
+      if(!inventory.installed)report.blocked.push("framework");
+      const existing=new Set(inventory.plugins.map(plugin=>plugin.toLowerCase()));
+      if((report.resources??[]).some(resource=>existing.has(`${resource.name}.cs`.toLowerCase())))report.blocked.push("exists");
+    }else if(target.kind==="cs2"){
+      const inventory=await cs2PluginInventory(target);
+      if(!inventory.installed)report.blocked.push("framework");
+      const existing=new Set(inventory.plugins.map(plugin=>plugin.toLowerCase()));
+      if((report.resources??[]).some(resource=>existing.has(resource.name.toLowerCase())))report.blocked.push("exists");
     }
     if(!install){
       const tables=dbEngine&&report.sql.length?await linkedSql(owner)!.browse().then(r=>r.tables).catch(()=>null):null;
@@ -2287,7 +2297,7 @@ app.post("/api/my-servers/:kind/:owner/extensions",{bodyLimit:64*1024*1024},asyn
     if(target.kind==="minecraft"){
       await backup(target.server,"manual");
       await mods(target.server,name,req.body);
-    }else if(target.kind==="fivem"||target.kind==="openmp"){
+    }else if(target.kind==="fivem"||target.kind==="openmp"||target.kind==="rust"||target.kind==="cs2"){
       const key=`managed-backups:${kind}:${owner}`,copies=get<ManagedBackup[]>(key)??[];
       if(copies.length>=10)throw Error("Maximal zehn Sicherungen. Zuerst eine alte Sicherung löschen.");
       const saved=await createManagedBackup(target);
@@ -2297,10 +2307,12 @@ app.post("/api/my-servers/:kind/:owner/extensions",{bodyLimit:64*1024*1024},asyn
       }catch(error){await deleteManagedBackup(target,saved);dropSql(owner,saved.sql);throw error;}
       try{
         if(target.kind==="fivem")await addFivemResources(target,bundles);
-        else{
+        else if(target.kind==="rust")await addRustPlugins(target,bundles);
+        else if(target.kind==="cs2")await addCs2Plugins(target,bundles);
+        else if(target.kind==="openmp"){
           const next=/\.amx$/i.test(name)?await configureOmp(target.server,"custom",req.body):await configureOmpPackage(target.server,req.body);
           set("openmp",ompList().map(i=>i.owner===owner?next:i));
-        }
+        }else throw Error("Spiel nicht unterstützt.");
       }catch(error){
         try{await restoreManagedBackup(target,saved);}
         catch{throw Error("Installation und Rücksicherung fehlgeschlagen. Sicherung unter Backups prüfen.");}

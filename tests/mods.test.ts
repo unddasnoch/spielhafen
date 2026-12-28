@@ -80,6 +80,36 @@ test("Erweiterungen: FiveM-Paket mit mehreren Ressourcen sortiert Abhängigkeite
   assert.deepEqual(bundles.find(bundle=>bundle.name==="oxmysql")?.files.map(file=>file.path),["fxmanifest.lua","README.md"]);
   assert.deepEqual(bundles.find(bundle=>bundle.name==="jobs")?.files.map(file=>file.path),["fxmanifest.lua","server/main.lua"]);
 });
+test("Erweiterungen: Rust prüft C#-Quellcode und akzeptiert mehrere Plugins",async()=>{
+  const source=Buffer.from("using Oxide.Core.Plugins;\nnamespace Oxide.Plugins { [Info(\"Demo\",\"Me\",\"1.0.0\")] class Demo : RustPlugin { } }");
+  const single=await inspectExtension("rust","Demo.cs",source);
+  assert.equal(single.report.resource,"Demo");assert.deepEqual(single.report.blocked,[]);
+  assert.deepEqual(single.bundles.map(bundle=>bundle.files[0].path),["Demo.cs"]);
+  const packed=await inspectExtension("rust","plugins.zip",makeZip([{name:"A.cs",data:source},{name:"sub/B.cs",data:source},{name:"README.txt",data:Buffer.from("doc")}]));
+  assert.deepEqual(packed.report.resources?.map(resource=>resource.name),["A","B"]);
+  assert.ok(packed.report.warnings.includes("excluded"));assert.deepEqual(packed.report.blocked,[]);
+  assert.ok((await inspectExtension("rust","Bad.cs",Buffer.from("class Bad {}"))).report.blocked.includes("rust-plugin"));
+  await assert.rejects(inspectExtension("rust","Demo.txt",source));
+});
+test("Erweiterungen: CS2 erkennt CounterStrikeSharp-Pluginordner und sperrt falsche Layouts",async()=>{
+  const dll=Buffer.from("MZ demo dll");
+  const zip=makeZip([
+    {name:"addons/counterstrikesharp/plugins/MatchZy/MatchZy.dll",data:dll},
+    {name:"addons/counterstrikesharp/plugins/MatchZy/lang/en.json",data:Buffer.from("{}")},
+    {name:"addons/counterstrikesharp/configs/plugins/MatchZy/MatchZy.json",data:Buffer.from("{}")},
+    {name:"addons/counterstrikesharp/shared/Lib/Lib.dll",data:dll}
+  ]);
+  const parsed=await inspectExtension("cs2","MatchZy.zip",zip);
+  assert.deepEqual(parsed.report.resources?.map(resource=>resource.name),["MatchZy"]);
+  assert.deepEqual(parsed.bundles[0].files.map(file=>file.path).sort(),["MatchZy.dll","lang/en.json"]);
+  assert.ok(parsed.report.warnings.includes("css-extras"));assert.deepEqual(parsed.report.blocked,[]);
+  const simple=await inspectExtension("cs2","Simple.zip",makeZip([{name:"Simple/Simple.dll",data:dll},{name:"Simple/Simple.deps.json",data:Buffer.from("{}")}]));
+  assert.deepEqual(simple.report.resources?.map(resource=>resource.name),["Simple"]);
+  assert.deepEqual(simple.bundles[0].files.map(file=>file.path).sort(),["Simple.deps.json","Simple.dll"]);
+  assert.ok((await inspectExtension("cs2","Bad.zip",makeZip([{name:"addons/counterstrikesharp/plugins/Bad/Other.dll",data:dll}]))).report.blocked.includes("css-layout"));
+  assert.ok((await inspectExtension("cs2","Flat.zip",makeZip([{name:"Thing.dll",data:dll}]))).report.blocked.includes("css-layout"));
+  assert.rejects(inspectExtension("cs2","Dup.zip",makeZip([{name:"a/plugins/Foo/Foo.dll",data:dll},{name:"b/plugins/Foo/Foo.dll",data:dll}])),/Doppelter Dateipfad/);
+});
 test("Erweiterungen: Minecraft unterscheidet optionale und erforderliche Plugins",async()=>{
   const jar=makeZip([{name:"plugin.yml",data:Buffer.from("name: Demo\nmain: org.test.Main\ndepend: [Vault]\nsoftdepend: [WorldEdit]\n")},{name:"org/test/Main.class",data:Buffer.from("demo")}]);
   const {report}=await inspectExtension("minecraft","demo.jar",jar);

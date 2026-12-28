@@ -216,7 +216,7 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
   const resourceHost=useResourceHost();
   const limitChoice:ResourceChoice={cpuCores:cpuLimit,memoryMiB:memoryLimit};
   const limitsChanged=cpuLimit!==limits.cpuCores||memoryLimit!==limits.memoryMiB;
-  const databaseSupported=["minecraft","fivem","openmp"].includes(item.kind);
+  const databaseSupported=["minecraft","fivem","openmp"].includes(item.kind),extensionsSupported=databaseSupported||["rust","cs2"].includes(item.kind);
   const [tab,setTab]=useState<"Übersicht"|"Einstellungen"|"Konfiguration"|"Mods"|"Dateien"|"Spieler"|"Terminal"|"Backups"|"Automation"|"Datenbank"|"Erweiterungen">("Übersicht");
   const consoleProfile=consoleSupport(item.kind),playerManager=consoleProfile.players?.list?consoleProfile.players:undefined;
   useEffect(()=>{setPort(item.port);setName(item.name);setMaxClients(item.maxClients??8);},[item.port,item.owner,item.name,item.maxClients]);
@@ -293,10 +293,10 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
       </div></div>
     {error&&<p role="alert">{error}</p>}
     <nav className="server-tabs" aria-label="Serverdetails">
-      {(["Übersicht","Einstellungen","Konfiguration",...(item.modsSupported?["Mods" as const]:[]),"Dateien",...(playerManager?["Spieler" as const]:[]),"Terminal",...(databaseSupported?["Erweiterungen" as const,"Datenbank" as const]:[]),"Backups","Automation"] as const).map(value=><button key={value} className={tab===value?"current":"quiet"} aria-pressed={tab===value} onClick={()=>setTab(value)}>{value==="Datenbank"&&english?"Database":value==="Erweiterungen"&&english?"Extensions":value}</button>)}
+      {(["Übersicht","Einstellungen","Konfiguration",...(item.modsSupported?["Mods" as const]:[]),"Dateien",...(playerManager?["Spieler" as const]:[]),"Terminal",...(extensionsSupported?["Erweiterungen" as const]:[]),...(databaseSupported?["Datenbank" as const]:[]),"Backups","Automation"] as const).map(value=><button key={value} className={tab===value?"current":"quiet"} aria-pressed={tab===value} onClick={()=>setTab(value)}>{value==="Datenbank"&&english?"Database":value==="Erweiterungen"&&english?"Extensions":value}</button>)}
     </nav>
     {tab==="Datenbank"&&databaseSupported&&<DatabaseTab key={item.owner} kind={item.kind} owner={item.owner} disabled={locked||isRunning||unknown}/>}
-    {tab==="Erweiterungen"&&databaseSupported&&<Extensions key={item.owner} kind={item.kind} owner={item.owner} disabled={locked||isRunning||unknown}/>}
+    {tab==="Erweiterungen"&&extensionsSupported&&<Extensions key={item.owner} kind={item.kind} owner={item.owner} disabled={locked||isRunning||unknown}/>}
     {tab==="Übersicht"&&<section className="server-tab-panel">
       <TabHeader title="Übersicht" description="Status, Erreichbarkeit und zentrale Serverdaten auf einen Blick."/>
       {unknown&&<p role="status">Serverstatus ist unbekannt. Änderungen sind vorsorglich gesperrt.</p>}

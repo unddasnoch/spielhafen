@@ -173,6 +173,99 @@ export async function fivemExtensionMeta(target:ManagedServer):Promise<FivemLibr
     }
   `)) as FivemLibraryMeta;
 }
+export async function rustPluginInventory(target:ManagedServer){
+  if(target.kind!=="rust")throw Error("Rust erforderlich.");
+  return JSON.parse(await runHelper(target,`
+    const fs=require("node:fs"),dir="/data/oxide/plugins",stat=fs.lstatSync(dir,{throwIfNoEntry:false});
+    if(!stat||!stat.isDirectory()||fs.lstatSync(dir).isSymbolicLink())console.log(JSON.stringify({installed:false,plugins:[]}));
+    else{
+      const plugins=[];
+      for(const entry of fs.readdirSync(dir,{withFileTypes:true}))if(entry.isFile()&&/\\.cs$/i.test(entry.name)&&!entry.name.startsWith("."))plugins.push(entry.name);
+      console.log(JSON.stringify({installed:true,plugins:plugins.slice(0,500)}));
+    }
+  `)) as {installed:boolean;plugins:string[]};
+}
+export async function addRustPlugins(target:ManagedServer,plugins:{name:string;files:ZipFile[]}[]){
+  if(target.kind!=="rust"||!plugins.length||plugins.length>32)throw Error("Ungültige Rust-Pluginliste.");
+  const files:ZipFile[]=[];
+  for(const plugin of plugins){
+    if(!/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}$/.test(plugin.name)||plugin.files.length!==1)throw Error("Ungültiges Rust-Plugin.");
+    const file=plugin.files[0];
+    if(file.path!==`${plugin.name}.cs`)throw Error("Ungültiger Plugin-Dateiname.");
+    files.push(file);
+  }
+  await requireStopped(target);
+  const inventory=await rustPluginInventory(target);
+  if(!inventory.installed)throw Error("Oxide/uMod 2.0 nicht im Servervolume gefunden. Zuerst das Framework installieren.");
+  const existing=new Set(inventory.plugins.map(name=>name.toLowerCase()));
+  if(files.some(file=>existing.has(file.path.toLowerCase())))throw Error("Rust-Plugin bereits vorhanden.");
+  const input=JSON.stringify(files.map(file=>[file.path,file.data.toString("base64")]));
+  await runHelper(target,`
+    const fs=require("node:fs"),path=require("node:path"),random=require("node:crypto").randomUUID();
+    const dir="/data/oxide/plugins",stage="/data/.plugin-stage-"+random,items=JSON.parse(fs.readFileSync(0,"utf8"));
+    if(!Array.isArray(items)||!items.length||items.length>32)throw Error("Ungültige Pluginliste.");
+    if(!fs.lstatSync(dir).isDirectory()||fs.lstatSync(dir).isSymbolicLink())throw Error("Oxide-Pluginverzeichnis fehlt.");
+    fs.mkdirSync(stage);
+    const moved=[];
+    try{
+      for(const [name,data] of items){
+        if(!/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}\\.cs$/.test(name)||fs.lstatSync(dir+"/"+name,{throwIfNoEntry:false}))throw Error("Pluginname ungültig oder belegt.");
+        fs.writeFileSync(stage+"/"+name,Buffer.from(data,"base64"),{flag:"wx",mode:420});
+      }
+      for(const [name] of items){fs.renameSync(stage+"/"+name,dir+"/"+name);moved.push(name);}
+    }catch(error){for(const name of moved)fs.rmSync(dir+"/"+name,{force:true});throw error;}
+    finally{fs.rmSync(stage,{force:true,recursive:true});}
+  `,[],{write:true,input});
+}
+export async function cs2PluginInventory(target:ManagedServer){
+  if(target.kind!=="cs2")throw Error("CS2 erforderlich.");
+  return JSON.parse(await runHelper(target,`
+    const fs=require("node:fs"),dir="/data/game/csgo/addons/counterstrikesharp/plugins",stat=fs.lstatSync(dir,{throwIfNoEntry:false});
+    if(!stat||!stat.isDirectory()||fs.lstatSync(dir).isSymbolicLink())console.log(JSON.stringify({installed:false,plugins:[]}));
+    else{
+      const plugins=[];
+      for(const entry of fs.readdirSync(dir,{withFileTypes:true}))if(entry.isDirectory()&&!entry.name.startsWith(".")&&entry.name!=="disabled")plugins.push(entry.name);
+      console.log(JSON.stringify({installed:true,plugins:plugins.slice(0,500)}));
+    }
+  `)) as {installed:boolean;plugins:string[]};
+}
+export async function addCs2Plugins(target:ManagedServer,bundles:{name:string;files:ZipFile[]}[]){
+  if(target.kind!=="cs2"||!bundles.length||bundles.length>32)throw Error("Ungültige CS2-Pluginliste.");
+  const names=new Set<string>();
+  for(const bundle of bundles){
+    if(!/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$/.test(bundle.name)||names.has(bundle.name.toLowerCase())||!bundle.files.length)throw Error("Ungültiges CS2-Plugin.");
+    names.add(bundle.name.toLowerCase());
+    if(!bundle.files.some(file=>file.path===`${bundle.name}.dll`))throw Error("CS2-Hauptbibliothek fehlt.");
+    for(const file of bundle.files)if(!file.path||file.path.length>200||file.path.includes("\\")||file.path.includes("\0")||file.path.split("/").some(part=>!part||part==="."||part===".."||part.startsWith(".")))throw Error("Ungültiger CS2-Dateipfad.");
+  }
+  await requireStopped(target);
+  const inventory=await cs2PluginInventory(target);
+  if(!inventory.installed)throw Error("CounterStrikeSharp nicht im Servervolume gefunden. Zuerst Metamod und CounterStrikeSharp installieren.");
+  const existing=new Set(inventory.plugins.map(name=>name.toLowerCase()));
+  if(bundles.some(bundle=>existing.has(bundle.name.toLowerCase())))throw Error("CS2-Plugin bereits vorhanden.");
+  const input=JSON.stringify(bundles.map(bundle=>({name:bundle.name,files:bundle.files.map(file=>[file.path,file.data.toString("base64")])})));
+  await runHelper(target,`
+    const fs=require("node:fs"),path=require("node:path"),random=require("node:crypto").randomUUID();
+    const root="/data/game/csgo/addons/counterstrikesharp",dir=root+"/plugins",stage="/data/.plugin-stage-"+random,items=JSON.parse(fs.readFileSync(0,"utf8"));
+    if(!Array.isArray(items)||!items.length||items.length>32)throw Error("Ungültige Pluginliste.");
+    if(!fs.lstatSync(root).isDirectory()||!fs.lstatSync(dir).isDirectory()||fs.lstatSync(dir).isSymbolicLink())throw Error("CounterStrikeSharp-Pluginverzeichnis fehlt.");
+    const names=new Set();for(const item of items){if(!/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$/.test(item.name)||names.has(item.name.toLowerCase()))throw Error("Pluginname ungültig.");names.add(item.name.toLowerCase());}
+    fs.mkdirSync(stage);
+    const moved=[];
+    try{
+      for(const item of items){
+        if(fs.lstatSync(dir+"/"+item.name,{throwIfNoEntry:false}))throw Error("Plugin bereits vorhanden.");
+        const target=stage+"/"+item.name;fs.mkdirSync(target);
+        for(const [rel,data] of item.files){
+          if(typeof rel!=="string"||!rel||rel.length>200||rel.includes("\\\\")||rel.includes("\\0")||rel.split("/").some(part=>!part||part==="."||part===".."||part.startsWith(".")))throw Error("Ungültiger Pluginpfad.");
+          const file=path.join(target,rel);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,Buffer.from(data,"base64"),{flag:"wx"});
+        }
+      }
+      for(const item of items){fs.renameSync(stage+"/"+item.name,dir+"/"+item.name);moved.push(item.name);}
+    }catch(error){for(const name of moved)fs.rmSync(dir+"/"+name,{force:true,recursive:true});throw error;}
+    finally{fs.rmSync(stage,{force:true,recursive:true});}
+  `,[],{write:true,input});
+}
 export async function saveFivemExtensionMeta(target:ManagedServer,meta:FivemLibraryMeta){
   if(target.kind!=="fivem")throw Error("FiveM erforderlich.");
   const input=JSON.stringify(meta);

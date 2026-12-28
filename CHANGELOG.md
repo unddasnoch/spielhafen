@@ -2,6 +2,22 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.58.0] - 2026-12-28
+
+### Added
+- Erweiterungsmanager für Rust (Oxide/uMod): einzelne `.cs`-Dateien oder ZIPs mit mehreren C#-Plugins, statische Prüfung auf Plugin-Quellcode, Installation nach `oxide/plugins` mit Staging, Duplikatschutz und Backup/Rollback.
+- Erweiterungsmanager für Counter-Strike 2 (CounterStrikeSharp): ZIP-Plugins im `addons/counterstrikesharp/plugins/<Name>/<Name>.dll`-Layout, `plugins/<Name>/…` oder `<Name>/<Name>.dll`; Installation nach `game/csgo/addons/counterstrikesharp/plugins/<Name>/` mit Duplikatschutz und Backup/Rollback.
+- Beide Bereiche erscheinen im Serverreiter „Erweiterungen“ und prüfen vorab, ob das jeweilige Framework im Servervolume vorhanden ist.
+
+### Changed
+- Gemeinsame Erweiterungserkennung unterstützt jetzt fünf Spieltypen; SQL-Erkennung bleibt auf FiveM/open.mp beschränkt. Hinweise zu `configs`, `shared`, `gamedata` und fehlenden Frameworks auf Deutsch/Englisch.
+
+### Fixed
+- Pfadvalidierung für CS2-Pluginordner erlaubt sichere Dateinamen mit Leerzeichen, lehnt aber Traversal, versteckte Pfade und Symlinks weiterhin ab.
+
+### Known issues
+- Rust benötigt Oxide/uMod 2.0, CS2 Metamod + CounterStrikeSharp im Servervolume; das Panel installiert diese Frameworks nicht selbst und prüft sie nur über das vorhandene Verzeichnis. Kein Live-Spielstart mit echtem Rust-/CS2-Client; nur Testvolumes und statische Prüfung. TShock und weitere Spiele bleiben offen.
+
 ## [0.57.0] - 2026-12-28
 
 ### Added

@@ -3,7 +3,7 @@ import {parse} from "yaml";
 import {readZipFiles,type ZipFile} from "./mods.ts";
 import {checkAmx,inspectOmpPackage} from "./openmp.ts";
 
-export type ExtensionKind="fivem"|"openmp"|"minecraft";
+export type ExtensionKind="fivem"|"openmp"|"minecraft"|"rust"|"cs2";
 export type ExtensionResource={name:string;dependencies:string[];provides?:string[];files:number;size:number};
 export type ExtensionBundle={name:string;files:ZipFile[]};
 export type ExtensionReport={
@@ -64,10 +64,11 @@ function sortFivemResources(entries:{name:string;dependencies:string[];provides?
   return {order,cycle};
 }
 export async function inspectExtension(kind:ExtensionKind,name:string,bytes:Buffer){
-  if(!/^[^/\\:\x00-\x1f]{1,180}\.(zip|jar|amx)$/i.test(name)||name.startsWith("."))throw Error("Ungültiger Paketname.");
+  if(!/^[^/\\:\x00-\x1f]{1,180}\.(zip|jar|amx|cs)$/i.test(name)||name.startsWith("."))throw Error("Ungültiger Paketname.");
   const amx=kind==="openmp"&&/\.amx$/i.test(name);
-  if(!amx&&!name.toLowerCase().endsWith(kind==="minecraft"?".jar":".zip"))throw Error("Falscher Dateityp für diesen Server.");
-  const files=amx?[{path:name,data:bytes}]:await readZipFiles(bytes,{maxEntries:10000,maxFile:64*1024*1024,maxTotal:192*1024*1024});
+  const rawSource=kind==="rust"&&/\.cs$/i.test(name);
+  if(!amx&&!rawSource&&!name.toLowerCase().endsWith(kind==="minecraft"?".jar":".zip"))throw Error("Falscher Dateityp für diesen Server.");
+  const files=amx||rawSource?[{path:name,data:bytes}]:await readZipFiles(bytes,{maxEntries:10000,maxFile:64*1024*1024,maxTotal:192*1024*1024});
   const report:ExtensionReport={kind,hash:createHash("sha256").update(bytes).digest("hex"),count:files.length,size:0,items:[],
     dependencies:[],optional:[],sql:[],warnings:[],blocked:[],database:false};
   const seen=new Set<string>();
@@ -77,7 +78,7 @@ export async function inspectExtension(kind:ExtensionKind,name:string,bytes:Buff
     if(path.length>240||/[:\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(path)||seen.has(path)||
       path.split("/").some(part=>/[ .]$/.test(part)||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(part)))throw Error("Doppelter oder ungültiger Archivpfad.");
     seen.add(path);report.size+=f.data.length;
-    if(path.endsWith(".sql")&&kind!=="minecraft"){
+    if(path.endsWith(".sql")&&(kind==="fivem"||kind==="openmp")){
       if(report.sql.length>=32)throw Error("Mehr als 32 SQL-Dateien.");
       const source=f.data.subarray(0,1048576).toString("utf8");
       const tables=unique([...source.matchAll(/\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`?([\w-]+)/gi)].map(m=>m[1]));
@@ -150,6 +151,89 @@ export async function inspectExtension(kind:ExtensionKind,name:string,bytes:Buff
         report.warnings.push("omp-config");
       }catch{report.blocked.push("omp-package");}
     }
+  }else if(kind==="rust"){
+    const candidates=(rawSource?files:files.filter(file=>/\.cs$/i.test(file.path))).filter(file=>!file.path.split("/").some(part=>part.startsWith(".")));
+    if(!candidates.length)report.blocked.push("rust-plugin");
+    else if(candidates.length>32)throw Error("Mehr als 32 Rust-Plugins pro Paket.");
+    else{
+      const pending:{name:string;fileName:string;data:Buffer}[]=[],lower=new Set<string>();
+      if(!rawSource&&files.length!==candidates.length)report.warnings.push("excluded");
+      for(const file of candidates){
+        const fileName=file.path.split("/").at(-1)!;
+        if(!/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}\.cs$/.test(fileName)||file.data.length>2*1024*1024||file.data.includes(0)){report.blocked.push("rust-plugin");continue;}
+        if(lower.has(fileName.toLowerCase())){report.blocked.push("duplicate");continue;}
+        lower.add(fileName.toLowerCase());
+        const source=file.data.toString("utf8");
+        if(!/(:\s*[A-Za-z0-9_.]*(RustPlugin|CovalencePlugin|ChainmodePlugin)\b)|(\[Info\s*\()/i.test(source)){report.blocked.push("rust-plugin");continue;}
+        pending.push({name:fileName.slice(0,-3),fileName,data:file.data});
+      }
+      if(pending.length){
+        report.resources=pending.map(plugin=>({name:plugin.name,dependencies:[],provides:[],files:1,size:plugin.data.length}));
+        if(pending.length===1)report.resource=pending[0].name;
+        for(const plugin of pending)bundles.push({name:plugin.name,files:[{path:plugin.fileName,data:plugin.data}]});
+        report.items=pending.map(plugin=>`oxide/plugins/${plugin.fileName}`);
+      }
+    }
+  }else if(kind==="cs2"){
+    const pluginPaths=new Map<string,Map<string,Buffer>>(),used=new Set<string>();
+    let extras=false,layout="addons";
+    const collect=(name:string,rel:string,data:Buffer,path:string)=>{
+      if(!pluginPaths.has(name))pluginPaths.set(name,new Map());
+      const folder=pluginPaths.get(name)!;
+      if(folder.has(rel))throw Error("Doppelter Dateipfad im CS2-Paket.");
+      folder.set(rel,data);used.add(path);
+    };
+    for(const file of files){
+      const marker="addons/counterstrikesharp/plugins/",index=file.path.indexOf(marker);
+      if(index<0)continue;
+      if(index>0&&file.path[index-1]!=="/")continue;
+      const parts=file.path.slice(index+marker.length).split("/");
+      if(parts.length<2)continue;
+      const name=parts[0],rel=parts.slice(1).join("/");
+      if(rel.startsWith("disabled/")||name==="disabled")continue;
+      collect(name,rel,file.data,file.path);
+    }
+    if(!pluginPaths.size){
+      layout="plugins";
+      for(const file of files){
+        const parts=file.path.split("/"),index=parts.lastIndexOf("plugins");
+        if(index<0||index+2>=parts.length)continue;
+        const name=parts[index+1],rel=parts.slice(index+2).join("/");
+        if(name==="disabled"||rel.startsWith("disabled/"))continue;
+        collect(name,rel,file.data,file.path);
+      }
+    }
+    if(!pluginPaths.size){
+      layout="root";
+      for(const file of files){
+        const parts=file.path.split("/");
+        if(parts.length<2||parts[0].startsWith("."))continue;
+        collect(parts[0],parts.slice(1).join("/"),file.data,file.path);
+      }
+      for(const [name,folder] of [...pluginPaths])if(!folder.has(`${name}.dll`))pluginPaths.delete(name);
+    }
+    for(const file of files){
+      if(!used.has(file.path)&&/counterstrikesharp\/(configs|shared|gamedata)\//i.test(file.path))extras=true;
+    }
+    const lower=new Set<string>();
+    for(const [name,folder] of pluginPaths){
+      if(!/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$/.test(name)||lower.has(name.toLowerCase())){report.blocked.push(lower.has(name.toLowerCase())?"duplicate":"css-layout");continue;}
+      if(!folder.has(`${name}.dll`)){report.blocked.push("css-layout");continue;}
+      lower.add(name.toLowerCase());
+      const resourceFiles:ZipFile[]=[];
+      for(const [rel,data] of folder){
+        if(rel.split("/").some(part=>part.startsWith(".")))continue;
+        if(data.length>16*1024*1024)throw Error("CS2-Plugin-Datei zu groß.");
+        resourceFiles.push({path:rel,data});
+      }
+      report.resources??=[];report.resources.push({name,dependencies:[],provides:[],files:resourceFiles.length,size:resourceFiles.reduce((sum,f)=>sum+f.data.length,0)});
+      bundles.push({name,files:resourceFiles});report.items.push(`${name}/${name}.dll`);
+    }
+    if(!bundles.length&&!report.blocked.includes("css-layout"))report.blocked.push("css-layout");
+    if(extras)report.warnings.push("css-extras");
+    if(bundles.length&&used.size<files.length)report.warnings.push("excluded");
+    if(bundles.length===1)report.resource=bundles[0].name;
+    report.resources??=[];
   }else{
     const descriptor=files.find(f=>f.path==="paper-plugin.yml")??files.find(f=>f.path==="plugin.yml");
     if(!descriptor)report.blocked.push("plugin");
