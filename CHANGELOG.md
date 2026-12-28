@@ -2,6 +2,12 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## 0.50.1 – 28.12.2026
+- Added: Interner Docker-Adapter und isolierter Live-Test für MariaDB 11.4 und MySQL 8.4.
+- Changed: Tresor unterstützt interne Datenbankpasswörter je Server.
+- Fixed: MariaDB startet im Test mit `mariadbd`.
+- Known issues: Noch keine Panel-Anbindung. Test-Dumps sind auf 32 MiB begrenzt. Das isolierte Bridge-Netz erfordert Unterstützung durch die Docker Engine.
+
 ## [0.50.0] - 2026-12-28
 
 ### Added

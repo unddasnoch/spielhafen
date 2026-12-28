@@ -8,6 +8,7 @@ import {z} from "zod";
 
 export const kinds=z.enum(["curseforge-api-key","steam-token","cfx-registration-key","server-key","game-key","ea-token","playit-agent-secret","tailscale-auth-key","klei-token","hytale-session","hytale-identity","panel-totp"]);
 type Kind=z.infer<typeof kinds>;
+type StoredKind=Kind|"database-password";
 export const catalog={
   "panel-totp":{title:"Zwei-Faktor-Schlüssel",description:"Interner TOTP-Schlüssel des Admin-Kontos.",purpose:"Wird nur von der Anmeldung verwendet und nicht im Tresor angezeigt.",url:""},
   "klei-token":{title:"Klei-Cluster-Token",description:"Inhalt der Datei cluster_token.txt.",purpose:"Ein Token je Cluster.",url:"https://accounts.klei.com/account/game/servers?game=DontStarveTogether"},
@@ -22,8 +23,8 @@ export const catalog={
   "playit-agent-secret":{title:"playit.gg Agent-Secret",description:"Verbindet den Relay-Agenten mit deinem playit.gg-Konto.",purpose:"Wird als Umgebungsvariable SECRET_KEY an den Relay-Agent-Container übergeben und verschlüsselt im Tresor gespeichert.",url:"https://playit.gg/account/agents"},
   "tailscale-auth-key":{title:"Tailscale Auth-Key",description:"Verbindet den Tailscale-Container mit deinem Tailnet.",purpose:"Wird als TS_AUTHKEY an den Tailscale-Container übergeben und verschlüsselt im Tresor gespeichert.",url:"https://login.tailscale.com/admin/settings/keys"}
 };
-const globalKinds=new Set<Kind>(["curseforge-api-key","cfx-registration-key","playit-agent-secret","tailscale-auth-key","panel-totp"]);
-export const scopeFor=(kind:Kind,owner:string)=>globalKinds.has(kind)?"global":owner;
+const globalKinds=new Set<StoredKind>(["curseforge-api-key","cfx-registration-key","playit-agent-secret","tailscale-auth-key","panel-totp"]);
+export const scopeFor=(kind:StoredKind,owner:string)=>globalKinds.has(kind)?"global":owner;
 export function keyPath(data:string){
   return process.env.PANEL_KEY_FILE||join(homedir(),".spielhafen",createHash("sha256").update(resolve(data)).digest("hex")+".key");
 }
@@ -62,7 +63,16 @@ export class Vault{
     if(!Buffer.isBuffer(value)||value.length<1||value.length>8192)throw Error("Server-Key-Datei muss zwischen 1 Byte und 8 KiB groß sein.");
     this.store(kind,scope,value);
   }
-  private store(kind:Kind,scope:string,plain:Buffer){
+  databasePassword(owner:string,create=false){
+    z.uuid().parse(owner);
+    const saved=this.readBytes("database-password",owner);
+    if(saved)return saved.toString("hex");
+    if(!create)throw Error("Datenbankpasswort fehlt.");
+    const key=randomBytes(32);
+    this.store("database-password",owner,key);
+    return key.toString("hex");
+  }
+  private store(kind:StoredKind,scope:string,plain:Buffer){
     const panelwide=globalKinds.has(kind);
     if(!scope||scopeFor(kind,scope)!==scope||!panelwide&&scope==="global")throw Error("Ungültige Zuordnung.");
     const iv=randomBytes(12);
@@ -71,7 +81,7 @@ export class Vault{
     const bytes=Buffer.concat([c.update(plain),c.final()]);
     this.db.prepare("INSERT OR REPLACE INTO secrets VALUES(?,?,?,?,?,NULL)").run(kind,scope,iv,c.getAuthTag(),bytes);
   }
-  readBytes(kind:Kind,scope:string){
+  readBytes(kind:StoredKind,scope:string){
     const row=this.db.prepare("SELECT * FROM secrets WHERE kind=? AND scope=?").get(kind,scope);
     if(!row)return null;
     try{

@@ -1,11 +1,11 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {randomBytes} from "node:crypto";
+import {randomBytes,randomUUID} from "node:crypto";
 import {DatabaseSync} from "node:sqlite";
 import {mkdtempSync,readFileSync,rmSync} from "node:fs";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
-import {Vault} from "../packages/secrets/vault.ts";
+import {Vault,kinds} from "../packages/secrets/vault.ts";
 import {parseTemplate} from "../packages/templates/index.ts";
 
 test("Tresor: Speicherung, Prüfung, Ersetzen und Serverbindung",async t=>{
@@ -14,6 +14,15 @@ test("Tresor: Speicherung, Prüfung, Ersetzen und Serverbindung",async t=>{
   const db=new DatabaseSync(file);
   t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true});});
   const v=new Vault(db,key),value=randomBytes(16).toString("hex");
+  const ownerId=randomUUID();
+  assert.throws(()=>v.databasePassword(ownerId),/fehlt/);
+  const password=v.databasePassword(ownerId,true);
+  assert.match(password,/^[a-f0-9]{64}$/);
+  assert.equal(new Vault(db,key).databasePassword(ownerId),password);
+  assert.notEqual(v.databasePassword(randomUUID(),true),password);
+  assert.equal(kinds.safeParse("database-password").success,false);
+  assert.ok(!readFileSync(file).includes(Buffer.from(password,"hex")));
+  db.exec("DELETE FROM secrets WHERE kind='database-password'");
   const kind="curseforge-api-key";
   assert.equal(v.status(kind,"global").status,"fehlt");
   v.save(kind,"global",value);
