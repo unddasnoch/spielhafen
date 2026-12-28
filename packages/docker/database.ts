@@ -2,9 +2,24 @@ import {execFile,spawn} from "node:child_process";
 import {promisify} from "node:util";
 import {setTimeout as delay} from "node:timers/promises";
 import {z} from "zod";
+import {createReadStream,createWriteStream} from "node:fs";
+import {mkdir,rm} from "node:fs/promises";
+import {join} from "node:path";
+import {createHash,randomUUID} from "node:crypto";
+import {pipeline} from "node:stream/promises";
+import {once} from "node:events";
 
 export const engines={mariadb:"mariadb:11.4",mysql:"mysql:8.4"} as const;
 export type Engine=keyof typeof engines;
+export type SqlBackup={id:string;engine:Engine;hash:string;at:number};
+export function sqlFile(data:string,owner:string,id:string){
+  return join(data,"sql",z.uuid().parse(owner),z.uuid().parse(id)+".sql");
+}
+async function checksum(file:string){
+  const hash=createHash("sha256");
+  for await(const chunk of createReadStream(file))hash.update(chunk);
+  return hash.digest("hex");
+}
 const exec=promisify(execFile);
 async function docker(...args:string[]){
   return (await exec("docker",args,{windowsHide:true,timeout:180000})).stdout.trim();
@@ -39,12 +54,53 @@ export function database(owner:string,engine:Engine,password:string){
     if(await docker(type,"inspect","--format",`{{index .${field} "${label}"}}`,name)!==owner)
       throw Error("Falscher Datenbank-Eigentümer.");
   }
-  async function query(sql:string,backup=false){
+  async function query(sql:string){
     await check("container");
-    const command=backup?`${dump} --single-transaction --no-tablespaces --hex-blob --skip-lock-tables`:
-      `${client} --batch --skip-column-names --binary-mode`;
+    const command=`${client} --batch --skip-column-names --binary-mode`;
     return input(["exec","-i",name,"sh","-ec",
       `read -r MYSQL_PWD; export MYSQL_PWD; exec ${command} -u game -h 127.0.0.1 game`],password+"\n"+sql);
+  }
+  async function transfer(file:string,restore:boolean){
+    await check("container");
+    const command=restore?`${client} --binary-mode -u game -h 127.0.0.1`:
+      `${dump} -u game -h 127.0.0.1 --single-transaction --no-tablespaces --hex-blob --skip-lock-tables --add-drop-database --databases game`;
+    const child=spawn("docker",["exec","-i",name,"sh","-ec",`read -r MYSQL_PWD; export MYSQL_PWD; exec ${command}`],
+      {windowsHide:true,stdio:["pipe","pipe","ignore"],timeout:1800000});
+    const done=once(child,"close");
+    child.stdin.on("error",()=>child.kill());
+    child.stdin.write(password+"\n");
+    if(restore)child.stdout.resume();else child.stdin.end();
+    try{
+      const [[code]]=await Promise.all([done,restore?pipeline(createReadStream(file),child.stdin):
+        pipeline(child.stdout,createWriteStream(file,{flags:"wx",mode:0o600}))]);
+      if(code!==0)throw Error("SQL-Übertragung fehlgeschlagen.");
+    }catch(error){child.kill();throw error;}
+  }
+  async function backup(data:string):Promise<SqlBackup>{
+    const id=randomUUID(),file=sqlFile(data,owner,id);
+    await mkdir(join(data,"sql",owner),{recursive:true,mode:0o700});
+    try{
+      await transfer(file,false);
+      return {id,engine,hash:await checksum(file),at:Date.now()};
+    }catch(error){await rm(file,{force:true});throw error;}
+  }
+  async function restore<T>(data:string,saved:SqlBackup,restoreGame:()=>Promise<T>){
+    const file=sqlFile(data,owner,saved.id);
+    if(engine!==saved.engine||await checksum(file)!==saved.hash)throw Error("SQL-Sicherung passt nicht oder ist beschädigt.");
+    const safety=await backup(data);
+    const previous=sqlFile(data,owner,safety.id);
+    try{
+      await transfer(file,true);
+      await ready();
+      const result=await restoreGame();
+      await rm(previous,{force:true}).catch(()=>{});
+      return result;
+    }catch(error){
+      try{await transfer(previous,true);await ready();}
+      catch{throw Error(`SQL-Wiederherstellung fehlgeschlagen. Sicherheitssicherung behalten: ${safety.id}.sql`);}
+      await rm(previous,{force:true}).catch(()=>{});
+      throw error;
+    }
   }
   async function ready(){
     for(let i=0;i<90;i++){
@@ -58,7 +114,55 @@ export function database(owner:string,engine:Engine,password:string){
     if(type==="container")await docker("stop","-t","60",name);
     await docker(type,"rm",name);
   }
+  async function status(){
+    await check("container");
+    const state=await docker("inspect","--format","{{.State.Status}}",name);
+    const running=state==="running";
+    const available=running&&(await query("SELECT 1;").catch(()=>"")).trim()==="1";
+    const size=available?Number(await query("SELECT COALESCE(SUM(data_length+index_length),0) FROM information_schema.tables WHERE table_schema='game';")):null;
+    return {engine,running,available,size};
+  }
+  async function connect(container:string,gameLabel:string){
+    if(!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/.test(container))throw Error("Ungültiger Spielcontainer.");
+    await check("network");
+    await check("container");
+    const net=JSON.parse(await docker("network","inspect","--format","{{json .}}",name));
+    if(!net.Internal||net.Options["com.docker.network.bridge.gateway_mode_ipv4"]!=="isolated")
+      throw Error("Datenbanknetz ist nicht isoliert.");
+    const actual=await docker("inspect","--type","container","--format",`{{index .Config.Labels "${gameLabel}"}}`,container);
+    if(actual!==owner)throw Error("Spielcontainer gehört nicht zu diesem Server.");
+    const networks=JSON.parse(await docker("inspect","--format","{{json .NetworkSettings.Networks}}",container));
+    if(!Object.hasOwn(networks,name))await docker("network","connect",net.Id,container);
+  }
+  async function control(action:"start"|"stop"|"restart"){
+    await check("container");
+    if(action!=="start")await docker("stop","-t","60",name);
+    if(action!=="stop"){
+      await docker("start",name);
+      await ready();
+    }
+  }
+  async function destroy(container:string){
+    if(!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/.test(container))throw Error("Ungültiger Spielcontainer.");
+    const resources=["container","network","volume"] as const;
+    const present=new Set<string>();
+    for(const type of resources){
+      const list=type==="container"?await docker("ps","-a","--format","{{.Names}}"):
+        await docker(type,"ls","--format","{{.Name}}");
+      if(list.split(/\r?\n/).includes(name)){await check(type);present.add(type);}
+    }
+    if(present.has("network")){
+      const networks=JSON.parse(await docker("inspect","--format","{{json .NetworkSettings.Networks}}",container));
+      if(Object.hasOwn(networks,name))await docker("network","disconnect",name,container);
+    }
+    for(const type of resources)if(present.has(type))await remove(type);
+  }
   return {name,query,ready,remove,
+    status,connect,control,destroy,backup,restore,
+    async rotate(next:string){
+      if(!/^[a-f0-9]{64}$/.test(next))throw Error("Ungültiger Datenbankschlüssel.");
+      await query(engine==="mysql"?`ALTER USER USER() IDENTIFIED BY '${next}';`:`SET PASSWORD = PASSWORD('${next}');`);
+    },
     async create(){
       const created:("network"|"volume"|"container")[]=[];
       const tag=`${label}=${owner}`;
@@ -90,11 +194,6 @@ export function database(owner:string,engine:Engine,password:string){
         for(const resource of created)await remove(resource);
         throw error;
       }
-    },
-    async dump(){
-      const sql=await query("",true);
-      if(!sql.includes("Dump completed"))throw Error("SQL-Sicherung unvollständig.");
-      return sql;
     }
   };
 }

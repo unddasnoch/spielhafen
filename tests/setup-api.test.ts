@@ -292,6 +292,9 @@ test("Setup-API: Code-Refresh, weitere Wege, VPN-/Relay-Geheimnisse und Fix-Hinw
   assert.deepEqual(r.body.summary,{servers:0,ports:0,published:0,conflicts:0,warnings:0});
   assert.deepEqual(r.body.servers,[]);
   assert.equal((await call(port,"/api/ports")).status,401,"Port-Übersicht erfordert Anmeldung");
+  const sqlPath="/api/my-servers/minecraft/824b95b6-cbb1-45dc-8d70-00cc36f33102/database";
+  assert.equal((await call(port,sqlPath)).status,401);
+  assert.equal((await call(port,sqlPath,{cookie})).status,400,"Fremde Server-ID zurückweisen");
   // Netzwerk-Aufschlüsselung: Host-Wert + Container-Liste (leer, wenn nichts läuft) bzw. klarer Hinweis ohne Docker.
   r=await call(port,"/api/overview/network",{cookie});
   assert.equal(r.status,200);

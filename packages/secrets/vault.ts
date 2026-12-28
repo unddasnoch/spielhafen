@@ -8,7 +8,7 @@ import {z} from "zod";
 
 export const kinds=z.enum(["curseforge-api-key","steam-token","cfx-registration-key","server-key","game-key","ea-token","playit-agent-secret","tailscale-auth-key","klei-token","hytale-session","hytale-identity","panel-totp"]);
 type Kind=z.infer<typeof kinds>;
-type StoredKind=Kind|"database-password";
+type StoredKind=Kind|"database-password"|"database-pending";
 export const catalog={
   "panel-totp":{title:"Zwei-Faktor-Schlüssel",description:"Interner TOTP-Schlüssel des Admin-Kontos.",purpose:"Wird nur von der Anmeldung verwendet und nicht im Tresor angezeigt.",url:""},
   "klei-token":{title:"Klei-Cluster-Token",description:"Inhalt der Datei cluster_token.txt.",purpose:"Ein Token je Cluster.",url:"https://accounts.klei.com/account/game/servers?game=DontStarveTogether"},
@@ -72,6 +72,21 @@ export class Vault{
     this.store("database-password",owner,key);
     return key.toString("hex");
   }
+  pendingDatabasePassword(owner:string,create=false){
+    z.uuid().parse(owner);
+    const saved=this.readBytes("database-pending",owner);
+    if(saved)return saved.toString("hex");
+    if(!create)return null;
+    const next=randomBytes(32);
+    this.store("database-pending",owner,next);
+    return next.toString("hex");
+  }
+  commitDatabasePassword(owner:string){
+    const next=this.readBytes("database-pending",owner);
+    if(!next)throw Error("Kein Passwortwechsel vorbereitet.");
+    this.store("database-password",owner,next);
+    this.remove("database-pending",owner);
+  }
   private store(kind:StoredKind,scope:string,plain:Buffer){
     const panelwide=globalKinds.has(kind);
     if(!scope||scopeFor(kind,scope)!==scope||!panelwide&&scope==="global")throw Error("Ungültige Zuordnung.");
@@ -119,7 +134,7 @@ export class Vault{
       return [{...this.status(r.validator,scope),title:r.label,purpose:r.purpose,url:r.url}];
     });
   }
-  remove(kind:Kind,scope:string){this.db.prepare("DELETE FROM secrets WHERE kind=? AND scope=?").run(kind,scope);}
+  remove(kind:StoredKind,scope:string){this.db.prepare("DELETE FROM secrets WHERE kind=? AND scope=?").run(kind,scope);}
   forget(owner:string){if(owner!=="global")this.db.prepare("DELETE FROM secrets WHERE scope=?").run(owner);}
   bind(t:Template,from:string,to:string){
     for(const {kind,scope} of this.requirements(t,from)){

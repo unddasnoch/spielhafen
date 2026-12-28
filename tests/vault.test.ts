@@ -19,6 +19,12 @@ test("Tresor: Speicherung, Prüfung, Ersetzen und Serverbindung",async t=>{
   const password=v.databasePassword(ownerId,true);
   assert.match(password,/^[a-f0-9]{64}$/);
   assert.equal(new Vault(db,key).databasePassword(ownerId),password);
+  const nextPassword=v.pendingDatabasePassword(ownerId,true);
+  assert.equal(new Vault(db,key).pendingDatabasePassword(ownerId),nextPassword);
+  assert.equal(v.databasePassword(ownerId),password);
+  v.commitDatabasePassword(ownerId);
+  assert.equal(v.databasePassword(ownerId),nextPassword);
+  assert.equal(v.pendingDatabasePassword(ownerId),null);
   assert.notEqual(v.databasePassword(randomUUID(),true),password);
   assert.equal(kinds.safeParse("database-password").success,false);
   assert.ok(!readFileSync(file).includes(Buffer.from(password,"hex")));

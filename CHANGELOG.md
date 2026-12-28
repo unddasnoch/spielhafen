@@ -2,11 +2,29 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
-## 0.50.1 – 28.12.2026
-- Added: Interner Docker-Adapter und isolierter Live-Test für MariaDB 11.4 und MySQL 8.4.
-- Changed: Tresor unterstützt interne Datenbankpasswörter je Server.
-- Fixed: MariaDB startet im Test mit `mariadbd`.
-- Known issues: Noch keine Panel-Anbindung. Test-Dumps sind auf 32 MiB begrenzt. Das isolierte Bridge-Netz erfordert Unterstützung durch die Docker Engine.
+## [0.51.0] - 2026-12-28
+
+### Added
+- Datenbank-Reiter für Minecraft, FiveM und open.mp: MariaDB oder MySQL, Status, Start/Stopp, Passwortwechsel und separater SQL-Import.
+
+### Changed
+- Neue Sicherungen mit Datenbank speichern SQL als separate Datei im Panel-Datenordner. FiveM und open.mp stellen beides gemeinsam wieder her. Minecraft behält beim Versionsrollback den aktuellen SQL-Stand.
+
+### Fixed
+- SQL-Sicherung per Stream ohne das bisherige 32-MiB-Limit. Korrigierte Parameterprüfung beim Export von Spiel-Backups.
+
+### Known issues
+- Plugin-Einstellungen manuell eintragen. Downloads und Minecraft-Klone enthalten keine SQL-Daten. SQL-Dateien sind unverschlüsselt; Panel-Datenordner schützen. Datenbank vor dem Import starten.
+
+## [0.50.1] - 2026-12-28
+### Added
+- Interner Docker-Adapter und isolierter Live-Test für MariaDB 11.4 und MySQL 8.4.
+### Changed
+- Tresor unterstützt interne Datenbankpasswörter je Server.
+### Fixed
+- MariaDB startet im Test mit `mariadbd`.
+### Known issues
+- Noch keine Panel-Anbindung. Test-Dumps sind auf 32 MiB begrenzt. Das isolierte Bridge-Netz erfordert Unterstützung durch die Docker Engine.
 
 ## [0.50.0] - 2026-12-28
 

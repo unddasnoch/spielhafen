@@ -519,7 +519,7 @@ async function replace(i:Instance,file:"server.properties"|"server.jar",bytes:Bu
     if(require("crypto").createHash("sha256").update(data).digest("hex")!==process.argv[2])throw Error();
     fs.writeFileSync(tmp,data,{flag:"wx"});fs.renameSync(tmp,"/game/"+process.argv[1]);`,file,sha(bytes)],bytes);
 }
-export type Backup={name:string;at:number;reason:"manual"|"scheduled"|"upgrade";release:Release;hash:string;worldVersion?:string};
+export type Backup={name:string;at:number;reason:"manual"|"scheduled"|"upgrade";release:Release;hash:string;worldVersion?:string;sql?:import("./database.ts").SqlBackup};
 async function checkBackup(i:Instance,b:Backup){
   if(!b.name.startsWith(`backup-${i.owner}-`)||!/^backup-[a-f0-9-]+$/.test(b.name))throw Error("Fremde Sicherung.");
   const [v]=JSON.parse(await docker("volume","inspect",b.name));

@@ -27,7 +27,7 @@ export type ManagedServer=
   |{kind:"venice-unleashed";server:VeniceWorld}
   |{kind:DirectGameId;server:DirectWorld}
   |{kind:GameId;server:GameWorld};
-export type ManagedBackup={id:string;at:number;volume:string};
+export type ManagedBackup={id:string;at:number;volume:string;sql?:import("./database.ts").SqlBackup};
 export type ManagedResourceUsage={cpuPercent:number;memoryUsage:string;memoryLimit:string;memoryPercent:number};
 
 export function managedVolume(kind:ManagedKind,owner:string){

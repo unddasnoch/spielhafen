@@ -19,9 +19,10 @@ import { capacity,command,compare,control,createInstanceContainer,discardInstanc
 import {fields} from "../../../packages/config/properties.ts";
 import {properties} from "../../../packages/config/properties.ts";
 import {mergeConfig} from "../../../packages/config/merge.ts";
-import {cloneBackup,dropBackup,generateDefaults,rollback,snapshot,type Backup} from "../../../packages/docker/paper.ts";
+import {cloneBackup,dropBackup,generateDefaults,rollback,snapshot as snapshotFiles,type Backup} from "../../../packages/docker/paper.ts";
 import {consoleLine,consoleOutput,sendConsole} from "../../../packages/docker/paper.ts";
 import {Vault,keyPath,kinds} from "../../../packages/secrets/vault.ts";
+import {database,sqlFile,type Engine,type SqlBackup} from "../../../packages/docker/database.ts";
 import {formatSecret,generateRecoveryCodes,generateTotpSecret,otpauthUrl,recoveryCodeHash,verifyTotp} from "../../../packages/auth/totp.ts";
 import {blockedFor,clearThrottle,recordFailure,type ThrottleState} from "../../../packages/auth/throttle.ts";
 import {readPlan,planPorts,type StoredPlan} from "../../../packages/templates/blueprint.ts";
@@ -1322,10 +1323,14 @@ app.post("/api/fivem",async req=>{
   reportStep(`FiveM · ${body.action==="delete"?"Server löschen":body.action==="start"?"Server starten":"Server stoppen"}`);
   try{
     if(body.action==="delete"){
+      protectDatabase(server.owner);
       if(body.confirm!==String(server.port))throw Error("Port stimmt nicht überein.");
       await fivemControl(server,"delete");set("fivem",existing.filter(w=>w.owner!==server.owner));vault.forget(server.owner);removeAutomation("fivem",server.owner);await purgeManagedBackups("fivem",server.owner);
       await removeImageIfUnused(`spielhafen-fivem:${server.edition}-${server.build}`);
-    }else await fivemControl(server,body.action,body.action==="start"?vault.read("cfx-registration-key","global"):null);
+    }else{
+      if(body.action==="start")await prepareDatabase("fivem",server);
+      await fivemControl(server,body.action,body.action==="start"?vault.read("cfx-registration-key","global"):null);
+    }
     return {ok:true};
   }finally{step="";}
 });
@@ -1480,6 +1485,7 @@ async function performMinecraftUpdate(owner:string,progress:(s:string)=>void,was
     try{
       progress("Server nach Update starten");
       await remember(updated).catch(()=>{});
+      await prepareDatabase("minecraft",updated);
       await start(updated);
     }catch(startError){
       try{
@@ -1718,6 +1724,107 @@ function managedServer(kind:ManagedKind,owner:string):ManagedServer{
   throw Error("Server nicht gefunden. Bitte die Serverübersicht neu laden.");
 }
 const managedParams=(req:{params:unknown})=>z.strictObject({kind:z.enum(MANAGED_KINDS),owner:z.uuid()}).parse(req.params);
+function protectDatabase(owner:string){
+  if(get(`database:${owner}`))throw Error("Zuerst die verknüpfte Datenbank sichern und separat löschen.");
+}
+function linkedSql(owner:string){
+  const engine=get<Engine>(`database:${owner}`);
+  return engine?database(owner,engine,vault.databasePassword(owner)):null;
+}
+async function saveSql(owner:string){
+  const sql=linkedSql(owner);
+  if(!sql)return;
+  const stopped=!(await sql.status()).running;
+  if(stopped)await sql.control("start");
+  try{return await sql.backup(data);}
+  finally{if(stopped)await sql.control("stop");}
+}
+function dropSql(owner:string,saved?:SqlBackup){
+  if(saved)rmSync(sqlFile(data,owner,saved.id),{force:true});
+}
+async function snapshot(i:Instance,reason:Backup["reason"]):Promise<Backup>{
+  const b=await snapshotFiles(i,reason);
+  try{return {...b,sql:await saveSql(i.owner)};}
+  catch(error){await dropBackup(i,b);throw error;}
+}
+function sqlCopies(kind:ManagedKind,owner:string){
+  const records=get<{sql?:SqlBackup}[]>(kind==="minecraft"?`copies:${owner}`:`managed-backups:${kind}:${owner}`)??[];
+  return records.flatMap(b=>b.sql?[b.sql]:[]);
+}
+async function prepareDatabase(kind:ManagedKind,server:{owner:string;container:string}){
+  const engine=get<Engine>(`database:${server.owner}`);
+  if(!engine)return;
+  const sql=database(server.owner,engine,vault.databasePassword(server.owner));
+  if(!(await sql.status()).running)await sql.control("start");
+  else await sql.ready();
+  await sql.connect(server.container,managedVolume(kind,server.owner).label);
+}
+const databaseRoute="/api/my-servers/:kind/:owner/database";
+function databaseTarget(req:{params:unknown}){
+  const {kind,owner}=managedParams(req);
+  if(!["minecraft","fivem","openmp"].includes(kind))throw Error("Datenbank nicht unterstützt.");
+  const key=`database:${owner}`;
+  return {kind,owner,key,target:managedServer(kind,owner),engine:get<Engine>(key)};
+}
+app.get(databaseRoute,async req=>{
+  const {owner,engine}=databaseTarget(req);
+  if(!engine)return {engine:null};
+  try{return {...await database(owner,engine,vault.databasePassword(owner)).status(),copies:sqlCopies(managedParams(req).kind,owner).map(({id,at,engine})=>({id,at,engine}))};}
+  catch{return {engine,unknown:true};}
+});
+app.post(databaseRoute,async(req,reply)=>{
+  const {kind,owner,key,target,engine}=databaseTarget(req);
+  const body=z.discriminatedUnion("action",[
+    z.strictObject({action:z.literal("create"),engine:z.enum(["mariadb","mysql"])}),
+    z.strictObject({action:z.enum(["start","restart","stop"])}),
+    z.strictObject({action:z.literal("restore"),id:z.uuid(),password:z.string().min(1).max(256)}),
+    z.strictObject({action:z.enum(["delete","credentials","rotate"]),password:z.string().min(1).max(256)})
+  ]).parse(req.body);
+  if(step)throw Error("Ein Vorgang läuft bereits.");
+  step="Datenbank verwalten";
+  try{
+    if("password" in body)checkAdminPassword(body.password);
+    if(body.action==="credentials"){
+      if(!engine)throw Error("Keine Datenbank vorhanden.");
+      return reply.header("Cache-Control","no-store").send({password:vault.databasePassword(owner)});
+    }
+    if(await managedRunningState(target)!=="stopped")throw Error("Spielserver zuerst stoppen.");
+    if(body.action==="create"){
+      if(engine)throw Error("Datenbank bereits vorhanden.");
+      const sql=database(owner,body.engine,vault.databasePassword(owner,true));
+      await sql.create();
+      set(key,body.engine);
+      await sql.connect(target.server.container,managedVolume(kind,owner).label);
+      return sql.status();
+    }
+    if(!engine)throw Error("Keine Datenbank vorhanden.");
+    const sql=database(owner,engine,vault.databasePassword(owner));
+    if(body.action==="rotate"){
+      const next=vault.pendingDatabasePassword(owner,true)!;
+      const changed=database(owner,engine,next);
+      if(!(await changed.status()).available)await sql.rotate(next);
+      if(!(await changed.status()).available)throw Error("Passwortwechsel nicht bestätigt. Bitte erneut versuchen.");
+      vault.commitDatabasePassword(owner);
+      return {ok:true};
+    }
+    if(body.action==="restore"){
+      const saved=sqlCopies(kind,owner).find(b=>b.id===body.id);
+      if(!saved)throw Error("SQL-Sicherung fehlt.");
+      await sql.restore(data,saved,async()=>{});
+      return sql.status();
+    }
+    if(body.action==="delete"){
+      await sql.destroy(target.server.container);
+      set(key,null);
+      vault.remove("database-password",owner);
+      vault.remove("database-pending",owner);
+      return {engine:null};
+    }
+    if(body.action==="start")await prepareDatabase(kind,target.server);
+    else await sql.control(body.action);
+    return sql.status();
+  }finally{step="";}
+});
 async function controlManaged(kind:ManagedKind,owner:string,action:"start"|"stop"|"restart"){
   const target=managedServer(kind,owner);
   const doStop=async()=>{
@@ -1748,13 +1855,15 @@ async function controlManaged(kind:ManagedKind,owner:string,action:"start"|"stop
           store(updated);await retire(i);i=updated;
         }
         await remember(i).catch(()=>{});
+        await prepareDatabase("minecraft",i);
         await start(i);
         return;
       }
       case "fivem":
         if((await fivemInspect(target.server)).running)return;
+        await prepareDatabase("fivem",target.server);
         await fivemControl(target.server,"start",vault.read("cfx-registration-key","global"));return;
-      case "openmp":await ompControl(target.server,"start");return;
+      case "openmp":await prepareDatabase("openmp",target.server);await ompControl(target.server,"start");return;
       case "enshrouded":await worldControl(target.server,"start");return;
       case "cs2":
         if(await worldStatus(target.server)==="running")return;
@@ -1785,7 +1894,7 @@ function removeAutomation(kind:string,owner:string){
 }
 async function purgeManagedBackups(kind:ManagedKind,owner:string){
   const key=`managed-backups:${kind}:${owner}`,list=get<ManagedBackup[]>(key)??[];
-  for(const backup of list){try{await deleteManagedBackup({kind,server:{owner}} as ManagedServer,backup);}catch{}}
+  for(const backup of list){try{await deleteManagedBackup({kind,server:{owner}} as ManagedServer,backup);dropSql(owner,backup.sql);}catch{}}
   if(list.length)set(key,null);
 }
 const taskStepSchema=z.strictObject({action:z.enum(["start","stop","restart","command"]),command:z.string().max(2048).optional(),waitSeconds:z.int().min(0).max(MAX_STEP_WAIT_SECONDS).optional()});
@@ -2017,7 +2126,7 @@ app.get("/api/my-servers/:kind/:owner/backups",async req=>{
   return {backups:backups.map(({id,at})=>({id,at}))};
 });
 app.get("/api/my-servers/:kind/:owner/backups/:id/export",async(req,reply)=>{
-  const {kind,owner}=managedParams(req),{id}=z.strictObject({id:z.uuid()}).parse(req.params);
+  const {kind,owner,id}=z.strictObject({kind:z.enum(MANAGED_KINDS),owner:z.uuid(),id:z.uuid()}).parse(req.params);
   const target=managedServer(kind as ManagedKind,owner);
   const backup=(get<ManagedBackup[]>(`managed-backups:${kind}:${owner}`)??[]).find(item=>item.id===id);
   if(!backup)throw Error("Backup nicht gefunden. Bitte Liste neu laden.");
@@ -2041,12 +2150,22 @@ app.post("/api/my-servers/:kind/:owner/backups",async req=>{
     if(body.action==="create"){
       if(backups.length>=10)throw Error("Maximal 10 Sicherungen pro Server. Bitte zuerst eine alte Sicherung löschen.");
       const backup=await createManagedBackup(target);
-      try{set(key,[backup,...backups]);}catch(error){await deleteManagedBackup(target,backup).catch(()=>{});throw error;}
+      try{
+        backup.sql=await saveSql(owner);
+        set(key,[backup,...backups]);
+      }catch(error){await deleteManagedBackup(target,backup).catch(()=>{});dropSql(owner,backup.sql);throw error;}
     }else{
       const backup=backups.find(item=>item.id===body.id);
       if(!backup)throw Error("Backup nicht gefunden. Bitte Liste neu laden.");
-      if(body.action==="restore")await restoreManagedBackup(target,backup);
-      else{await deleteManagedBackup(target,backup);set(key,backups.filter(item=>item.id!==body.id));}
+      if(body.action==="restore"){
+        if(await managedRunningState(target)!=="stopped")throw Error("Spielserver zuerst stoppen.");
+        const sql=linkedSql(owner);
+        if(backup.sql){
+          if(!sql)throw Error("Passende Datenbank zuerst erstellen.");
+          await sql.restore(data,backup.sql,()=>restoreManagedBackup(target,backup));
+        }else if(sql)throw Error("Diese Sicherung enthält keine Datenbank. Wiederherstellung abgebrochen.");
+        else await restoreManagedBackup(target,backup);
+      }else{await deleteManagedBackup(target,backup);set(key,backups.filter(item=>item.id!==body.id));dropSql(owner,backup.sql);}
     }
     return {ok:true,backups:(get<ManagedBackup[]>(key)??[]).map(({id,at})=>({id,at}))};
   }finally{step="";}
@@ -2798,6 +2917,8 @@ app.post("/api/openmp",{bodyLimit:134217728},async req=>{
       set("openmp",list.map(v=>v===i?next:v));
     }else{
       if(body.action==="delete"&&body.confirm!==i.name)throw Error("Servername stimmt nicht überein.");
+      if(body.action==="delete")protectDatabase(i.owner);
+      if(body.action==="start")await prepareDatabase("openmp",i);
       await ompControl(i,body.action);
       if(body.action==="delete"){
         set("openmp",list.filter(v=>v!==i));
@@ -2843,6 +2964,7 @@ async function prune(i:Instance,keep:number){
   const items=copies(i);
   while(items.length>keep){
     await dropBackup(i,items.at(-1)!);
+    dropSql(i.owner,items.at(-1)!.sql);
     items.pop();
     set("copies:"+i.owner,items);
   }
@@ -2982,6 +3104,7 @@ app.post("/api/:id/manage",async req=>{
     const remaining=servers().filter(s=>s.owner!==i.owner);
     if(body.action==="delete"){
       if(body.confirm!==i.name)throw Error("Servername stimmt nicht überein.");
+      protectDatabase(i.owner);
       await prune(i,0);
       await retire(i,true);
       set("servers",remaining);
@@ -3022,6 +3145,7 @@ app.post("/api/:id/manage",async req=>{
     if(body.start){
       try{
         await remember(updated);
+        await prepareDatabase("minecraft",updated);
         await start(updated);
       }catch(error){
         if(!merge||await inspect(updated))throw error;
@@ -3059,6 +3183,7 @@ app.post("/api/action",async req=>{
           await retire(i);i=updated;
         }
         await remember(i).catch(()=>{});
+        await prepareDatabase("minecraft",i);
         await start(i);
       }
       return {ok:true};

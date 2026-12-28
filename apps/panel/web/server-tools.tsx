@@ -176,7 +176,7 @@ export function BackupsTab({kind,owner,state,locked,run}:Props&{run:(fn:()=>Prom
     const ok=await confirmDialog({
       tone:"warning",title:english?"Restore backup?":"Sicherung wiederherstellen?",
       message:english?`Restore the backup from ${date}?`:`Sicherung vom ${date} wiederherstellen?`,
-      detail:english?"The current server state is backed up first and restored automatically if anything goes wrong. The server stays stopped afterwards.":"Der aktuelle Serverstand wird vorher gesichert und bei einem Fehler automatisch zurückgespielt. Der Server bleibt danach gestoppt.",
+      detail:english?"This also replaces the linked database if included. Start it first. A safety backup is created before restoring. The game stays stopped.":"Eine mitgesicherte Datenbank wird ebenfalls ersetzt. Starte sie vorher. Vor dem Wiederherstellen wird eine Sicherheitssicherung erstellt. Das Spiel bleibt gestoppt.",
       confirmLabel:english?"Restore":"Wiederherstellen",cancelLabel:english?"Cancel":"Abbrechen"
     });
     if(!ok)return;
