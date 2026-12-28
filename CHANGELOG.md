@@ -2,6 +2,24 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.57.0] - 2026-12-28
+
+### Added
+- Offizielle FiveM-Bibliothek für `oxmysql`, `ox_lib` und `ox_inventory`. Releases werden direkt von den offiziellen GitHub-Repositories geladen, auf Größe und SHA-256-Prüfsumme geprüft und vor der Installation statisch analysiert.
+- Automatische Abhängigkeitsauflösung: Beim Installieren von `ox_inventory` werden fehlende Bibliotheks-Abhängigkeiten wie `oxmysql` und `ox_lib` mitinstalliert. Manuell geprüfte Pakete zeigen einen Button zum automatischen Nachtragen fehlender Bibliotheks-Abhängigkeiten.
+- Update-Prüfung und Update-Installation mit Versionsmetadaten im Servervolume; Backup und gemeinsamer Rollback über den vorhandenen Backup-Pfad.
+- Manifeste mit `provide`/`provides` werden in der Abhängigkeitsprüfung berücksichtigt (z. B. `require` aus dem `ox_lib`-Paket).
+
+### Changed
+- `addFivemResources` kann vorhandene Ressourcen stagingbasiert ersetzen und bei einem Fehler wiederherstellen. Die Startliste bleibt dabei erhalten.
+- Bibliothekseinträge mit Aliasnamen wie `mysql-async` werden auf das passende offizielle Paket aufgelöst.
+
+### Fixed
+- GitHub-Weiterleitungen umbenannter Repositories werden sicher über `api.github.com` verfolgt; Download-Adressen und Prüfsummen werden weiterhin validiert.
+
+### Known issues
+- Bibliothek derzeit nur für FiveM mit drei Einträgen; GitHub muss erreichbar sein. Keine Vorabversionen. Updates ersetzen Ressourcendateien, ändern aber keine bestehenden Konfigurationsinhalte. Echte ESX-/QBCore-Spielstarts und weitere Spiele bleiben offen.
+
 ## [0.56.0] - 2026-12-28
 
 ### Added

@@ -1,4 +1,4 @@
-import {useState} from "react";
+import {useEffect,useState} from "react";
 import {api} from "./main.tsx";
 import {english} from "./language.ts";
 import {confirmDialog} from "./confirm.tsx";
@@ -6,6 +6,7 @@ import {DatabaseTab} from "./database.tsx";
 import type {ExtensionReport} from "../../../packages/docker/extensions.ts";
 
 type Plan=ExtensionReport&{missing:string[];enabled:string[];dbEngine:string|null;conflicts:string[]|null};
+type LibraryEntry={id:string;description:{de:string;en:string};provides:string[];dependencies:string[];installed:boolean;installedVersion:string|null;latestVersion:string|null;size:number|null;updateAvailable:boolean;error:string|null};
 const t=(de:string,en:string)=>english?en:de;
 const notes:Record<string,string>={
   manifest:t("Pro ZIP ist genau eine FiveM-Ressource mit Manifest erforderlich.","Use one FiveM resource with a manifest per ZIP."),
@@ -32,9 +33,40 @@ export function Extensions({kind,owner,disabled}:{kind:string;owner:string;disab
   const [file,setFile]=useState<File>(),[plan,setPlan]=useState<Plan>(),[busy,setBusy]=useState(false);
   const [error,setError]=useState(""),[message,setMessage]=useState(""),[password,setPassword]=useState("");
   const [revision,setRevision]=useState(0);
+  const [library,setLibrary]=useState<LibraryEntry[]>(),[libraryError,setLibraryError]=useState(""),[libraryBusy,setLibraryBusy]=useState(false);
   const path=`my-servers/${kind}/${owner}`,accept=kind==="minecraft"?".jar":kind==="openmp"?".zip,.amx":".zip";
+  async function loadLibrary(){
+    if(kind!=="fivem")return;
+    setLibraryBusy(true);setLibraryError("");
+    try{setLibrary((await api(`${path}/extensions/library`)).items);}
+    catch(e){setLibraryError(e instanceof Error?e.message:String(e));}
+    finally{setLibraryBusy(false);}
+  }
+  useEffect(()=>{void loadLibrary();},[kind,owner]);
+  async function libraryAction(action:"install"|"update"|"dependency",id?:string,names?:string[]){
+    if(busy||libraryBusy||disabled)return;
+    const title=t("Bibliothek","Library");
+    const text=action==="install"?t("Ressource aus der offiziellen Bibliothek installieren? Fehlende Bibliotheks-Abhängigkeiten werden mitinstalliert. Vorher wird ein Backup erstellt.",
+        "Install this resource from the official library? Missing library dependencies will be installed too. A backup is created first."):
+      action==="update"?t("Ressource auf die neueste Version aktualisieren? Vorhandene Dateien werden ersetzt; Einstellungen im Servervolume können sich ändern. Vorher wird ein Backup erstellt.",
+        "Update the resource to the latest version? Existing files will be replaced; settings in the server volume may change. A backup is created first."):
+      t("Fehlende Abhängigkeiten aus der Bibliothek installieren? Danach wird das Paket erneut geprüft.","Install missing dependencies from the library? The package will be checked again.");
+    if(!await confirmDialog({tone:"warning",title,message:text,confirmLabel:t("Installieren","Install"),cancelLabel:t("Abbrechen","Cancel")}))return;
+    setLibraryBusy(true);setError("");setMessage("");
+    try{
+      const body=action==="dependency"?{action,names}:{action,id};
+      const result=await api(`${path}/extensions/library`,body);
+      if(file&&action==="dependency")setPlan(await api(`${path}/extensions?name=${encodeURIComponent(file.name)}`,file));
+      setMessage(t("Bibliothek aktualisiert: ","Library updated: ")+(result.installed??[]).map((entry:{id:string;version:string})=>`${entry.id} ${entry.version}`).join(", "));
+      await loadLibrary();
+    }catch(e){setError(e instanceof Error?e.message:String(e));}
+    finally{setLibraryBusy(false);}
+  }
+  const working=busy||libraryBusy;
+  const resolveMissing=(name:string)=>library?.find(item=>item.id.toLowerCase()===name.toLowerCase()||item.provides.some(provided=>provided.toLowerCase()===name.toLowerCase()));
+  const missingUnresolved=plan?.missing.filter(name=>!resolveMissing(name))??[];
   async function submit(action:"scan"|"install"|"sql",index=0){
-    if(!file||busy||disabled)return;
+    if(!file||busy||libraryBusy||disabled)return;
     if(action==="install"&&!await confirmDialog({tone:"warning",title:t("Erweiterung installieren?","Install extension?"),
       message:file.name,detail:t("Nur vertrauenswürdige Pakete verwenden. Vorher wird ein Backup erstellt. Beim nächsten Spielstart läuft der enthaltene Code. SQL bleibt unverändert.",
         "Use trusted packages only. A backup will be created first. Code runs on the next game start. SQL remains unchanged."),
@@ -66,9 +98,9 @@ export function Extensions({kind,owner,disabled}:{kind:string;owner:string;disab
       "Review package structure and detectable dependencies before installing. Analysis runs no code and is not a malware scan.")}</p>
     {disabled&&<p>{t("Für die Prüfung den Server stoppen und laufende Vorgänge abwarten.","Stop the game and wait for active tasks before scanning.")}</p>}
     <label>{kind==="minecraft"?"Paper / Purpur":kind==="fivem"?"FiveM":"open.mp"} · {accept} · 64 MiB
-      <input type="file" accept={accept} disabled={disabled||busy} onChange={e=>{setFile(e.target.files?.[0]);setPlan(undefined);setError("");setMessage("");setPassword("");}}/>
+      <input type="file" accept={accept} disabled={disabled||working} onChange={e=>{setFile(e.target.files?.[0]);setPlan(undefined);setError("");setMessage("");setPassword("");}}/>
     </label>
-    <button disabled={busy||disabled||!file} onClick={()=>submit("scan")}>{t("Paket prüfen","Analyze package")}</button>
+    <button disabled={working||disabled||!file} onClick={()=>submit("scan")}>{t("Paket prüfen","Analyze package")}</button>
     {error&&<p role="alert">{error}</p>}{message&&<p role="status">{message}</p>}
     {plan&&<>
       <div className="db-summary"><strong translate="no">{plan.resources?.length?plan.resources.map(resource=>resource.name).join(" + "):plan.resource??plan.plugin??plan.mode??file?.name}</strong>
@@ -81,6 +113,9 @@ export function Extensions({kind,owner,disabled}:{kind:string;owner:string;disab
       {plan.dependencies.length>0&&<p>{t("Deklariert","Declared")}: <span translate="no">{plan.dependencies.join(", ")}</span></p>}
       {plan.optional.length>0&&<p>Optional: <span translate="no">{plan.optional.join(", ")}</span></p>}
       {plan.missing.length>0&&<p role="alert">{t("Nicht gefunden","Not detected")}: <span translate="no">{plan.missing.join(", ")}</span></p>}
+      {plan.missing.length>0&&missingUnresolved.length===0&&<button disabled={working||disabled} onClick={()=>libraryAction("dependency",undefined,plan.missing)}>
+        {t("Fehlende Abhängigkeiten aus Bibliothek installieren","Install missing dependencies from library")} ({plan.missing.join(", ")})
+      </button>}
       {plan.order?.length?<p>{t("Geplante Startfolge","Planned startup order")}: <span translate="no">{[...plan.enabled,...plan.order].join(" → ")}</span></p>:null}
       {plan.warnings.map(code=><p key={code}>⚠ {notes[code]}</p>)}
       {plan.blocked.map(code=><p key={code} role="alert">{notes[code]}</p>)}
@@ -93,13 +128,32 @@ export function Extensions({kind,owner,disabled}:{kind:string;owner:string;disab
         {plan.sql.map((sql,i)=><div key={sql.path}>
           <strong translate="no">{sql.path}</strong> · <span translate="no">{sql.tables.join(", ")}</span>
           {sql.destructive&&<p role="alert">{t("Ändernde Befehle erkannt oder SQL nur teilweise geprüft.","Potential destructive statements or partial scan.")}</p>}
-          <button disabled={busy||disabled||!password} onClick={()=>submit("sql",i)}>{t("Als SQL-Sicherung prüfen","Validate as SQL backup")}</button>
+          <button disabled={working||disabled||!password} onClick={()=>submit("sql",i)}>{t("Als SQL-Sicherung prüfen","Validate as SQL backup")}</button>
         </div>)}
-        <DatabaseTab key={revision} kind={kind} owner={owner} disabled={disabled||busy} changed={async()=>{
+        <DatabaseTab key={revision} kind={kind} owner={owner} disabled={disabled||working} changed={async()=>{
           if(file)setPlan(await api(`${path}/extensions?name=${encodeURIComponent(file.name)}`,file));
         }}/>
       </details>}
-      <button disabled={disabled||busy||!!plan.blocked.length} onClick={()=>submit("install")}>{t("Sichern und installieren","Back up and install")}</button>
+      <button disabled={disabled||working||!!plan.blocked.length} onClick={()=>submit("install")}>{t("Sichern und installieren","Back up and install")}</button>
     </>}
+    {kind==="fivem"&&<section className="extension-library">
+      <h4>{t("Offizielle Bibliothek","Official library")}</h4>
+      <p>{t("Quellen: offizielle GitHub-Releases von Overextended. Downloads werden per SHA-256 geprüft und vor Installationsänderungen gesichert.",
+        "Sources: official Overextended GitHub releases. Downloads are verified with SHA-256 and backed up before installation changes.")}</p>
+      {libraryError&&<p role="alert">{libraryError}</p>}
+      <button className="quiet" disabled={libraryBusy} onClick={()=>loadLibrary()}>{libraryBusy?t("Lädt …","Loading…"):t("Bibliothek aktualisieren","Refresh library")}</button>
+      {!library&&!libraryError&&<p>{t("Bibliothek wird geladen …","Loading library …")}</p>}
+      {library?.map(item=><div key={item.id} className="library-item">
+        <div className="db-summary"><strong translate="no">{item.id}</strong>
+          <span>{item.installed?<>{t("Installiert","Installed")}: {item.installedVersion??t("Version unbekannt","version unknown")}</>:t("Nicht installiert","Not installed")}</span>
+          {item.latestVersion&&<span>{t("Neueste","Latest")}: {item.latestVersion}</span>}
+        </div>
+        <p>{item.description[english?"en":"de"]}</p>
+        <small>{t("Abhängigkeiten","Dependencies")}: <span translate="no">{item.dependencies.length?item.dependencies.join(", "):"–"}</span>{item.size?` · ${(item.size/1048576).toFixed(2)} MiB`:""}</small>
+        {item.error&&<p role="alert">{item.error}</p>}
+        {!item.installed&&<button disabled={working||disabled||!item.latestVersion||!!item.error} onClick={()=>libraryAction("install",item.id)}>{t("Installieren","Install")}</button>}
+        {item.installed&&item.updateAvailable&&<button disabled={working||disabled||!!item.error} onClick={()=>libraryAction("update",item.id)}>{t("Auf neueste Version aktualisieren","Update to latest version")}</button>}
+      </div>)}
+    </section>}
   </section>;
 }

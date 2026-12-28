@@ -24,7 +24,8 @@ import {consoleLine,consoleOutput,sendConsole} from "../../../packages/docker/pa
 import {Vault,keyPath,kinds} from "../../../packages/secrets/vault.ts";
 import {database,sqlFile,sqlUser,sqlRole,type Engine,type SqlBackup} from "../../../packages/docker/database.ts";
 import {inspectExtension} from "../../../packages/docker/extensions.ts";
-import {fivemResources,addFivemResources} from "../../../packages/docker/mods.ts";
+import {fivemResources,addFivemResources,fivemExtensionMeta,saveFivemExtensionMeta} from "../../../packages/docker/mods.ts";
+import {fivemLibrary,fetchLibraryRelease,downloadLibraryRelease,libraryItem,resolveLibraryDependencies} from "../../../packages/docker/extension-library.ts";
 import {formatSecret,generateRecoveryCodes,generateTotpSecret,otpauthUrl,recoveryCodeHash,verifyTotp} from "../../../packages/auth/totp.ts";
 import {blockedFor,clearThrottle,recordFailure,type ThrottleState} from "../../../packages/auth/throttle.ts";
 import {readPlan,planPorts,type StoredPlan} from "../../../packages/templates/blueprint.ts";
@@ -2253,10 +2254,16 @@ app.post("/api/my-servers/:kind/:owner/extensions",{bodyLimit:64*1024*1024},asyn
       installed=inventory.items;
       enabled=[...inventory.enabled,"mapmanager","chat","spawnmanager","basic-gamemode"];
       const resources=report.resources??[],installedLower=new Set(installed.map(n=>n.toLowerCase())),enabledLower=new Set(enabled.map(n=>n.toLowerCase()));
+      const provided=new Map<string,string>();
+      for(const [resource,names] of Object.entries(inventory.provides??{}))for(const providedName of names)provided.set(providedName.toLowerCase(),resource);
       if(resources.some(resource=>installedLower.has(resource.name.toLowerCase())))report.blocked.push("exists");
       const declared=resources.flatMap(resource=>resource.dependencies);
-      missing=[...new Set(declared.filter(dep=>!resources.some(resource=>resource.name.toLowerCase()===dep.toLowerCase())&&
-        (!installedLower.has(dep.toLowerCase())||!enabledLower.has(dep.toLowerCase()))))];
+      const internal=new Set(resources.flatMap(resource=>[resource.name,...(resource.provides??[])]).map(n=>n.toLowerCase()));
+      missing=[...new Set(declared.filter(dep=>!internal.has(dep.toLowerCase())).filter(dep=>{
+        const key=dep.toLowerCase(),provider=provided.get(key);
+        if(installedLower.has(key))return !enabledLower.has(key);
+        return !provider||!installedLower.has(provider.toLowerCase())||!enabledLower.has(provider.toLowerCase());
+      }))];
       if(missing.length)report.blocked.push("dependencies");
       if(report.size>32*1024*1024)report.blocked.push("large");
       order=report.order;
@@ -2301,6 +2308,104 @@ app.post("/api/my-servers/:kind/:owner/extensions",{bodyLimit:64*1024*1024},asyn
       }
     }
     return {ok:true};
+  }finally{step="";}
+});
+function libraryInstalled(item:{id:string;provides:string[]},items:string[],meta:{items:Record<string,{resources:string[]}>}){
+  const recorded=meta.items[item.id];
+  if(recorded)return recorded.resources.every(name=>items.some(installed=>installed.toLowerCase()===name.toLowerCase()));
+  return items.some(installed=>installed.toLowerCase()===item.id.toLowerCase());
+}
+app.get("/api/my-servers/:kind/:owner/extensions/library",async req=>{
+  const {kind,owner}=managedParams(req);
+  if(kind!=="fivem")throw Error("Bibliothek derzeit nur für FiveM verfügbar.");
+  const target=managedServer("fivem",owner);
+  const [inventory,meta]=await Promise.all([fivemResources(target),fivemExtensionMeta(target)]);
+  const items=await Promise.all(fivemLibrary.map(async item=>{
+    let latest:{tag:string;size:number} | null=null,error:unknown=null;
+    try{latest=await fetchLibraryRelease(item);}catch(fetchError){error=fetchError instanceof Error?fetchError.message:"GitHub nicht erreichbar.";}
+    const installed=libraryInstalled(item,inventory.items,meta);
+    const record=meta.items[item.id];
+    return {
+      id:item.id,description:item.description,provides:item.provides,dependencies:item.dependencies,
+      installed,installedVersion:installed?record?.version??null:null,
+      latestVersion:latest?.tag??null,size:latest?.size??null,
+      updateAvailable:Boolean(latest&&installed&&record?.version!==latest.tag),
+      error:error?String(error):null
+    };
+  }));
+  return {items};
+});
+app.post("/api/my-servers/:kind/:owner/extensions/library",async req=>{
+  const {kind,owner}=managedParams(req);
+  if(kind!=="fivem")throw Error("Bibliothek derzeit nur für FiveM verfügbar.");
+  const target=managedServer("fivem",owner);
+  const body=z.discriminatedUnion("action",[
+    z.strictObject({action:z.literal("install"),id:z.string().min(1).max(64)}),
+    z.strictObject({action:z.literal("update"),id:z.string().min(1).max(64)}),
+    z.strictObject({action:z.literal("dependency"),names:z.array(z.string().min(1).max(80)).min(1).max(20)})
+  ]).parse(req.body);
+  if(step)throw Error("Ein Vorgang läuft bereits.");
+  step="Bibliothek prüfen und installieren";
+  try{
+    if(await managedRunningState(target)!=="stopped")throw Error("Server zuerst stoppen.");
+    const inventory=await fivemResources(target),meta=await fivemExtensionMeta(target);
+    let ids:string[]=[];
+    if(body.action==="install"){
+      const item=libraryItem(body.id);
+      if(!item)throw Error("Eintrag nicht in der Bibliothek.");
+      ids=resolveLibraryDependencies([item.id]).ids.filter(id=>!libraryInstalled(libraryItem(id)!,inventory.items,meta));
+      if(!ids.length)throw Error("Bereits installiert. Für eine Aktualisierung die Update-Schaltfläche verwenden.");
+    }else if(body.action==="update"){
+      const item=fivemLibrary.find(entry=>entry.id===body.id);
+      if(!item)throw Error("Eintrag nicht in der Bibliothek.");
+      if(!libraryInstalled(item,inventory.items,meta))throw Error("Eintrag ist nicht installiert.");
+      ids=[item.id];
+    }else{
+      const resolved=resolveLibraryDependencies(body.names);
+      if(resolved.unknown.length)throw Error(`Nicht in der Bibliothek: ${resolved.unknown.slice(0,8).join(", ")}`);
+      ids=resolved.ids.filter(id=>!libraryInstalled(libraryItem(id)!,inventory.items,meta));
+      if(!ids.length)throw Error("Alle Abhängigkeiten sind bereits installiert.");
+    }
+    const downloads:{item:(typeof fivemLibrary)[number];release:{tag:string;digest:string};bundles:{name:string;files:{path:string;data:Buffer}[]}[];report:{resources?:{name:string;dependencies:string[];provides?:string[]}[]}}[]=[];
+    for(const id of ids){const item=libraryItem(id)!;downloads.push({item,...await downloadLibraryRelease(item)});}
+    const plannedNames=new Set(downloads.flatMap(download=>download.bundles.map(bundle=>bundle.name.toLowerCase())));
+    const plannedProvides=new Set(downloads.flatMap(download=>(download.report.resources??[]).flatMap(resource=>[resource.name,...(resource.provides??[])]).map(name=>name.toLowerCase())));
+    const enabledLower=new Set([...inventory.enabled,"mapmanager","chat","spawnmanager","basic-gamemode"].map(name=>name.toLowerCase()));
+    const installedLower=new Set(inventory.items.map(name=>name.toLowerCase()));
+    const provided=new Map<string,string>();
+    for(const [resource,names] of Object.entries(inventory.provides??{}))for(const providedName of names)provided.set(providedName.toLowerCase(),resource);
+    for(const download of downloads)for(const resource of download.report.resources??[])for(const dependency of resource.dependencies){
+      const key=dependency.toLowerCase();
+      if(plannedNames.has(key)||plannedProvides.has(key))continue;
+      if(installedLower.has(key)&&enabledLower.has(key))continue;
+      const provider=provided.get(key);
+      if(provider&&installedLower.has(provider.toLowerCase())&&enabledLower.has(provider.toLowerCase()))continue;
+      throw Error(`Abhängigkeit ${dependency} für ${download.item.id} fehlt oder ist deaktiviert.`);
+    }
+    const key=`managed-backups:fivem:${owner}`,copies=get<ManagedBackup[]>(key)??[];
+    if(copies.length>=10)throw Error("Maximal zehn Sicherungen. Zuerst eine alte Sicherung löschen.");
+    const saved=await createManagedBackup(target);
+    try{
+      saved.sql=await saveSql(owner);
+      set(key,[saved,...copies]);
+    }catch(error){await deleteManagedBackup(target,saved);dropSql(owner,saved.sql);throw error;}
+    try{
+      for(const download of downloads){
+        const existing=new Set((await fivemResources(target)).items.map(name=>name.toLowerCase()));
+        await addFivemResources(target,download.bundles,download.bundles.some(bundle=>existing.has(bundle.name.toLowerCase())));
+      }
+      const updated=await fivemExtensionMeta(target);
+      for(const download of downloads)updated.items[download.item.id]={
+        version:download.release.tag,repository:download.item.repo,digest:download.release.digest,
+        resources:download.bundles.map(bundle=>bundle.name),installedAt:Date.now()
+      };
+      await saveFivemExtensionMeta(target,updated);
+    }catch(error){
+      try{await restoreManagedBackup(target,saved);}
+      catch{throw Error("Installation und Rücksicherung fehlgeschlagen. Sicherung unter Backups prüfen.");}
+      throw error;
+    }
+    return {ok:true,installed:downloads.map(download=>({id:download.item.id,version:download.release.tag,resources:download.bundles.map(bundle=>bundle.name)}))};
   }finally{step="";}
 });
 app.get("/api/my-servers/:kind/:owner/mods",async req=>{

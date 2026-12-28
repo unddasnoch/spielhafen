@@ -4,7 +4,7 @@ import {readZipFiles,type ZipFile} from "./mods.ts";
 import {checkAmx,inspectOmpPackage} from "./openmp.ts";
 
 export type ExtensionKind="fivem"|"openmp"|"minecraft";
-export type ExtensionResource={name:string;dependencies:string[];files:number;size:number};
+export type ExtensionResource={name:string;dependencies:string[];provides?:string[];files:number;size:number};
 export type ExtensionBundle={name:string;files:ZipFile[]};
 export type ExtensionReport={
   hash:string;kind:ExtensionKind;count:number;size:number;items:string[];dependencies:string[];optional:string[];
@@ -36,8 +36,16 @@ function luaDependencies(source:string){
 function luaAtReferences(source:string){
   return unique([...stripLuaComments(source).matchAll(/['"]@([\w.-]+)\//g)].map(match=>match[1]));
 }
-function sortFivemResources(entries:{name:string;dependencies:string[]}[]){
-  const byName=new Map(entries.map(entry=>[entry.name.toLowerCase(),entry]));
+function luaProvides(source:string){
+  const lua=stripLuaComments(source),result:string[]=[];
+  for(const match of lua.matchAll(/\bprovide\s*\(?\s*['"]([\w.-]+)['"]/g))result.push(match[1]);
+  for(const group of lua.matchAll(/\bprovides\s*\(?\s*\{([^}]*)\}/g))
+    for(const word of group[1].matchAll(/['"]([\w.-]+)['"]/g))result.push(word[1]);
+  return unique(result);
+}
+function sortFivemResources(entries:{name:string;dependencies:string[];provides?:string[]}[]){
+  const byName=new Map(entries.map(entry=>[entry.name.toLowerCase(),entry])),byProvide=new Map<string,{name:string;dependencies:string[];provides?:string[]}>();
+  for(const entry of entries)for(const provided of entry.provides??[])byProvide.set(provided.toLowerCase(),entry);
   const states=new Map<string,number>(),order:string[]=[];
   let cycle=false;
   const visit=(key:string)=>{
@@ -46,8 +54,8 @@ function sortFivemResources(entries:{name:string;dependencies:string[]}[]){
     if(state===2)return;
     states.set(key,1);
     for(const dep of byName.get(key)!.dependencies){
-      const next=dep.toLowerCase();
-      if(byName.has(next))visit(next);
+      const next=dep.toLowerCase(),provider=byName.get(next)??byProvide.get(next);
+      if(provider&&provider.name.toLowerCase()!==key)visit(provider.name.toLowerCase());
     }
     states.set(key,2);
     order.push(byName.get(key)!.name);
@@ -96,11 +104,11 @@ export async function inspectExtension(kind:ExtensionKind,name:string,bytes:Buff
       for(const entry of entries)if(!namePattern.test(entry.name))report.blocked.push("name");
       if(new Set(entries.map(e=>e.name.toLowerCase())).size!==entries.length)report.blocked.push("duplicate");
       if(entries.some(a=>a.prefix&&entries.some(b=>b.prefix!==a.prefix&&b.prefix.startsWith(a.prefix))))report.blocked.push("nested");
-      const pending: {name:string;prefix:string;files:ZipFile[];dependencies:string[];manifest:ZipFile}[]=[];
+      const pending: {name:string;prefix:string;files:ZipFile[];dependencies:string[];provides:string[];manifest:ZipFile}[]=[];
         for(const entry of entries){
           const lua=text(entry.manifest.data);
           if(/\bgame\s*['"](?:rdr3|gta4)['"]/.test(lua)&&!lua.includes("gta5"))report.blocked.push("game");
-          const dependencies=new Set(luaDependencies(lua)),resourceFiles:ZipFile[]=[];
+          const dependencies=new Set(luaDependencies(lua)),provides=luaProvides(lua),resourceFiles:ZipFile[]=[];
           let scannedBytes=0;
           for(const f of files){
             if(!f.path.startsWith(entry.prefix))continue;
@@ -113,14 +121,14 @@ export async function inspectExtension(kind:ExtensionKind,name:string,bytes:Buff
               for(const dep of luaAtReferences(f.data.toString("utf8")))dependencies.add(dep);
             }
           }
-          pending.push({...entry,files:resourceFiles,dependencies:[...dependencies]});
+          pending.push({...entry,files:resourceFiles,dependencies:[...dependencies],provides});
         }
         const allInside=entries.length>1&&files.every(f=>entries.some(entry=>entry.prefix&&f.path.startsWith(entry.prefix)));
         if(!allInside)report.warnings.push("excluded");
         const {order,cycle}=sortFivemResources(pending);
         if(cycle)report.blocked.push("cycle");
-        report.resources=pending.map(({name:resourceName,files:resourceFiles,dependencies})=>({
-          name:resourceName,dependencies,files:resourceFiles.length,size:resourceFiles.reduce((sum,f)=>sum+f.data.length,0)
+        report.resources=pending.map(({name:resourceName,files:resourceFiles,dependencies,provides})=>({
+          name:resourceName,dependencies,provides,files:resourceFiles.length,size:resourceFiles.reduce((sum,f)=>sum+f.data.length,0)
         }));
         report.order=order;
         if(pending.length===1)report.resource=pending[0].name;

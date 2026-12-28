@@ -1,5 +1,6 @@
 import {execFile,spawn} from "node:child_process";
 import {promisify} from "node:util";
+import {randomUUID} from "node:crypto";
 import {basename} from "node:path";
 import {buffer} from "node:stream/consumers";
 import {crc32} from "node:zlib";
@@ -68,14 +69,28 @@ async function requireStopped(target:ManagedServer){
 export async function fivemResources(target:ManagedServer){
   if(target.kind!=="fivem")throw Error("FiveM erforderlich.");
   return JSON.parse(await runHelper(target,`
-    const fs=require("node:fs"),root="/data/resources",list="/data/.spielhafen-resources.json",items=[];
+    const fs=require("node:fs"),root="/data/resources",list="/data/.spielhafen-resources.json",items=[],provides={};
     function scan(dir,depth){
       if(depth>4||!fs.lstatSync(dir).isDirectory())throw Error("Ungültiges Ressourcenverzeichnis.");
       for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
         if(entry.isSymbolicLink())throw Error("Symlink im Ressourcenverzeichnis.");
         if(!entry.isDirectory())continue;
         if(/^\\[.+\\]$/.test(entry.name))scan(dir+"/"+entry.name,depth+1);
-        else items.push(entry.name);
+        else{
+          items.push(entry.name);
+          const names=[];
+          for(const manifest of ["fxmanifest.lua","__resource.lua"]){
+            const file=dir+"/"+entry.name+"/"+manifest,stat=fs.lstatSync(file,{throwIfNoEntry:false});
+            if(stat&&stat.isFile()&&!fs.lstatSync(file).isSymbolicLink()&&stat.size<=262144){
+              const source=fs.readFileSync(file,"utf8").replace(/--\\[\\[[\\s\\S]*?\\]\\]/g,"").replace(/--[^\\n]*/g,"");
+              for(const match of source.matchAll(/\\bprovides?\\s*\\(?\\s*(?:\\{([^}]*)\\}|['"]([\\w.-]+)['"])/g)){
+                if(match[1])for(const word of match[1].matchAll(/['"]([\\w.-]+)['"]/g))names.push(word[1]);
+                else if(match[2])names.push(match[2]);
+              }
+            }
+          }
+          provides[entry.name]=[...new Set(names)];
+        }
       }
     }
     scan(root,0);
@@ -83,10 +98,10 @@ export async function fivemResources(target:ManagedServer){
     if(present&&(!present.isFile()||present.size>16384))throw Error("Ungültige Startliste.");
     const enabled=present?JSON.parse(fs.readFileSync(list,"utf8")):[];
     if(!Array.isArray(enabled)||enabled.length>128||enabled.some(n=>typeof n!=="string"||!/^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,79}$/.test(n)))throw Error("Ungültige Startliste.");
-    console.log(JSON.stringify({items,enabled}));
-  `)) as {items:string[];enabled:string[]};
+    console.log(JSON.stringify({items,enabled,provides}));
+  `)) as {items:string[];enabled:string[];provides:Record<string,string[]>};
 }
-export async function addFivemResources(target:ManagedServer,resources:{name:string;files:ZipFile[]}[]){
+export async function addFivemResources(target:ManagedServer,resources:{name:string;files:ZipFile[]}[],replace=false){
   if(target.kind!=="fivem"||!resources.length||resources.length>32)throw Error("Ungültige Ressourcenliste.");
   const names=new Set<string>();
   for(const resource of resources){
@@ -96,13 +111,15 @@ export async function addFivemResources(target:ManagedServer,resources:{name:str
   }
   await requireStopped(target);
   const {items,enabled}=await fivemResources(target);
-  if(resources.some(resource=>items.some(name=>name.toLowerCase()===resource.name.toLowerCase()))||enabled.length+resources.length>128)
-    throw Error("Ressource vorhanden oder Startliste voll.");
+  const existing=new Set(items.map(name=>name.toLowerCase()));
+  if(!replace&&resources.some(resource=>existing.has(resource.name.toLowerCase())))throw Error("Ressource vorhanden.");
+  const nextEnabled=[...enabled,...resources.filter(resource=>!existing.has(resource.name.toLowerCase())).map(resource=>resource.name)];
+  if(nextEnabled.length>128)throw Error("Startliste voll.");
   const input=JSON.stringify(resources.map(resource=>({name:resource.name,files:resource.files.map(f=>[f.path,f.data.toString("base64")])})));
   await runHelper(target,`
     const fs=require("node:fs"),path=require("node:path"),random=require("node:crypto").randomUUID();
     const destRoot="/data/resources",tmp="/data/.stage-"+random,list="/data/.spielhafen-resources.json";
-    const resources=JSON.parse(fs.readFileSync(0,"utf8")),names=new Set();
+    const replace=process.argv[2]==="replace",resources=JSON.parse(fs.readFileSync(0,"utf8")),names=new Set();
     if(!Array.isArray(resources)||!resources.length||resources.length>32)throw Error("Ungültige Ressourcenliste.");
     for(const resource of resources){
       if(!/^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,79}$/.test(resource.name)||names.has(resource.name.toLowerCase())||!Array.isArray(resource.files)||!resource.files.length)throw Error("Ungültige Ressource.");
@@ -110,10 +127,11 @@ export async function addFivemResources(target:ManagedServer,resources:{name:str
     }
     if(!fs.lstatSync(destRoot).isDirectory())throw Error("Ressourcenverzeichnis fehlt.");
     fs.mkdirSync(tmp);
-    const moved=[];
+    const moved=[],old=[];
     try{
       for(const resource of resources){
-        if(fs.lstatSync(destRoot+"/"+resource.name,{throwIfNoEntry:false}))throw Error("Ziel belegt.");
+        const dest=destRoot+"/"+resource.name,previous=fs.lstatSync(dest,{throwIfNoEntry:false});
+        if(previous&&(!replace||!previous.isDirectory()||previous.isSymbolicLink()))throw Error("Ziel belegt.");
         fs.mkdirSync(tmp+"/"+resource.name);
         for(const [rel,data] of resource.files){
           if(typeof rel!=="string"||rel.split("/").some(part=>!part||part.startsWith("."))||rel.includes("\\\\")||rel.includes("\\0"))throw Error("Ungültiger Ressourcenpfad.");
@@ -123,16 +141,47 @@ export async function addFivemResources(target:ManagedServer,resources:{name:str
         }
       }
       const listTmp=list+"."+random;fs.writeFileSync(listTmp,process.argv[1],{flag:"wx"});
-      for(const resource of resources){fs.renameSync(tmp+"/"+resource.name,destRoot+"/"+resource.name);moved.push(resource.name);}
+      for(const resource of resources){
+        const dest=destRoot+"/"+resource.name;
+        if(replace&&fs.lstatSync(dest,{throwIfNoEntry:false})){
+          const previous=tmp+"/.rollback/"+resource.name;fs.mkdirSync(tmp+"/.rollback",{recursive:true});fs.renameSync(dest,previous);old.push({name:resource.name,path:previous});
+        }
+        fs.renameSync(tmp+"/"+resource.name,dest);moved.push(resource.name);
+      }
       fs.renameSync(listTmp,list);
     }catch(error){
       for(const name of moved)fs.rmSync(destRoot+"/"+name,{force:true,recursive:true});
+      for(const previous of old)if(fs.lstatSync(previous.path,{throwIfNoEntry:false}))fs.renameSync(previous.path,destRoot+"/"+previous.name);
       fs.rmSync(list+"."+random,{force:true});throw error;
     }finally{fs.rmSync(tmp,{force:true,recursive:true});}
-  `,[JSON.stringify([...enabled,...resources.map(resource=>resource.name)])],{write:true,input});
+  `,[JSON.stringify(nextEnabled),replace?"replace":"add"],{write:true,input});
 }
 export async function addFivemResource(target:ManagedServer,resource:string,files:ZipFile[]){
   await addFivemResources(target,[{name:resource,files}]);
+}
+export type FivemLibraryMeta={items:Record<string,{version:string;repository:string;digest:string;resources:string[];installedAt:number}>};
+export async function fivemExtensionMeta(target:ManagedServer):Promise<FivemLibraryMeta>{
+  if(target.kind!=="fivem")throw Error("FiveM erforderlich.");
+  return JSON.parse(await runHelper(target,`
+    const fs=require("node:fs"),file="/data/.spielhafen-extensions.json",stat=fs.lstatSync(file,{throwIfNoEntry:false});
+    if(!stat){console.log(JSON.stringify({items:{}}));}
+    else{
+      if(!stat.isFile()||stat.size>65536)throw Error("Ungültige Erweiterungsmetadaten.");
+      const data=JSON.parse(fs.readFileSync(file,"utf8"));
+      if(!data||typeof data!=="object"||!data.items||typeof data.items!=="object"||Array.isArray(data.items))throw Error("Ungültige Erweiterungsmetadaten.");
+      console.log(JSON.stringify(data));
+    }
+  `)) as FivemLibraryMeta;
+}
+export async function saveFivemExtensionMeta(target:ManagedServer,meta:FivemLibraryMeta){
+  if(target.kind!=="fivem")throw Error("FiveM erforderlich.");
+  const input=JSON.stringify(meta);
+  if(input.length>65536)throw Error("Erweiterungsmetadaten zu groß.");
+  await runHelper(target,`
+    const fs=require("node:fs"),file="/data/.spielhafen-extensions.json",tmp=file+"."+process.argv[1];
+    const data=fs.readFileSync(0,"utf8");JSON.parse(data);
+    fs.writeFileSync(tmp,data,{flag:"wx",mode:384});fs.renameSync(tmp,file);
+  `,[randomUUID().slice(0,8)],{write:true,input});
 }
 /** Schreibt eine Dateiliste als tar.gz in ein Zielverzeichnis des Servervolumes (ersetzt das Zielverzeichnis). */
 export async function writeVolumeTree(target:ManagedServer,dest:string,files:{path:string;data:Buffer}[]){
