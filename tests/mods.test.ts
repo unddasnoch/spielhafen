@@ -2,6 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {gunzipSync,crc32} from "node:zlib";
 import {buildTarGz} from "../packages/docker/tar.ts";
+import {inspectExtension} from "../packages/docker/extensions.ts";
 import {extractBedrockPacks,normalizeSingleModArchive,parseFactorioModZip,parseModletXml,parsePzModInfo,slugifyModName} from "../packages/docker/mods.ts";
 
 export function makeZip(files:{name:string;data:Buffer}[]){
@@ -23,6 +24,36 @@ export function makeZip(files:{name:string;data:Buffer}[]){
   return Buffer.concat([...local,...central,end]);
 }
 
+test("Erweiterungen: FiveM erkennt statische Abhängigkeiten, ohne Skripte und SQL zu installieren",async()=>{
+  const zip=makeZip([
+    {name:"police/fxmanifest.lua",data:Buffer.from(`fx_version 'cerulean'\n-- dependency 'unused'\ndependencies { 'es_extended', 'oxmysql' }\nserver_script '@oxmysql/lib/MySQL.lua'`)},
+    {name:"police/server.lua",data:Buffer.from("print('ok')")},
+    {name:"police/install.sh",data:Buffer.from("exit 1")},
+    {name:"police/tables.sql",data:Buffer.from("DROP TABLE old; CREATE TABLE IF NOT EXISTS `jobs`(id int);")}
+  ]);
+  const {report,payload}=await inspectExtension("fivem","demo.zip",zip);
+  assert.equal(report.resource,"police");
+  assert.deepEqual(report.dependencies,["es_extended","oxmysql"]);
+  assert.deepEqual(report.sql,[{path:"police/tables.sql",tables:["jobs"],destructive:true}]);
+  assert.deepEqual(payload.map(f=>f.path),["fxmanifest.lua","server.lua"]);
+  assert.ok(report.database);
+  assert.deepEqual(report.blocked,[]);
+});
+test("Erweiterungen: Mehrdeutige Manifeste, Pfade und Namenskollisionen werden abgewiesen",async()=>{
+  const files=(...names:string[])=>makeZip(names.map(name=>({name,data:Buffer.from("x")})));
+  await assert.rejects(inspectExtension("fivem","demo.zip",files("A.lua","a.lua")));
+  await assert.rejects(inspectExtension("fivem","demo.zip",files("../fxmanifest.lua")));
+  assert.ok((await inspectExtension("fivem","demo.zip",files("a/fxmanifest.lua","b/fxmanifest.lua"))).report.blocked.includes("manifest"));
+  assert.ok((await inspectExtension("openmp","demo.zip",files("plugins/mysql.dll"))).report.warnings.includes("windows"));
+});
+test("Erweiterungen: Minecraft unterscheidet optionale und erforderliche Plugins",async()=>{
+  const jar=makeZip([{name:"plugin.yml",data:Buffer.from("name: Demo\nmain: org.test.Main\ndepend: [Vault]\nsoftdepend: [WorldEdit]\n")},{name:"org/test/Main.class",data:Buffer.from("demo")}]);
+  const {report}=await inspectExtension("minecraft","demo.jar",jar);
+  assert.deepEqual(report.dependencies,["Vault"]);
+  assert.deepEqual(report.optional,["WorldEdit"]);
+  assert.equal(report.plugin,"Demo");
+  assert.deepEqual(report.blocked,[]);
+});
 function readTarGz(archive:Buffer){
   const tar=gunzipSync(archive),files:Record<string,Buffer>={};
   let offset=0;

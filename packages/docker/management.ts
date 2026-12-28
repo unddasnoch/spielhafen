@@ -255,7 +255,7 @@ export async function managedLogs(target:ManagedServer){
   }
   const output=await docker("logs","--tail","200",target.server.container);
   const log=output.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g,"").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g,"").slice(-24000).split(/\r?\n/).map(line=>
-    /password|secret|token|license.?key|rcon.?password|steam.?token/i.test(line)?"[vertrauliche Logzeile ausgeblendet]":line).join("\n");
+    /password|secret|token|license.?key|rcon.?password|steam.?token|mysql_connection_string|mysql:\/\/|[a-f0-9]{64}/i.test(line)?"[vertrauliche Logzeile ausgeblendet]":line).join("\n");
   return {running:!(await stopped(target)),log};
 }
 async function copyVolume(source:string,destination:string){

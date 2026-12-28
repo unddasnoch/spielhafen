@@ -1,0 +1,98 @@
+import {useState} from "react";
+import {api} from "./main.tsx";
+import {english} from "./language.ts";
+import {confirmDialog} from "./confirm.tsx";
+import {DatabaseTab} from "./database.tsx";
+import type {ExtensionReport} from "../../../packages/docker/extensions.ts";
+
+type Plan=ExtensionReport&{missing:string[];enabled:string[];dbEngine:string|null;conflicts:string[]|null};
+const t=(de:string,en:string)=>english?en:de;
+const notes:Record<string,string>={
+  manifest:t("Pro ZIP ist genau eine FiveM-Ressource mit Manifest erforderlich.","Use one FiveM resource with a manifest per ZIP."),
+  name:t("Ressourcenname ungültig. Bitte einfachen Ordnernamen verwenden.","Use a simple resource folder name."),
+  game:t("Diese Ressource ist für ein anderes Spiel vorgesehen.","This resource targets another game."),
+  scripts:t("Installationsskripte oder Programme erkannt. Die Prüfung führt nichts aus.","Installer scripts or programs detected. Analysis runs no code."),
+  sensitive:t("Mögliche Schlüssel- oder Konfigurationsdateien enthalten. Paket vor Installation prüfen.","Potential credentials or server configuration detected. Review the package."),
+  excluded:t("Nicht unterstützte Dateien werden übersprungen.","Unsupported files will be skipped."),
+  windows:t("Windows-DLLs funktionieren unter Linux nicht und werden übersprungen.","Windows DLLs cannot run on Linux and will be skipped."),
+  "omp-config":t("Das Paket ersetzt die Startkonfiguration und kann gleichnamige Dateien überschreiben.","The package replaces startup settings and may overwrite matching files."),
+  "omp-package":t("Gamemode, config.json oder Linux-Plugins nicht kompatibel. Paketstruktur prüfen.","Check gamemode, config.json, Linux plugins and package layout."),
+  plugin:t("Kein gültiges Bukkit- oder Paper-Plugin mit Hauptklasse erkannt.","No valid Bukkit or Paper plugin with a main class detected."),
+  exists:t("Bereits vorhanden. Automatisches Überschreiben gesperrt.","Already present. Automatic overwrite blocked."),
+  dependencies:t("Erforderliche Abhängigkeiten fehlen oder sind nicht in der Startliste.","Required dependencies are missing or absent from the startup list."),
+  loader:t("Dieser Import unterstützt Paper und Purpur. Für Mods den Mods-Reiter verwenden.","This import supports Paper and Purpur. Use Mods for other loaders."),
+  filenames:t("Vorhandene Plugins anhand der JAR-Namen geschätzt. Versionen separat prüfen.","Existing plugins inferred from JAR names. Check versions separately."),
+  large:t("FiveM-Installation bis 32 MiB entpackt.","FiveM installation supports up to 32 MiB uncompressed.")
+};
+export function Extensions({kind,owner,disabled}:{kind:string;owner:string;disabled:boolean}){
+  const [file,setFile]=useState<File>(),[plan,setPlan]=useState<Plan>(),[busy,setBusy]=useState(false);
+  const [error,setError]=useState(""),[message,setMessage]=useState(""),[password,setPassword]=useState("");
+  const [revision,setRevision]=useState(0);
+  const path=`my-servers/${kind}/${owner}`,accept=kind==="minecraft"?".jar":kind==="openmp"?".zip,.amx":".zip";
+  async function submit(action:"scan"|"install"|"sql",index=0){
+    if(!file||busy||disabled)return;
+    if(action==="install"&&!await confirmDialog({tone:"warning",title:t("Erweiterung installieren?","Install extension?"),
+      message:file.name,detail:t("Nur vertrauenswürdige Pakete verwenden. Vorher wird ein Backup erstellt. Beim nächsten Spielstart läuft der enthaltene Code. SQL bleibt unverändert.",
+        "Use trusted packages only. A backup will be created first. Code runs on the next game start. SQL remains unchanged."),
+      confirmLabel:t("Installieren","Install"),cancelLabel:t("Abbrechen","Cancel")}))return;
+    setBusy(true);setError("");setMessage("");
+    try{
+      if(file.size>64*1024*1024)throw Error(t("Maximal 64 MiB.","Maximum 64 MiB."));
+      if(action==="sql"&&plan){
+        const {token}=await api(`${path}/database`,{action:"import",password});
+        await api(`${path}/database/import`,file,{"x-sql-upload":token,"x-extension-hash":plan.hash,"x-sql-index":String(index)});
+        setRevision(n=>n+1);
+        setMessage(t("SQL als Sicherung vorbereitet. Unter Datenbank → Sicherungen & Import prüfen. Wiederherstellen ersetzt alle Tabellen!","SQL staged as a backup. Review under Database → Backups & import. Restoring replaces all tables!"));
+      }else{
+        const url=`${path}/extensions?name=${encodeURIComponent(file.name)}`;
+        if(action==="scan")setPlan(await api(url,file));
+        else if(plan){
+          await api(`${url}&install=${plan.hash}`,file);
+          setPlan(undefined);
+          setMessage(t("Backup erstellt und Erweiterung installiert. Der Server bleibt gestoppt.","Backup created and extension installed. The server remains stopped.")+
+            (plan.resource==="oxmysql"?t(" Unter Datenbank → Verbindung kannst du oxmysql verbinden."," Enable oxmysql under Database → Connection."):""));
+        }
+      }
+    }catch(e){setError(e instanceof Error?e.message:String(e));}
+    finally{setBusy(false);setPassword("");}
+  }
+  return <section className="server-tab-panel extension-panel">
+    <h3>{t("Erweiterungen","Extensions")}</h3>
+    <p>{t("Paket vor der Installation auf Struktur und erkennbare Abhängigkeiten prüfen. Die Analyse führt keinen Code aus und ist kein Virenscan.",
+      "Review package structure and detectable dependencies before installing. Analysis runs no code and is not a malware scan.")}</p>
+    {disabled&&<p>{t("Für die Prüfung den Server stoppen und laufende Vorgänge abwarten.","Stop the game and wait for active tasks before scanning.")}</p>}
+    <label>{kind==="minecraft"?"Paper / Purpur":kind==="fivem"?"FiveM":"open.mp"} · {accept} · 64 MiB
+      <input type="file" accept={accept} disabled={disabled||busy} onChange={e=>{setFile(e.target.files?.[0]);setPlan(undefined);setError("");setMessage("");setPassword("");}}/>
+    </label>
+    <button disabled={busy||disabled||!file} onClick={()=>submit("scan")}>{t("Paket prüfen","Analyze package")}</button>
+    {error&&<p role="alert">{error}</p>}{message&&<p role="status">{message}</p>}
+    {plan&&<>
+      <div className="db-summary"><strong translate="no">{plan.resource??plan.plugin??plan.mode??file?.name}</strong>
+        <span>{plan.count} {t("Dateien","files")} · {(plan.size/1048576).toFixed(2)} MiB</span>
+        <span>{plan.dbEngine??t("Keine Datenbank verbunden","No database assigned")}</span></div>
+      {plan.items.length>0&&<p translate="no">{plan.items.join(" · ")}</p>}
+      {plan.dependencies.length>0&&<p>{t("Erforderlich","Required")}: <span translate="no">{plan.dependencies.join(", ")}</span></p>}
+      {plan.optional.length>0&&<p>Optional: <span translate="no">{plan.optional.join(", ")}</span></p>}
+      {plan.missing.length>0&&<p role="alert">{t("Nicht gefunden","Not detected")}: <span translate="no">{plan.missing.join(", ")}</span></p>}
+      {plan.resource&&<p>{t("Geplante Startfolge","Planned startup order")}: <span translate="no">{[...plan.enabled,plan.resource].join(" → ")}</span></p>}
+      {plan.warnings.map(code=><p key={code}>⚠ {notes[code]}</p>)}
+      {plan.blocked.map(code=><p key={code} role="alert">{notes[code]}</p>)}
+      {plan.database&&<details>
+        <summary>{t("Datenbank und SQL prüfen","Review database and SQL")} · {plan.sql.length}</summary>
+        <p>{t("SQL wird separat vorbereitet. Eine Wiederherstellung ersetzt die gesamte Datenbank. Für oxmysql ist eine automatische Verbindung verfügbar.",
+          "SQL is staged separately. Restoring replaces the entire database. Automatic connection is available for oxmysql.")}</p>
+        {plan.sql.length>0&&<p>{plan.conflicts?t("Erkannte Tabellenüberschneidungen","Detected table overlaps")+": "+(plan.conflicts.join(", ")||"–"):t("Tabellenabgleich nicht verfügbar.","Table comparison unavailable.")}</p>}
+        {plan.sql.length>0&&<label>{t("Admin-Passwort für SQL-Prüfung","Admin password for SQL validation")}<input type="password" autoComplete="off" value={password} onChange={e=>setPassword(e.target.value)}/></label>}
+        {plan.sql.map((sql,i)=><div key={sql.path}>
+          <strong translate="no">{sql.path}</strong> · <span translate="no">{sql.tables.join(", ")}</span>
+          {sql.destructive&&<p role="alert">{t("Ändernde Befehle erkannt oder SQL nur teilweise geprüft.","Potential destructive statements or partial scan.")}</p>}
+          <button disabled={busy||disabled||!password} onClick={()=>submit("sql",i)}>{t("Als SQL-Sicherung prüfen","Validate as SQL backup")}</button>
+        </div>)}
+        <DatabaseTab key={revision} kind={kind} owner={owner} disabled={disabled||busy} changed={async()=>{
+          if(file)setPlan(await api(`${path}/extensions?name=${encodeURIComponent(file.name)}`,file));
+        }}/>
+      </details>}
+      <button disabled={disabled||busy||!!plan.blocked.length} onClick={()=>submit("install")}>{t("Sichern und installieren","Back up and install")}</button>
+    </>}
+  </section>;
+}

@@ -8,6 +8,26 @@ import {DatabaseSync} from "node:sqlite";
 import {promisify} from "node:util";
 import assert from "node:assert/strict";
 import {database} from "../packages/docker/database.ts";
+import {crc32} from "node:zlib";
+function resourceZip(){
+  const entries=[["fxmanifest.lua","fx_version 'cerulean'\ngame 'gta5'\n"],["install.sql","CREATE TABLE players(id INT PRIMARY KEY,nick VARCHAR(64)); INSERT INTO players VALUES(1,'Sky');"]];
+  const parts:Buffer[]=[],directory:Buffer[]=[];
+  let offset=0;
+  for(const [path,content] of entries){
+    const filename=Buffer.from(path),bytes=Buffer.from(content);
+    const local=Buffer.alloc(30),central=Buffer.alloc(46);
+    local.writeUInt32LE(0x04034b50);local.writeUInt16LE(20,4);local.writeUInt32LE(crc32(bytes),14);
+    local.writeUInt32LE(bytes.length,18);local.writeUInt32LE(bytes.length,22);local.writeUInt16LE(filename.length,26);
+    central.writeUInt32LE(0x02014b50);central.writeUInt16LE(20,4);local.copy(central,6,4,30);
+    central.writeUInt32LE(offset,42);
+    parts.push(local,filename,bytes);directory.push(central,filename);
+    offset+=local.length+filename.length+bytes.length;
+  }
+  const end=Buffer.alloc(22),index=Buffer.concat(directory);
+  end.writeUInt32LE(0x06054b50);end.writeUInt16LE(entries.length,8);end.writeUInt16LE(entries.length,10);
+  end.writeUInt32LE(index.length,12);end.writeUInt32LE(offset,16);
+  return Buffer.concat([...parts,index,end]);
+}
 
 const root=await mkdtemp(join(tmpdir(),"panel-sql-"));
 const owner=randomUUID(),container=`fivem-${owner}`,label=`local.gameserverpanel.fivem=${owner}`;
@@ -41,6 +61,25 @@ try{
   db.prepare("INSERT OR REPLACE INTO settings VALUES(?,?)").run("fivem",JSON.stringify([{owner,container,name:"Test",port:33114,edition:"enhanced",build:"182"}]));
   db.close();
   const action=(action:string,extra:object={})=>request(path+"database",{action,...extra});
+  await docker("run","--rm","--network","none","-v",`${container}:/data`,"node:24-alpine","sh","-ec","mkdir /data/resources && chown -R 1000:1000 /data");
+  const uploadExtension=async(hash="")=>{
+    const r=await fetch(origin+`/api/${path}extensions?name=example.zip${hash?"&install="+hash:""}`,{method:"POST",
+      headers:{origin,cookie,"Content-Type":"application/octet-stream"},body:resourceZip()});
+    const report=await r.json();
+    if(!r.ok)throw Error(report.error);
+    return report;
+  };
+  const plan=await uploadExtension();
+  assert.equal(plan.resource,"example");
+  assert.deepEqual(plan.sql[0].tables,["players"]);
+  await assert.rejects(uploadExtension("0".repeat(64)));
+  await uploadExtension(plan.hash);
+  const after=await uploadExtension();
+  assert.ok(after.enabled.includes("example")&&after.blocked.includes("exists"));
+  const before=(await request(path+"backups")).backups[0].id;
+  await request(path+"backups",{action:"restore",id:before});
+  assert.ok(!(await uploadExtension()).enabled.includes("example"));
+  await request(path+"backups",{action:"delete",id:before});
   const {id:independent}=await request("databases",{action:"create",name:"Test SQL",engine:"mariadb"});
   temporary=independent;
   const assignment={action:"assign",id:independent,kind:"fivem",owner,password};
@@ -70,14 +109,15 @@ try{
   assert.ok((await action("user-password",{login:"reader",password})).password.length===64);
   await action("remove-user",{login:"reader",password});
   const {token}=await action("import",{password});
-  const upload=()=>fetch(origin+`/api/${path}database/import`,{method:"POST",headers:{origin,cookie,"Content-Type":"application/octet-stream","x-sql-upload":token},
-    body:Buffer.from("CREATE TABLE players(id INT PRIMARY KEY,nick VARCHAR(64)); INSERT INTO players VALUES(1,'Sky');")});
+  const upload=()=>fetch(origin+`/api/${path}database/import`,{method:"POST",headers:{origin,cookie,"Content-Type":"application/octet-stream","x-sql-upload":token,
+    "x-extension-hash":plan.hash,"x-sql-index":"0"},body:resourceZip()});
   const imported=await upload();
   assert.ok(imported.ok);
   assert.equal((await upload()).status,400);
   const copy=(await imported.json()).id;
   assert.equal((await request(path+"database/tables?table=sample")).rows[0][0],"42");
   await action("restore",{password,id:copy});
+  assert.deepEqual((await uploadExtension()).conflicts,["players"]);
   await action("edit",{password,table:"players",column:"nick",id:"1",old:"Sky",value:"Moon"});
   assert.equal((await request(path+"database/tables?table=players")).rows[0][1],"Moon");
   await action("drop-copy",{password,id:copy});

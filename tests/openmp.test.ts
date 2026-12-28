@@ -2,6 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {crc32} from "node:zlib";
 import {inspectOmpPackage,validateOmpRconPassword} from "../packages/docker/openmp.ts";
+import {inspectExtension} from "../packages/docker/extensions.ts";
 
 function zip(files:{path:string;data:Buffer}[]){
   const locals:Buffer[]=[],centrals:Buffer[]=[];
@@ -43,6 +44,10 @@ test("open.mp-Paket: nur Laufzeitdateien werden übernommen",async()=>{
     {path:"openmp-server/.git/config",data:Buffer.from("hidden")}
   ]);
   const pkg=await inspectOmpPackage(archive);
+  const {report}=await inspectExtension("openmp","mode.zip",archive);
+  assert.equal(report.mode,"main");
+  assert.ok(report.warnings.includes("windows"));
+  assert.deepEqual(report.blocked,[]);
   assert.deepEqual([...pkg.files.keys()].sort(),["filterscripts/helper.amx","gamemodes/main.amx","plugins/streamer.so","scriptfiles/settings.txt"]);
   assert.deepEqual(pkg.mainScripts,["main 1"]);
   assert.deepEqual(pkg.sideScripts,["helper"]);

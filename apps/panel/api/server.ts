@@ -23,6 +23,8 @@ import {cloneBackup,dropBackup,generateDefaults,rollback,snapshot as snapshotFil
 import {consoleLine,consoleOutput,sendConsole} from "../../../packages/docker/paper.ts";
 import {Vault,keyPath,kinds} from "../../../packages/secrets/vault.ts";
 import {database,sqlFile,sqlUser,sqlRole,type Engine,type SqlBackup} from "../../../packages/docker/database.ts";
+import {inspectExtension} from "../../../packages/docker/extensions.ts";
+import {fivemResources,addFivemResource} from "../../../packages/docker/mods.ts";
 import {formatSecret,generateRecoveryCodes,generateTotpSecret,otpauthUrl,recoveryCodeHash,verifyTotp} from "../../../packages/auth/totp.ts";
 import {blockedFor,clearThrottle,recordFailure,type ThrottleState} from "../../../packages/auth/throttle.ts";
 import {readPlan,planPorts,type StoredPlan} from "../../../packages/templates/blueprint.ts";
@@ -1329,7 +1331,7 @@ app.post("/api/fivem",async req=>{
       await removeImageIfUnused(`spielhafen-fivem:${server.edition}-${server.build}`);
     }else{
       if(body.action==="start")await prepareDatabase("fivem",server);
-      await fivemControl(server,body.action,body.action==="start"?vault.read("cfx-registration-key","global"):null);
+      await fivemControl(server,body.action,body.action==="start"?vault.read("cfx-registration-key","global"):null,body.action==="start"?fiveMSqlPassword(server.owner):undefined);
     }
     return {ok:true};
   }finally{step="";}
@@ -1733,6 +1735,9 @@ function linkedSql(owner:string){
   return engine?database(owner,engine,vault.databasePassword(resource),resource):null;
 }
 const databaseId=(owner:string)=>get<string>(`database-id:${owner}`)??owner;
+function fiveMSqlPassword(owner:string){
+  return get(`database:${owner}`)&&get(`oxmysql:${owner}`)===true?vault.databasePassword(databaseId(owner)):undefined;
+}
 const sqlKinds=["minecraft","fivem","openmp"] as const;
 type Independent={id:string;name:string;engine:Engine};
 const independent=()=>get<Independent[]>("independent-databases")??[];
@@ -1858,7 +1863,7 @@ type SqlAccount={login:string;role:z.infer<typeof sqlRole>};
 const sqlAccounts=(id:string)=>get<SqlAccount[]>(`sql-users:${id}`)??[];
 let sqlUpload:{token:string;resource:string;session:string;expires:number}|undefined;
 app.post(`${databaseRoute}/import`,{bodyLimit:64*1024*1024},async req=>{
-  const {owner,engine,target}=databaseTarget(req),resource=databaseId(owner);
+  const {owner,engine,target,kind}=databaseTarget(req),resource=databaseId(owner);
   if(!engine||!sqlUpload||sqlUpload.expires<Date.now()||sqlUpload.resource!==resource||
     sqlUpload.token!==req.headers["x-sql-upload"]||sqlUpload.session!==currentSession(req)?.key)throw Error("Import erneut bestätigen.");
   sqlUpload=undefined;
@@ -1868,7 +1873,17 @@ app.post(`${databaseRoute}/import`,{bodyLimit:64*1024*1024},async req=>{
   step="SQL-Datei in separater Datenbank prüfen";
   try{
     if(target&&await managedRunningState(target)!=="stopped")throw Error("Spielserver zuerst stoppen.");
-    const saved=await database(resource,engine,vault.databasePassword(resource)).importFile(data,req.body);
+    let bytes=req.body;
+    if(req.headers["x-extension-hash"]){
+      if(kind!=="fivem"&&kind!=="openmp")throw Error("Kein unterstütztes Erweiterungspaket.");
+      const {files,report}=await inspectExtension(kind,"package.zip",bytes);
+      if(report.hash!==req.headers["x-extension-hash"])throw Error("Paket geändert.");
+      const index=z.coerce.number().int().min(0).max(31).parse(req.headers["x-sql-index"]);
+      const file=files.find(f=>f.path===report.sql[index]?.path);
+      if(!file)throw Error("SQL-Datei fehlt.");
+      bytes=file.data;
+    }
+    const saved=await database(resource,engine,vault.databasePassword(resource)).importFile(data,bytes);
     try{set(`sql-copies:${resource}`,[{...saved,imported:true},...copies]);}
     catch(error){dropSql(resource,saved);throw error;}
     return {ok:true,id:saved.id};
@@ -1877,7 +1892,7 @@ app.post(`${databaseRoute}/import`,{bodyLimit:64*1024*1024},async req=>{
 app.get(databaseRoute,async req=>{
   const {owner,engine,kind}=databaseTarget(req);
   if(!engine)return {engine:null};
-  try{return {...await linkedSql(owner)!.status(),users:sqlAccounts(databaseId(owner)),copies:[
+  try{return {...await linkedSql(owner)!.status(),oxmysql:kind==="fivem"&&get(`oxmysql:${owner}`)===true,users:sqlAccounts(databaseId(owner)),copies:[
     ...manualCopies(databaseId(owner)).map(({id,at,engine,imported})=>({id,at,engine,manual:true,imported})),
     ...(kind?sqlCopies(kind,owner).map(({id,at,engine})=>({id,at,engine})):[])
   ]};}
@@ -1889,6 +1904,7 @@ app.post(databaseRoute,async(req,reply)=>{
   const password=z.string().min(1).max(256);
   const body=z.discriminatedUnion("action",[
     z.strictObject({action:z.literal("import"),password}),
+    z.strictObject({action:z.literal("oxmysql"),enabled:z.boolean(),password}),
     z.strictObject({action:z.literal("edit"),password,table:z.string().max(64),column:z.string().max(64),id:z.string().max(512),old:z.string().max(512).nullable(),value:z.string().max(2048).nullable()}),
     z.strictObject({action:z.literal("user"),password,login:sqlUser,role:sqlRole}),
     z.strictObject({action:z.enum(["user-password","remove-user"]),password,login:sqlUser}),
@@ -1916,6 +1932,15 @@ app.post(databaseRoute,async(req,reply)=>{
     }
     if(!engine)throw Error("Keine Datenbank vorhanden.");
     const sql=linkedSql(owner)!;
+    if(body.action==="oxmysql"){
+      if(target?.kind!=="fivem")throw Error("FiveM erforderlich.");
+      if(body.enabled){
+        const {enabled,items}=await fivemResources(target);
+        if(!enabled.includes("oxmysql")||!items.includes("oxmysql"))throw Error("Zuerst oxmysql als Ressource unter Erweiterungen installieren.");
+      }
+      set(`oxmysql:${owner}`,body.enabled);
+      return {ok:true};
+    }
     if(body.action==="import"){
       sqlUpload={token:token(),resource,session:currentSession(req)!.key,expires:Date.now()+120000};
       return {token:sqlUpload.token};
@@ -1974,6 +1999,7 @@ app.post(databaseRoute,async(req,reply)=>{
         set(key,null);
         set(`database-id:${owner}`,null);
         set(`database-name:${owner}`,null);
+        set(`oxmysql:${owner}`,null);
         if(!target)set("independent-databases",independent().filter(row=>row.id!==owner));
         vault.remove("database-password",resource);
         vault.remove("database-pending",resource);
@@ -2025,7 +2051,7 @@ async function controlManaged(kind:ManagedKind,owner:string,action:"start"|"stop
       case "fivem":
         if((await fivemInspect(target.server)).running)return;
         await prepareDatabase("fivem",target.server);
-        await fivemControl(target.server,"start",vault.read("cfx-registration-key","global"));return;
+        await fivemControl(target.server,"start",vault.read("cfx-registration-key","global"),fiveMSqlPassword(target.server.owner));return;
       case "openmp":await prepareDatabase("openmp",target.server);await ompControl(target.server,"start");return;
       case "enshrouded":await worldControl(target.server,"start");return;
       case "cs2":
@@ -2201,6 +2227,69 @@ async function modsView(target:ManagedServer){
   try{await enrichArkMods(overview);}catch{}
   return overview;
 }
+app.post("/api/my-servers/:kind/:owner/extensions",{bodyLimit:64*1024*1024},async req=>{
+  const {kind,owner}=managedParams(req);
+  if(kind!=="minecraft"&&kind!=="openmp"&&kind!=="fivem")throw Error("Spiel nicht unterstützt.");
+  const {name,install}=z.strictObject({name:z.string().max(184),install:z.string().regex(/^[a-f0-9]{64}$/).optional()}).parse(req.query);
+  if(!Buffer.isBuffer(req.body))throw Error("Paket auswählen.");
+  if(step)throw Error("Ein Vorgang läuft bereits.");
+  step=install?"Erweiterung sichern und installieren":"Erweiterung prüfen";
+  try{
+    const target=managedServer(kind,owner);
+    if(await managedRunningState(target)!=="stopped")throw Error("Server zuerst stoppen.");
+    const {report,payload}=await inspectExtension(kind,name,req.body);
+    const dbEngine=get<Engine>(`database:${owner}`);
+    let installed:string[]=[],enabled:string[]=[];
+    if(target.kind==="fivem"){
+      const inventory=await fivemResources(target);
+      installed=inventory.items;
+      enabled=[...inventory.enabled,"mapmanager","chat","spawnmanager","basic-gamemode"];
+      if(installed.some(n=>n.toLowerCase()===report.resource?.toLowerCase()))report.blocked.push("exists");
+      if(report.dependencies.some(dep=>!enabled.includes(dep)||!installed.includes(dep)))report.blocked.push("dependencies");
+      if(report.size>32*1024*1024)report.blocked.push("large");
+    }else if(target.kind==="minecraft"){
+      if(!["paper","purpur"].includes(target.server.release.kind??"paper"))report.blocked.push("loader");
+      else{
+        const jars=await mods(target.server);
+        installed=jars.filter(j=>j.enabled).map(j=>j.name.replace(/(?:[-_]\d.*)?\.jar$/i,""));
+        if(jars.some(j=>j.name.toLowerCase()===name.toLowerCase()||j.name.replace(/(?:[-_]\d.*)?\.jar$/i,"").toLowerCase()===report.plugin?.toLowerCase()))report.blocked.push("exists");
+        if(report.dependencies.some(dep=>!installed.some(n=>n.toLowerCase()===dep.toLowerCase())))report.blocked.push("dependencies");
+        report.warnings.push("filenames");
+      }
+    }
+    const missing=report.dependencies.filter(dep=>!installed.some(n=>n.toLowerCase()===dep.toLowerCase()));
+    if(!install){
+      const tables=dbEngine&&report.sql.length?await linkedSql(owner)!.browse().then(r=>r.tables).catch(()=>null):null;
+      const conflicts=tables&&report.sql.flatMap(s=>s.tables).filter(n=>tables.some(t=>t.toLowerCase()===n.toLowerCase()));
+      return {...report,missing,dbEngine,conflicts,enabled:enabled.slice(0,128)};
+    }
+    if(install!==report.hash||report.blocked.length)throw Error("Paket oder Voraussetzungen geändert. Erneut prüfen.");
+    if(target.kind==="minecraft"){
+      await backup(target.server,"manual");
+      await mods(target.server,name,req.body);
+    }else if(target.kind==="fivem"||target.kind==="openmp"){
+      const key=`managed-backups:${kind}:${owner}`,copies=get<ManagedBackup[]>(key)??[];
+      if(copies.length>=10)throw Error("Maximal zehn Sicherungen. Zuerst eine alte Sicherung löschen.");
+      const saved=await createManagedBackup(target);
+      try{
+        saved.sql=await saveSql(owner);
+        set(key,[saved,...copies]);
+      }catch(error){await deleteManagedBackup(target,saved);dropSql(owner,saved.sql);throw error;}
+      try{
+        if(target.kind==="fivem")await addFivemResource(target,report.resource!,payload);
+        else{
+          const next=/\.amx$/i.test(name)?await configureOmp(target.server,"custom",req.body):await configureOmpPackage(target.server,req.body);
+          set("openmp",ompList().map(i=>i.owner===owner?next:i));
+        }
+      }catch(error){
+        try{await restoreManagedBackup(target,saved);}
+        catch{throw Error("Installation und Rücksicherung fehlgeschlagen. Sicherung unter Backups prüfen.");}
+        throw error;
+      }
+    }
+    return {ok:true};
+  }finally{step="";}
+});
 app.get("/api/my-servers/:kind/:owner/mods",async req=>{
   const {kind,owner}=managedParams(req);
   const target=managedServer(kind as ManagedKind,owner);

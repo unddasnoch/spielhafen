@@ -111,14 +111,18 @@ export function validFivemContainer(container:{Name:string;Config:{Labels?:Recor
     container.Mounts.some(m=>m.Name===`fivem-${w.owner}`&&m.Destination==="/data");
 }
 function cfgString(value:string){return `"${value.replaceAll("\\","\\\\").replaceAll('"','\\"')}"`;}
-function config(w:FiveM,key:string){
+export function fivemConfig(w:FiveM,key:string,resources:string[]=[],sqlPassword?:string){
+  if(resources.length>128||resources.some(n=>!/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}$/.test(n)))throw Error("Ungültige Startliste.");
+  if(sqlPassword&&!/^[a-f0-9]{64}$/.test(sqlPassword))throw Error("Ungültiger Datenbankschlüssel.");
   return [
     "endpoint_add_tcp \"0.0.0.0:30120\"",
     "endpoint_add_udp \"0.0.0.0:30120\"",
     `sv_hostname ${cfgString(w.name)}`,
     `sv_maxclients ${w.maxClients??8}`,
     "sv_scriptHookAllowed 0",
+    ...(sqlPassword&&resources.includes("oxmysql")?[`set mysql_connection_string "mysql://game:${sqlPassword}@database:3306/game"`]:[]),
     "ensure mapmanager","ensure chat","ensure spawnmanager","ensure basic-gamemode",
+    ...resources.map(n=>`ensure ${n}`),
     `sv_licenseKey ${cfgString(key)}`,
     ""
   ].join("\n");
@@ -130,13 +134,15 @@ async function createContainer(w:FiveM,name=w.container){
     "--tmpfs","/run/fivem:rw,noexec,nosuid,nodev,size=64k,uid=1000,gid=1000,mode=0700",
     "-v",`fivem-${w.owner}:/data`,"-p",portMapping(w.port,30120,"tcp",w.exposure),"-p",portMapping(w.port,30120,"udp",w.exposure),image(w.edition));
 }
-async function provideConfig(w:FiveM,key:string){
-  await dockerInput(["exec","-i",w.container,"sh","-c","umask 077; cat > /run/fivem/server.cfg"],config(w,key));
+async function provideConfig(w:FiveM,key:string,sqlPassword?:string){
+  const {fivemResources}=await import("./mods.ts");
+  const {enabled,items}=await fivemResources({kind:"fivem",server:w});
+  await dockerInput(["exec","-i",w.container,"sh","-c","umask 077; cat > /run/fivem/server.cfg.tmp && mv /run/fivem/server.cfg.tmp /run/fivem/server.cfg"],fivemConfig(w,key,enabled.filter(n=>items.includes(n)),sqlPassword));
 }
-async function startWithKey(w:FiveM,key:string){
+async function startWithKey(w:FiveM,key:string,sqlPassword?:string){
   await docker("start",w.container);
   try{
-    await provideConfig(w,key);
+    await provideConfig(w,key,sqlPassword);
   }catch(error){
     await docker("stop","--time","1",w.container).catch(()=>{});
     throw error;
@@ -198,17 +204,17 @@ export async function fivemState(w:FiveM){
   }
   return {...status,ready,authenticated,configReady,players};
 }
-export async function fivemControl(w:FiveM,action:"start"|"stop"|"delete",key?:string|null){
+export async function fivemControl(w:FiveM,action:"start"|"stop"|"delete",key?:string|null,sqlPassword?:string){
   const status=await fivemInspect(w);
   if(action==="start"){
     if(!key)throw Error("Cfx-Registrierungsschlüssel fehlt; im Tresor speichern.");
-    if(status.running){if(!await fivemConfigReady(w))await provideConfig(w,key);}
+    if(status.running){if(!await fivemConfigReady(w))await provideConfig(w,key,sqlPassword);}
     else{
       if(!status.stdinOpen){
         await removeOwnedContainer(w.container,w.owner);
         await createContainer(w);
       }
-      await startWithKey(w,key);
+      await startWithKey(w,key,sqlPassword);
     }
   }
   if(action==="stop"&&status.running)await docker("stop","--time","30",w.container);

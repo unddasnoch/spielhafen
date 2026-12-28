@@ -2,6 +2,22 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.54.0] - 2026-12-28
+
+### Added
+- Reiter „Erweiterungen“ bei FiveM, open.mp und Minecraft. Die Paketprüfung liest Manifeste und erkennt unter anderem deklarierte Abhängigkeiten, Windows-DLLs und SQL-Dateien, ohne enthaltenen Code auszuführen.
+- FiveM-Einzelressourcen mit Startliste im Volume und optionaler oxmysql-Anbindung unter Datenbank → Verbindung. Die temporäre Konfiguration erhält die Zugangsdaten erst beim Start.
+- SQL aus ZIP-Dateien separat als Sicherung vorbereiten. Vergleich einfacher CREATE-TABLE-Namen mit einer laufenden verknüpften Datenbank.
+
+### Changed
+- Im neuen Reiter werden Dateien beim Installieren erneut geprüft und vor der Änderung gesichert. Installationen starten den Server nicht.
+
+### Fixed
+- Die FiveM-Startkonfiguration wird erst nach vollständiger Übertragung aktiviert. Verbindungszeichenfolgen werden im verwalteten Serverlog ausgeblendet.
+
+### Known issues
+- Statische Erkennung ist kein Sicherheits- oder Versionsnachweis. Ein FiveM-Manifest je ZIP, maximal 32 MiB entpackt für die Installation. Minecraft-Plugin-Abgleich anhand von JAR-Dateinamen; nur Paper und Purpur. Keine automatische Beschaffung fehlender Abhängigkeiten. SQL-Wiederherstellung ersetzt die Datenbank.
+
 ## [0.53.0] - 2026-12-28
 
 ### Added

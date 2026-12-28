@@ -297,6 +297,7 @@ test("Setup-API: Code-Refresh, weitere Wege, VPN-/Relay-Geheimnisse und Fix-Hinw
   assert.deepEqual((await call(port,"/api/databases",{cookie})).body,{list:[]});
   assert.equal((await call(port,sqlPath+"/tables")).status,401);
   assert.equal((await call(port,sqlPath+"/export")).status,401);
+  assert.equal((await call(port,sqlPath.replace("/database","/extensions?name=test.jar"),{method:"POST",body:{}})).status,401);
   assert.equal((await call(port,sqlPath)).status,401);
   assert.equal((await call(port,sqlPath,{cookie})).status,400,"Fremde Server-ID zurückweisen");
   // Netzwerk-Aufschlüsselung: Host-Wert + Container-Liste (leer, wenn nichts läuft) bzw. klarer Hinweis ohne Docker.

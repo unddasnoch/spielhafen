@@ -244,6 +244,11 @@ h3{margin:30px 0 12px}
 .db-detail fieldset{border:1px solid #304754;border-radius:12px;padding:16px}
 .db-detail .server-tab-panel{display:grid;gap:12px;min-width:0}
 .db-preview{min-width:0;max-width:100%}
+.server-tab-panel.extension-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;overflow-wrap:anywhere}
+.extension-panel>details{border:1px solid #304754;border-radius:12px;padding:16px}
+.extension-panel summary{cursor:pointer}
+.extension-panel>p,.extension-panel>.db-summary{margin:0}
+.extension-panel input{max-width:100%}
 .db-preview>div{overflow-x:auto}
 .db-panel.server-tab-panel,.db-users,.db-preview{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 .db-panel.server-tab-panel :is(p,h3,h4){margin:0}

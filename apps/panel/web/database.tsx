@@ -3,7 +3,7 @@ import {api} from "./main.tsx";
 import {english} from "./language.ts";
 import {confirmDialog} from "./confirm.tsx";
 
-type Status={engine:"mysql"|"mariadb"|null;running?:boolean;available?:boolean;unknown?:boolean;size?:number|null;users?:{login:string;role:string}[];copies?:{id:string;engine:string;at:number;manual?:boolean;imported?:boolean}[]};
+type Status={engine:"mysql"|"mariadb"|null;oxmysql?:boolean;running?:boolean;available?:boolean;unknown?:boolean;size?:number|null;users?:{login:string;role:string}[];copies?:{id:string;engine:string;at:number;manual?:boolean;imported?:boolean}[]};
 const t=(de:string,en:string)=>english?en:de;
 export const databaseTitle=t("Datenbanken","Databases");
 type Row=Status&{owner:string;name:string;server:string|null;kind:string;state:string};
@@ -157,7 +157,8 @@ export function DatabaseTab({kind,owner,disabled,changed}:{kind:string;owner:str
           const ticket=await api(path,{action,password});
           await api(`${path}/import`,file,{"x-sql-upload":ticket.token});
           setMessage(t("Import geprüft. Zum Übernehmen bei der importierten Sicherung „Nur SQL wiederherstellen“ wählen.","Import validated. Select Restore SQL only on the imported backup to apply it."));
-        }else if(action==="user"){await api(path,{action,password,login,role});setLogin("");}
+        }else if(action==="oxmysql")await api(path,{action,password,enabled:!status?.oxmysql});
+        else if(action==="user"){await api(path,{action,password,login,role});setLogin("");}
         else if(action==="remove-user"){await api(path,{action,password,login:id});setLogin("");}
         else if(action)await api(path,action==="create"?{action,engine}:action==="delete"||action==="rotate"?{action,password}:action==="restore"||action==="drop-copy"?{action,id,password}:{action});
         if(action==="rotate")setMessage(t("Passwort geändert. Kopiere es und aktualisiere dein Plugin.","Password changed. Copy it and update your plugin."));
@@ -200,6 +201,10 @@ export function DatabaseTab({kind,owner,disabled,changed}:{kind:string;owner:str
       <small>{t("Für geschützte Aktionen erforderlich. Nach jeder Aktion wird das Feld geleert.","Required for protected actions. Cleared after each action.")}</small>
       {section===0&&<>
       <button disabled={busy||!password} onClick={()=>run("credentials")}>{t("Datenbankpasswort kopieren","Copy database password")}</button>
+      {kind==="fivem"&&<>
+        <p>{t("oxmysql: Beim Start Zugangsdaten in der temporären server.cfg bereitstellen. Nur bei vertrauenswürdigen Server-Ressourcen aktivieren.","oxmysql: Supply credentials in the temporary server.cfg at startup. Enable only for trusted server resources.")}</p>
+        <button disabled={disabled||busy||!password} onClick={()=>run("oxmysql")}>{status.oxmysql?t("oxmysql trennen","Disconnect oxmysql"):t("oxmysql verbinden","Connect oxmysql")}</button>
+      </>}
       <button disabled={disabled||busy||!password||!status.running} onClick={()=>run("rotate")}>{t("Passwort erneuern","Rotate password")}</button>
       <button className="danger" disabled={disabled||busy||!password} onClick={()=>run("delete")}>{t("Datenbank löschen","Delete database")}</button>
       </>}

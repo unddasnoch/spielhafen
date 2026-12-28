@@ -64,6 +64,52 @@ async function requireStopped(target:ManagedServer){
   if(state==="unknown")throw Error("Serverstatus unbekannt. Änderungen an Mods sind vorsorglich gesperrt.");
   if(state!=="stopped")throw Error("Server zuerst stoppen, bevor Mods geändert werden.");
 }
+/** Only resource names are returned. The helper never loads manifest code. */
+export async function fivemResources(target:ManagedServer){
+  if(target.kind!=="fivem")throw Error("FiveM erforderlich.");
+  return JSON.parse(await runHelper(target,`
+    const fs=require("node:fs"),root="/data/resources",list="/data/.spielhafen-resources.json",items=[];
+    function scan(dir,depth){
+      if(depth>4||!fs.lstatSync(dir).isDirectory())throw Error("Ungültiges Ressourcenverzeichnis.");
+      for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+        if(entry.isSymbolicLink())throw Error("Symlink im Ressourcenverzeichnis.");
+        if(!entry.isDirectory())continue;
+        if(/^\\[.+\\]$/.test(entry.name))scan(dir+"/"+entry.name,depth+1);
+        else items.push(entry.name);
+      }
+    }
+    scan(root,0);
+    const present=fs.lstatSync(list,{throwIfNoEntry:false});
+    if(present&&(!present.isFile()||present.size>16384))throw Error("Ungültige Startliste.");
+    const enabled=present?JSON.parse(fs.readFileSync(list,"utf8")):[];
+    if(!Array.isArray(enabled)||enabled.length>128||enabled.some(n=>typeof n!=="string"||!/^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,79}$/.test(n)))throw Error("Ungültige Startliste.");
+    console.log(JSON.stringify({items,enabled}));
+  `)) as {items:string[];enabled:string[]};
+}
+export async function addFivemResource(target:ManagedServer,resource:string,files:ZipFile[]){
+  if(target.kind!=="fivem"||!/^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,79}$/.test(resource))throw Error("Ungültige Ressource.");
+  await requireStopped(target);
+  const {items,enabled}=await fivemResources(target);
+  if(items.some(n=>n.toLowerCase()===resource.toLowerCase())||enabled.length>=128)throw Error("Ressource vorhanden oder Startliste voll.");
+  const input=JSON.stringify(files.map(f=>[f.path,f.data.toString("base64")]));
+  await runHelper(target,`
+    const fs=require("node:fs"),path=require("node:path"),random=require("node:crypto").randomUUID();
+    const dest="/data/resources/"+process.argv[1],tmp="/data/.stage-"+random,list="/data/.spielhafen-resources.json";
+    if(!fs.lstatSync("/data/resources").isDirectory()||fs.lstatSync(dest,{throwIfNoEntry:false}))throw Error("Ziel belegt.");
+    fs.mkdirSync(tmp);
+    try{
+      for(const [rel,data] of JSON.parse(fs.readFileSync(0,"utf8"))){
+        if(rel.split("/").some(part=>!part||part.startsWith("."))||rel.includes("\\\\"))throw Error("Ungültiger Ressourcenpfad.");
+        const file=path.join(tmp,rel);
+        fs.mkdirSync(path.dirname(file),{recursive:true});
+        fs.writeFileSync(file,Buffer.from(data,"base64"),{flag:"wx"});
+      }
+      fs.writeFileSync(list+"."+random,process.argv[2],{flag:"wx"});
+      fs.renameSync(tmp,dest);
+      fs.renameSync(list+"."+random,list);
+    }finally{fs.rmSync(tmp,{force:true,recursive:true});fs.rmSync(list+"."+random,{force:true});}
+  `,[resource,JSON.stringify([...enabled,resource])],{write:true,input});
+}
 /** Schreibt eine Dateiliste als tar.gz in ein Zielverzeichnis des Servervolumes (ersetzt das Zielverzeichnis). */
 export async function writeVolumeTree(target:ManagedServer,dest:string,files:{path:string;data:Buffer}[]){
   if(!/^\/data\/[A-Za-z0-9_./-]+$/.test(dest)||dest.split("/").some(part=>part===".."))throw Error("Ungültiger Zielordner.");

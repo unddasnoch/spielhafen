@@ -13,6 +13,7 @@ import {ActionBar,deleteConfirmName,SettingCard,TabHeader} from "./ui.tsx";
 import {HeapField,ResourceFields,formatCpuLimit,formatMemoryLimit,useResourceHost,validResourceChoice,type ResourceChoice} from "./resources.tsx";
 import {AutomationTab} from "./automation.tsx";
 import {DatabaseTab} from "./database.tsx";
+import {Extensions} from "./extensions.tsx";
 import {UpdateCard} from "./updates.tsx";
 import {ModrinthBrowser} from "./mods.tsx";
 import {FilePicker} from "./file-picker.tsx";
@@ -230,9 +231,10 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
     {pack&&<><strong>{pack.title} · {pack.version}</strong>
       {!ready&&!stopped&&live?.running&&<><p>Große Packs benötigen beim ersten Start mehrere Minuten. Aktueller Stand im Serverlog:</p><progress/><pre>{live?.log.split("\n").slice(-3).join("\n")}</pre></>}
       {pack.skipped.length>0&&<details><summary>{pack.skipped.length} Client-Dateien und optionale Mods übersprungen</summary>{pack.skipped.map(f=><p key={f}>{f}</p>)}</details>}</>}
-    <nav className="server-tabs" aria-label="Serverdetails">{["Übersicht","Einstellungen","Spieler","Konsole",...kind!=="vanilla"?["Mods"]:[],"Datenbank","Backups","Automation"].map(t=><button key={t} aria-pressed={tab===t} className={tab===t?"current":"quiet"} onClick={()=>{
+    <nav className="server-tabs" aria-label="Serverdetails">{["Übersicht","Einstellungen","Spieler","Konsole",...kind!=="vanilla"?["Mods","Erweiterungen"]:[],"Datenbank","Backups","Automation"].map(t=><button key={t} aria-pressed={tab===t} className={tab===t?"current":"quiet"} onClick={()=>{
       open(t);if(t==="Mods")run(async()=>{await readMods();});
-    }}>{t==="Datenbank"&&english?"Database":t}</button>)}</nav>
+    }}>{t==="Datenbank"&&english?"Database":t==="Erweiterungen"&&english?"Extensions":t}</button>)}</nav>
+    {tab==="Erweiterungen"&&<Extensions kind="minecraft" owner={i.owner} disabled={busy||!stopped}/>}
     {tab==="Datenbank"&&<DatabaseTab kind="minecraft" owner={i.owner} disabled={busy||!stopped}/>}
     {tab==="Mods"&&<>
       {!stopped&&<p>Zum Ändern der {modInfo?.folder==="plugins"?"Plugins":"Mods"} oder Aktualisieren des Packs zuerst den Server stoppen.</p>}
