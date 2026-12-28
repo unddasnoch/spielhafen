@@ -7,6 +7,7 @@ import {mkdir,rm,writeFile,rename} from "node:fs/promises";
 import {join} from "node:path";
 import {createHash,randomUUID,randomBytes} from "node:crypto";
 import {pipeline} from "node:stream/promises";
+import {Transform} from "node:stream";
 import {once} from "node:events";
 
 export const engines={mariadb:"mariadb:11.4",mysql:"mysql:8.4"} as const;
@@ -24,10 +25,87 @@ async function checksum(file:string){
   return hash.digest("hex");
 }
 const exec=promisify(execFile);
+export type SqlImportMode="replace"|"append"|"merge";
 async function docker(...args:string[]){
   return (await exec("docker",args,{windowsHide:true,timeout:180000})).stdout.trim();
 }
-// Secrets and SQL never go through the command line or Docker's container config.
+/** Merges with a no-op update on duplicates instead of INSERT IGNORE, so other data errors still fail. */
+class MergeInsert extends Transform{
+  private pending="";
+  private active=false;
+  private primary:string;
+  constructor(primary:string){super();this.primary=primary;}
+  private rewrite(line:string){
+    const text=line.endsWith("\r")?line.slice(0,-1):line,cr=line.endsWith("\r")?"\r":"";
+    if(!this.active&&text.startsWith("INSERT INTO `")){
+      if(text.endsWith(";"))return text.slice(0,-1)+` ON DUPLICATE KEY UPDATE \`${this.primary}\`=\`${this.primary}\`;`+cr;
+      this.active=true;return line;
+    }
+    if(this.active&&text.endsWith(";")){
+      this.active=false;
+      return text.slice(0,-1)+` ON DUPLICATE KEY UPDATE \`${this.primary}\`=\`${this.primary}\`;`+cr;
+    }
+    return line;
+  }
+  override _transform(chunk:Buffer,encoding:BufferEncoding,callback:(error?:Error|null,data?:Buffer|string)=>void){
+    const lines=(this.pending+chunk.toString("utf8")).split("\n");
+    this.pending=lines.pop()??"";
+    for(const line of lines)this.push(this.rewrite(line)+"\n");
+    callback();
+  }
+  override _flush(callback:(error?:Error|null,data?:Buffer|string)=>void){
+    if(this.pending)this.push(this.rewrite(this.pending));
+    callback();
+  }
+}
+function mergeInserts(primary:string){return new MergeInsert(primary);}
+/** Streams one validated table between two owned SQL containers. No temporary SQL file is written. */
+async function pipeTable(source:{name:string;password:string},target:{name:string;password:string},engine:Engine,table:string,merge:boolean,primary=""){
+  if(!/^[a-zA-Z0-9_$-]{1,64}$/.test(table)||merge&&!/^[a-zA-Z0-9_$-]{1,64}$/.test(primary))throw Error("Ungültiger Tabellenname.");
+  const dump=engine==="mysql"?"mysqldump":"mariadb-dump",client=engine==="mysql"?"mysql":"mariadb";
+  const select=merge?"--no-create-info --complete-insert":"--skip-add-drop-table --complete-insert";
+  const sourceCommand=`${dump} -u game -h 127.0.0.1 --single-transaction --no-tablespaces --hex-blob --skip-lock-tables --skip-triggers --skip-add-locks --no-create-db ${select} game "${table}"`;
+  const targetCommand=`${client} --batch --binary-mode --local-infile=0 --default-character-set=utf8mb4 -u game -h 127.0.0.1 game`;
+  const to=spawn("docker",["exec","-i",target.name,"sh","-ec",`read -r MYSQL_PWD; export MYSQL_PWD; printf 'PANEL_STDIN_READY\\n' >&2; exec ${targetCommand}`],
+    {windowsHide:true,stdio:["pipe","ignore","pipe"],timeout:1800000});
+  let raw="",ready=false;
+  let acceptReady:()=>void=()=>{},rejectReady:(error:Error)=>void=()=>{};
+  const readyPromise=new Promise<void>((resolve,reject)=>{acceptReady=resolve;rejectReady=reject;});
+  to.stderr.on("data",(chunk:Buffer)=>{raw+=chunk.toString();if(!ready&&raw.includes("PANEL_STDIN_READY\n")){ready=true;acceptReady();}});
+  to.stdin.on("error",()=>{});
+  to.once("close",code=>{if(!ready)rejectReady(Error(`Datenbankclient nicht bereit (Exit ${code??"?"}).`));});
+  to.stdin.write(target.password+"\n");
+  let from:ReturnType<typeof spawn>|undefined;
+  const cleanup=()=>{from?.kill();to.kill();};
+  try{
+    await readyPromise;
+    const child=spawn("docker",["exec","-i",source.name,"sh","-ec",`read -r MYSQL_PWD; export MYSQL_PWD; exec ${sourceCommand}`],
+      {windowsHide:true,stdio:["pipe","pipe","pipe"],timeout:1800000});
+    from=child;
+    child.stderr.on("data",(chunk:Buffer)=>{raw+=chunk.toString();});
+    child.stdin.on("error",()=>{});
+    child.stdin.end(source.password+"\n");
+    to.stdin.write(merge?"SET SESSION sql_mode='STRICT_ALL_TABLES,NO_ENGINE_SUBSTITUTION';\n":"");
+    if(merge)child.stdout.pipe(mergeInserts(primary)).pipe(to.stdin);
+    else child.stdout.pipe(to.stdin);
+    const exited=(child:ReturnType<typeof spawn>)=>new Promise<number>((resolve,reject)=>{
+      if(child.exitCode!==null)return resolve(child.exitCode);
+      if(child.signalCode!==null)return resolve(-1);
+      child.once("error",reject);
+      child.once("close",code=>resolve(code??-1));
+    });
+    const [sourceCode,targetCode]=await Promise.all([exited(from),exited(to)]);
+    const errorText=raw.replace(/PANEL_STDIN_READY\r?\n/g,"");
+    if(sourceCode!==0||targetCode!==0){
+      const reason=/ERROR[^\n]*/i.exec(errorText)?.[0]?.slice(0,240)||errorText.trim().slice(-240);
+      throw Error(`Tabellenübernahme fehlgeschlagen (Quelle ${sourceCode}, Ziel ${targetCode})${reason?`: ${reason}`:""}.`);
+    }
+  }catch(error){
+    cleanup();
+    if(error instanceof Error&&error.message.startsWith("Tabellenübernahme"))throw error;
+    throw Error(`Tabellenübernahme fehlgeschlagen${error instanceof Error?`: ${error.message}`:""}.`);
+  }
+}
 async function input(args:string[],data:string){
   return new Promise<string>((resolve,reject)=>{
     const child=spawn("docker",args,{windowsHide:true,timeout:120000,stdio:["pipe","pipe","ignore"]});
@@ -159,6 +237,65 @@ export function database(owner:string,engine:Engine,password:string,resource=own
     }
     throw Error("Datenbank nicht bereit.");
   }
+  type QueryFn=(sql:string)=>Promise<string>;
+  const tableList=async(run:QueryFn)=>
+    (await run("SELECT TABLE_NAME FROM information_schema.tables WHERE table_schema='game' AND table_type='BASE TABLE' ORDER BY table_name;"))
+      .split(/\r?\n/).filter(s=>/^[a-zA-Z0-9_$-]{1,64}$/.test(s));
+  const tableColumns=async(run:QueryFn,table:string)=>
+    (await run(`SELECT COLUMN_NAME FROM information_schema.columns WHERE table_schema='game' AND table_name='${table}' ORDER BY ordinal_position;`))
+      .split(/\r?\n/).filter(Boolean);
+  const primaryColumns=async(run:QueryFn,table:string)=>
+    (await run(`SELECT COLUMN_NAME FROM information_schema.key_column_usage WHERE table_schema='game' AND table_name='${table}' AND constraint_name='PRIMARY' ORDER BY ordinal_position;`))
+      .split(/\r?\n/).filter(s=>/^[a-zA-Z0-9_$-]{1,64}$/.test(s));
+  async function stageCopy(data:string,saved:SqlBackup){
+    const file=sqlFile(data,owner,saved.id);
+    if(engine!==saved.engine||await checksum(file)!==saved.hash)throw Error("SQL-Sicherung passt nicht oder ist beschädigt.");
+    const stageId=randomUUID(),stagePassword=randomBytes(32).toString("hex");
+    const stage=database(stageId,engine,stagePassword);
+    await stage.create();
+    try{await stage.loadFile(file);}
+    catch(error){await stage.destroy();throw error;}
+    return {stage,stagePassword};
+  }
+  /** Appends new tables or merges new rows using INSERT IGNORE. Existing values are never overwritten. */
+  async function merge(data:string,saved:SqlBackup,mode:"append"|"merge"){
+    const {stage,stagePassword}=await stageCopy(data,saved);
+    let safety:SqlBackup|undefined,previous="";
+    try{
+      await check("container");
+      if((await query("SELECT 1;").catch(()=>"")).trim()!=="1")throw Error("Datenbank zuerst starten.");
+      const incoming=await tableList(sql=>stage.query(sql)),existing=await tableList(sql=>query(sql));
+      const conflicts=incoming.filter(name=>existing.includes(name));
+      if(mode==="append"&&conflicts.length)
+        throw Error(`Tabellen bereits vorhanden: ${conflicts.slice(0,8).join(", ")}. Für Ergänzen zuerst in einer anderen Datenbank testen oder Zusammenführen wählen.`);
+      const mergedTables=mode==="merge"?conflicts:[];
+      const primaryKeys=await Promise.all(mergedTables.map(async table=>{
+        const keys=await primaryColumns(sql=>query(sql),table);
+        if(!keys.length)throw Error(`Tabelle ${table} hat keinen Primärschlüssel. Zusammenführen könnte Duplikate anlegen; stattdessen ersetzen oder eine andere Tabelle verwenden.`);
+        const targetColumns=await tableColumns(sql=>query(sql),table);
+        const sourceColumns=await tableColumns(sql=>stage.query(sql),table);
+        const missing=sourceColumns.filter(column=>!targetColumns.includes(column));
+        if(missing.length)throw Error(`Tabelle ${table} hat andere Spalten (${missing.slice(0,4).join(", ")}). Schema zuerst angleichen.`);
+        return keys[0];
+      }));
+      safety=await backup(data);previous=sqlFile(data,owner,safety.id);
+      for(const table of incoming){
+        const index=mergedTables.indexOf(table);
+        await pipeTable({name:stage.name,password:stagePassword},{name,password},engine,table,index>=0,index>=0?primaryKeys[index]:undefined);
+      }
+      await ready();
+      await rm(previous,{force:true}).catch(()=>{});
+      return {mode,newTables:incoming.filter(name=>!conflicts.includes(name)),mergedTables};
+    }catch(error){
+      if(safety){
+        try{await transfer(previous,true);await ready();}
+        catch{throw Error(`SQL-Übernahme fehlgeschlagen; Rücksicherung nicht bestätigt. Sicherheitssicherung behalten: ${safety.id}.sql`);}
+        await rm(previous,{force:true}).catch(()=>{});
+        throw Error(`SQL-Übernahme fehlgeschlagen; vorheriger Stand wiederhergestellt. ${error instanceof Error?error.message:""}`.trim());
+      }
+      throw error;
+    }finally{await stage.destroy();}
+  }
   async function remove(type:"container"|"network"|"volume"){
     await check(type);
     if(type==="container")await docker("stop","-t","60",name);
@@ -261,7 +398,7 @@ export function database(owner:string,engine:Engine,password:string,resource=own
     if(result.trim()!=="1")throw Error("Wert unverändert, gekürzt oder inzwischen geändert. Tabelle neu laden.");
   }
   return {name,query,ready,remove,browse,edit,importFile,
-    status,connect,control,destroy,backup,restore,user,
+    status,connect,control,destroy,backup,restore,merge,user,
     async loadFile(file:string){
       await check("container");
       const child=spawn("docker",["exec","-i",name,"sh","-ec",`read -r MYSQL_PWD; export MYSQL_PWD; exec ${client} --binary-mode --local-infile=0 --default-character-set=utf8mb4 -u game -h 127.0.0.1 game`],

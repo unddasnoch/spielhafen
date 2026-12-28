@@ -45,7 +45,7 @@ async function request(path:string,body?:object){
   return result;
 }
 const path=`my-servers/fivem/${owner}/`;
-let temporary="";
+let temporary="",marker="setup";
 try{
   let output="";
   for await(const chunk of child.stdout.iterator({destroyOnReturn:false})){
@@ -92,7 +92,7 @@ try{
   await assert.rejects(request("databases",assignment));
   assert.ok((await request(path+"database")).available);
   await assert.rejects(action("credentials",{password:"wrong"}));
-  const sql=database(owner,"mariadb",(await action("credentials",{password})).password,independent);
+  let sql=database(owner,"mariadb",(await action("credentials",{password})).password,independent);
   await sql.query("CREATE TABLE sample(id INT); INSERT INTO sample VALUES(42);");
   assert.equal((await request(path+"database/tables?table=sample")).rows[0][0],"42");
   const download=await fetch(origin+`/api/${path}database/export?id=${manual}`,{headers:{cookie}});
@@ -105,6 +105,7 @@ try{
   assert.equal((await sql.query("SELECT id FROM sample;")).trim(),"42");
   await request(path+"backups",{action:"delete",id});
   await action("rotate",{password});
+  sql=database(owner,"mariadb",(await action("credentials",{password})).password,independent);
   await action("user",{login:"reader",role:"read",password});
   assert.ok((await action("user-password",{login:"reader",password})).password.length===64);
   await action("remove-user",{login:"reader",password});
@@ -117,14 +118,40 @@ try{
   const copy=(await imported.json()).id;
   assert.equal((await request(path+"database/tables?table=sample")).rows[0][0],"42");
   await action("restore",{password,id:copy});
+  marker="after replace";
   assert.deepEqual((await uploadExtension()).conflicts,["players"]);
   await action("edit",{password,table:"players",column:"nick",id:"1",old:"Sky",value:"Moon"});
   assert.equal((await request(path+"database/tables?table=players")).rows[0][1],"Moon");
+  await assert.rejects(action("restore",{password,id:copy,mode:"append"}),/bereits vorhanden/);
+  marker="append conflict";
+  const importSql=async(text:string)=>{
+    const {token:ticket}=await action("import",{password});
+    const res=await fetch(origin+`/api/${path}database/import`,{method:"POST",headers:{origin,cookie,"Content-Type":"application/octet-stream","x-sql-upload":ticket},body:Buffer.from(text)});
+    const result=await res.json();
+    if(!res.ok)throw Error(result.error);
+    return result.id as string;
+  };
+  marker="import extra"; const extraCopy=await importSql("CREATE TABLE extra(id INT PRIMARY KEY,label VARCHAR(20)); INSERT INTO extra VALUES(5,'ok');");
+  await action("restore",{password,id:extraCopy,mode:"append"});
+  marker="after append";
+  assert.equal((await sql.query("SELECT id,label FROM extra;")).trim(),"5\tok");
+  assert.equal((await sql.query("SELECT nick FROM players;")).trim(),"Moon");
+  await action("drop-copy",{password,id:extraCopy});
+  marker="import merge"; const mergeCopy=await importSql("CREATE TABLE extra(id INT PRIMARY KEY,label VARCHAR(20)); INSERT INTO extra VALUES(5,'changed'),(6,'new'); CREATE TABLE fresh(id INT PRIMARY KEY); INSERT INTO fresh VALUES(9);");
+  const merged=await action("restore",{password,id:mergeCopy,mode:"merge"});
+  marker="after merge";
+  assert.deepEqual(merged.imported,{mode:"merge",newTables:["fresh"],mergedTables:["extra"]});
+  assert.equal((await sql.query("SELECT id,label FROM extra ORDER BY id;")).trim().split(/\r?\n/).join("|"),"5\tok|6\tnew");
+  assert.equal((await sql.query("SELECT id FROM fresh;")).trim(),"9");
+  await action("drop-copy",{password,id:mergeCopy});
   await action("drop-copy",{password,id:copy});
   await action("delete",{password});
   assert.ok((await action("create",{engine:"mariadb"})).available);
   await action("delete",{password});
-  console.log("API: create, auth, backup, restore, rotate, delete OK");
+  console.log("API: create, auth, backup, restore, merge, rotate, delete OK");
+}catch(error){
+  console.error("API-Live Fehler nach:",marker,error);
+  process.exitCode=1;
 }finally{
   if(child.exitCode===null){const exited=once(child,"exit");child.kill();await exited;}
   if(temporary)await database(owner,"mariadb","0".repeat(64),temporary).destroy(container);

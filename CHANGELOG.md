@@ -2,6 +2,21 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.55.0] - 2026-12-28
+
+### Added
+- Drei Übernahmemodi für manuelle SQL-Sicherungen und importierte Dateien: „Tabellen ergänzen“ übernimmt nur neue Tabellen und bricht bei Namenskonflikten ab. „Zeilen zusammenführen“ fügt fehlende Zeilen hinzu, ohne bestehende Werte zu überschreiben. „Alles ersetzen“ funktioniert wie bisher.
+- Vorabprüfung von Spalten und Primärschlüsseln für das Zusammenführen. Bei Fehlern wird der vorherige Stand automatisch wiederhergestellt.
+
+### Changed
+- Das Zusammenführen nutzt eine wirkungslose Aktualisierung bei doppelten Schlüsseln statt `INSERT IGNORE`; ungültige Daten und Constraint-Fehler lösen dadurch die Rücksicherung aus. Die Tabellenübernahme wartet auf die Bereitschaft des Ziel-Clients.
+
+### Fixed
+- Tabellen-Dumps wurden wegen fehlender Standardeingabe am Quellcontainer nicht erzeugt. Die SQL-Übernahme ist jetzt auch bei mehrzeiligen `INSERT`-Anweisungen robust.
+
+### Known issues
+- Zusammenführen ändert nur fehlende Zeilen, keine vorhandenen Werte. Vorhandene Tabellen benötigen einen Primärschlüssel; Schemaabweichungen oder zusätzliche Pflichtspalten ohne Standardwert führen zur Rücksicherung. Weitere SQL-Objekte wie Views, Trigger oder Prozeduren bleiben außen vor.
+
 ## [0.54.0] - 2026-12-28
 
 ### Added

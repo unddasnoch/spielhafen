@@ -1910,7 +1910,8 @@ app.post(databaseRoute,async(req,reply)=>{
     z.strictObject({action:z.enum(["user-password","remove-user"]),password,login:sqlUser}),
     z.strictObject({action:z.literal("create"),engine:z.enum(["mariadb","mysql"])}),
     z.strictObject({action:z.enum(["start","restart","stop","backup"])}),
-    z.strictObject({action:z.enum(["restore","drop-copy"]),id:z.uuid(),password:z.string().min(1).max(256)}),
+    z.strictObject({action:z.literal("restore"),id:z.uuid(),password:z.string().min(1).max(256),mode:z.enum(["replace","append","merge"]).default("replace")}),
+    z.strictObject({action:z.literal("drop-copy"),id:z.uuid(),password:z.string().min(1).max(256)}),
     z.strictObject({action:z.enum(["delete","credentials","rotate"]),password:z.string().min(1).max(256)})
   ]).parse(req.body);
   if(step)throw Error("Ein Vorgang läuft bereits.");
@@ -1989,7 +1990,14 @@ app.post(databaseRoute,async(req,reply)=>{
       }
       const saved=own||(kind&&sqlCopies(kind,owner).find(b=>b.id===body.id));
       if(!saved)throw Error("SQL-Sicherung fehlt.");
-      await (own?direct:sql).restore(data,saved,async()=>{});
+      if(body.action==="restore"){
+        if(body.mode!=="replace"&&!own)throw Error("Ergänzen und Zusammenführen sind nur mit manuellen SQL-Sicherungen verfügbar.");
+        if(body.mode==="replace")await (own?direct:sql).restore(data,saved,async()=>{});
+        else{
+          const result=await direct.merge(data,saved,body.mode);
+          return {...await sql.status(),imported:result};
+        }
+      }
       return sql.status();
     }
     if(body.action==="delete"){

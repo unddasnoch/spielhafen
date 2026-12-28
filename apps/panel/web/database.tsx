@@ -136,14 +136,16 @@ export function DatabaseTab({kind,owner,disabled,changed}:{kind:string;owner:str
   const [login,setLogin]=useState(""),[role,setRole]=useState("read"),[file,setFile]=useState<File>();
   const [section,setSection]=useState(0);
   const roles:Record<string,string>={read:t("Lesen","Read"),write:t("Lesen und Schreiben","Read and write"),schema:t("Daten und Tabellenstruktur","Data and schema")};
-  async function run(action?:string,id?:string){
+  async function run(action?:string,id?:string,mode="replace"){
     if(busy)return;
     const warning=action==="delete"?t("Datenbank mit allen Tabellen unwiderruflich löschen?","Permanently delete the database and all tables?"):
       action==="remove-user"?t(`Konto sh_${id} löschen?`,`Delete account sh_${id}?`):
       action==="user"?t(`Rechte für sh_${login} speichern? Bei der ersten Einrichtung startet die Datenbank kurz neu.`,`Save permissions for sh_${login}? Initial setup briefly restarts the database.`):
       action==="rotate"?t("Neues Passwort erzeugen? Plugin anschließend aktualisieren.","Generate a new password? Update your plugin afterwards."):
       action==="drop-copy"?t("SQL-Sicherung dauerhaft löschen?","Permanently delete this SQL backup?"):
-      action==="restore"?t("Nur die Datenbank überschreiben? Spielstand bleibt unverändert.","Overwrite only the database? Game files will stay unchanged."):"";
+      action==="restore"&&mode==="append"?t("Nur neue Tabellen ergänzen? Vorhandene Tabellen bleiben unverändert; bei Überschneidung wird abgebrochen.","Add new tables only? Existing tables stay unchanged; conflicts abort the import."):
+      action==="restore"&&mode==="merge"?t("Fehlende Zeilen einfügen? Vorhandene Werte bleiben unverändert. Tabellen brauchen einen eindeutigen Schlüssel. Vorher wird gesichert.","Add missing rows? Existing values stay unchanged. Tables need a unique key. A safety backup is created first."):
+      action==="restore"?t("SQL-Sicherung wiederherstellen? Alle vorhandenen Tabellen werden ersetzt, der Spielstand bleibt unverändert.","Restore SQL backup? All existing tables are replaced; game files stay unchanged."):"";
     if(warning&&!await confirmDialog({tone:"danger",title:t("Datenbank","Database"),message:warning,confirmLabel:t("Bestätigen","Confirm"),cancelLabel:t("Abbrechen","Cancel")}))return;
     setBusy(true);setError("");setMessage("");
     try{
@@ -156,13 +158,15 @@ export function DatabaseTab({kind,owner,disabled,changed}:{kind:string;owner:str
           if(!file.size||file.size>64*1024*1024)throw Error(t("SQL-Datei bis 64 MiB auswählen.","Select a SQL file up to 64 MiB."));
           const ticket=await api(path,{action,password});
           await api(`${path}/import`,file,{"x-sql-upload":ticket.token});
-          setMessage(t("Import geprüft. Zum Übernehmen bei der importierten Sicherung „Nur SQL wiederherstellen“ wählen.","Import validated. Select Restore SQL only on the imported backup to apply it."));
+          setMessage(t("Import geprüft. Bei der importierten Sicherung „Tabellen ergänzen“, „Zeilen zusammenführen“ oder „Alles ersetzen“ wählen.","Import validated. On the imported backup select Add tables, Merge rows or Replace all."));
         }else if(action==="oxmysql")await api(path,{action,password,enabled:!status?.oxmysql});
         else if(action==="user"){await api(path,{action,password,login,role});setLogin("");}
         else if(action==="remove-user"){await api(path,{action,password,login:id});setLogin("");}
-        else if(action)await api(path,action==="create"?{action,engine}:action==="delete"||action==="rotate"?{action,password}:action==="restore"||action==="drop-copy"?{action,id,password}:{action});
+        else if(action)await api(path,action==="create"?{action,engine}:action==="delete"||action==="rotate"?{action,password}:action==="restore"?{action,id,password,mode}:action==="drop-copy"?{action,id,password}:{action});
         if(action==="rotate")setMessage(t("Passwort geändert. Kopiere es und aktualisiere dein Plugin.","Password changed. Copy it and update your plugin."));
-        if(action==="restore")setMessage(t("SQL-Sicherung wiederhergestellt.","SQL backup restored."));
+        if(action==="restore")setMessage(mode==="append"?t("Neue Tabellen ergänzt. Vorhandene Tabellen blieben unverändert.","New tables added. Existing tables stayed unchanged."):
+          mode==="merge"?t("Neue Zeilen zusammengeführt. Vorhandene Werte blieben unverändert.","New rows merged. Existing values stayed unchanged."):
+          t("SQL-Sicherung wiederhergestellt.","SQL backup restored."));
         if(action==="delete")setSection(0);
         if(action&&changed)await changed();
         if(action!=="delete"||kind!=="independent")setStatus(await api(path));
@@ -231,7 +235,7 @@ export function DatabaseTab({kind,owner,disabled,changed}:{kind:string;owner:str
       <button disabled={busy||disabled||!status.available} onClick={()=>run("backup")}>{t("SQL-Sicherung erstellen","Create SQL backup")}</button>
       <fieldset disabled={busy||disabled||!status.available}>
         <legend>{t("SQL-Datei importieren","Import SQL file")}</legend>
-        <p>{t("Nur vertrauenswürdige SQL-Dateien bis 64 MiB mit Tabellen und Daten für game. Die Prüfung erstellt eine Sicherung. Erst das Wiederherstellen ersetzt die gesamte Datenbank.","Trusted SQL files up to 64 MiB, tables and data for game only. Validation creates a backup. Restoring it replaces the entire database.")}</p>
+        <p>{t("Nur vertrauenswürdige SQL-Dateien bis 64 MiB mit Tabellen und Daten für game. Die Prüfung erstellt eine Sicherung. Danach neue Tabellen ergänzen, Zeilen ohne Überschreiben zusammenführen oder alles ersetzen.","Trusted SQL files up to 64 MiB, tables and data for game only. Validation creates a backup. Then add new tables, merge rows without overwriting or replace everything.")}</p>
         <input aria-label="SQL" type="file" accept=".sql" onChange={e=>setFile(e.target.files?.[0])}/>
         <button disabled={!file||!password} onClick={()=>run("import")}>{t("Datei prüfen und importieren","Validate and import")}</button>
       </fieldset>
@@ -240,7 +244,12 @@ export function DatabaseTab({kind,owner,disabled,changed}:{kind:string;owner:str
         {new Date(copy.at).toLocaleString()} · {copy.engine} · {copy.imported?t("Importiert","Imported"):copy.manual?t("Manuell","Manual"):t("Spiel","Game")}{" "}
         <a href={`/api/${path}/export?id=${copy.id}`} download>{t("SQL herunterladen","Download SQL")}</a>{" "}
         {copy.manual&&<button disabled={busy||disabled||!password} onClick={()=>run("drop-copy",copy.id)}>{t("Sicherung löschen","Delete backup")}</button>}
-        <button disabled={busy||disabled||!password||!status.available||copy.engine!==status.engine} onClick={()=>run("restore",copy.id)}>{t("Nur SQL wiederherstellen","Restore SQL only")}</button>
+        {copy.manual?<div className="db-modes">
+          <small>{t("Importieren:","Import:")}</small>
+          <button disabled={busy||disabled||!password||!status.available||copy.engine!==status.engine} onClick={()=>run("restore",copy.id,"append")}>{t("Tabellen ergänzen","Add tables")}</button>
+          <button disabled={busy||disabled||!password||!status.available||copy.engine!==status.engine} onClick={()=>run("restore",copy.id,"merge")}>{t("Zeilen zusammenführen","Merge rows")}</button>
+          <button disabled={busy||disabled||!password||!status.available||copy.engine!==status.engine} onClick={()=>run("restore",copy.id,"replace")}>{t("Alles ersetzen","Replace all")}</button>
+        </div>:<button disabled={busy||disabled||!password||!status.available||copy.engine!==status.engine} onClick={()=>run("restore",copy.id,"replace")}>{t("Nur SQL wiederherstellen","Restore SQL only")}</button>}
       </div>)}
       </>}
     </>}

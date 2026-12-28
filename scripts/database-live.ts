@@ -8,7 +8,8 @@ import {join} from "node:path";
 import {database} from "../packages/docker/database.ts";
 
 const docker=async(...args:string[])=>(await promisify(execFile)("docker",args)).stdout.trim();
-await Promise.allSettled((["mysql","mariadb"] as const).map(async engine=>{
+const engineList:("mysql"|"mariadb")[]=process.env.SQL_ENGINE==="mysql"?["mysql"]:process.env.SQL_ENGINE==="mariadb"?["mariadb"]:["mysql","mariadb"];
+await Promise.allSettled(engineList.map(async engine=>{
   const key=randomBytes(32).toString("hex");
   const owner=randomUUID(),db=database(owner,engine,key);
   const game=`game-${owner}`;
@@ -62,6 +63,30 @@ await Promise.allSettled((["mysql","mariadb"] as const).map(async engine=>{
     await assert.rejects(db.edit("players","id","1","1","2"));
     await assert.rejects(db.importFile(dir,Buffer.from("CREATE TABLE broken(")));
     assert.deepEqual((await db.browse("players")).rows,[["1","O'Brian"]]);
+    const incoming=await db.importFile(dir,Buffer.from(`
+      CREATE TABLE players(id INT PRIMARY KEY,nickname VARCHAR(100));
+      INSERT INTO players VALUES(1,'Incoming'),(3,'Third');
+      CREATE TABLE fresh(id INT PRIMARY KEY,label VARCHAR(50));
+      INSERT INTO fresh VALUES(7,'new');`));
+    await assert.rejects(db.merge(dir,incoming,"append"),/Tabellen bereits vorhanden: players/);
+    assert.deepEqual((await db.browse("players")).rows,[["1","O'Brian"]]);
+    const addedOnly=await db.importFile(dir,Buffer.from("CREATE TABLE extra(id INT PRIMARY KEY); INSERT INTO extra VALUES(9);"));
+    assert.deepEqual(await db.merge(dir,addedOnly,"append"),{mode:"append",newTables:["extra"],mergedTables:[]});
+    assert.equal((await db.query("SELECT id FROM extra;")).trim(),"9");
+    assert.deepEqual((await db.browse("players")).rows,[["1","O'Brian"]]);
+    const merged=await db.merge(dir,incoming,"merge");
+    assert.deepEqual(merged,{mode:"merge",newTables:["fresh"],mergedTables:["players"]});
+    assert.deepEqual((await db.query("SELECT id,nickname FROM players ORDER BY id;")).trim().split(/\r?\n/).map(row=>row.split("\t")),[["1","O'Brian"],["3","Third"]]);
+    assert.deepEqual((await db.query("SELECT id,label FROM fresh;")).trim(),"7\tnew");
+    await db.query("CREATE TABLE logs(message TEXT); INSERT INTO logs VALUES('old');");
+    const logs=await db.importFile(dir,Buffer.from("CREATE TABLE logs(message TEXT); INSERT INTO logs VALUES('new');"));
+    await assert.rejects(db.merge(dir,logs,"merge"),/keinen Primärschlüssel/);
+    await db.query("CREATE TABLE strict(id INT PRIMARY KEY,amount INT NOT NULL); INSERT INTO strict VALUES(1,10);");
+    const broken=await db.importFile(dir,Buffer.from("CREATE TABLE rollback_new(id INT PRIMARY KEY); INSERT INTO rollback_new VALUES(99); CREATE TABLE strict(id INT PRIMARY KEY,amount INT NULL); INSERT INTO strict VALUES(2,NULL);"));
+    await assert.rejects(db.merge(dir,broken,"merge"),/vorheriger Stand wiederhergestellt/);
+    assert.equal((await db.query("SHOW TABLES LIKE 'rollback_new';")).trim(),"");
+    assert.deepEqual((await db.query("SELECT id,amount FROM strict;")).trim(),"1\t10");
+    assert.deepEqual((await db.query("SELECT id,nickname FROM players ORDER BY id;")).trim().split(/\r?\n/).map(row=>row.split("\t")),[["1","O'Brian"],["3","Third"]]);
     const next=randomBytes(32).toString("hex");
     await db.rotate(next);
     await assert.rejects(db.query("SELECT 1;"));

@@ -42,7 +42,7 @@ export function Extensions({kind,owner,disabled}:{kind:string;owner:string;disab
         const {token}=await api(`${path}/database`,{action:"import",password});
         await api(`${path}/database/import`,file,{"x-sql-upload":token,"x-extension-hash":plan.hash,"x-sql-index":String(index)});
         setRevision(n=>n+1);
-        setMessage(t("SQL als Sicherung vorbereitet. Unter Datenbank → Sicherungen & Import prüfen. Wiederherstellen ersetzt alle Tabellen!","SQL staged as a backup. Review under Database → Backups & import. Restoring replaces all tables!"));
+        setMessage(t("SQL als Sicherung vorbereitet. Unter Datenbank → Sicherungen & Import ergänzen, zusammenführen oder ersetzen.","SQL staged as a backup. Review under Database → Backups & import to add tables, merge rows or replace all."));
       }else{
         const url=`${path}/extensions?name=${encodeURIComponent(file.name)}`;
         if(action==="scan")setPlan(await api(url,file));
@@ -79,8 +79,8 @@ export function Extensions({kind,owner,disabled}:{kind:string;owner:string;disab
       {plan.blocked.map(code=><p key={code} role="alert">{notes[code]}</p>)}
       {plan.database&&<details>
         <summary>{t("Datenbank und SQL prüfen","Review database and SQL")} · {plan.sql.length}</summary>
-        <p>{t("SQL wird separat vorbereitet. Eine Wiederherstellung ersetzt die gesamte Datenbank. Für oxmysql ist eine automatische Verbindung verfügbar.",
-          "SQL is staged separately. Restoring replaces the entire database. Automatic connection is available for oxmysql.")}</p>
+        <p>{t("SQL wird separat vorbereitet. Danach neue Tabellen ergänzen, vorhandene Zeilen ohne Überschreiben zusammenführen oder alles ersetzen. Für oxmysql ist eine automatische Verbindung verfügbar.",
+          "SQL is staged separately. Then add new tables, merge rows without overwriting existing ones, or replace everything. Automatic connection is available for oxmysql.")}</p>
         {plan.sql.length>0&&<p>{plan.conflicts?t("Erkannte Tabellenüberschneidungen","Detected table overlaps")+": "+(plan.conflicts.join(", ")||"–"):t("Tabellenabgleich nicht verfügbar.","Table comparison unavailable.")}</p>}
         {plan.sql.length>0&&<label>{t("Admin-Passwort für SQL-Prüfung","Admin password for SQL validation")}<input type="password" autoComplete="off" value={password} onChange={e=>setPassword(e.target.value)}/></label>}
         {plan.sql.map((sql,i)=><div key={sql.path}>

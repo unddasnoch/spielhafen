@@ -234,6 +234,7 @@ h3{margin:30px 0 12px}
 .server-page-heading p{margin:0;color:#9fb4c0}
 .server-page-heading>button{flex:none}
 .db-summary,.db-layout{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:18px}
+.db-modes{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .db-summary button{margin-left:auto}
 .db-layout{display:grid;grid-template-columns:minmax(230px,1fr) minmax(0,2fr);align-items:start}
 .db-list,.db-detail,.db-detail fieldset{display:grid;gap:12px;min-width:0}
