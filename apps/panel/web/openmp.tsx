@@ -1,3 +1,4 @@
+import {Switch} from "./ui.tsx";
 import {SetupAction,SetupNameField,SetupReview,portSummary,setupPortBlocker} from "./setup-review.tsx";
 import {useEffect,useState} from "react";
 import {api} from "./main.tsx";
@@ -76,7 +77,7 @@ export function OpenMP({busy,step,run,onNavigate}:{busy:boolean;step?:string;run
           <SetupNameField value={name} onChange={rename}/>
           <SetupPortField label="UDP-Port" check={portCheck} onChange={edit}/>
           <div className="setup-option">
-            <label className="check-option"><input type="checkbox" checked={join!==undefined} onChange={e=>setJoin(e.target.checked?"":undefined)}/>Beitrittspasswort</label>
+            <label className="check-option"><Switch help={["Spieler benötigen dieses Passwort zum Beitreten.","Players need this password to join."]} checked={join!==undefined} onChange={e=>setJoin(e.target.checked?"":undefined)}/>Beitrittspasswort</label>
             <input aria-label="Beitrittspasswort" type="password" autoComplete="new-password" maxLength={32} disabled={join===undefined} value={join??""} onChange={e=>setJoin(e.target.value)}/>
           </div>
           <label>RCON-Passwort (Pflichtfeld)<input aria-describedby="omp-rcon-hint" type="password" name="rconPassword" value={rconPassword} minLength={8} maxLength={32} autoComplete="new-password" spellCheck={false} placeholder="8–32 Zeichen, Buchstaben und Zahlen" onChange={e=>{setRconPassword(e.target.value);warn("");}} aria-invalid={rconPassword.length>0&&!rconValid||undefined} required/></label>

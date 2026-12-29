@@ -1,3 +1,4 @@
+import {Switch} from "./ui.tsx";
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
 import {usePortCheck} from "./port-check.tsx";
@@ -319,7 +320,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
         {form.exposure==="network"&&<p>Für andere Geräte Host-IP und Spielport verwenden. Windows-Firewall freigeben; keine Router-Portweiterleitung einrichten.</p>}
         {!paper&&<p>Für einen Versions- oder Serverartwechsel bitte einen neuen Server anlegen. Diese Instanz bleibt erhalten.</p>}
         {paper&&!contact&&<p>Für die Versionsauswahl zuerst den PaperMC-Kontakt hinterlegen.</p>}
-        {paper&&form.version===i.release.version&&contact&&<label className="option">Auf neuesten stabilen Build dieser Version aktualisieren<input type="checkbox" role="switch" checked={updateBuild} onChange={e=>upgrade(e.target.checked)}/></label>}
+        {paper&&form.version===i.release.version&&contact&&<label className="option">Auf neuesten stabilen Build dieser Version aktualisieren<Switch help={["Installiert beim Speichern den neuesten stabilen Build.","Installs the latest stable build on save."]} checked={updateBuild} onChange={e=>upgrade(e.target.checked)}/></label>}
         {(form.version!==i.release.version||updateBuild)&&<p>Das Panel vergleicht die Standarddateien, fragt bei Konflikten nach und sichert vor dem Upgrade das gesamte Volume. Ein Downgrade ist gesperrt.</p>}
       </fieldset>
       <div className="settings-grid">
@@ -334,7 +335,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
           </ActionBar>
         </SettingCard>
         <SettingCard title="Automatischer Neustart" description="Startet den Server-Container nach einem Absturz automatisch neu (Docker-Restart-Policy on-failure). Ein manuelles Stoppen bleibt ein Stopp.">
-          <label className="resource-check"><input type="checkbox" checked={limits.autoRestart} disabled={busy||unknown} onChange={e=>void toggleAutoRestart(e.target.checked)}/> Bei Absturz automatisch neu starten</label>
+          <label className="resource-check"><Switch help={["Startet den Container nach einem Absturz erneut.","Restarts the container after a crash."]} checked={limits.autoRestart} disabled={busy||unknown} onChange={e=>void toggleAutoRestart(e.target.checked)}/> Bei Absturz automatisch neu starten</label>
           <p className="setting-note">{limits.autoRestart?(english?"Enabled: after a crash Docker restarts the container automatically.":"Aktiv: Nach einem Absturz startet Docker den Container automatisch erneut."):(english?"Disabled: after a crash the server stays stopped until you start it manually.":"Aus: Nach einem Absturz bleibt der Server gestoppt, bis du ihn manuell startest.")}</p>
         </SettingCard>
       </div>
@@ -367,7 +368,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
             const value=changes[k]??data.values[k];
             const put=(v:string)=>change({...changes,[k]:v});
             return <label className="option" key={k}><div>{f.label}<p>{f.help}</p></div>
-              {f.type==="boolean"?<input type="checkbox" role="switch" checked={value==="true"} onChange={e=>put(String(e.target.checked))}/>:
+              {f.type==="boolean"?<Switch help={["Übernimmt die Einstellung beim Speichern.","Applies the setting on save."]} checked={value==="true"} onChange={e=>put(String(e.target.checked))}/>:
               f.type==="choice"?<select value={value} onChange={e=>put(e.target.value)}>{Object.entries(f.choices!).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>:
               <input type={f.type==="int"?"number":"text"} min={f.min} max={f.max} maxLength={256} value={value} onChange={e=>put(e.target.value)}/>}</label>;
           })}</div>;
@@ -403,7 +404,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
           const valid=/^[a-zA-Z0-9_]{1,16}$/.test(name);
           const listed=contains(data[key],name);
           return <div className="list" key={key}><div className="list-title"><h4>{label} <span>{data[key].length}</span></h4>
-            {key==="whitelist"&&<label className="option"><input aria-label="Whitelist aktiv" type="checkbox" role="switch" checked={data.values["white-list"]==="true"}
+            {key==="whitelist"&&<label className="option"><Switch aria-label="Whitelist aktiv" help={["Lässt nur Spieler auf der Liste beitreten.","Only allows listed players to join."]} checked={data.values["white-list"]==="true"}
               onChange={e=>send(e.target.checked?"on":"off")}/></label>}</div>
             <input aria-label={`Spielername · ${label}`} list="online" placeholder="Spielername" autoComplete="off" value={name}
               aria-invalid={!!name&&!valid} onChange={e=>select({...inputs,[key]:e.target.value})}/>

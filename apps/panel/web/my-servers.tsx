@@ -1,3 +1,4 @@
+import {Switch} from "./ui.tsx";
 ﻿import {useEffect,useRef,useState,type ReactNode} from "react";
 import {api} from "./main.tsx";
 import {PortList,usePortCheck} from "./port-check.tsx";
@@ -369,7 +370,7 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
           </ActionBar>
         </SettingCard>
         <SettingCard title="Automatischer Neustart" description="Startet den Server-Container nach einem Absturz automatisch neu (Docker-Restart-Policy on-failure). Ein manuelles Stoppen bleibt ein Stopp.">
-          <label className="resource-check"><input type="checkbox" checked={limits.autoRestart} disabled={locked||unknown} onChange={e=>void toggleAutoRestart(e.target.checked)}/> Bei Absturz automatisch neu starten</label>
+          <label className="resource-check"><Switch help={["Startet den Container nach einem Absturz erneut.","Restarts the container after a crash."]} checked={limits.autoRestart} disabled={locked||unknown} onChange={e=>void toggleAutoRestart(e.target.checked)}/> Bei Absturz automatisch neu starten</label>
           <p className="setting-note">{limits.autoRestart?"Aktiv: Nach einem Absturz startet Docker den Container automatisch erneut.":"Aus: Nach einem Absturz bleibt der Server gestoppt, bis du ihn manuell startest."}</p>
         </SettingCard>
       </div>

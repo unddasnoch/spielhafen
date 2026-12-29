@@ -1,6 +1,11 @@
-import {type ReactNode} from "react";
+import {type ReactNode,type InputHTMLAttributes} from "react";
 import {english} from "./language.ts";
 export {deleteConfirmName} from "../../../packages/templates/delete-name.ts";
+
+export function Switch({help,...props}:Omit<InputHTMLAttributes<HTMLInputElement>,"type"|"role">&{help:[string,string]}){
+  const description=help[english?1:0];
+  return <input {...props} type="checkbox" role="switch" className="panel-switch" aria-description={description} title={description}/>;
+}
 
 type Tone="good"|"bad"|"warning"|"neutral";
 const marks={good:"✓",bad:"×",warning:"!",neutral:"i"};

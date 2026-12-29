@@ -1,3 +1,4 @@
+import {Switch} from "./ui.tsx";
 import {useEffect,useState} from "react";
 import {english} from "./language.ts";
 import {api} from "./main.tsx";
@@ -71,7 +72,7 @@ function LocalFile({info,password,busy,send}:{info:LinkInfo;password:string;busy
         <label>{t("Inhalt","Content")}<select value={selected} onChange={e=>{setSelected(+e.target.value);setEditable(false);}}>
           {files.map((f,i)=><option key={i} value={i}>{fileLabel(f)}</option>)}
         </select></label>
-        <label><input type="checkbox" checked={editable} onChange={e=>setEditable(e.target.checked)}/>{t("Einen Schreibversuch erlauben","Allow one write attempt")}</label>
+        <label><Switch help={["Erlaubt der Zentrale eine einmalige Änderung.","Allows the controller to make one edit."]} checked={editable} onChange={e=>setEditable(e.target.checked)}/>{t("Einen Schreibversuch erlauben","Allow one write attempt")}</label>
         <button disabled={busy||!password} onClick={()=>void send("link",{action:"document",password,server,editable,...files[selected]})}>{t("Inhalt freigeben","Share content")}</button>
       </>}
     </>}
@@ -209,7 +210,7 @@ export function Fleet(){
         <label>{t("Zentrales Panel","Central panel")}<input type="url" placeholder="https://panel.example.org" value={origin} onChange={e=>setOrigin(e.target.value)}/></label>
         <label>{t("Einmalcode","Pairing code")}<input type="password" autoComplete="off" value={code} onChange={e=>setCode(e.target.value.trim())}/></label>
         <p>{t("Eine Kopplung ohne ausgewählte Server ist möglich. Danach kannst du eine einzelne Terraria-Installation erlauben.","You can pair without selecting servers and then allow a single Terraria installation.")}</p>
-        {info.servers.map(s=><label key={s.id}><input type="checkbox" checked={selected.includes(s.id)} onChange={e=>select(e.target.checked?[...selected,s.id]:selected.filter(id=>id!==s.id))}/>{s.name} · {s.game}</label>)}
+        {info.servers.map(s=><label key={s.id}><Switch help={["Gibt diesen Server für die Zentrale frei.","Shares this server with the controller."]} checked={selected.includes(s.id)} onChange={e=>select(e.target.checked?[...selected,s.id]:selected.filter(id=>id!==s.id))}/>{s.name} · {s.game}</label>)}
       </>}
       <label>{t("Lokales Admin-Passwort","Local admin password")}<input type="password" value={localPassword} onChange={e=>setLocalPassword(e.target.value)}/></label>
       {info.link&&!!info.link.servers.length&&<LocalBackup key={`backup:${info.link.origin}`} info={info} password={localPassword} busy={busy} send={send} clear={()=>setLocalPassword("")}/>}
@@ -223,7 +224,7 @@ export function Fleet(){
             <option value="">{t("Bitte auswählen","Select a server")}</option>
             {info.servers.filter(s=>info.link?.servers.includes(s.id)).map(s=><option key={s.id} value={s.id}>{s.name} · {s.game}</option>)}
           </select></label>
-          <label><input type="checkbox" checked={allowCommands} onChange={e=>setAllowCommands(e.target.checked)}/>
+          <label><Switch help={["Erlaubt der Zentrale zusätzliche Spielbefehle.","Allows additional game commands from the controller."]} checked={allowCommands} onChange={e=>setAllowCommands(e.target.checked)}/>
             {t("Je nach Spiel zusätzlich Spielerliste, Spielzeit und Speichern erlauben","Also allow player list, game time and saving where supported")}</label>
         </>}
         <button disabled={busy||!localPassword||!info.console&&!consoleServer} onClick={()=>{

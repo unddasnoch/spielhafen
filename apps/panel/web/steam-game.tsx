@@ -1,3 +1,4 @@
+import {Switch} from "./ui.tsx";
 import {useCreation} from "./creation.tsx";
 import {SetupNameField,SetupReview,portSummary,setupPortBlocker} from "./setup-review.tsx";
 import {useEffect,useRef,useState} from "react";
@@ -130,11 +131,10 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
               const key=o.key.join("."),value=values[key]??"",active=enabled[key]===true;
               const update=(v:string)=>{change({...values,[key]:v});setEnabled({...enabled,[key]:true});};
               const toggle=()=>{if(!active&&value==="")update(o.values?.[0]??"");else setEnabled({...enabled,[key]:!active});};
-              const control=o.type==="boolean"
-                ? <select value={value||"false"} disabled={!active} onChange={e=>update(e.target.value)}><option value="true">{english?"On":"Ein"}</option><option value="false">{english?"Off":"Aus"}</option></select>
-                : o.values?<select value={value||o.values[0]} disabled={!active} onChange={e=>update(e.target.value)}>{o.values.map(v=><option key={v}>{v}</option>)}</select>
+              const control=o.values?<select aria-label={o.label.de} value={value||o.values[0]} disabled={!active} onChange={e=>update(e.target.value)}>{o.values.map(v=><option key={v}>{v}</option>)}</select>
                 : <input type={o.type==="integer"||o.type==="number"?"number":"text"} disabled={!active} min={o.min} max={o.max} value={value} onChange={e=>update(e.target.value)}/>;
-              return <div className="setup-option" key={key}><label className="check-option"><input type="checkbox" checked={active} onChange={toggle}/><span>{o.label.de}</span></label>{control}</div>;
+              return <div className="setup-option" key={key}><label className="check-option"><Switch help={["Aus verwendet die Vorgabe des Spielprofils.","Off uses the game profile default."]} checked={active} onChange={toggle}/><span>{o.label.de}</span></label>
+                <small>{active?(english?"Use your own value":"Eigenen Wert verwenden"):(english?"Use profile default":"Profilvorgabe verwenden")}</small>{control}</div>;
             })}
           <PortList check={portCheck} defs={status?.template.ports}/>
         </div>

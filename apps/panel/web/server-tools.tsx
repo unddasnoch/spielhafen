@@ -1,3 +1,4 @@
+import {Switch} from "./ui.tsx";
 import {useEffect,useState} from "react";
 import {api} from "./main.tsx";
 import {english,locale} from "./language.ts";
@@ -276,7 +277,7 @@ export function ConfigEditor({kind,owner,state,locked,run}:{kind:Kind;owner:stri
             {file.options.map(o=>{
               const v=value(file,o);
               return <label className="option" key={optionId(o)}><div>{o.label.de}<p>{optionId(o)}</p></div>
-                {o.type==="boolean"?<input type="checkbox" role="switch" checked={v==="true"} onChange={e=>change(file,o,String(e.target.checked))}/>:
+                {o.type==="boolean"?<Switch help={["Übernimmt die Änderung beim Speichern der Konfiguration.","Applies the change when the configuration is saved."]} checked={v==="true"} onChange={e=>change(file,o,String(e.target.checked))}/>:
                   o.type==="choice"?<select value={v} onChange={e=>change(file,o,e.target.value)}>{(o.values??[]).map(x=><option key={x} value={x}>{x}</option>)}</select>:
                   o.type==="integer"?<input type="number" min={o.min} max={o.max} value={v} onChange={e=>change(file,o,e.target.value)}/>:
                   o.type==="number"?<input type="number" step="any" min={o.min} max={o.max} value={v} onChange={e=>change(file,o,e.target.value)}/>:

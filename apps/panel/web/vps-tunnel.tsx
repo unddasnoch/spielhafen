@@ -1,3 +1,4 @@
+import {Switch} from "./ui.tsx";
 import {useEffect,useState,type FormEvent} from "react";
 import {api} from "./main.tsx";
 import {confirmDialog} from "./confirm.tsx";
@@ -72,13 +73,13 @@ export function VpsTunnelBox({path}:{path:VpsPath}){
             {Array.from({length:16},(_,i)=><option key={i} value={i+1}>{i+1} · {7101+i}/TCP</option>)}
           </select></label>
         </>}
-        {path==="cgnat"&&<label className="resource-check"><input type="checkbox" checked={includePanel} onChange={event=>{showPanel(event.target.checked);setDownload(undefined);}}/>
+        {path==="cgnat"&&<label className="resource-check"><Switch help={["Erlaubt Zugriff auf das Panel über die VPS-Adresse.","Makes the panel accessible via the VPS address."]} checked={includePanel} onChange={event=>{showPanel(event.target.checked);setDownload(undefined);}}/>
           {t("Zusätzlich das Panel über HTTPS veröffentlichen","Also publish the panel over HTTPS")}</label>}
         <fieldset className="vps-port-choices">
           <legend>{t("Spielports veröffentlichen","Publish game ports")}</legend>
           {setup.ports.length===0&&<p>{t("Sobald ein Server eingerichtet ist, kannst du seine Spielports hier auswählen.","Set up a game server to select its ports here.")}</p>}
           {setup.ports.map(port=><label key={port.id}>
-            <input type="checkbox" checked={selected.includes(port.id)} onChange={event=>{
+            <Switch help={["Leitet diesen Spielport über den Tunnel weiter.","Forwards this game port through the tunnel."]} checked={selected.includes(port.id)} onChange={event=>{
               const checked=event.target.checked;
               select(previous=>checked?[...previous,port.id]:previous.filter(id=>id!==port.id));
               setDownload(undefined);

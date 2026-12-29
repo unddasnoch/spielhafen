@@ -1,3 +1,4 @@
+import {Switch} from "./ui.tsx";
 import {useEffect,useMemo,useRef,useState,type FormEvent,type ReactNode} from "react";
 import {
   ACCESS_MODES,MAIN_SETUP_PATHS,MORE_SETUP_PATHS,isLocalPanelPath,isMorePath,isVpsPath,setupPathInfo,usesExternalServer,
@@ -660,7 +661,7 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
       <label>Passwort wiederholen
         <input type={showPassword?"text":"password"} value={repeat} onChange={e=>setRepeat(e.target.value)} required minLength={12} maxLength={256} autoComplete="new-password" disabled={busy}/>
       </label>
-      <label className="wizard-check"><input type="checkbox" checked={showPassword} onChange={e=>setShowPassword(e.target.checked)}/> Passwörter anzeigen</label>
+      <label className="wizard-check"><Switch help={["Zeigt beide Eingaben im Klartext.","Reveals both passwords."]} checked={showPassword} onChange={e=>setShowPassword(e.target.checked)}/> Passwörter anzeigen</label>
       <p className="setting-note">Mindestens 12 Zeichen. Der Einrichtungscode ist 15 Minuten gültig.</p>
       <div className="wizard-actions">
         <button type="submit" disabled={busy||!code.trim()||!password||!repeat}>{busy?"Konto wird erstellt …":"Zugang erstellen →"}</button>

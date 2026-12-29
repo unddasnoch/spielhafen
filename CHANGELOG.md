@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.12.0] - 2026-12-30
+
+### Added
+- Einheitliche Schiebeschalter mit kurzen Hilfetexten und Tastaturfokus im gesamten Panel.
+
+### Changed
+- Die Kopfzeile zeigt die Bewegungseinstellung als Symbol. Die Spieloptionen trennen Eingabefelder und Schalter.
+
+### Fixed
+- Die Größe der Schalter bleibt auch in schmalen Formularen einheitlich.
+
+### Known issues
+- Die Hilfetexte am Schalter sind per Maus und über die zugängliche Beschreibung verfügbar. Touchgeräte zeigen Browser-Tooltips nicht zuverlässig an.
+
 ## [1.11.0] - 2026-12-30
 
 ### Added

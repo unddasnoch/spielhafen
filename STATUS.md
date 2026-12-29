@@ -1,4 +1,6 @@
-# Arbeitsstand 1.11.0 – 30.12.2026
+# Arbeitsstand 1.12.0 – 30.12.2026
+
+Panelweit gemeinsame Switch-Komponente in ui.tsx, Bewegung als Symbol, Spieleinstellungen nach Eingaben und Schaltern gruppiert. Chrome: Katalogformulare (ohne Java-Unterprofile) bei 360 und 1400 px auf Schaltergröße und Überlauf geprüft, Tastatur, Zurücksetzen und Bewegung getestet. TypeScript, Vorlagen, Bundle und npm test (236 bestanden, 1 übersprungen) bestanden. Einzelne Verwaltungsdialoge und Touch-Tooltips nicht separat live geprüft. Port 3000 liefert 1.12.0 mit neuem CSS aus.
 
 Lokales Panel auf Port 3000 von 1.0.2 auf 1.11.0 neu gestartet, Bundle geprüft. „Zugang & Spieleinstellungen“: neue Optionen werden beim Installieren übertragen, nach Neuladen neu wählen. Login und Lizenzen bleiben getrennt. Kit-Profile verwenden weiterhin die eigenen Startparameter. Chrome: Katalog, sechs CoD- und drei Terraria-Varianten geöffnet. `npm run check`, `npm run templates`, `npm test` (235 bestanden, 1 übersprungen), Bash-Syntax und Enshrouded-Dateitest im isolierten Docker-Volume bestanden. Offen: tatsächliche Spielstarts, Anbieter-Downloads, Clientbeitritte, Podman, GHCR-Selbstupdate. Dune-Token erst nach erfolgreicher Systemprüfung. Kein vollständiger Nachweis für alle Spieleinstellungen im Betrieb.
 

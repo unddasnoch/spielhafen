@@ -1,3 +1,4 @@
+import {Switch} from "./ui.tsx";
 import {useEffect,useState,type FormEvent} from "react";
 import {AccountSecurity} from "./account.tsx";
 import {api} from "./main.tsx";
@@ -77,7 +78,7 @@ export function MemberAdmin(){
             <legend>{t("Zugewiesene Server","Assigned servers")}</legend>
             {data.servers.length===0&&<p>{t("Es gibt noch keine Server zur Zuweisung.","There are no servers to assign yet.")}</p>}
             {data.servers.map(server=><label key={server.id}>
-              <input type="checkbox" name="servers" value={server.id} defaultChecked={selected?.servers.includes(server.id)}/>
+              <Switch help={["Erteilt dem Konto Zugriff auf diesen Server.","Gives the account access to this server."]} name="servers" value={server.id} defaultChecked={selected?.servers.includes(server.id)}/>
               <span translate="no">{server.name} · {server.game}</span>
             </label>)}
           </fieldset>

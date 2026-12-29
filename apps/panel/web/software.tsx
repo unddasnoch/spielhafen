@@ -1,3 +1,4 @@
+import {Switch} from "./ui.tsx";
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
 import {english} from "./language.ts";
@@ -75,8 +76,8 @@ export function SoftwareCard({list=false}:{list?:boolean}){
           </div>
           <a target="_blank" rel="noreferrer" href="https://github.com/settings/personal-access-tokens/new">GitHub · Contents: Read-only ↗</a>
           <StatusBox tone="warning" title={t("Lokale Dateien gehen beim Update verloren","Updates discard local files")}>{t("Nutze externen Speicher. Die Anwendung ist nur lokal erreichbar.","Use external storage. The app is accessible locally only.")}</StatusBox>
-          <label className="check-option"><input type="checkbox" checked={config.auto} onChange={e=>edit({...config,auto:e.target.checked})}/>{t("Alle 5 Minuten auf neue Commits prüfen und automatisch aktualisieren","Check for new commits every 5 minutes and deploy automatically")}</label>
-          <label className="check-option"><input type="checkbox" checked={trust} onChange={e=>agree(e.target.checked)}/>{t("Ich vertraue diesem Branch und erlaube die Ausführung seines Codes in Docker.","I trust this branch and allow its code to run in Docker.")}</label>
+          <label className="check-option"><Switch help={["Übernimmt neue Commits ohne weitere Rückfrage.","Deploys new commits without asking again."]} checked={config.auto} onChange={e=>edit({...config,auto:e.target.checked})}/>{t("Alle 5 Minuten auf neue Commits prüfen und automatisch aktualisieren","Check for new commits every 5 minutes and deploy automatically")}</label>
+          <label className="check-option"><Switch help={["Erlaubt Docker, den Code dieses Branches auszuführen.","Allows Docker to run code from this branch."]} checked={trust} onChange={e=>agree(e.target.checked)}/>{t("Ich vertraue diesem Branch und erlaube die Ausführung seines Codes in Docker.","I trust this branch and allow its code to run in Docker.")}</label>
         </>}
         <ActionBar align="between">
         <button className="quiet" onClick={()=>dialog.current?.close()}>{t("Schließen","Close")}</button>

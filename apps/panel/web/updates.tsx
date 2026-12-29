@@ -1,3 +1,4 @@
+import {Switch} from "./ui.tsx";
 import {useEffect,useState} from "react";
 import {api} from "./main.tsx";
 import {english,locale} from "./language.ts";
@@ -80,7 +81,7 @@ export function UpdateCard({kind,owner,locked,run,onChanged}:Props){
         <div>Automatisch aktualisieren
           <small>Wenn eine neue Version erkannt wird, stoppt das Panel den Server, erstellt eine Sicherung, installiert das Update und startet den Server – falls er lief – wieder. Fehlgeschlagene Versuche werden nach 6 Stunden wiederholt.</small>
         </div>
-        <input type="checkbox" role="switch" disabled={locked||busy!==""||!data} checked={!!data?.autoUpdate} onChange={()=>void toggleAuto()}/>
+        <Switch help={["Sichert den Server und installiert neue Versionen automatisch.","Backs up the server and installs new versions automatically."]} disabled={locked||busy!==""||!data} checked={!!data?.autoUpdate} onChange={()=>void toggleAuto()}/>
       </label>
       <ActionBar align="start">
         <button disabled={locked||busy!==""||!data||data.check?.available!==true||!data.check?.canUpdate} onClick={()=>void updateNow()}>{busy==="update"?"Update läuft …":"Jetzt aktualisieren"}</button>

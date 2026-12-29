@@ -1,4 +1,5 @@
 import {useCreation} from "./creation.tsx";
+import {english} from "./language.ts";
 import {SetupAction,SetupNameField,SetupReview} from "./setup-review.tsx";
 import { useState,useEffect,useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -207,7 +208,12 @@ function App(){
     <header><strong><span>◈</span> Spielhafen</strong>
       {auth?.authenticated&&auth.onboarded&&!auth.member&&<nav className="top" aria-label="Hauptnavigation">{["Start","Meine Server","Katalog",databaseTitle,"Tresor","System","Patch Notes"].map(v=>
         <button key={v} disabled={busy} aria-current={(inCatalog?"Katalog":page)===v?"page":undefined} onClick={()=>v==="Meine Server"?showServers():go(v)}>{v}</button>)}</nav>}
-      {auth?.authenticated&&(auth.onboarded||auth.member)&&<><label className="motion-preference"><input type="checkbox" checked={reduceMotion} onChange={e=>setReduceMotion(e.target.checked)}/>Bewegung reduzieren</label>
+      {auth?.authenticated&&(auth.onboarded||auth.member)&&<><button type="button" className="quiet motion-preference" aria-pressed={reduceMotion}
+        aria-label={english?"Reduce motion":"Bewegung reduzieren"} title={reduceMotion?(english?"Enable animations":"Animationen einschalten"):(english?"Reduce motion":"Bewegung reduzieren")} onClick={()=>setReduceMotion(!reduceMotion)}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          {reduceMotion?<><circle cx="12" cy="12" r="9"/><path d="M10 9v6m4-6v6"/></>:<><path d="M3 8h5m-6 4h4m-3 4h5"/><path d="M11 5l10 7-10 7z"/></>}
+        </svg>
+      </button>
         <button className="quiet" onClick={()=>run(async()=>{await api("logout",{});location.reload();})}>Abmelden</button></>}
     </header>
     {auth?.authenticated&&(inCatalog||plan)&&page!=="Katalog"&&<nav className="crumbs" aria-label="Katalogpfad">

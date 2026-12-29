@@ -1,3 +1,4 @@
+import {Switch} from "./ui.tsx";
 import {useEffect,useState} from "react";
 import {api} from "./main.tsx";
 import {english} from "./language.ts";
@@ -121,7 +122,7 @@ function Tables({path,disabled,password,clear}:{path:string;disabled:boolean;pas
         {edit&&<fieldset disabled={disabled||busy}>
           <legend translate="no">{preview.table} · {preview.primary} = {edit.id} · {edit.column}</legend>
           <textarea aria-label={edit.column} disabled={edit.nullValue} maxLength={2048} value={edit.value} onChange={e=>setEdit({...edit,value:e.target.value})}/>
-          <label className="db-null"><input type="checkbox" checked={edit.nullValue} onChange={e=>setEdit({...edit,nullValue:e.target.checked})}/> NULL</label>
+          <label className="db-null"><Switch help={["Speichert NULL statt eines leeren Texts.","Stores NULL instead of empty text."]} checked={edit.nullValue} onChange={e=>setEdit({...edit,nullValue:e.target.checked})}/> NULL</label>
           <button disabled={!password} onClick={save}>{t("Wert speichern","Save value")}</button>
           <button className="quiet" onClick={()=>setEdit(undefined)}>{t("Abbrechen","Cancel")}</button>
         </fieldset>}

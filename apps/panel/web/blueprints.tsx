@@ -1,3 +1,4 @@
+import {Switch} from "./ui.tsx";
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
 import {toast} from "./toast.tsx";
@@ -159,7 +160,7 @@ export function PlanEditor({kitId,row,close,update,install}:{kitId?:string;row?:
     <p>Beim Import wird kein Skript gestartet. Keine Passwörter oder Tokens einfügen: Der gesamte Text wird geteilt.</p>
     {!importing&&preview&&<>
       <p>{kit?.app?"SteamCMD neben die Datei legen oder im PATH bereitstellen. ":""}Für jede Instanz einen eigenen Ordner verwenden. Bedingungen des Anbieters prüfen. Das Skript kann Programme starten und Dateien ändern. {preview.format==="ps1"?"Unter Windows im Zielordner mit PowerShell starten.":"Unter Linux mit der passenden Shell starten."}</p>
-      <label className="plan-check"><input type="checkbox" checked={reviewed===preview.script&&!!reviewed} onChange={e=>review(e.target.checked?preview!.script:"")}/> Ich habe das Skript geprüft und vertraue der Quelle.</label>
+      <label className="plan-check"><Switch help={["Gibt das geprüfte Skript zur Verwendung frei.","Approves the reviewed script for use."]} checked={reviewed===preview.script&&!!reviewed} onChange={e=>review(e.target.checked?preview!.script:"")}/> Ich habe das Skript geprüft und vertraue der Quelle.</label>
     </>}
     {(error||problem&&(!importing||raw))&&<p role="alert">{error||problem}</p>}
     {share&&<label>Zum Teilen kopieren<textarea readOnly rows={5} value={share} onFocus={e=>e.target.select()}/></label>}

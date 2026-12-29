@@ -1,3 +1,4 @@
+import {Switch} from "./ui.tsx";
 import {useEffect,useState} from "react";
 import {api} from "./main.tsx";
 import {ActionBar,EmptyState,InfoTile,SettingCard,TabHeader} from "./ui.tsx";
@@ -204,12 +205,12 @@ export function AutomationTab({kind,owner,locked,run}:Props){
             <label>Uhrzeit<input type="time" value={draft.time} onChange={e=>setDraft({...draft,time:e.target.value})}/></label>
             <div className="field-group weekday-group"><span>Wochentage</span>
               <div className="weekday-picker">{weekdays.map(item=><label key={item.day} className={draft.days.includes(item.day)?"active":""}>
-                <input type="checkbox" checked={draft.days.includes(item.day)} onChange={e=>setDraft({...draft,days:e.target.checked?[...draft.days,item.day]:draft.days.filter(day=>day!==item.day)})}/>{item.label}
+                <Switch help={["Führt den Zeitplan an diesem Wochentag aus.","Runs the schedule on this weekday."]} checked={draft.days.includes(item.day)} onChange={e=>setDraft({...draft,days:e.target.checked?[...draft.days,item.day]:draft.days.filter(day=>day!==item.day)})}/>{item.label}
               </label>)}</div>
             </div>
           </>}
           {draft.scheduleType==="once"&&<label>Datum und Uhrzeit<input type="datetime-local" value={draft.onceAt} onChange={e=>setDraft({...draft,onceAt:e.target.value})}/></label>}
-          <label className="option automation-enabled"><div>Aktion nach dem Anlegen aktiv</div><input type="checkbox" role="switch" checked={draft.enabled} onChange={e=>setDraft({...draft,enabled:e.target.checked})}/></label>
+          <label className="option automation-enabled"><div>Aktion nach dem Anlegen aktiv</div><Switch help={["Aus speichert die Aktion pausiert.","Off saves the action paused."]} checked={draft.enabled} onChange={e=>setDraft({...draft,enabled:e.target.checked})}/></label>
         </div>
         <h3 className="section-title">Ablauf <span className="count-badge">{draft.steps.length}</span></h3>
         <div className="automation-steps">{draft.steps.map((step,index)=><div className="automation-step" key={index}>
