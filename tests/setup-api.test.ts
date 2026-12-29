@@ -422,6 +422,12 @@ test("Setup-API: Code-Refresh, weitere Wege, VPN-/Relay-Geheimnisse und Fix-Hinw
   assert.equal(r.status,200);
   assert.deepEqual(r.body.nodes,{count:0,online:0},"Node-Flotte zeigt Node-Anzahl (0, in Vorbereitung)");
   assert.equal((await call(port,"/api/nodes")).status,401);
+  assert.equal((await call(port,"/api/nodes/install")).status,401);
+  const installer=await call(port,"/api/nodes/install",{cookie});
+  assert.equal(installer.status,200);
+  assert.match(installer.text,/restart: unless-stopped/);
+  assert.match(installer.text,/read_only: true/);
+  assert.doesNotMatch(installer.text,/docker\.sock|privileged: true/);
   assert.match((await call(port,"/api/nodes/agent",{cookie})).text,/Pairing code/);
   const invite=await call(port,"/api/nodes",{method:"POST",cookie,body:{action:"invite",name:"Test",password}});
   assert.equal(invite.status,200);

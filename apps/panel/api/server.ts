@@ -3,6 +3,7 @@ import type {Transfer} from "../../../packages/docker/progress.ts";
 import {agreements,changeWorldExposure,changeWorldPort,createWorld,discardWorld,updateWorld,worldControl,worldDisplay,worldStatus,type World} from "../../../packages/docker/enshrouded.ts";
 import cookie from "@fastify/cookie";
 import { DatabaseSync } from "node:sqlite";
+import {agentInstaller} from "../../../packages/system/agent-install.ts";
 import { argon2Sync, createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from "node:fs";
 import {networkInterfaces, totalmem} from "node:os";
@@ -953,6 +954,8 @@ function nodeList(){
   return fleet().map(({digest,...node})=>({...node,online:now>=node.seen&&now-node.seen<45000}));
 }
 app.get("/api/nodes",async()=>nodeList());
+app.get("/api/nodes/install",async(_,reply)=>reply.type("application/octet-stream")
+  .header("Content-Disposition",'attachment; filename="spielhafen-node.sh"').send(agentInstaller()));
 app.get("/api/nodes/agent",async(_,reply)=>reply.type("application/octet-stream")
   .header("Content-Disposition",'attachment; filename="spielhafen-agent.mjs"')
   .send(readFileSync("packages/system/spielhafen-agent.mjs")));

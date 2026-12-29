@@ -49,12 +49,20 @@ export function Fleet(){
     <p>{t("Der Agent meldet alle 15 Sekunden Systemdaten. Nach 45 Sekunden ohne Meldung gilt der Host als offline. Spielserver bleiben lokal.",
       "The agent reports system metrics every 15 seconds. Hosts go offline after 45 seconds without reports. Game servers remain local.")}</p>
     <div className="wizard-box">
+      <h3>{t("Automatischer Start mit Docker","Automatic startup with Docker")}</h3>
+      <a href="/api/nodes/install" download>{t("Linux-Installer herunterladen","Download Linux installer")}</a>
+      <p>{t("Datei auf den Zielhost mit Docker Compose ab 2.23.1 übertragen. Dort im Terminal starten, die HTTPS-Adresse des Panels und anschließend den Einmalcode eingeben.",
+        "Transfer the file to the target host with Docker Compose 2.23.1 or later. Run in a terminal and enter the panel HTTPS address followed by the pairing code.")}</p>
+      <code>sh spielhafen-node.sh</code>
+      <p>{t("Der Agent startet mit Docker. Status prüfen:","The agent starts with Docker. Check status:")} <code>cd ~/.spielhafen-node &amp;&amp; docker compose ps</code></p>
+      <details><summary>{t("Alternative: manuell mit Node.js","Alternative: run manually with Node.js")}</summary>
       <a href="/api/nodes/agent" download>{t("Agent herunterladen","Download agent")}</a>
       <p>{t("Auf dem Zielhost mit Node.js 24.7+ starten und den Code eingeben. Verwende die erreichbare HTTPS-Adresse des Panels.",
         "Run on the host with Node.js 24.7+ and enter the code. Use the panel’s reachable HTTPS address.")}</p>
       <code>node spielhafen-agent.mjs {location.protocol==="https:"?location.origin:"https://panel.example.org"}</code>
       <p>{t("Pro Benutzer eine Kopplung in ~/.spielhafen/agent.json. Für Folgestarts genügt node spielhafen-agent.mjs. Den Prozess laufen lassen.",
         "One pairing per user in ~/.spielhafen/agent.json. Restart with node spielhafen-agent.mjs. Keep the process running.")}</p>
+      </details>
       <label>{t("Host-Name","Host name")}<input value={name} maxLength={48} onChange={e=>setName(e.target.value)}/></label>
       <label>{t("Admin-Passwort für Kopplung oder Widerruf","Admin password for pairing or revocation")}<input type="password" value={password} onChange={e=>setPassword(e.target.value)}/></label>
       <button disabled={busy||!name.trim()||!password} onClick={()=>void change()}>{t("Einmalcode erstellen","Create pairing code")}</button>

@@ -1,8 +1,8 @@
-# Arbeitsstand, Version 0.66.0, 29.12.2026
+# Arbeitsstand, Version 0.67.0, 29.12.2026
 
-**Node-Flotte:** System → Nodes für alle Zugriffswege. Agent mit Node.js 24.7+, Kopplung per Einmalcode, Status und Widerruf. Entfernte Hosts brauchen HTTPS. Agent läuft im Vordergrund ohne Docker-Zugriff. Nächster Schritt: Dienstinstallation und externer HTTPS-Test, danach sichere Spielserver-Zuweisung und Migration per Backup.
+**Node-Flotte:** System → Nodes bietet einen Linux-Installer für Docker Compose und den manuellen Node.js-Agent. Kopplung per Einmalcode, HTTPS, Status und Widerruf. Dienst ohne Docker-Socket mit eigenem Volume und `unless-stopped`. Nächster Schritt: sichere Spielserver-Zuweisung und Fernsteuerung, danach Migration per Backup. Das bestehende VPS-Tunnelpaket setzt das Panel auf dem Heimserver voraus; für ein Panel auf dem VPS ist die Integration offen.
 
-**Geprüft 0.66.0:** Typprüfung, Vorlagen, Web-Build, 213 Tests mit OpenSSL. Echter Agent als separater Prozess am isolierten lokalen Testpanel: Kopplung, Ablehnung der Code-Wiederverwendung, Übersicht und Widerruf. Browser und zweiter physischer Host offen.
+**Geprüft 0.67.0:** Typprüfung, Vorlagen, Web-Build, 213 Tests mit OpenSSL. Lokales Testpanel und separater Agent: Kopplung, Code-Wiederverwendung abgelehnt, Übersicht und Widerruf. `scripts/agent-live.ts`: Shell-Syntax, Docker Compose mit HTTPS-Testgegenstelle, Kopplung, Container-Neustart und Wiederverbindung nach Netztrennung. Interaktive Linux-Installation, Host-Neustart, Browser und externer VPS offen.
 
 **VPS und CGNAT:** Unter „System → Weg & Zugriff“ erzeugt das Hauptkonto Docker-Compose-Pakete für den VPS und den Linux-Heimserver. Ein TLS-geschützter FRP-Tunnel veröffentlicht ausgewählte TCP-/UDP-Spielports. Caddy veröffentlicht bei VPS-PANEL und optional bei CGNAT die Panel-Anmeldung per HTTPS. Panel, Docker-Verwaltung und Spielserver bleiben auf dem Heimserver. Bei geänderten Spielports beide Pakete neu erzeugen und einspielen.
 

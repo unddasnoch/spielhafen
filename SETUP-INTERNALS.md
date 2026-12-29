@@ -212,7 +212,7 @@ Ziel: **jede** Fehlermeldung nennt Ursache, was zu tun ist (`hint`) und wenn mö
 ## 11. Bekannte Lücken / nächste Etappen
 
 1. **VPS-PANEL / CGNAT:** Docker-Pakete für Heimserver und öffentlichen Einstieg vorhanden. Abnahme mit eigenem VPS, DNS und CGNAT-Anschluss offen.
-2. **Node-Flotte (`fleet`):** Dienststart, Host-Zuordnung und Migration offen.
+2. **Node-Flotte (`fleet`):** `GET /api/nodes/install` liefert dem Hauptkonto einen Linux-Installer. Er schreibt `~/.spielhafen-node/agent.mjs` und `compose.yaml`, koppelt interaktiv per HTTPS und startet den Dienst mit `restart: unless-stopped`. Kopplung im Volume `spielhafen-node_identity`; `docker compose down` erhält diese. Nach Widerruf zur Neukopplung nur das zugehörige Agent-Volume nach Prüfung entfernen und den Installer in einem frischen Verzeichnis `~/.spielhafen-node` ausführen. Docker muss beim Booten starten. Host-Zuordnung und Migration offen.
 3. **Server-Weg:** nur Anleitung + Prüfung; kein SSH-Automatismus.
 4. **IPv4-Weg:** Router-Portfreigabe/DynDNS nicht automatisiert (Router-Modelle zu verschieden); Anleitung + CGNAT-Blocker.
 5. **Tailscale-Container:** nicht mit echtem Key live getestet; braucht Linux `/dev/net/tun`; ZeroTier manuell.

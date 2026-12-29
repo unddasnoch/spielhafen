@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.67.0] - 2026-12-29
+
+### Added
+- Unter System → Nodes steht ein Linux-Installer für den Monitoring-Agent mit Docker Compose bereit. Die Kopplung bleibt im Docker-Volume erhalten.
+
+### Changed
+- Der Dienst startet mit Docker und versucht nach Verbindungsfehlern erneut, das Panel zu erreichen.
+
+### Fixed
+- Die interaktive Eingabe des Einmalcodes wird im Terminal ausgeblendet.
+
+### Known issues
+- Docker Compose ab 2.23.1 und eine erreichbare HTTPS-Adresse sind erforderlich. Der Agent hat keinen Zugriff auf die Docker-Verwaltung. Die Spielserver laufen weiterhin auf dem Panel-Host.
+
 ## [0.66.0] - 2026-12-29
 
 ### Added
