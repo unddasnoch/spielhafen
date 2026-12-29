@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.75.1] - 2026-12-29
+
+### Added
+- Regressionstest auf die korrekte Skalierung der Verlaufslinien (die Diagramme dürfen nicht am unteren Rand flach liegen bleiben).
+
+### Changed
+- Server- und Node-Ringe sind kleiner und dezenter (Radius 36, Strichstärke 7, Deckung 0,3); die Verlaufsdeckung liegt bei 0,46.
+
+### Fixed
+- Klammerfehler in der Verlaufsberechnung behoben: CPU, Arbeitsspeicher und Netzwerk zeigten die Diagrammlinien zuvor am unteren Kartenrand statt passend zur Auslastung. Dadurch wirkte die CPU-Kachel leer bzw. defekt.
+
+### Known issues
+- Beim ersten Laden ist nur ein Messpunkt vorhanden; die Verlaufslinien füllen sich mit den nächsten Aktualisierungen.
+
 ## [0.75.0] - 2026-12-29
 
 ### Added

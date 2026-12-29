@@ -14,9 +14,11 @@ test("Startseite: Karten haben dezente Hintergrunddiagramme passend zu ihren Dat
   assert.match(dashboard,/className="area"/);
   assert.match(dashboard,/className="line"/);
   assert.match(dashboard,/className="ring-seg"/);
+  assert.match(dashboard,/Math\.max\(0,Math\.min\(1,\(\(Number\.isFinite\(value\)\?value:min\)-min\)\/span\)\)\*height/);
   const css=source("apps/panel/web/style.css");
   assert.match(css,/\.dash-tile\{position:relative;[^}]*overflow:hidden/);
   assert.match(css,/\.dash-tile>:not\(\.dash-chart\)\{position:relative;z-index:1\}/);
-  assert.match(css,/\.dash-chart\{position:absolute;inset:0;[^}]*pointer-events:none;[^}]*opacity:\.42\}/);
-  assert.match(css,/\.dash-chart--servers\{color:#f3a33c;opacity:\.36\}/);
+  assert.match(css,/\.dash-chart\{position:absolute;inset:0;[^}]*pointer-events:none;[^}]*opacity:\.46\}/);
+  assert.match(css,/\.dash-chart--servers\{color:#f3a33c;opacity:\.3\}/);
+  assert.match(css,/\.dash-chart .ring-seg\{fill:none;stroke-width:7\}/);
 });

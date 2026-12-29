@@ -61,7 +61,7 @@ function SparkChart({series,min=0,max,className}:{
     const list=values.length>1?values:values.length?[values[0],values[0]]:[min];
     return list.map((value,index)=>[
       list.length>1?index/(list.length-1)*width:0,
-      height-Math.max(0,Math.min(1,(Number.isFinite(value)?value:min)-min)/span)*height
+      height-Math.max(0,Math.min(1,((Number.isFinite(value)?value:min)-min)/span))*height
     ] as const);
   };
   return <div className={`dash-chart ${className}`} aria-hidden="true">
@@ -80,16 +80,16 @@ function SparkChart({series,min=0,max,className}:{
 }
 
 function RingChart({segments,total,className}:{segments:{value:number;color:string}[];total:number;className:string}){
-  const radius=52,circumference=2*Math.PI*radius;
+  const radius=36,circumference=2*Math.PI*radius;
   let offset=0;
   return <div className={`dash-chart ring ${className}`} aria-hidden="true">
     <svg viewBox="0 0 240 160" preserveAspectRatio="xMaxYMid slice" focusable="false">
-      <circle className="ring-bg" cx="184" cy="80" r={radius}/>
+      <circle className="ring-bg" cx="196" cy="82" r={radius}/>
       {segments.map((segment,index)=>{
         const fraction=total>0?Math.max(0,segment.value)/total:0;
         const dash=fraction*circumference;
-        const circle=<circle key={index} className="ring-seg" cx="184" cy="80" r={radius}
-          stroke={segment.color} strokeDasharray={`${dash} ${circumference-dash}`} strokeDashoffset={-offset} transform="rotate(-90 184 80)"/>;
+        const circle=<circle key={index} className="ring-seg" cx="196" cy="82" r={radius}
+          stroke={segment.color} strokeDasharray={`${dash} ${circumference-dash}`} strokeDashoffset={-offset} transform="rotate(-90 196 82)"/>;
         offset+=dash;
         return circle;
       })}

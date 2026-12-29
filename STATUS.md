@@ -1,4 +1,6 @@
-# Arbeitsstand 0.75.0 – 29.12.2026
+# Arbeitsstand 0.75.1 – 29.12.2026
+
+**Diagramm-Fix 0.75.1:** Klammerfehler in der Verlaufsberechnung behoben (CPU/RAM/Netzwerk lagen zuvor flach am unteren Rand); Ringe für Server/Nodes kleiner und dezenter. Browser-Fixture erneut geprüft.
 
 **Startseiten-Diagramme 0.75.0:** Die Live-Kacheln zeigen halbtransparente Diagramme im Hintergrund: CPU/RAM und Netzwerk (Download/Upload) als Verlauf der letzten 24 Messungen, Server/Nodes als Ringdiagramm. Nur dekorativ, Inhalte und Bedienung unverändert.
 
