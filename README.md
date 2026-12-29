@@ -138,6 +138,18 @@ Der Code gilt 15 Minuten. Ist er abgelaufen, einfach `./install.sh` erneut ausf�
 
 `./deploy/install.sh` leitet auf dasselbe Skript weiter.
 
+Mit `./install.sh --lan-firewall-persistent` kann eine lokale Docker Engine mit systemd und
+iptables weitergeleitete IPv4-Verbindungen zu veröffentlichten Ports auf private Quellnetze
+beschränken. Die Regel gilt hostweit für Docker und wird bei jedem Start von `docker.service`
+erneut angewendet. `--lan-firewall` richtet dieselbe Regel ohne Startdienst ein.
+Für öffentliche Ports, IPv6, das native nftables-Backend von Docker und NAS-Firewalls
+die Regeln am Host separat verwalten. Auf Hosts mit alten `DOCKER-USER`-Regeln bleiben diese
+bestehen und können den Zugriff zusätzlich begrenzen.
+
+Status prüfen mit `systemctl status spielhafen-lan-firewall.service`. Mit
+`sudo systemctl disable --now spielhafen-lan-firewall.service` lässt sich der Startdienst
+einschließlich seines Sprungs in `DOCKER-USER` deaktivieren.
+
 Einrichtungscode manuell anzeigen (falls das Panel bereits läuft):
 
 ```bash

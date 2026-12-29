@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.62.0] - 2026-12-29
+
+### Added
+- `./install.sh --lan-firewall-persistent` richtet auf Linux mit systemd und Docker-iptables einen Dienst ein, der die LAN-Regel mit `docker.service` lädt.
+
+### Changed
+- Die LAN-Regel verwendet eine eigene Kette für weitergeleitete IPv4-DNAT-Verbindungen. Bereits aufgebaute Verbindungen und private Quellnetze durchlaufen weiterhin die vorhandenen Firewall-Regeln.
+
+### Fixed
+- Die LAN-Regel wird vor einem abschließenden `RETURN` in `DOCKER-USER` geprüft. Ohne aktive Docker-iptables-Kette meldet der Installer den Fehler.
+
+### Known issues
+- Ein echter Linux-Host-Neustart steht zur Prüfung aus. IPv6, das native nftables-Backend von Docker und NAS-Firewalls benötigen eigene Regeln.
+
 ## [0.61.2] - 2026-12-29
 
 ### Added

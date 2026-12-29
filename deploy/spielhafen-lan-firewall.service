@@ -1,0 +1,14 @@
+[Unit]
+Description=Spielhafen LAN-Regel für Docker (IPv4)
+After=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment=PATH=/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart=/usr/local/sbin/spielhafen-lan-firewall
+ExecStop=/usr/local/sbin/spielhafen-lan-firewall remove
+
+[Install]
+WantedBy=docker.service
