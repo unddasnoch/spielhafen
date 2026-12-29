@@ -1339,3 +1339,12 @@ html[data-reduce-motion] *,html[data-reduce-motion] *::before,html[data-reduce-m
 .server-overline{color:#a5bbc7}
 
 .setup-field>label{margin:0}
+.member-form,.member-server-list{display:grid;gap:14px;min-width:0}
+.member-form>label,.member-form>p,.member-form>.form-actions{margin:0}
+.member-form>button{justify-self:start}
+.member-server-choices{display:grid;gap:8px;margin:0;padding:12px;border:1px solid #405968;border-radius:12px;min-width:0}
+.member-server-choices label{display:flex;align-items:flex-start;gap:10px;margin:0;cursor:pointer}
+.member-server-choices input{flex:none;width:auto;margin:5px 0 0;accent-color:#70edcd}
+.member-server-choices span,.member-server-list h3{color:inherit;overflow-wrap:anywhere}
+.member-server-list h2,.member-server-list p{margin:0}
+.member-server-list .setting-card>header{align-items:flex-start}

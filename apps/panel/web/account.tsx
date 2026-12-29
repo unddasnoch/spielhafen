@@ -17,6 +17,7 @@ export function LoginCard({onAuthenticated}:{onAuthenticated:(auth:AuthState)=>v
   const [error,setError]=useState("");
   async function submitPassword(form:HTMLFormElement){
     const body=Object.fromEntries(new FormData(form));
+    if(!String(body.username??"").trim())delete body.username;
     setBusy(true);setError("");
     try{
       const result=await api("login",body);
@@ -56,7 +57,9 @@ export function LoginCard({onAuthenticated}:{onAuthenticated:(auth:AuthState)=>v
   return <section className="login">
     <small>SPIELHAFEN</small><h1>Anmelden</h1>
     <form onSubmit={e=>{e.preventDefault();void submitPassword(e.currentTarget);}}>
-      <label>Admin-Passwort
+      <label>Benutzername
+        <input name="username" placeholder="admin" autoComplete="username" spellCheck={false} maxLength={32} disabled={busy}/></label>
+      <label>Passwort
         <input type="password" name="password" required minLength={12} maxLength={256}
           autoComplete="current-password" disabled={busy}/></label>
       <button disabled={busy}>{busy?"Anmeldung läuft …":"Anmelden"}</button>
@@ -208,7 +211,7 @@ export function AccountSecurity(){
   const enabled=Boolean(data?.twoFactorEnabled);
   return <section className="system-section account-security">
     <h2>Sicherheit &amp; Anmeldung</h2>
-    <p>Passwort, Zwei-Faktor-Authentifizierung und aktive Sitzungen des Admin-Kontos.</p>
+    <p>Passwort, Zwei-Faktor-Authentifizierung und aktive Sitzungen deines Kontos.</p>
     {error&&<p role="alert">{error}</p>}
     {notice&&<p role="status" className="inline-success">{notice}</p>}
     <div className="security-grid">
@@ -231,8 +234,8 @@ export function AccountSecurity(){
         <div className="setting-card-body">
           {recoveryCodes&&<RecoveryCodes codes={recoveryCodes} onClose={()=>setRecoveryCodes(null)}/>}
           {!enabled&&!setup&&<form className="security-form" onSubmit={e=>{e.preventDefault();startTotp(e.currentTarget);}}>
-            <label>Admin-Passwort bestätigen<input type="password" name="password" required autoComplete="current-password" minLength={12} maxLength={256} disabled={busy}/></label>
-            <p className="setting-note">Zum Einrichten wird dein Admin-Passwort benötigt. Du erhältst einen Schlüssel, den du in der App einträgst.</p>
+            <label>Passwort bestätigen<input type="password" name="password" required autoComplete="current-password" minLength={12} maxLength={256} disabled={busy}/></label>
+            <p className="setting-note">Bestätige dein Kontopasswort, um den Schlüssel für deine Authenticator-App zu erhalten.</p>
             <div className="form-actions"><button disabled={busy}>Einrichtung starten</button></div>
           </form>}
           {!enabled&&setup&&<div className="security-setup">
@@ -254,12 +257,12 @@ export function AccountSecurity(){
           {enabled&&<>
             <p className="setting-note" translate="no">{english?`${data?.recoveryCodesRemaining??0} of 10 recovery codes remaining.`:`Noch ${data?.recoveryCodesRemaining??0} von 10 Wiederherstellungscodes übrig.`}</p>
             {!recoveryCodes&&<form className="security-form" onSubmit={e=>{e.preventDefault();void regenerateRecovery(e.currentTarget);}}>
-              <label>Admin-Passwort<input type="password" name="password" required autoComplete="current-password" minLength={12} maxLength={256} disabled={busy}/></label>
+              <label>Passwort<input type="password" name="password" required autoComplete="current-password" minLength={12} maxLength={256} disabled={busy}/></label>
               <p className="setting-note">Erzeugt zehn neue Wiederherstellungscodes. Die bisherigen Codes werden sofort ungültig.</p>
               <div className="form-actions"><button className="quiet" disabled={busy}>Neue Wiederherstellungscodes erzeugen</button></div>
             </form>}
             <form className="security-form security-disable" onSubmit={e=>{e.preventDefault();void disableTotp(e.currentTarget);}}>
-              <label>Admin-Passwort<input type="password" name="password" required autoComplete="current-password" minLength={12} maxLength={256} disabled={busy}/></label>
+              <label>Passwort<input type="password" name="password" required autoComplete="current-password" minLength={12} maxLength={256} disabled={busy}/></label>
               <label>Code oder Wiederherstellungscode<input name="code" required maxLength={40} autoComplete="one-time-code" spellCheck={false} disabled={busy}/></label>
               <div className="form-actions"><button className="danger" disabled={busy}>Zwei-Faktor deaktivieren</button></div>
             </form>

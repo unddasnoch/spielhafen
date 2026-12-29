@@ -30,6 +30,7 @@ import {CallOfDutyPanel} from "./cod.tsx";
 import {Toaster,toast} from "./toast.tsx";
 import {FilePicker} from "./file-picker.tsx";
 import {LoginCard} from "./account.tsx";
+import {MemberPanel} from "./members.tsx";
 // Temporäres Weihnachtstheme: läuft automatisch am 31.12.2026 ab.
 // Sofort entfernen: Datum in die Vergangenheit setzen oder CSS-Import und christmas.css löschen.
 const CHRISTMAS_THEME_UNTIL="2026-12-31T23:59:59";
@@ -92,7 +93,7 @@ function App(){
   const [busy,wait]=useState(false);
   const [error,warn]=useState("");
   const [ram,edit]=useState(2048);
-  const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults("minecraft",!!auth?.authenticated);
+  const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults("minecraft",!!auth?.authenticated&&!auth.member);
   const [mcCpu,setMcCpu]=useState<ResourceChoice>();
   const [exposure,setExposure]=useState<Exposure>("local");
   const [name,rename]=useState("");
@@ -107,7 +108,7 @@ function App(){
   }
   useEffect(()=>{api("auth").then(setAuth).catch(()=>warn("Panel nicht erreichbar."));},[]);
   useEffect(()=>{
-    if(!auth?.authenticated||!auth.onboarded)return;
+    if(!auth?.authenticated||!auth.onboarded||auth.member)return;
     const refresh=()=>load().catch(()=>warn("Verbindung unterbrochen. Panel prüfen."));
     refresh();
     const timer=setInterval(refresh,3000);
@@ -178,7 +179,7 @@ function App(){
   }
   const message=error&&<p role="alert">{error}</p>;
   return <main>
-    <ActivityBar busy={busy} authenticated={!!auth?.authenticated} onCancel={requestInstallCancel}/>
+    <ActivityBar busy={busy} authenticated={!!auth?.authenticated&&!auth.member} onCancel={requestInstallCancel}/>
     <Toaster/>
     {christmasActive&&<ChristmasDecor reduced={reduceMotion}/>}
     <input ref={archiveInput} className="archiveInput" type="file" accept=".zip,.mrpack" onChange={e=>{
@@ -201,15 +202,15 @@ function App(){
       {message}<button className="quiet" onClick={()=>uploadDialog.current?.close()}>Schließen</button>
     </dialog>
     <header><strong><span>◈</span> Spielhafen</strong>
-      {auth?.authenticated&&auth.onboarded&&<nav className="top" aria-label="Hauptnavigation">{["Start","Meine Server","Katalog",databaseTitle,"Tresor","System","Patch Notes"].map(v=>
+      {auth?.authenticated&&auth.onboarded&&!auth.member&&<nav className="top" aria-label="Hauptnavigation">{["Start","Meine Server","Katalog",databaseTitle,"Tresor","System","Patch Notes"].map(v=>
         <button key={v} disabled={busy} aria-current={(inCatalog?"Katalog":page)===v?"page":undefined} onClick={()=>v==="Meine Server"?showServers():go(v)}>{v}</button>)}</nav>}
-      {auth?.authenticated&&auth.onboarded&&<><label className="motion-preference"><input type="checkbox" checked={reduceMotion} onChange={e=>setReduceMotion(e.target.checked)}/>Bewegung reduzieren</label>
+      {auth?.authenticated&&(auth.onboarded||auth.member)&&<><label className="motion-preference"><input type="checkbox" checked={reduceMotion} onChange={e=>setReduceMotion(e.target.checked)}/>Bewegung reduzieren</label>
         <button className="quiet" onClick={()=>run(async()=>{await api("logout",{});location.reload();})}>Abmelden</button></>}
     </header>
     {auth?.authenticated&&(inCatalog||plan)&&page!=="Katalog"&&<nav className="crumbs" aria-label="Katalogpfad">
       {path.map(v=>v===page?<span key={v} aria-current="page" translate={plan?"no":undefined}>{plan?.plan.title??v}</span>:<button key={v} disabled={busy} onClick={()=>go(v)}>{v}</button>)}
     </nav>}
-    {auth&&!auth.onboarded ? <SetupWizard auth={auth} onAuth={setAuth} onDone={goCatalog=>{setAuth({setup:false,authenticated:true,onboarded:true});go(goCatalog?"Katalog":"Start");}}/> :
+    {auth?.member?<MemberPanel member={auth.member}/>:auth&&!auth.onboarded ? <SetupWizard auth={auth} onAuth={setAuth} onDone={goCatalog=>{setAuth({setup:false,authenticated:true,onboarded:true});go(goCatalog?"Katalog":"Start");}}/> :
      !auth?.authenticated ? <LoginCard onAuthenticated={setAuth}/>:page==="System"?<SystemPage/>:page==="Patch Notes"?<><div className="server-page-heading"><div><small>AKTUELLES</small><h2>Patch Notes</h2><p>Was ist neu im Panel? Alle Änderungen seit Version 0.1.0 – die neueste Version steht oben.</p></div><button className="quiet" onClick={()=>go("Start")}>Zur Startseite</button></div><StartInfo/></>:page==="Tresor"?<Secrets/>:page==="open.mp"?<>{message}<OpenMP busy={busy} step={s?.step} run={run} onNavigate={navigateAfterSetup}/></>:<>
       {page==="Modpacks"?<>{importButton}<p>Lokales Serverpack oder Modrinth-Datei bis 128 MiB. Startskripte, Welt und Zugangsdaten vor dem Upload aus dem Archiv entfernen.</p>{message}<Packs loader={loader} change={change} locked={busy||!!d} start={startPack}/>
         {d&&<button onClick={()=>go("Minecraft")}>Installation fortsetzen</button>}</>:<>

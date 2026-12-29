@@ -4055,5 +4055,11 @@
   "Version unbekannt": "Unknown version",
   "Ungespeicherte Änderungen in Einstellungen oder Konfiguration": "Unsaved changes in Settings or Configuration",
   "Keine ungespeicherten Änderungen": "No unsaved changes",
-  "Spieleinstellungen aus server.properties. Zum Speichern muss der Server gestoppt sein.": "Game settings from server.properties. Stop the server to save changes."
+  "Spieleinstellungen aus server.properties. Zum Speichern muss der Server gestoppt sein.": "Game settings from server.properties. Stop the server to save changes.",
+  "Panel-Konten": "Panel accounts",
+  "Passwort bestätigen": "Confirm password",
+  "Passwort, Zwei-Faktor-Authentifizierung und aktive Sitzungen deines Kontos.": "Manage your password, two-factor authentication and active sessions.",
+  "Bestätige dein Kontopasswort, um den Schlüssel für deine Authenticator-App zu erhalten.": "Confirm your account password to get the key for your authenticator app.",
+  "Für diese Aktion fehlt die Berechtigung.": "You do not have permission for this action.",
+  "Benutzername oder Passwort falsch.": "Incorrect username or password."
 }

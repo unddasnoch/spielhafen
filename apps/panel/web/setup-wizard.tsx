@@ -6,9 +6,10 @@ import {
 import {api} from "./main.tsx";
 import {toast} from "./toast.tsx";
 import {AccountSecurity} from "./account.tsx";
+import {MemberAdmin,type MemberIdentity} from "./members.tsx";
 import {PortsOverview} from "./ports.tsx";
 
-export type AuthState={setup:boolean;authenticated:boolean;onboarded?:boolean};
+export type AuthState={setup:boolean;authenticated:boolean;onboarded?:boolean;member?:MemberIdentity};
 type ProfileDetails={vpnProvider?:VpnProvider;vpnAddress?:string};
 type Profile={path:SetupPath;access:AccessMode;publicHost?:string;vpsHost?:string;details?:ProfileDetails;completed:boolean;completedAt?:string;migrated?:boolean};
 type UrlKind="local"|"lan"|"vpn"|"domain";
@@ -774,8 +775,8 @@ function LanguageSettings(){
     {error&&<p role="alert">{de?"Sprache konnte nicht gespeichert werden. Verbindung prüfen und erneut versuchen.":"Could not save the language. Check your connection and try again."}</p>}
   </section>;
 }
-type SystemTab="path"|"ports"|"check"|"security"|"language";
-const SYSTEM_TABS:[SystemTab,string][]=[["path","Weg & Zugriff"],["ports","Ports"],["check","Systemcheck"],["security","Sicherheit"],["language","Sprache"]];
+type SystemTab="path"|"ports"|"check"|"security"|"members"|"language";
+const SYSTEM_TABS:[SystemTab,string][]=[["path","Weg & Zugriff"],["ports","Ports"],["check","Systemcheck"],["security","Sicherheit"],["members","Panel-Konten"],["language","Sprache"]];
 export function SystemPage(){
   const [tab,setTab]=useState<SystemTab>("path");
   const [path,setPath]=useState<SetupPath>("local");
@@ -874,6 +875,7 @@ export function SystemPage(){
     {tab==="language"&&<LanguageSettings/>}
     {tab==="ports"&&<PortsOverview/>}
     {tab==="security"&&<AccountSecurity/>}
+    {tab==="members"&&<MemberAdmin/>}
     {tab==="check"&&<section className="system-section">
       <h2>Systemcheck</h2>
       {loading?<p className="setting-note">System wird geprüft …</p>:check?<CheckReportView report={check} actions={check.actions} onAction={()=>dockerFix.setOpen(true)}/>:<p className="setting-note">Noch kein Prüfergebnis.</p>}

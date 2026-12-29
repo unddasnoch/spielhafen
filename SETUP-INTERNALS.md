@@ -132,20 +132,23 @@ Ziel: **jede** Fehlermeldung nennt Ursache, was zu tun ist (`hint`) und wenn mö
 
 | Methode & Pfad | Auth | Body/Query | Antwort/Besonderheit |
 |---|---|---|---|
-| `GET /api/auth` | public | – | `{setup, authenticated, onboarded}` |
+| `GET /api/auth` | public | – | `{setup, authenticated, onboarded}`; bei einer delegierten Sitzung zusätzlich `member:{login,role}` |
 | `GET /api/setup` | public | – | `{required, expired}` |
 | `POST /api/setup/code/refresh` | public | `{}` | nur ohne Admin & abgelaufen; kein Code in Antwort |
 | `POST /api/setup/account` | public | `{code,password≥12}` | setzt Cookie, `{ok,setup:false,authenticated:true,onboarded:false}`; 429 mit Hint |
-| `POST /api/login` | public | `{password≥12,code?}` | ohne 2FA: `{ok:true}` + Cookie; mit aktivem 2FA: `{ok:false,twoFactorRequired:true,challenge,expiresInSeconds}` ohne Cookie; Fehlversuche zählen in die Bremse |
+| `POST /api/login` | public | `{username?,password≥12,code?}` | Ohne Benutzername oder mit `admin` gilt das Hauptkonto. Ohne 2FA folgt ein Sitzungs-Cookie; mit aktivem 2FA folgt `{ok:false,twoFactorRequired:true,challenge,expiresInSeconds}`. |
 | `POST /api/login/2fa` | public | `{challenge,code}` | prüft TOTP-Code (6 Ziffern, Wiederholungsschutz) oder Wiederherstellungscode; `{ok:true,recoveryCodeUsed}` + Cookie; 400 bei ungültig/abgelaufen, 429 bei Sperre |
-| `GET /api/account` | auth | – | `{passwordChangedAt,twoFactorEnabled,recoveryCodesRemaining,currentSessionId,sessions:[{id,created,expires,lastSeen,ip,userAgent,current}]}` |
-| `POST /api/account/password` | auth | `{currentPassword,newPassword≥12}` | prüft das aktuelle Passwort, widerruft alle Sitzungen, stellt neues Cookie aus; `{ok:true}` |
+| `GET /api/account` | auth | – | `{passwordChangedAt,twoFactorEnabled,recoveryCodesRemaining,currentSessionId,sessions:[{id,created,expires,lastSeen,ip,userAgent,current}]}`; nur Daten des eigenen Kontos |
+| `POST /api/account/password` | auth | `{currentPassword,newPassword≥12}` | prüft das aktuelle Passwort, widerruft die Sitzungen dieses Kontos und stellt für die aufrufende Sitzung ein neues Cookie aus |
 | `POST /api/account/sessions/revoke` | auth | `{id}` | entfernt eine Sitzung; bei der eigenen wird das Cookie gelöscht (`currentRevoked:true`) |
 | `POST /api/account/sessions/revoke-others` | auth | `{}` | entfernt alle Sitzungen außer der aktuellen; `{ok:true,removed}` |
-| `POST /api/account/2fa/setup` | auth | `{password}` | verlangt Admin-Passwort, liefert `{secret,formatted,otpauth,expiresInSeconds}` (noch nicht aktiv); 400 wenn 2FA schon aktiv |
+| `POST /api/account/2fa/setup` | auth | `{password}` | verlangt das eigene Kontopasswort, liefert `{secret,formatted,otpauth,expiresInSeconds}` (noch nicht aktiv); Bestätigung an die ausstellende Sitzung gebunden |
 | `POST /api/account/2fa/enable` | auth | `{code}` | bestätigt den ausstehenden Schlüssel, aktiviert 2FA, liefert einmalig `{ok:true,recoveryCodes:[10]}` |
-| `POST /api/account/2fa/disable` | auth | `{password,code}` | verlangt Admin-Passwort + TOTP- oder Wiederherstellungscode; entfernt `twoFactor` und Vault-Eintrag |
-| `POST /api/account/2fa/recovery` | auth | `{password}` | verlangt Admin-Passwort; ersetzt alle Wiederherstellungscodes und liefert den neuen Satz einmalig |
+| `POST /api/account/2fa/disable` | auth | `{password,code}` | verlangt das eigene Kontopasswort plus TOTP- oder Wiederherstellungscode. Entfernt die gespeicherten Faktoren des Kontos |
+| `POST /api/account/2fa/recovery` | auth | `{password}` | verlangt das eigene Kontopasswort. Ersetzt die Wiederherstellungscodes des Kontos |
+| `GET/POST /api/members` | Admin | POST `{action,adminPassword,…}` | Konten und zuweisbare Server lesen. `create`, `access`, `password` und `delete` verwalten die delegierten Konten |
+| `GET /api/member/servers` | Lesen/Betrieb | – | Namensliste und aktueller Status der ausdrücklich zugewiesenen Server |
+| `POST /api/member/servers/control` | Betrieb | `{id,action}` | `start`, `stop`, `restart` für einen zugewiesenen Server |
 | `GET /api/setup/profile` | auth | – | `{profile, relaySecretStored, tailscaleKeyStored}` |
 | `POST /api/setup/profile` | auth | `{path,access,publicHost?,vpsHost?,vpnProvider?,vpnAddress?}` | normalisiert/validiert; `details` gemergt; Domain bei `access=domain` Pflicht |
 | `GET /api/setup/check` | auth | Query `path,access,publicHost,vpsHost,vpnProvider,vpnAddress` | CheckReport + `path,access,detectedAccess,publicHost,vpsHost,vpnProvider,vpnAddress,tailscaleIp,recommendedPath,urls,lanIps,currentHost,actions.startDocker?` |
@@ -210,4 +213,4 @@ Ziel: **jede** Fehlermeldung nennt Ursache, was zu tun ist (`hint`) und wenn mö
 8. **Live-Übersicht:** Keine Prozent-Auslastung der Internetleitung (nur Durchsatzraten); im Container erfasst das Netzwerk nur den Panel-Container; Node-Zählung ist bis Etappe 3 immer 0; kein Live-Test mit laufenden Spielservern (Serverzahlen > 0) durchgeführt.
 9. **Portprüfung:** Momentaufnahme (500 ms Debounce). Browser-Livetests mit Terraria und Satisfactory (inklusive belegtem Zusatzport). „Meine Server“ wurde nicht mit bestehendem Server durchgeklickt. Konflikte mit Servernamen sind per Unit-Test abgedeckt.
 10. **Container-Netzwerkliste:** Nur laufende Container (`docker stats`); gestoppte Server fehlen. Label-Zuordnung zu Spielservern über `allManagedTargets()` ist nicht mit laufenden Spielservern live getestet (nur mit temporärem Test-Container für den `other`-Fall). `docker stats --no-stream` kann je nach Docker-Host 0,5–1,5 s dauern (deshalb 1-s-Cache und 2-s-Poll im Dialog).
-11. **Kontosicherheit (0.47.0):** weiterhin nur ein Admin-Konto (Mehrbenutzer/Rollen offen, erst bei echtem Fernzugriff relevant); kein QR-Code für Authenticator-Apps (Schlüssel + `otpauth://`-Link zum Kopieren); 2FA ist optional und wird nicht erzwungen. Der Login-Browser-Test lief gegen eine temporäre Instanz, nicht gegen die echte Produktivinstanz; ein echtes zweites Gerät wurde nicht live angemeldet (API-Test deckt mehrere Sitzungen ab).
+11. **Kontosicherheit (0.64.0):** Das Hauptkonto behält den bisherigen Schlüssel `admin`. Delegierte Konten und ihre Sitzungen liegen separat unter `panelMembers` und `memberSessions`. Dadurch wird eine delegierte Sitzung bei einem Downgrade nicht als Admin-Sitzung erkannt. Der Request-Hook erlaubt delegierten Konten ausschließlich die fest zugeordneten Endpunkte. Rechteänderung, Passwortzurücksetzung und Kontolöschung widerrufen betroffene Sitzungen und Anmelde-Challenges. Zwei-Faktor ist pro Konto optional. Ein zweites Volladmin-Konto und die Abnahme über die produktive HTTPS-Domain stehen aus.

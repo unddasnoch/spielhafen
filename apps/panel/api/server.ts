@@ -137,13 +137,24 @@ function isHttps(req:FastifyRequest) {
 // ---------- Admin-Konto, Sitzungen, Anmeldeschutz und Zwei-Faktor ----------
 const SESSION_TTL_MS = 43200000;
 const MAX_SESSIONS = 50;
-type SessionRecord = {id:string;created:number;expires:number;lastSeen:number;ip:string;userAgent:string};
+const memberRole=z.enum(["viewer","operator"]);
+const memberLogin=z.string().trim().toLowerCase().regex(/^[a-z][a-z0-9._-]{2,31}$/);
+type Credential={salt:string;digest:string;changedAt?:number};
+type Member=Credential&{id:string;login:string;role:z.infer<typeof memberRole>;servers:string[]};
+const members=()=>get<Member[]>("panelMembers")??[];
+const saveMembers=(list:Member[])=>set("panelMembers",list);
+const findMember=(id:string)=>members().find(member=>member.id===id);
+const memberInfo=({id,login,role,servers}:Member)=>({id,login,role,servers});
+type SessionRecord = {id:string;created:number;expires:number;lastSeen:number;ip:string;userAgent:string;memberId?:string};
 type Sessions = Record<string,SessionRecord>;
 type TwoFactorRecord = {enabled:boolean;confirmedAt?:number;lastStep?:number;recovery:{hash:string;usedAt?:number}[]};
 const pendingTotpTtlMs = 10*60_000;
-let pendingTotp: {secret:string;expires:number} | null = null;
+const pendingTotp=new Map<string,{secret:string;expires:number;session:string}>();
 const loginChallengeTtlMs = 5*60_000;
-const loginChallenges = new Map<string,{expiresAt:number;ip:string;attempts:number}>();
+const loginChallenges = new Map<string,{expiresAt:number;ip:string;attempts:number;memberId?:string}>();
+const factorKey=(memberId?:string)=>memberId?"twoFactor:"+memberId:"twoFactor";
+const factorKind=(memberId?:string)=>memberId?"panel-member-totp":"panel-totp";
+const pendingFactorKey=(memberId?:string)=>memberId??"admin";
 function clientIp(req:FastifyRequest) {
   const raw = String(req.ip || req.socket?.remoteAddress || "unknown");
   return raw.startsWith("::ffff:") ? raw.slice(7) : raw;
@@ -169,31 +180,47 @@ function pruneSessions(sessions:Sessions, now=Date.now()){
   for (const [key,record] of Object.entries(sessions)) if (record.expires <= now) { delete sessions[key]; changed = true; }
   return changed;
 }
+const memberSessions=()=>get<Sessions>("memberSessions")??{};
 function currentSession(req:FastifyRequest) {
   const sid = req.cookies?.sid;
   if (!sid) return null;
-  const key = sha(sid), sessions = sessionsState(), record = sessions[key], now = Date.now();
-  if (!record || record.expires <= now) {
-    if (record) { delete sessions[key]; set("sessions",sessions); }
+  const key=sha(sid), adminSessions=sessionsState(), now=Date.now();
+  const admin=adminSessions[key];
+  const store=admin?"sessions":"memberSessions";
+  const sessions=admin?adminSessions:memberSessions(),record=sessions[key];
+  const member=!admin&&record?.memberId?findMember(record.memberId):undefined;
+  if (!record || record.expires <= now || (!admin&&!member)) {
+    if (record) { delete sessions[key]; set(store,sessions); }
     return null;
   }
-  if (now - record.lastSeen > 60_000) { record.lastSeen = now; set("sessions",sessions); }
-  return {key,record,sessions};
+  if (now - record.lastSeen > 60_000) { record.lastSeen = now; set(store,sessions); }
+  return {key,record,sessions,member,store};
 }
-function authenticated(req:FastifyRequest) { return Boolean(currentSession(req)); }
-function startSession(req:FastifyRequest, reply:FastifyReply) {
-  const sid = token(), now = Date.now(), sessions = sessionsState();
+function startSession(req:FastifyRequest, reply:FastifyReply, memberId?:string) {
+  const sid=token(),now=Date.now(),sessions=memberId?memberSessions():sessionsState();
   pruneSessions(sessions,now);
-  const ordered = Object.entries(sessions).sort((a,b)=>a[1].created-b[1].created);
+  const ordered=Object.entries(sessions).filter(([,item])=>item.memberId===memberId).sort((a,b)=>a[1].created-b[1].created);
   while (ordered.length >= MAX_SESSIONS) { const [oldest] = ordered.shift()!; delete sessions[oldest]; }
-  const record:SessionRecord = {id:randomUUID(),created:now,expires:now+SESSION_TTL_MS,lastSeen:now,ip:clientIp(req),userAgent:userAgentOf(req)};
+  const record:SessionRecord = {id:randomUUID(),created:now,expires:now+SESSION_TTL_MS,lastSeen:now,ip:clientIp(req),userAgent:userAgentOf(req),memberId};
   sessions[sha(sid)] = record;
-  set("sessions",sessions);
+  set(memberId?"memberSessions":"sessions",sessions);
   reply.setCookie("sid",sid,{path:"/",httpOnly:true,sameSite:"strict",maxAge:SESSION_TTL_MS/1000,secure:isHttps(req)});
   return record;
 }
+function revokeAccountAccess(memberId?:string,keep?:string){
+  const sessions=memberId?memberSessions():sessionsState();
+  let removed=0;
+  for(const [key,record] of Object.entries(sessions)){
+    if(record.memberId!==memberId||key===keep)continue;
+    delete sessions[key];removed++;
+  }
+  set(memberId?"memberSessions":"sessions",sessions);
+  for(const [key,challenge] of loginChallenges)if(challenge.memberId===memberId)loginChallenges.delete(key);
+  pendingTotp.delete(pendingFactorKey(memberId));
+  return removed;
+}
 function throttleState(){ return get<ThrottleState>("authThrottle") ?? {}; }
-function throttleKeys(req:FastifyRequest){ return [`ip:${clientIp(req)}`,"account:admin"]; }
+function throttleKeys(req:FastifyRequest,account?:string){ return [`ip:${clientIp(req)}`,...(account?[`account:${account}`]:[])]; }
 function throttleWait(keys:string[]){
   const state = throttleState(), now = Date.now();
   return keys.reduce((max,key)=>Math.max(max,blockedFor(state,key,now)),0);
@@ -215,19 +242,31 @@ function tooManyAttempts(reply:FastifyReply, retryAfterSeconds:number){
     retryAfterSeconds,
   });
 }
-function adminRecord(){ return get<{salt:string;digest:string;changedAt?:number}>("admin"); }
+function adminRecord(){ return get<Credential>("admin"); }
+function credential(password:string):Credential{
+  const salt=token();
+  return {salt,digest:hash(password,salt).toString("hex"),changedAt:Date.now()};
+}
+const dummyCredential:Credential={salt:token(),digest:"0".repeat(64)};
+function passwordMatches(password:string,record:Credential){
+  return timingSafeEqual(hash(password,record.salt),Buffer.from(record.digest,"hex"));
+}
 function checkAdminPassword(password:string){
   const admin = adminRecord();
   if (!admin) throw userError("Panel ist noch nicht eingerichtet.",{hint:"Schließe zuerst die Ersteinrichtung ab."});
-  if (!timingSafeEqual(hash(password,admin.salt),Buffer.from(admin.digest,"hex")))
+  if (!passwordMatches(password,admin))
     throw userError("Aktuelles Passwort falsch.",{hint:"Gib dein Admin-Passwort erneut ein. Es wurde nichts geändert."});
   return admin;
 }
+function checkOwnPassword(member:Member|undefined,password:string){
+  if(!member){checkAdminPassword(password);return;}
+  if(!passwordMatches(password,member))throw userError("Aktuelles Passwort falsch.",{hint:"Gib dein aktuelles Kontopasswort erneut ein."});
+}
 /** Prüft einen TOTP-Code oder einen noch nicht verwendeten Wiederherstellungscode und merkt die Verwendung. */
-function verifySecondFactor(record:TwoFactorRecord, input:string):{ok:boolean;recovery?:boolean} {
+function verifySecondFactor(record:TwoFactorRecord, input:string, memberId?:string):{ok:boolean;recovery?:boolean} {
   const code = String(input ?? "").trim();
   if (/^\d{6}$/.test(code)) {
-    const secret = vault.read("panel-totp","global");
+    const secret = vault.read(factorKind(memberId),memberId??"global");
     if (!secret) throw userError("Zwei-Faktor ist nicht verfügbar.",{hint:"Der gespeicherte Schlüssel fehlt. Stelle data/panel.db und die Schlüsseldatei wieder her oder verwende einen Wiederherstellungscode."});
     const result = verifyTotp(secret, code, {lastStep: record.lastStep ?? null});
     if (!result.ok) return {ok:false};
@@ -248,8 +287,7 @@ function createAdmin(password:string, codeInput?:string) {
   if (get("admin")) throw userError("Panel ist bereits eingerichtet. Bitte anmelden.",{hint:"Melde dich mit deinem Admin-Passwort an."});
   if (Date.now() > expires) throw userError("Der Einrichtungscode ist abgelaufen.",{hint:"Klicke unter „Konto“ auf „Neuen Code erzeugen“ oder führe ./install.sh erneut aus – dann neuen Code aus data/SETUP-CODE.txt bzw. dem Startfenster eintragen."});
   if (codeInput !== code) throw userError("Einrichtungscode falsch.",{hint:"Der Code steht im Link vom Installationsskript, im Startfenster/Log des Panels und in der Datei data/SETUP-CODE.txt (im Container: /data/SETUP-CODE.txt)."});
-  const salt = token();
-  set("admin",{salt,digest:hash(password,salt).toString("hex"),changedAt:Date.now()});
+  set("admin",credential(password));
   code = ""; expires = 0;
   try { rmSync(setupCodeFile,{force:true}); } catch {}
 }
@@ -258,7 +296,18 @@ function allowedHostSet() {
   return allowedHosts({port, listenHost, configuredHost:process.env.PANEL_PUBLIC_HOST, lanIps:lanAddresses(),
     access:profile?.access ?? "local", setupMode:!get("admin"), publicHost:profile?.publicHost, vpnAddress:profile?.details?.vpnAddress});
 }
-const publicPaths = ["/","/app.js","/app.css","/favicon.ico","/api/auth","/api/login","/api/login/2fa","/api/setup","/api/setup/account","/api/setup/code/refresh"];
+const publicRoutes=new Set([
+  "GET /","GET /app.js","GET /app.css","GET /favicon.ico","GET /api/auth","GET /api/setup",
+  "POST /api/login","POST /api/login/2fa","POST /api/setup/account","POST /api/setup/code/refresh"
+]);
+const memberRoutes=new Set([
+  "GET /api/member/servers","GET /api/account","POST /api/logout","POST /api/account/password",
+  "POST /api/account/sessions/revoke","POST /api/account/sessions/revoke-others",
+  "POST /api/account/2fa/setup","POST /api/account/2fa/enable","POST /api/account/2fa/disable","POST /api/account/2fa/recovery"
+]);
+function forbidden(reply:FastifyReply){
+  return reply.code(403).send({error:"Für diese Aktion fehlt die Berechtigung."});
+}
 app.addHook("onRequest",async(req,reply)=>{
   reply.header("Cache-Control","no-store").header("Content-Security-Policy",
     "default-src 'self'; script-src 'self'; img-src 'self' https://cdn.modrinth.com https://media.forgecdn.net; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
@@ -281,8 +330,13 @@ app.addHook("onRequest",async(req,reply)=>{
     hint:`Öffne das Panel über eine erlaubte Adresse (z. B. http://127.0.0.1:${port}). Für LAN- oder Domain-Zugriff unter „System“ → Zugriff die passende Zugriffsart wählen bzw. die Domain eintragen.`,
     path:pathname,
   });
-  if(!publicPaths.includes(pathname) && !authenticated(req))
-    return reply.code(401).send({error:"Bitte erneut anmelden.",hint:"Deine Anmeldung ist abgelaufen oder du bist nicht angemeldet. Melde dich mit dem Admin-Passwort an."});
+  const route=`${req.method==="HEAD"?"GET":req.method} ${pathname}`;
+  if(publicRoutes.has(route))return;
+  const session=currentSession(req);
+  if(!session)return reply.code(401).send({error:"Bitte erneut anmelden.",hint:"Deine Anmeldung ist abgelaufen oder du bist nicht angemeldet."});
+  if(!session.member)return;
+  if(!memberRoutes.has(route)&&!(session.member.role==="operator"&&route==="POST /api/member/servers/control"))
+    return forbidden(reply);
 });
 const safeErrorDetail=(value:unknown)=>{
   const raw=value instanceof Error?value.message:String(value??"");
@@ -323,7 +377,11 @@ app.get("/",async(_,reply)=>reply.type("text/html").send(`<!doctype html><html l
 for(const ext of ["js","css"]) app.get(`/app.${ext}`,async(_,reply)=>
   reply.type(ext==="js"?"application/javascript":"text/css").send(readFileSync(`dist/app.${ext}`)));
 app.get("/favicon.ico",async(_,reply)=>reply.code(204).send());
-app.get("/api/auth",async req=>({setup:!get("admin"),authenticated:authenticated(req),onboarded:Boolean(get<SetupProfile>("setup")?.completed)}));
+app.get("/api/auth",async req=>{
+  const session=currentSession(req),member=session?.member;
+  return {setup:!get("admin"),authenticated:Boolean(session),onboarded:Boolean(get<SetupProfile>("setup")?.completed),
+    ...(member?{member:{login:member.login,role:member.role}}:{})};
+});
 app.get("/api/setup",async()=>{
   if(get("admin")) return {required:false,expired:false};
   return {required:true,expired:Date.now()>expires};
@@ -347,66 +405,71 @@ app.post("/api/setup/account",async(req,reply)=>{
   return {ok:true,setup:false,authenticated:true,onboarded:false};
 });
 app.post("/api/login",async(req,reply)=>{
-  const keys=throttleKeys(req);
+  const ipKeys=throttleKeys(req),ipWait=throttleWait(ipKeys);
+  if(ipWait)return tooManyAttempts(reply,ipWait);
+  let body:{password:string;code?:string;username?:string};
+  try { body=z.strictObject({password:z.string().min(12).max(256),code:z.string().optional(),username:memberLogin.optional()}).parse(req.body); }
+  catch(error) { throttleFail(ipKeys); throw error; }
+  const primary=!body.username||body.username==="admin";
+  const admin=primary?adminRecord():null;
+  const member=primary?undefined:members().find(item=>item.login===body.username);
+  const keys=throttleKeys(req,primary?"admin":member?.id);
   const wait=throttleWait(keys);
-  if(wait) return tooManyAttempts(reply,wait);
-  let body:{password:string;code?:string};
-  try { body=z.strictObject({password:z.string().min(12).max(256),code:z.string().optional()}).parse(req.body); }
-  catch(error) { throttleFail(keys); throw error; }
-  const admin=adminRecord();
-  if(!admin){
+  if(wait)return tooManyAttempts(reply,wait);
+  if(primary&&!admin){
     try { createAdmin(body.password, body.code); }
     catch(error) { throttleFail(keys); throw error; }
-  } else if(!timingSafeEqual(hash(body.password,admin.salt),Buffer.from(admin.digest,"hex"))){
+  }else if(!passwordMatches(body.password,admin??member??dummyCredential)||!(admin||member)){
     throttleFail(keys);
-    throw userError("Passwort falsch.",{hint:"Gib das Admin-Passwort erneut ein. Passwort vergessen? Eine Wiederherstellung ist nicht vorgesehen – eine Sicherung von data/panel.db und panel.key zurückspielen."});
+    throw userError("Benutzername oder Passwort falsch.",{hint:"Prüfe deine Anmeldedaten. Für das Hauptkonto kannst du „admin“ verwenden."});
   }
-  const twoFactor=get<TwoFactorRecord>("twoFactor");
-  if(admin&&twoFactor?.enabled){
-    throttleClear(keys);
+  const twoFactor=get<TwoFactorRecord>(factorKey(member?.id));
+  if((admin||member)&&twoFactor?.enabled){
     const now=Date.now();
-    for(const [key,value] of loginChallenges) if(value.expiresAt<=now) loginChallenges.delete(key);
+    for(const [key,value] of loginChallenges)if(value.expiresAt<=now||value.memberId===member?.id&&value.ip===clientIp(req))loginChallenges.delete(key);
     const challenge=token();
-    loginChallenges.set(challenge,{expiresAt:now+loginChallengeTtlMs,ip:clientIp(req),attempts:0});
+    loginChallenges.set(challenge,{expiresAt:now+loginChallengeTtlMs,ip:clientIp(req),attempts:0,memberId:member?.id});
     return {ok:false,twoFactorRequired:true,challenge,expiresInSeconds:Math.round(loginChallengeTtlMs/1000)};
   }
   throttleClear(keys);
-  startSession(req,reply);
+  startSession(req,reply,member?.id);
   return {ok:true};
 });
 app.post("/api/login/2fa",async(req,reply)=>{
-  const keys=throttleKeys(req);
-  const wait=throttleWait(keys);
-  if(wait) return tooManyAttempts(reply,wait);
+  const ipKeys=throttleKeys(req);
+  const ipWait=throttleWait(ipKeys);
+  if(ipWait)return tooManyAttempts(reply,ipWait);
   let body:{challenge:string;code:string};
   try { body=z.strictObject({challenge:z.string().min(16).max(128),code:z.string().min(4).max(40)}).parse(req.body); }
-  catch(error) { throttleFail(keys); throw error; }
+  catch(error) { throttleFail(ipKeys); throw error; }
   const pending=loginChallenges.get(body.challenge);
   if(!pending||pending.expiresAt<=Date.now()||pending.ip!==clientIp(req)){
     loginChallenges.delete(body.challenge);
-    throw userError("Der Anmeldeschritt ist abgelaufen.",{hint:"Gib das Admin-Passwort erneut ein, damit ein neuer Code angefordert wird."});
+    throw userError("Der Anmeldeschritt ist abgelaufen.",{hint:"Melde dich erneut an, damit ein neuer Code angefordert wird."});
   }
-  const twoFactor=get<TwoFactorRecord>("twoFactor");
+  const keys=throttleKeys(req,pending.memberId??"admin"),wait=throttleWait(keys);
+  if(wait)return tooManyAttempts(reply,wait);
+  const key=factorKey(pending.memberId),twoFactor=get<TwoFactorRecord>(key);
   if(!twoFactor?.enabled){
     loginChallenges.delete(body.challenge);
-    throw userError("Zwei-Faktor ist nicht aktiv.",{hint:"Melde dich erneut mit dem Admin-Passwort an."});
+    throw userError("Zwei-Faktor ist nicht aktiv.",{hint:"Melde dich erneut mit deinem Kontopasswort an."});
   }
-  const verified=verifySecondFactor(twoFactor,body.code);
+  const verified=verifySecondFactor(twoFactor,body.code,pending.memberId);
   if(!verified.ok){
     throttleFail(keys);
     pending.attempts+=1;
     if(pending.attempts>=5) loginChallenges.delete(body.challenge);
     throw userError("Code ungültig.",{hint:"Gib den aktuellen 6-stelligen Code aus der Authenticator-App oder einen Wiederherstellungscode ein. Prüfe auch die Uhrzeit des Geräts."});
   }
-  set("twoFactor",twoFactor);
+  set(key,twoFactor);
   loginChallenges.delete(body.challenge);
   throttleClear(keys);
-  startSession(req,reply);
+  startSession(req,reply,pending.memberId);
   return {ok:true,recoveryCodeUsed:Boolean(verified.recovery)};
 });
 app.post("/api/logout",async(req,reply)=>{
-  const sid=req.cookies?.sid;
-  if(sid){ const sessions=sessionsState(); delete sessions[sha(sid)]; set("sessions",sessions); }
+  const session=currentSession(req);
+  if(session){delete session.sessions[session.key];set(session.store,session.sessions);}
   reply.clearCookie("sid",{path:"/"});
   return {ok:true};
 });
@@ -414,12 +477,13 @@ app.post("/api/logout",async(req,reply)=>{
 // ---------- Kontosicherheit: Passwort, Zwei-Faktor, Sitzungen ----------
 app.get("/api/account",async req=>{
   const session=currentSession(req)!;
-  const record=get<TwoFactorRecord>("twoFactor");
-  const admin=adminRecord();
+  const memberId=session.member?.id;
+  const record=get<TwoFactorRecord>(factorKey(memberId));
+  const account=session.member??adminRecord();
   const now=Date.now();
-  const sessions=Object.values(session.sessions).filter(entry=>entry.expires>now).sort((a,b)=>b.lastSeen-a.lastSeen);
+  const sessions=Object.values(session.sessions).filter(entry=>entry.memberId===memberId&&entry.expires>now).sort((a,b)=>b.lastSeen-a.lastSeen);
   return {
-    passwordChangedAt:admin?.changedAt??null,
+    passwordChangedAt:account?.changedAt??null,
     twoFactorEnabled:Boolean(record?.enabled),
     recoveryCodesRemaining:record?.enabled?record.recovery.filter(code=>!code.usedAt).length:0,
     currentSessionId:session.record.id,
@@ -428,89 +492,86 @@ app.get("/api/account",async req=>{
 });
 app.post("/api/account/password",async(req,reply)=>{
   const body=z.strictObject({currentPassword:z.string().min(1).max(256),newPassword:z.string().min(12).max(256)}).parse(req.body);
-  checkAdminPassword(body.currentPassword);
+  const {member}=currentSession(req)!;
+  checkOwnPassword(member,body.currentPassword);
   if(body.newPassword===body.currentPassword)
     throw userError("Das neue Passwort ist identisch mit dem bisherigen.",{hint:"Wähle ein neues, anderes Passwort mit mindestens 12 Zeichen."});
-  const salt=token();
-  set("admin",{salt,digest:hash(body.newPassword,salt).toString("hex"),changedAt:Date.now()});
-  // Alle Sitzungen widerrufen und die aktuelle mit neuem Cookie neu ausstellen.
-  set("sessions",{});
-  startSession(req,reply);
+  const updated=credential(body.newPassword);
+  if(member)saveMembers(members().map(item=>item.id===member.id?{...item,...updated}:item));
+  else set("admin",updated);
+  revokeAccountAccess(member?.id);
+  startSession(req,reply,member?.id);
   return {ok:true};
 });
 app.post("/api/account/sessions/revoke",async(req,reply)=>{
   const session=currentSession(req)!;
   const {id}=z.strictObject({id:z.string().min(1).max(64)}).parse(req.body);
-  const sessions=sessionsState();
+  const {sessions}=session;
   let currentRevoked=false,removed=false;
   for(const [key,record] of Object.entries(sessions)){
-    if(record.id!==id)continue;
+    if(record.memberId!==session.member?.id||record.id!==id)continue;
     delete sessions[key];
     removed=true;
     if(record.id===session.record.id)currentRevoked=true;
   }
   if(!removed)throw userError("Sitzung nicht gefunden.",{hint:"Lade die Sitzungsliste neu – vielleicht wurde sie bereits abgemeldet."});
-  set("sessions",sessions);
+  set(session.store,sessions);
   if(currentRevoked)reply.clearCookie("sid",{path:"/"});
   return {ok:true,currentRevoked};
 });
 app.post("/api/account/sessions/revoke-others",async req=>{
   const session=currentSession(req)!;
-  const sessions=sessionsState();
-  let removed=0;
-  for(const [key,record] of Object.entries(sessions)){
-    if(record.id===session.record.id)continue;
-    delete sessions[key];
-    removed++;
-  }
-  set("sessions",sessions);
-  return {ok:true,removed};
+  return {ok:true,removed:revokeAccountAccess(session.member?.id,session.key)};
 });
 app.post("/api/account/2fa/setup",async req=>{
   const {password}=z.strictObject({password:z.string().min(1).max(256)}).parse(req.body);
-  checkAdminPassword(password);
-  if(get<TwoFactorRecord>("twoFactor")?.enabled)
+  const session=currentSession(req)!,memberId=session.member?.id;
+  checkOwnPassword(session.member,password);
+  if(get<TwoFactorRecord>(factorKey(memberId))?.enabled)
     throw userError("Zwei-Faktor ist bereits aktiv.",{hint:"Deaktiviere Zwei-Faktor zuerst, bevor du einen neuen Schlüssel einrichtest."});
   const secret=generateTotpSecret();
-  pendingTotp={secret,expires:Date.now()+pendingTotpTtlMs};
-  return {secret,formatted:formatSecret(secret),otpauth:otpauthUrl(secret),expiresInSeconds:Math.round(pendingTotpTtlMs/1000)};
+  pendingTotp.set(pendingFactorKey(memberId),{secret,expires:Date.now()+pendingTotpTtlMs,session:session.key});
+  return {secret,formatted:formatSecret(secret),otpauth:otpauthUrl(secret,session.member?.login),expiresInSeconds:Math.round(pendingTotpTtlMs/1000)};
 });
 app.post("/api/account/2fa/enable",async req=>{
   const {code}=z.strictObject({code:z.string().min(1).max(40)}).parse(req.body);
-  if(!pendingTotp||pendingTotp.expires<=Date.now()){
-    pendingTotp=null;
+  const session=currentSession(req)!,memberId=session.member?.id;
+  const pending=pendingTotp.get(pendingFactorKey(memberId));
+  if(!pending||pending.expires<=Date.now()||pending.session!==session.key){
     throw userError("Die Einrichtung ist abgelaufen.",{hint:"Starte die Einrichtung erneut, um einen neuen Schlüssel zu erhalten."});
   }
-  const result=verifyTotp(pendingTotp.secret,code,{lastStep:null});
+  const result=verifyTotp(pending.secret,code,{lastStep:null});
   if(!result.ok)
     throw userError("Code ungültig.",{hint:"Gib den aktuellen 6-stelligen Code aus der Authenticator-App ein. Prüfe auch die Uhrzeit des Geräts."});
   const codes=generateRecoveryCodes();
-  vault.save("panel-totp","global",pendingTotp.secret);
+  vault.save(factorKind(memberId),memberId??"global",pending.secret);
   const record:TwoFactorRecord={enabled:true,confirmedAt:Date.now(),lastStep:result.step,recovery:codes.map(code=>({hash:recoveryCodeHash(code)}))};
-  set("twoFactor",record);
-  pendingTotp=null;
+  set(factorKey(memberId),record);
+  revokeAccountAccess(memberId,session.key);
   return {ok:true,recoveryCodes:codes};
 });
 app.post("/api/account/2fa/disable",async req=>{
   const {password,code}=z.strictObject({password:z.string().min(1).max(256),code:z.string().min(1).max(40)}).parse(req.body);
-  checkAdminPassword(password);
-  const record=get<TwoFactorRecord>("twoFactor");
+  const session=currentSession(req)!,memberId=session.member?.id;
+  checkOwnPassword(session.member,password);
+  const key=factorKey(memberId),record=get<TwoFactorRecord>(key);
   if(!record?.enabled)throw userError("Zwei-Faktor ist nicht aktiv.",{hint:"Es gibt nichts zu deaktivieren."});
-  if(!verifySecondFactor(record,code).ok)
+  if(!verifySecondFactor(record,code,memberId).ok)
     throw userError("Code ungültig.",{hint:"Gib den aktuellen 6-stelligen Code aus der Authenticator-App oder einen Wiederherstellungscode ein."});
-  set("twoFactor",null);
-  vault.remove("panel-totp","global");
-  pendingTotp=null;
+  set(key,null);
+  vault.remove(factorKind(memberId),memberId??"global");
+  revokeAccountAccess(memberId,session.key);
   return {ok:true};
 });
 app.post("/api/account/2fa/recovery",async req=>{
   const {password}=z.strictObject({password:z.string().min(1).max(256)}).parse(req.body);
-  checkAdminPassword(password);
-  const record=get<TwoFactorRecord>("twoFactor");
+  const session=currentSession(req)!,memberId=session.member?.id;
+  checkOwnPassword(session.member,password);
+  const key=factorKey(memberId),record=get<TwoFactorRecord>(key);
   if(!record?.enabled)throw userError("Zwei-Faktor ist nicht aktiv.",{hint:"Richte zuerst die Zwei-Faktor-Authentifizierung ein."});
   const codes=generateRecoveryCodes();
   record.recovery=codes.map(code=>({hash:recoveryCodeHash(code)}));
-  set("twoFactor",record);
+  set(key,record);
   return {ok:true,recoveryCodes:codes};
 });
 
@@ -2098,6 +2159,74 @@ async function controlManaged(kind:ManagedKind,owner:string,action:"start"|"stop
   if(action==="stop"||action==="restart")await doStop();
   if(action==="start"||action==="restart")await doStart();
 }
+// Delegierte Konten erhalten ausschließlich diese reduzierte Serveransicht.
+function memberServer(target:ManagedServer){
+  return {id:target.server.owner,name:portServerName(target),game:portServerGameLabel(target)};
+}
+app.get("/api/member/servers",async(req,reply)=>{
+  const member=currentSession(req)?.member;
+  if(!member)return forbidden(reply);
+  const targets=allManagedTargets().filter(target=>member.servers.includes(target.server.owner));
+  return {list:await Promise.all(targets.map(async target=>({
+    ...memberServer(target),state:await managedRunningState(target)
+  }))),busy:step!==""};
+});
+app.post("/api/member/servers/control",async(req,reply)=>{
+  const {id,action}=z.strictObject({id:z.uuid(),action:z.enum(["start","stop","restart"])}).parse(req.body);
+  const member=currentSession(req)?.member;
+  if(member?.role!=="operator"||!member.servers.includes(id))return forbidden(reply);
+  const target=allManagedTargets().find(entry=>entry.server.owner===id);
+  if(!target)return forbidden(reply);
+  if(step)throw Error("Ein Vorgang läuft bereits.");
+  step="Spielserver steuern";
+  try{
+    const state=await managedRunningState(target);
+    if(state==="unknown")throw Error("Serverstatus unbekannt. Docker prüfen.");
+    await controlManaged(target.kind,id,action);
+    return {ok:true};
+  }finally{step="";}
+});
+
+app.get("/api/members",async()=>({
+  members:members().map(memberInfo),servers:allManagedTargets().map(memberServer)
+}));
+app.post("/api/members",async req=>{
+  const adminPassword=z.string().min(1).max(256);
+  const password=z.string().min(12).max(256);
+  const assignment={role:memberRole,servers:z.array(z.uuid()).max(300)};
+  const body=z.discriminatedUnion("action",[
+    z.strictObject({action:z.literal("create"),adminPassword,login:memberLogin,password,...assignment}),
+    z.strictObject({action:z.literal("access"),adminPassword,id:z.uuid(),...assignment}),
+    z.strictObject({action:z.literal("password"),adminPassword,id:z.uuid(),password}),
+    z.strictObject({action:z.literal("delete"),adminPassword,id:z.uuid()})
+  ]).parse(req.body);
+  checkAdminPassword(body.adminPassword);
+  const all=members();
+  if("servers" in body){
+    const existing=new Set(allManagedTargets().map(target=>target.server.owner));
+    if(body.servers.some(id=>!existing.has(id)))throw Error("Mindestens ein zugewiesener Server existiert nicht mehr.");
+  }
+  if(body.action==="create"){
+    if(all.length>=50)throw Error("Maximal 50 zusätzliche Panel-Konten.");
+    if(body.login==="admin"||all.some(member=>member.login===body.login))throw Error("Dieser Benutzername ist bereits vergeben.");
+    const member:Member={id:randomUUID(),login:body.login,role:body.role,servers:[...new Set(body.servers)],...credential(body.password)};
+    saveMembers([...all,member]);
+    return memberInfo(member);
+  }
+  const member=all.find(item=>item.id===body.id);
+  if(!member)throw Error("Panel-Konto nicht gefunden.");
+  const updated=body.action==="access"?{...member,role:body.role,servers:[...new Set(body.servers)]}:
+    body.action==="password"?{...member,...credential(body.password)}:undefined;
+  sqlTransaction(()=>{
+    saveMembers(all.flatMap(item=>item.id===member.id?(updated?[updated]:[]):[item]));
+    revokeAccountAccess(member.id);
+    if(body.action==="delete"){
+      set(factorKey(member.id),null);
+      vault.remove("panel-member-totp",member.id);
+    }
+  });
+  return {ok:true};
+});
 const TASKS_KEY="automation:tasks";
 const allTasks=()=>get<ScheduledTask[]>(TASKS_KEY)??[];
 const saveTasks=(list:ScheduledTask[])=>set(TASKS_KEY,list);

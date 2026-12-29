@@ -2,6 +2,21 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.64.0] - 2026-12-29
+
+### Added
+- Unter „System → Panel-Konten“ kann das Hauptkonto delegierte Konten anlegen, Server zuweisen, Passwörter zurücksetzen und Konten entfernen.
+- „Lesen“ zeigt zugewiesene Server. „Betrieb“ kann sie zusätzlich starten, stoppen und neu starten. Eigene Sitzungen und Zwei-Faktor-Authentifizierung stehen beiden Rollen zur Verfügung.
+
+### Changed
+- Die Anmeldung akzeptiert einen Benutzernamen. Das bestehende Hauptkonto meldet sich weiterhin als `admin` oder mit leerem Benutzernamen an.
+
+### Fixed
+- Berechtigungen und Serverzuweisungen werden serverseitig kontrolliert. Passwort- und Rechteänderungen delegierter Konten widerrufen betroffene Sitzungen und offene Anmeldeschritte.
+
+### Known issues
+- Delegierte Konten haben Zugriff auf Serverstatus, die freigegebenen Start-/Stopp-Aktionen und das eigene Konto. Weitergehende Rollen und ein zweites Volladmin-Konto stehen aus.
+
 ## [0.63.0] - 2026-12-29
 
 ### Added

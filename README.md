@@ -202,6 +202,14 @@ Bestehende Installationen (Admin vorhanden, ohne gespeichertes Setup-Profil) gel
 
 ## Zugriff, Hosts und HTTPS
 
+Unter „System → Panel-Konten“ kann das Hauptkonto weitere Benutzer anlegen und
+ihnen einzelne Server zuweisen. „Lesen“ zeigt den Status. „Betrieb“ erlaubt zusätzlich
+Start, Stopp und Neustart der zugewiesenen Server. Die Benutzer melden sich mit
+ihrem eigenen Benutzernamen an und können unter „Mein Konto“ Passwort, Sitzungen
+und Zwei-Faktor-Authentifizierung verwalten. Für das Hauptkonto bleibt der
+Benutzername `admin` optional. Änderungen an Rollen, Zuweisungen und vom Hauptkonto
+zurückgesetzten Passwörtern beenden die Sitzungen des betroffenen Kontos.
+
 - **Nur dieser PC:** `http://127.0.0.1:3000` – das Panel lehnt fremde Host-Header mit `403` ab.
 - **Heimnetz (LAN):** erlaubt zusätzlich die privaten IPv4-Adressen des Hosts (Anzeige z. B. `http://192.168.1.20:3000`). Im Container muss der Port auf `0.0.0.0` veröffentlicht sein (`PANEL_BIND=0.0.0.0`, beim Installationsskript Standard); bei nativem Start `PANEL_HOST=0.0.0.0` setzen.
 - **Domain / HTTPS:** erlaubt zusätzlich die eingetragene Domain. HTTPS liefert ein Reverse Proxy (z. B. Caddy) davor; `--public-host` bzw. die Domain im Assistenten eintragen und den Proxy auf das Panel zeigen lassen.

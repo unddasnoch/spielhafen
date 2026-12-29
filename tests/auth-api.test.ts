@@ -1,12 +1,15 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {spawn,type ChildProcess} from "node:child_process";
+import {execFile,spawn,type ChildProcess} from "node:child_process";
 import {once} from "node:events";
 import {mkdtempSync,rmSync} from "node:fs";
 import {createServer} from "node:net";
 import {request as httpRequest} from "node:http";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
+import {randomUUID} from "node:crypto";
+import {DatabaseSync} from "node:sqlite";
+import {promisify} from "node:util";
 import {totpCode} from "../packages/auth/totp.ts";
 
 async function freePort(){
@@ -260,4 +263,157 @@ test("Auth-API: Zweiter Faktor, Sitzungen, Passwortwechsel und persistente Anmel
   assert.equal(r.body.twoFactorEnabled,false);
   r=await call(port,"/api/login",{body:{password:newPassword}});
   assert.equal(r.status,429,"Anmelde-Bremse überlebt Panel-Neustart");
+});
+
+test("Auth-API: Delegierte Konten sind pro Server, Aktion und Sitzung getrennt",async t=>{
+  const root=mkdtempSync(join(tmpdir(),"spielhafen-members-"));
+  const port=await freePort(),base=`http://127.0.0.1:${port}`;
+  const adminPassword="local-administrator-passphrase",password="member-original-passphrase",resetPassword="member-replacement-passphrase";
+  const assigned=randomUUID(),unassigned=randomUUID(),volume="terraria-"+assigned;
+  const label="local.gameserverpanel.terraria";
+  const docker=async(...args:string[])=>(await promisify(execFile)("docker",args)).stdout.trim();
+  const live=process.env.PANEL_MEMBER_DOCKER_TEST==="1";
+  let container="",volumeCreated=false,child:ChildProcess|undefined;
+  const stop=async()=>{
+    if(child&&child.exitCode===null){const exited=once(child,"exit");child.kill();await exited;}
+  };
+  t.after(async()=>{
+    await stop();
+    try{
+      if(container){
+        assert.equal(await docker("inspect","--type","container","--format",`{{index .Config.Labels "${label}"}}`,container),assigned);
+        await docker("rm","-f",container);
+      }
+      if(volumeCreated){
+        assert.equal(await docker("volume","inspect","--format",`{{index .Labels "${label}"}}`,volume),assigned);
+        await docker("volume","rm",volume);
+      }
+    }finally{rmSync(root,{recursive:true,force:true,maxRetries:3});}
+  });
+  const start=async()=>{
+    child=spawn(process.execPath,["apps/panel/api/server.ts"],{env:{...process.env,PANEL_DATA:root,PANEL_KEY_FILE:join(root,"key"),
+      PANEL_PORT:String(port),PANEL_HOST:"127.0.0.1",PANEL_SKIP_NET_CHECKS:"1",PANEL_SKIP_NETWORK_METRICS:"1"},stdio:["ignore","pipe","inherit"]});
+    let output="";
+    for await(const chunk of child.stdout!.iterator({destroyOnReturn:false})){
+      output+=chunk;
+      if(output.includes(base))break;
+    }
+    return output;
+  };
+  const output=await start(),code=output.match(/Minuten\): (\w+)/)?.[1];
+  assert.ok(code);
+  const admin=await call(port,"/api/setup/account",{body:{code,password:adminPassword}});
+  assert.equal(admin.status,200);
+  const adminCookie=admin.cookie!;
+  if(live){
+    await docker("volume","create","--label",`${label}=${assigned}`,volume);
+    volumeCreated=true;
+    container=await docker("create","--pull=never","--network","none","--label",`${label}=${assigned}`,
+      "-v",`${volume}:/data`,"node:24-alpine","sh","-c","trap 'exit 0' TERM; while :; do sleep 0.1; done");
+  }
+  const fixture=new DatabaseSync(join(root,"panel.db"));
+  fixture.prepare("INSERT OR REPLACE INTO settings VALUES(?,?)").run("terraria",JSON.stringify([
+    {owner:assigned,name:"Zugewiesener Testserver",port:7777,container:container||"missing-"+assigned,version:"1.4.6"},
+    {owner:unassigned,name:"Nicht zugewiesener Testserver",port:7778,container:"missing-"+unassigned,version:"1.4.6"}
+  ]));
+  fixture.close();
+  const manage=(body:object,cookie=adminCookie)=>call(port,"/api/members",{cookie,body});
+  const login=(username:string,currentPassword=password)=>call(port,"/api/login",{body:{username,password:currentPassword}});
+  const create=(login:string,role:string)=>manage({action:"create",login,role,servers:[assigned],password,adminPassword});
+  assert.equal((await create("admin","operator")).status,400);
+  assert.equal((await create("someone","admin")).status,400);
+  const viewer=await create("Leser","viewer"),operator=await create("Operator","operator");
+  assert.equal(viewer.status,200);
+  assert.equal(operator.status,200);
+  assert.equal((await create("LESER","operator")).status,400);
+  assert.deepEqual(Object.keys(viewer.body).sort(),["id","login","role","servers"]);
+  assert.deepEqual((await call(port,"/api/members",{cookie:adminCookie})).body.servers.map((server:{id:string})=>server.id),[assigned,unassigned]);
+  const viewerCookie=(await login("LESER")).cookie!,operatorCookie=(await login("operator")).cookie!;
+  assert.ok(viewerCookie&&operatorCookie);
+  assert.deepEqual((await call(port,"/api/auth",{cookie:viewerCookie})).body.member,{login:"leser",role:"viewer"});
+  const visible=(await call(port,"/api/member/servers",{cookie:viewerCookie})).body.list;
+  assert.deepEqual(visible.map((row:{id:string})=>row.id),[assigned]);
+  assert.deepEqual(Object.keys(visible[0]).sort(),["game","id","name","state"]);
+  for(const path of ["/api/status","/api/overview","/api/secrets","/api/members","/api/my-servers","/api/setup/profile",
+    `/api/my-servers/terraria/${assigned}/logs`,`/api/my-servers/terraria/${assigned}/config`]){
+    assert.equal((await call(port,path,{cookie:viewerCookie})).status,403,path);
+    assert.equal((await call(port,path,{cookie:operatorCookie})).status,403,path);
+  }
+  assert.equal((await manage({action:"delete",id:operator.body.id,adminPassword},viewerCookie)).status,403);
+  const control=(cookie:string,id:string,action:string)=>call(port,"/api/member/servers/control",{cookie,body:{id,action}});
+  assert.equal((await control(viewerCookie,assigned,"start")).status,403);
+  assert.equal((await control(operatorCookie,unassigned,"start")).status,403);
+  assert.equal((await control(operatorCookie,assigned,"delete")).status,400);
+  if(live){
+    for(const action of ["start","restart","stop"]){
+      assert.equal((await control(operatorCookie,assigned,action)).status,200,action);
+      assert.equal((await docker("inspect","--format","{{.State.Running}}",container)),action==="stop"?"false":"true");
+    }
+  }
+
+  const account=(cookie:string)=>call(port,"/api/account",{cookie});
+  const adminState=(await account(adminCookie)).body,viewerState=(await account(viewerCookie)).body;
+  assert.equal(viewerState.sessions.length,1);
+  assert.notEqual(viewerState.currentSessionId,adminState.currentSessionId);
+  assert.equal((await call(port,"/api/account/sessions/revoke",{cookie:operatorCookie,body:{id:viewerState.currentSessionId}})).status,400);
+  assert.equal((await account(viewerCookie)).status,200);
+  const otherViewer=(await login("leser")).cookie!;
+  assert.equal((await account(viewerCookie)).body.sessions.length,2);
+  assert.equal((await call(port,"/api/account/sessions/revoke-others",{cookie:viewerCookie,body:{}})).body.removed,1);
+  assert.equal((await account(otherViewer)).status,401);
+  const memberCall=(cookie:string,path:string,body:object)=>call(port,"/api/account/"+path,{cookie,body});
+  assert.equal((await memberCall(viewerCookie,"password",{currentPassword:adminPassword,newPassword:resetPassword})).status,400);
+  const rotated=await memberCall(viewerCookie,"password",{currentPassword:password,newPassword:resetPassword});
+  assert.equal(rotated.status,200);
+  assert.equal((await account(viewerCookie)).status,401);
+  let reader=rotated.setCookie!;
+  const setup=await memberCall(reader,"2fa/setup",{password:resetPassword});
+  assert.equal(setup.status,200);
+  assert.match(setup.body.otpauth,/leser/);
+  const setupCode=totpCode(setup.body.secret);
+  assert.equal((await memberCall(operatorCookie,"2fa/enable",{code:setupCode})).status,400);
+  const sameAccountOtherDevice=(await login("leser",resetPassword)).cookie!;
+  assert.equal((await memberCall(sameAccountOtherDevice,"2fa/enable",{code:setupCode})).status,400);
+  const enabled=await memberCall(reader,"2fa/enable",{code:setupCode});
+  assert.equal(enabled.status,200);
+  assert.equal((await account(sameAccountOtherDevice)).status,401);
+  assert.equal((await account(adminCookie)).body.twoFactorEnabled,false);
+  const factor=await login("leser",resetPassword);
+  assert.ok(factor.body.twoFactorRequired&&!factor.cookie);
+  const verified=await call(port,"/api/login/2fa",{body:{challenge:factor.body.challenge,code:enabled.body.recoveryCodes[0]}});
+  assert.equal(verified.status,200);
+  reader=verified.cookie!;
+  assert.equal((await account(reader)).body.recoveryCodesRemaining,9);
+
+  const changed=await manage({action:"access",id:operator.body.id,role:"viewer",servers:[unassigned],adminPassword});
+  assert.equal(changed.status,200);
+  assert.equal((await account(operatorCookie)).status,401);
+  const reassigned=(await login("operator")).cookie!;
+  assert.deepEqual((await call(port,"/api/member/servers",{cookie:reassigned})).body.list.map((row:{id:string})=>row.id),[unassigned]);
+  assert.equal((await control(reassigned,unassigned,"start")).status,403);
+
+  const pending=await login("leser",resetPassword);
+  assert.equal((await manage({action:"password",id:viewer.body.id,password,adminPassword})).status,200);
+  assert.equal((await account(reader)).status,401);
+  assert.equal((await call(port,"/api/login/2fa",{body:{challenge:pending.body.challenge,code:enabled.body.recoveryCodes[1]}})).status,400);
+  assert.equal((await login("leser")).body.twoFactorRequired,true);
+
+  await stop();
+  await start();
+  assert.equal((await account(adminCookie)).status,200);
+  assert.equal((await account(reassigned)).status,200);
+  const database=new DatabaseSync(join(root,"panel.db"));
+  const get=(key:string)=>JSON.parse(String(database.prepare("SELECT v FROM settings WHERE k=?").get(key)?.v));
+  assert.equal(Object.keys(get("sessions")).length,1,"alte Panel-Versionen sehen nur Admin-Sitzungen");
+  assert.equal(Object.values(get("memberSessions")).length,1);
+  database.close();
+  const nextAdminPassword="local-administrator-replacement";
+  const rotatedAdmin=await memberCall(adminCookie,"password",{currentPassword:adminPassword,newPassword:nextAdminPassword});
+  assert.equal(rotatedAdmin.status,200);
+  assert.equal((await account(adminCookie)).status,401);
+  assert.equal((await account(reassigned)).status,200,"Änderung des Admin-Passworts beendet keine Mitgliedssitzung");
+  assert.equal((await manage({action:"delete",id:operator.body.id,adminPassword:nextAdminPassword},rotatedAdmin.setCookie!)).status,200);
+  assert.equal((await account(reassigned)).status,401);
+  assert.equal((await login("operator")).status,400);
+  assert.equal((await account(rotatedAdmin.setCookie!)).status,200);
 });

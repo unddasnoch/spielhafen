@@ -8,7 +8,7 @@ import {z} from "zod";
 
 export const kinds=z.enum(["curseforge-api-key","steam-token","cfx-registration-key","server-key","game-key","ea-token","playit-agent-secret","tailscale-auth-key","klei-token","hytale-session","hytale-identity","panel-totp"]);
 type Kind=z.infer<typeof kinds>;
-type StoredKind=Kind|"database-password"|"database-pending"|"sql-manager"|"sql-user";
+type StoredKind=Kind|"database-password"|"database-pending"|"sql-manager"|"sql-user"|"panel-member-totp";
 export const catalog={
   "panel-totp":{title:"Zwei-Faktor-Schlüssel",description:"Interner TOTP-Schlüssel des Admin-Kontos.",purpose:"Wird nur von der Anmeldung verwendet und nicht im Tresor angezeigt.",url:""},
   "klei-token":{title:"Klei-Cluster-Token",description:"Inhalt der Datei cluster_token.txt.",purpose:"Ein Token je Cluster.",url:"https://accounts.klei.com/account/game/servers?game=DontStarveTogether"},
@@ -41,9 +41,9 @@ export class Vault{
     }
     this.#key=readFileSync(file);
     if(this.#key.length!==32)throw Error("Ungültige Schlüsseldatei.");
-    for(const row of db.prepare("SELECT kind,scope FROM secrets").all())this.read(row.kind as Kind,String(row.scope));
+    for(const row of db.prepare("SELECT kind,scope FROM secrets").all())this.readBytes(row.kind as StoredKind,String(row.scope));
   }
-  save(kind:Kind,scope:string,value:string){
+  save(kind:Kind|"panel-member-totp",scope:string,value:string){
     if(kind==="klei-token"&&!/^pds-[\x21-\x7e]{12,1024}$/.test(value))throw Error("Klei-Token ungültig. Den vollständigen Inhalt von cluster_token.txt ohne Zeilenumbruch einfügen.");
     if(kind.startsWith("hytale-")){
       try{
@@ -117,7 +117,7 @@ export class Vault{
       return Buffer.concat([d.update(row.cipher as Uint8Array),d.final()]);
     }catch{throw Error("Schlüsseldatei oder gespeicherter Eintrag ungültig. Sicherung prüfen.");}
   }
-  read(kind:Kind,scope:string){
+  read(kind:Kind|"panel-member-totp",scope:string){
     const row=this.db.prepare("SELECT * FROM secrets WHERE kind=? AND scope=?").get(kind,scope);
     if(!row)return null;
     try{
