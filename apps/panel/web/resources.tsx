@@ -161,10 +161,10 @@ export function HeapField({value,onChange,disabled=false,host,recommendedMiB}:{v
     const next=parseHeap(draft);
     setDraft(formatCustomInput("memory",next??value));
   }
-  const title=english?"Java heap (game memory)":"Java-Heap (Spielspeicher)";
-  const badge=typeof recommendedMiB==="number"?(english?`Recommended: ${formatMemoryLimit(recommendedMiB)}`:`Empfohlen: ${formatMemoryLimit(recommendedMiB)}`):(english?"Game memory":"Spielspeicher");
+  const title=english?"Memory (RAM + JVM buffer)":"Arbeitsspeicher (RAM + JVM-Puffer)";
+  const badge=typeof recommendedMiB==="number"?(english?`Recommended: ${formatMemoryLimit(recommendedMiB)}`:`Empfohlen: ${formatMemoryLimit(recommendedMiB)}`):(english?"Memory":"Arbeitsspeicher");
   const error=english?`Allowed: ${formatNumber(MIN_HEAP_MIB/1024)} to ${formatNumber(MAX_HEAP_MIB/1024)} GiB`:`Erlaubt: ${formatNumber(MIN_HEAP_MIB/1024)} bis ${formatNumber(MAX_HEAP_MIB/1024)} GiB`;
-  const note=english?"Java heap (-Xmx) for the game. Docker automatically adds 1024 MiB JVM overhead.":"Java-Heap (-Xmx) für das Spiel. Docker ergänzt automatisch 1024 MiB JVM-Puffer.";
+  const note=english?"Memory for the game. Docker automatically adds 1024 MiB JVM buffer.":"Arbeitsspeicher für das Spiel. Docker ergänzt automatisch 1024 MiB JVM-Puffer.";
   return <section className={`resource-card${disabled?" is-disabled":""}`} aria-labelledby={headingId}>
     <header className="resource-head">
       <h4 id={headingId}>{title}</h4>
@@ -180,7 +180,7 @@ export function HeapField({value,onChange,disabled=false,host,recommendedMiB}:{v
     </div>
     {mode==="slider"&&<div className="resource-slider-wrap">
       <input type="range" className="resource-slider" min={HEAP_SLIDER_MIN_GIB} max={sliderMax} step={HEAP_SLIDER_STEP_GIB} value={sliderValue} disabled={disabled}
-        style={{"--fill":`${fill}%`} as CSSProperties} onChange={event=>handleSlider(event.target.value)} aria-label={english?"Java heap (GiB)":"Java-Heap (GiB)"}/>
+        style={{"--fill":`${fill}%`} as CSSProperties} onChange={event=>handleSlider(event.target.value)} aria-label={english?"Memory (GiB)":"Arbeitsspeicher (GiB)"}/>
       <div className="resource-range"><span>{formatNumber(HEAP_SLIDER_MIN_GIB)} GiB</span><span>{formatNumber(sliderMax)} GiB</span></div>
     </div>}
     {mode==="custom"&&<div className="resource-custom">
@@ -188,7 +188,7 @@ export function HeapField({value,onChange,disabled=false,host,recommendedMiB}:{v
         <span>{english?"Custom value":"Eigener Wert"}</span>
         <span className="resource-custom-box">
           <input type="text" inputMode="decimal" autoComplete="off" spellCheck={false} value={draft} disabled={disabled}
-            aria-label={english?"Custom Java heap value in GiB":"Eigener Java-Heap-Wert in GiB"} aria-invalid={draftInvalid||undefined}
+            aria-label={english?"Custom memory value in GiB":"Eigener Arbeitsspeicherwert in GiB"} aria-invalid={draftInvalid||undefined}
             onChange={event=>handleDraft(event.target.value)}
             onBlur={blurDraft}
             onKeyDown={event=>{if(event.key==="Enter"){event.preventDefault();event.currentTarget.blur();}}}/>
@@ -199,7 +199,7 @@ export function HeapField({value,onChange,disabled=false,host,recommendedMiB}:{v
     </div>}
     <div className="heap-container-preview">
       <div><span>{english?"Docker container limit":"Docker-Container-Limit"}</span><strong>{memoryLabel(value+1024)}</strong></div>
-      <small>{english?`Automatic: ${memoryLabel(value)} Java heap + ${memoryLabel(1024)} JVM overhead (extra buffer).`:`Automatisch: ${memoryLabel(value)} Java-Heap + ${memoryLabel(1024)} Extra-Puffer für die JVM.`}</small>
+      <small>{english?`Automatic: ${memoryLabel(value)} memory + ${memoryLabel(1024)} JVM buffer.`:`Automatisch: ${memoryLabel(value)} Arbeitsspeicher + ${memoryLabel(1024)} JVM-Puffer.`}</small>
     </div>
     <div className="resource-host"><p className="resource-note">{note}</p></div>
   </section>;

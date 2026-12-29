@@ -19,9 +19,9 @@ test("Java-Spiele: Heap-Auswahl mit automatischem Docker-Puffer",()=>{
   assert.equal(parseJavaHeap("hytale",undefined),6144);
   assert.equal(parseJavaHeap("hytale",4096),4096);
   assert.equal(parseJavaHeap("hytale",undefined,8192),8192);
-  assert.throws(()=>parseJavaHeap("hytale",MIN_JAVA_HEAP_MIB-1),/Java-Heap/);
-  assert.throws(()=>parseJavaHeap("hytale",MAX_JAVA_HEAP_MIB+1),/Java-Heap/);
-  assert.throws(()=>parseJavaHeap("hytale",2048.5),/Java-Heap/);
+  assert.throws(()=>parseJavaHeap("hytale",MIN_JAVA_HEAP_MIB-1),/Arbeitsspeicher/);
+  assert.throws(()=>parseJavaHeap("hytale",MAX_JAVA_HEAP_MIB+1),/Arbeitsspeicher/);
+  assert.throws(()=>parseJavaHeap("hytale",2048.5),/Arbeitsspeicher/);
 });
 
 test("Hytale: Heap in MiB und Migration alter HeapGiB-Werte",()=>{
@@ -62,5 +62,6 @@ test("Java-Spiele: Einrichtung und Einstellungen nutzen HeapField statt Java-Spe
   assert.match(source("packages/docker/steam-games.ts"),/SPIELHAFEN_JAVA_HEAP_MIB/);
   assert.match(source("images/managed-kit/run.sh"),/SPIELHAFEN_JAVA_HEAP_MIB/);
   assert.match(source("images/project-zomboid/run.sh"),/SPIELHAFEN_JAVA_HEAP_MIB/);
-  assert.match(source("apps/panel/web/resources.tsx"),/Java-Heap \(-Xmx\) für das Spiel\. Docker ergänzt automatisch 1024 MiB JVM-Puffer\./);
+  assert.match(source("apps/panel/web/resources.tsx"),/Memory \(RAM \+ JVM buffer\)":"Arbeitsspeicher \(RAM \+ JVM-Puffer\)"/);
+  assert.match(source("apps/panel/web/resources.tsx"),/Arbeitsspeicher für das Spiel\. Docker ergänzt automatisch 1024 MiB JVM-Puffer\./);
 });

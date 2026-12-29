@@ -16,6 +16,6 @@ export function parseJavaHeap(kind:string,value:unknown,fallback?:number){
   const raw=value===undefined?(fallback??javaHeapDefault(kind)):value;
   const heap=Number(raw);
   if(!Number.isInteger(heap)||heap<MIN_JAVA_HEAP_MIB||heap>MAX_JAVA_HEAP_MIB)
-    throw Error(`Java-Heap muss zwischen ${MIN_JAVA_HEAP_MIB/1024} und ${MAX_JAVA_HEAP_MIB/1024} GiB liegen.`);
+    throw Error(`Arbeitsspeicher muss zwischen ${MIN_JAVA_HEAP_MIB/1024} und ${MAX_JAVA_HEAP_MIB/1024} GiB liegen.`);
   return heap;
 }

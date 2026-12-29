@@ -300,7 +300,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
       {!stopped&&<p>Zum Löschen zuerst stoppen.</p>}
     </>}
     {tab==="Einstellungen"&&<section className="server-tab-panel">
-      <TabHeader title="Einstellungen" description={english?"Name, Java heap, port, access and Docker limits for CPU and memory. Changes are only possible while the server is stopped.":"Name, Java-Heap, Port, Zugriff sowie Docker-Limits für CPU und Arbeitsspeicher. Änderungen sind nur bei gestopptem Server möglich."}/>
+      <TabHeader title="Einstellungen" description={english?"Name, memory (RAM + JVM buffer), port, access and Docker limits for CPU and memory. Changes are only possible while the server is stopped.":"Name, Arbeitsspeicher (RAM + JVM-Puffer), Port, Zugriff sowie Docker-Limits für CPU und Arbeitsspeicher. Änderungen sind nur bei gestopptem Server möglich."}/>
       {!stopped&&!unknown&&<p role="status">{english?<><strong>Server running:</strong> Settings are locked. Stop the server using the red stop button at the top to make changes.</>:<><strong>Server läuft:</strong> Einstellungen sind gesperrt. Stoppe den Server oben über die rote Stopp-Schaltfläche, um Änderungen vorzunehmen.</>}</p>}
       {unknown&&<p role="status">{english?"Server status unknown. Changes are locked as a precaution.":"Serverstatus ist unbekannt. Änderungen sind vorsorglich gesperrt."}</p>}
       <fieldset className="settings" disabled={!stopped||busy||!data}>
@@ -327,7 +327,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
           {resourceHost||hostFallback
             ?<ResourceFields cpuOnly defaults={limitDefaults} value={limitChoice} onChange={value=>{setCpuLimit(value.cpuCores);setResourceMsg("");}} disabled={busy||unknown||!stopped}/>
             :<p className="setting-note">{english?"Detecting CPU and memory …":"CPU und Arbeitsspeicher werden erkannt …"}</p>}
-          <p className="setting-note">{english?`Currently saved: CPU ${formatCpuLimit(limits.cpuCores,resourceHost)} · Java heap ${formatMemoryLimit(i.heap)} · Container limit ${formatMemoryLimit(containerMinimum)} (automatic).`:`Aktuell gespeichert: CPU ${formatCpuLimit(limits.cpuCores,resourceHost)} · Java-Heap ${formatMemoryLimit(i.heap)} · Container-Limit ${formatMemoryLimit(containerMinimum)} (automatisch).`}</p>
+          <p className="setting-note">{english?`Currently saved: CPU ${formatCpuLimit(limits.cpuCores,resourceHost)} · Memory ${formatMemoryLimit(i.heap)} · Container limit ${formatMemoryLimit(containerMinimum)} (automatic).`:`Aktuell gespeichert: CPU ${formatCpuLimit(limits.cpuCores,resourceHost)} · Arbeitsspeicher ${formatMemoryLimit(i.heap)} · Container-Limit ${formatMemoryLimit(containerMinimum)} (automatisch).`}</p>
           {resourceMsg&&<p className="inline-success" role="status">{resourceMsg}</p>}
           <ActionBar align="center">
             <button disabled={busy||unknown||!stopped||!limitsChanged} onClick={()=>void applyResources()}>{english?"Apply CPU limit":"CPU-Limit übernehmen"}</button>

@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.74.2] - 2026-12-29
+
+### Added
+- Regressionstest für die einfache Bezeichnung „Arbeitsspeicher (RAM + JVM-Puffer)“.
+
+### Changed
+- Die Java-Speicherkarte heißt in der Oberfläche jetzt „Arbeitsspeicher (RAM + JVM-Puffer)“ (englisch „Memory (RAM + JVM buffer)“) statt „Java-Heap (Spielspeicher)“. Hinweise, ARIA-Bezeichnungen und die Speichern-Zeile in den Einstellungen nutzen dieselbe einfache Sprache.
+
+### Fixed
+- Die API-Meldung bei ungültigem Arbeitsspeicher nennt nicht mehr den technischen Begriff Java-Heap.
+
+### Known issues
+- Die technische Bedeutung (JVM-Heap) bleibt im Backend und in den kurzen Hinweisen zur automatischen Docker-Grenze erhalten.
+
 ## [0.74.1] - 2026-12-29
 
 ### Added

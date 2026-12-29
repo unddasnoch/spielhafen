@@ -1,4 +1,6 @@
-# Arbeitsstand 0.74.1 – 29.12.2026
+# Arbeitsstand 0.74.2 – 29.12.2026
+
+**Bezeichnung 0.74.2:** Die Karte heißt jetzt „Arbeitsspeicher (RAM + JVM-Puffer)“ (EN: „Memory (RAM + JVM buffer)“); Hinweise, ARIA und Speichern-Zeile in einfacher Sprache.
 
 **Layoutfix 0.74.1:** Java-Heap- und CPU-Karte liegen wieder nebeneinander im selben `.resource-fields`-Raster (Einrichtung, Meine Server → Einstellungen, Minecraft-Einrichtung).
 

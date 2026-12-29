@@ -271,7 +271,7 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
     await run(async()=>{
       const body=java?{cpuCores:cpuLimit,memoryMiB:javaHeap+1024,heap:javaHeap,autoRestart:limits.autoRestart}:{cpuCores:cpuLimit,memoryMiB:memoryLimit,autoRestart:limits.autoRestart};
       await api(`my-servers/${item.kind}/${item.owner}/resources`,body);
-      await refresh();setLimitMsg(java?(english?"CPU and Java heap saved.":"CPU und Java-Heap gespeichert."):"CPU- und RAM-Limit gespeichert.");
+      await refresh();setLimitMsg(java?(english?"CPU and memory saved.":"CPU und Arbeitsspeicher gespeichert."):"CPU- und RAM-Limit gespeichert.");
     });
   }
   async function toggleAutoRestart(next:boolean){
@@ -352,16 +352,16 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
         </SettingCard>:<SettingCard title="Netzwerkzugriff" description="FiveM nutzt TCP und UDP auf demselben Port. Die Netzwerkbindung wird beim Anlegen des Servers festgelegt." disabled={isRunning||unknown}>
           <div className="current-value"><span>Aktueller Modus</span><code>{exposedLabel}</code></div>
         </SettingCard>}
-        <SettingCard title={java?(english?"CPU & Java heap":"CPU & Java-Heap"):"CPU & Arbeitsspeicher"} description={java?(english?"Controls CPU time and the Java heap (game memory). Docker RAM automatically follows heap + 1024 MiB JVM overhead. Changes are only possible while stopped.":"Steuert CPU-Zeit und den Java-Heap (Spielspeicher). Docker-RAM folgt automatisch als Heap + 1024 MiB JVM-Puffer. Änderungen nur bei gestopptem Server."):"Legt fest, wie viel CPU-Zeit (Threads bzw. Kerne) und RAM der Server-Container maximal nutzen darf – als hartes Docker-Limit. Änderungen sind nur bei gestopptem Server möglich; „Unbegrenzt“ entfernt das jeweilige Limit."} disabled={isRunning||unknown}>
+        <SettingCard title={english?"CPU & memory":"CPU & Arbeitsspeicher"} description={java?(english?"Controls CPU time and memory for the game (RAM + JVM buffer). Docker automatically adds a 1024 MiB JVM buffer. Changes are only possible while stopped.":"Steuert CPU-Zeit und Arbeitsspeicher für das Spiel (RAM + JVM-Puffer). Docker ergänzt automatisch 1024 MiB JVM-Puffer. Änderungen nur bei gestopptem Server."):"Legt fest, wie viel CPU-Zeit (Threads bzw. Kerne) und RAM der Server-Container maximal nutzen darf – als hartes Docker-Limit. Änderungen sind nur bei gestopptem Server möglich; „Unbegrenzt“ entfernt das jeweilige Limit."} disabled={isRunning||unknown}>
           {item.limitDefaults?<ResourceFields defaults={item.limitDefaults} value={limitChoice} onChange={value=>{setCpuLimit(value.cpuCores);if(!java)setMemoryLimit(value.memoryMiB);setLimitMsg("");}} disabled={locked||unknown||isRunning} cpuOnly={java}
             leading={java?(host=><HeapField value={javaHeap} onChange={value=>{setJavaHeap(value);setLimitMsg("");}} disabled={locked||unknown||isRunning} host={host} recommendedMiB={javaHeapDefault(item.kind)}/>):undefined}/>
             :<p className="setting-note">Empfohlene Werte werden geladen …</p>}
           <p className="setting-note">{java
-            ?(english?`Currently saved: CPU ${formatCpuLimit(limits.cpuCores,resourceHost)} · Java heap ${formatMemoryLimit(currentHeap)} · Container limit ${formatMemoryLimit(currentHeap+1024)} (automatic).`:`Aktuell gespeichert: CPU ${formatCpuLimit(limits.cpuCores,resourceHost)} · Java-Heap ${formatMemoryLimit(currentHeap)} · Container-Limit ${formatMemoryLimit(currentHeap+1024)} (automatisch).`)
+            ?(english?`Currently saved: CPU ${formatCpuLimit(limits.cpuCores,resourceHost)} · Memory ${formatMemoryLimit(currentHeap)} · Container limit ${formatMemoryLimit(currentHeap+1024)} (automatic).`:`Aktuell gespeichert: CPU ${formatCpuLimit(limits.cpuCores,resourceHost)} · Arbeitsspeicher ${formatMemoryLimit(currentHeap)} · Container-Limit ${formatMemoryLimit(currentHeap+1024)} (automatisch).`)
             :(english?`Currently saved: CPU ${formatCpuLimit(limits.cpuCores,resourceHost)} · RAM ${formatMemoryLimit(limits.memoryMiB)}.`:`Aktuell gespeichert: CPU ${formatCpuLimit(limits.cpuCores,resourceHost)} · RAM ${formatMemoryLimit(limits.memoryMiB)}.`)}</p>
           {limitMsg&&<p className="inline-success" role="status">{limitMsg}</p>}
           <ActionBar align="center">
-            <button disabled={locked||unknown||isRunning||!validResourceChoice(limitChoice)||!limitsChanged} onClick={()=>void applyLimits()}>{java?(english?"Apply CPU & heap":"CPU & Java-Heap übernehmen"):"CPU & RAM übernehmen"}</button>
+            <button disabled={locked||unknown||isRunning||!validResourceChoice(limitChoice)||!limitsChanged} onClick={()=>void applyLimits()}>{java?(english?"Apply CPU & memory":"CPU & Arbeitsspeicher übernehmen"):"CPU & RAM übernehmen"}</button>
           </ActionBar>
         </SettingCard>
         <SettingCard title="Automatischer Neustart" description="Startet den Server-Container nach einem Absturz automatisch neu (Docker-Restart-Policy on-failure). Ein manuelles Stoppen bleibt ein Stopp.">

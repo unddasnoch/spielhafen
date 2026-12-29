@@ -3278,7 +3278,7 @@ app.post("/api/my-servers/:kind/:owner/config",async req=>{
   const body=z.strictObject({path:z.string().min(1).max(256),hash:z.string().max(64),
     changes:z.record(z.string().max(256),z.string().max(256)).refine(value=>Object.keys(value).length<=32&&Object.keys(value).length>0)}).parse(req.body);
   if(Object.keys(body.changes).some(key=>isJavaHeapOption(kind,body.path,key)))
-    throw userError("Der Java-Speicher wird über die Java-Heap-Auswahl in den Einstellungen verwaltet.",{hint:"Dort Regler oder eigenen Heap-Wert wählen; Docker-RAM folgt automatisch."});
+    throw userError("Der Arbeitsspeicher wird über die Auswahl in den Einstellungen verwaltet.",{hint:"Dort Regler oder eigenen Wert wählen; Docker ergänzt automatisch 1024 MiB JVM-Puffer."});
   if(kind==="ark-survival-ascended"&&body.changes.Mods!==undefined){
     const mods=body.changes.Mods.trim();
     if(mods&&!/^[1-9]\d{0,11}(,[1-9]\d{0,11})*$/.test(mods))
