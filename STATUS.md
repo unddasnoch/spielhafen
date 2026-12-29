@@ -6,9 +6,9 @@ Website trennt Plattform und Installationsweg: TAR-Import, Compose und lokaler B
 
 NAS-Klickwege auf der Website mit Unraid Compose Manager Plus und CasaOS-Import abgeglichen. Älteres Unraid-Plugin separat erklärt. Echte NAS-Oberflächen noch offen.
 
-Projektwebsite unter docs/ mit fünf Installationswegen und interaktiver Beispielansicht. Bei NAS-Änderungen `node scripts/pages-compose.mjs` ausführen. Nur die sechs öffentlichen Dateien aus docs/ in das separate Repository unddasnoch/spielhafen-site (main, Root) übernehmen. Kein automatischer Abgleich. Pages: https://unddasnoch.github.io/spielhafen-site/ – das Panel-Repository bleibt privat. Browserprüfung 360/768/1440 px, Installationsauswahl und IP-Ersetzung, 232 Tests und Typprüfung bestanden.
+Projektwebsite unter docs/ mit interaktiver Beispielansicht. Bei NAS-Änderungen `node scripts/pages-compose.mjs` ausführen. Die sechs öffentlichen Dateien aus docs/ in das separate Repository unddasnoch/spielhafen-site (main, Root) übernehmen. Kein automatischer Abgleich. Pages: https://unddasnoch.github.io/spielhafen-site/ – Browserprüfung der Unraid-Auswahl, 232 Tests und Typprüfung bestanden.
 
-NAS: deploy/compose.casaos.yml und deploy/compose.unraid.yml verwenden das lokal geladene Image spielhafen-panel:1.1.0. Anleitung in README. Beide Compose-Konfigurationen mit Docker Desktop und isolierten Volumes geprüft: Healthcheck, UID 1000, Modus 0700 und API mit NAS-Hostheader erfolgreich. Echte NAS-Pfade und GUI-Import offen.
+NAS: deploy/compose.casaos.yml und deploy/compose.unraid.yml verwenden das lokal geladene Image spielhafen:1.3.0. Anleitung in README. Beide Compose-Konfigurationen validiert, Archiv mit beiden Tags importiert. Lokaler Docker-Test des neuen Startwegs mit isolierten Volumes: UID 1000 und API mit NAS-Hostheader erfolgreich. Echte NAS-Pfade und GUI-Import offen.
 
 TShock-Logo mit der offiziellen README per SHA-256 abgeglichen und Bildroute ergänzt. Software hat ein eigenes SVG-Banner.
 
