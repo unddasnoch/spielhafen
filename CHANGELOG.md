@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.61.1] - 2026-12-29
+
+### Added
+- Enter öffnet bei einem einzelnen Suchtreffer die Spieleinrichtung direkt.
+
+### Changed
+- Spielkarte und „Einrichten“ führen direkt zur Spieleinrichtung.
+
+### Fixed
+- Der zusätzliche Bestätigungsdialog beim Öffnen einer Spieleinrichtung ist entfernt.
+
+### Known issues
+- Vollständige Spielinstallationen und Clientbeitritte stehen für die UI-Etappe weiterhin aus.
+
 ## [0.61.0] - 2026-12-29
 
 ### Added

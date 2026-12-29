@@ -1,4 +1,4 @@
-import {useEffect,useId,useRef,useState,type ReactNode} from "react";
+import {useEffect,useRef,useState,type ReactNode} from "react";
 import {api} from "./main.tsx";
 import {catalogIndex} from "./catalog-search.ts";
 import {PlanEditor,usePlans} from "./blueprints.tsx";
@@ -45,9 +45,6 @@ function CardMain({onOpen,disabled=false,children}:{onOpen?:()=>void;disabled?:b
 export function Games({go,busy,install}:{go:(page:string)=>void;busy:boolean;install:(row:StoredPlan)=>void}){
   const [query,setQuery]=useState(""),[filter,setFilter]=useState("Spiele");
   const input=useRef<HTMLInputElement>(null);
-  const detailDialog=useRef<HTMLDialogElement>(null);
-  const detailTitle=useId();
-  const [detail,setDetail]=useState<GameCard>();
   const {rows,set,error}=usePlans();
   const [editor,open]=useState<{row?:StoredPlan;kitId?:string}>();
   const matches=searchGames(query);
@@ -56,19 +53,12 @@ export function Games({go,busy,install}:{go:(page:string)=>void;busy:boolean;ins
   const own=catalogIndex(rows.filter(r=>plans||r.integration).map(row=>({...row,title:row.plan.title,description:row.plan.launcher})))(query);
   function chooseOwn(row:StoredPlan){if(plans)open({row});else install(row);}
   const count=results.length+own.length;
-  function choose(g:GameCard){
-    if(!g.target){open({kitId:g.id});return;}
-    setDetail(g);
-    detailDialog.current?.showModal();
+  function choose({id,target}:Pick<GameCard,"id"|"target">){
+    if(target)go(target);
+    else open({kitId:id});
   }
   function clear(){setQuery("");input.current?.focus();}
   return <><div className="plan-heading"><h1>Spielekatalog</h1><button disabled={busy} onClick={()=>open({})}>+ Neues Spiel hinzufügen</button></div>
-    <dialog ref={detailDialog} className="catalog-details" aria-labelledby={detailTitle} onClose={()=>setDetail(undefined)}>
-      {detail&&<><h2 id={detailTitle}>{detail.title}</h2><div className={"cover brand "+detail.id}><img src={"/brands/"+(detail.image??detail.id)} alt=""/></div>
-        <p>{detail.description}</p>
-        <div className="form-actions"><button type="button" className="quiet" autoFocus onClick={()=>detailDialog.current?.close()}>Schließen</button>
-          <button type="button" disabled={busy} onClick={()=>{detailDialog.current?.close();go(detail.target!);}}>Einrichten</button></div></>}
-    </dialog>
     {editor&&<PlanEditor {...editor} install={install} close={()=>open(undefined)} update={next=>{set(next);setFilter("Baupläne");clear();}}/>}
     {error&&<p role="alert">{error}</p>}
     <div role="search" className="game-search">
@@ -92,15 +82,14 @@ export function Games({go,busy,install}:{go:(page:string)=>void;busy:boolean;ins
       <button className="quiet" onClick={()=>{if(matches.length)setFilter(plans?"Spiele":"Baupläne");else clear();}}>{matches.length?"Reiter wechseln":"Suche zurücksetzen"}</button>
     </section>:<div className="cards games">
     {results.map(({id,title,description,target,planned,image})=><article key={id}>
-      <CardMain onOpen={()=>choose({id,title,description,target,image})} disabled={busy}>
+      <CardMain onOpen={()=>choose({id,target})} disabled={busy}>
         <div className={`cover brand ${id}${planned?" planned-cover":""}`}>
           <img loading="lazy" src={"/brands/"+(image??id)} alt=""/>
           {planned&&<b>BAUPLAN</b>}
         </div>
         <h3>{title}</h3><p>{description}</p>
       </CardMain>
-       <footer>{target?<button disabled={busy} onClick={()=>go(target)}>Einrichten</button>:
-         <button disabled={busy} onClick={()=>open({kitId:id})}>Bauplan öffnen →</button>}</footer>
+      <footer><button disabled={busy} onClick={()=>choose({id,target})}>{target?"Einrichten":"Bauplan öffnen →"}</button></footer>
     </article>)}
   </div>}</>;
 }

@@ -1330,6 +1330,3 @@ html[data-reduce-motion] *,html[data-reduce-motion] *::before,html[data-reduce-m
 .server-overline{color:#a5bbc7}
 
 .setup-field>label{margin:0}
-
-.catalog-details .cover{margin-inline:0;width:100%;border-radius:12px;overflow:hidden}
-.catalog-details .cover img{display:block;width:100%;height:auto;max-height:230px;object-fit:cover}
