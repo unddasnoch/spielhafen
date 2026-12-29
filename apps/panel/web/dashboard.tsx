@@ -221,10 +221,9 @@ function PanelUpdateHint({go}:{go:(page:string)=>void}){
     }).catch(()=>{if(active)setSupported(false);});
     return ()=>{active=false;};
   },[]);
-  if(!supported)return null;
   return <button type="button" className="panel-update-hint" onClick={()=>go("System")}>
     <span><span className="panel-update-dot" aria-hidden="true"/>Panel aktualisieren</span>
-    <small>System → Sicherheit&nbsp; · &nbsp;GHCR</small>
+    <small>{supported?"System → Sicherheit · GHCR":"System → Sicherheit · manuell"}</small>
   </button>;
 }
 

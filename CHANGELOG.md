@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.9.1] - 2026-12-29
+
+### Added
+- Der dezente Update-Hinweis erscheint auch bei lokalen Quellcode-Installationen.
+
+### Changed
+- Lokale Installationen kennzeichnen den manuellen Updateweg ausdrücklich, während GHCR-Installationen weiterhin den Selbstupdateweg zeigen.
+
+### Fixed
+- Die Panel-Aktualisierung war auf der Startseite bei einer lokalen Installation vollständig unsichtbar.
+
+### Known issues
+- Lokale Quellcode-Installationen müssen weiterhin per Git und Neustart aktualisiert werden.
+
 ## [1.9.0] - 2026-12-29
 
 ### Added
