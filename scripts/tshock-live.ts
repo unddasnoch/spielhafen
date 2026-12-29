@@ -14,6 +14,7 @@ const child=spawn(process.execPath,["apps/panel/api/server.ts"],{env:{...process
 let cookie="",owner="",marker="setup";
 const centralOrigin="http://127.0.0.1:39190",centralData=join(root,"central");
 let controller:ReturnType<typeof spawn>|undefined;
+let checkConsole:(()=>Promise<void>)|undefined;
 async function provision(){
   const central=controller=spawn(process.execPath,["apps/panel/api/server.ts"],{env:{...process.env,
     PANEL_HOST:"127.0.0.1",PANEL_PORT:"39190",PANEL_DATA:centralData,PANEL_KEY_FILE:join(centralData,"key")},stdio:["ignore","pipe","inherit"]});
@@ -47,6 +48,44 @@ async function provision(){
         if(node.job?.status==="done"){
           assert.equal(node.servers.length,1);
           await remote("nodes/provision",body,403);
+          checkConsole=async()=>{
+            const read=async()=> (await remote("nodes"))[0];
+            async function waitFor(test:(host:Awaited<ReturnType<typeof read>>)=>boolean){
+              for(let i=0;i<35;i++){
+                const h=await read();
+                if(test(h))return h;
+                await new Promise(resolve=>setTimeout(resolve,1000));
+              }
+              throw Error("Console status timeout: "+marker);
+            }
+            assert.equal((await read()).frame,undefined);
+            marker="read-only logs";
+            await request("nodes/link",{action:"console",server:owner,commands:false,password});
+            const first=await waitFor(h=>h.frame?.log.includes("Server started"));
+            assert.deepEqual(first.frame.commands,[]);
+            assert.ok(!/setup|\b\d{6,8}\b/i.test(first.frame.log));
+            const cmd={id:host.id,server:owner,grant:first.frame.grant,command:"save"};
+            await remote("nodes/console",cmd,403);
+            marker="enable console";
+            await request("nodes/link",{action:"console",server:owner,commands:true,password});
+            const enabled=await waitFor(h=>h.frame?.commands.includes("save"));
+            await remote("nodes/console",cmd,403);
+            cmd.grant=enabled.frame.grant;
+            await remote("nodes/console",{...cmd,command:"exit"},400);
+            marker="remote save";
+            const modified=async()=>Number((await docker("exec","terraria-"+owner,"stat","-c","%Y","/data/worlds/World.wld")).stdout.trim());
+            const before=await modified();
+            await remote("nodes/console",cmd);
+            const done=await waitFor(h=>h.job.action==="console"&&h.job.status!=="sent"&&h.job.status!=="queued");
+            assert.equal(done.job.status,"done");
+            for(let i=0;i<15&&await modified()<=before;i++)await new Promise(resolve=>setTimeout(resolve,1000));
+            assert.ok(await modified()>before,"World save not observed");
+            marker="revoke console";
+            await request("nodes/link",{action:"console",server:null,commands:false,password});
+            await waitFor(h=>!h.frame);
+            await remote("nodes/console",cmd,403);
+            console.log("Remote logs, permissions, world save and revoke OK");
+          };
           return node.servers[0].id;
         }
         assert.ok(["queued","sent"].includes(node.job?.status),node.job?.status);
@@ -92,6 +131,7 @@ try{
   const listed=await request("my-servers");
   const item=listed.list.find((entry:{owner:string})=>entry.owner===owner);
   assert.equal(item.kind,"terraria");assert.equal(item.edition,"tshock");assert.equal(item.game,"Terraria TShock");
+  await checkConsole?.();
   marker="stop TShock";
   await request("terraria",{action:"stop",id:owner});
   assert.equal((await docker("inspect","--format","{{.State.Status}}",container)).stdout.trim(),"exited");

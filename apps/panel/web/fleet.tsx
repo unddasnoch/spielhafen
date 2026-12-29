@@ -5,13 +5,17 @@ import {confirmDialog} from "./confirm.tsx";
 
 type Game={id:string;name:string;game:string};
 type Offer={grant:string;port:number;expires:number};
-type LinkInfo={link:{origin:string;servers:string[]}|null;connected:boolean;servers:Game[];offer?:Offer};
+type Command="players"|"save"|"time";
+type LinkInfo={link:{origin:string;servers:string[]}|null;connected:boolean;servers:Game[];offer?:Offer;
+  console?:{server:string;expires:number;commands:boolean}};
 type Host={id:string;name:string;online:boolean;seen:number;platform:string;cores:number;memory:number;free:number;
   servers?:(Game&{state:"running"|"stopped"|"unknown"})[];
   offer?:Offer;
-  job?:{status:"queued"|"sent"|"done"|"failed"|"expired"}&({server:string;action:"start"|"stop"|"restart"}|{action:"install";plan:{name:string;edition:string}})};
+  frame?:{server:string;grant:string;log:string;output?:string;commands:Command[];expires:number};
+  job?:{status:"queued"|"sent"|"done"|"failed"|"expired"}&({server:string;action:"start"|"stop"|"restart"}|{action:"install";plan:{name:string;edition:string}}|{action:"console";server:string;command:Command})};
 const t=(de:string,en:string)=>english?en:de;
 const actions={start:t("Starten","Start"),stop:t("Stoppen","Stop"),restart:t("Neu starten","Restart")};
+const commands={players:t("Spielerliste","List players"),save:t("Welt speichern","Save world"),time:t("Spielzeit abfragen","Show game time")};
 const outcomes={queued:t("Wartet","Queued"),sent:t("Gesendet","Sent"),done:t("Erledigt","Done"),failed:t("Fehlgeschlagen","Failed"),expired:t("Abgelaufen – Status prüfen","Expired – check status")};
 const gib=(bytes:number)=>(bytes/2**30).toFixed(1);
 
@@ -36,6 +40,7 @@ export function Fleet(){
   const [info,setInfo]=useState<LinkInfo>();
   const [selected,select]=useState<string[]>([]),[origin,setOrigin]=useState(""),[code,setCode]=useState("");
   const [localPassword,setLocalPassword]=useState("");
+  const [consoleServer,setConsoleServer]=useState(""),[allowCommands,setAllowCommands]=useState(false);
   const [port,setPort]=useState("7777");
   const [name,setName]=useState(""),[password,setPassword]=useState("");
   const [invite,setInvite]=useState<{name:string;code:string}>();
@@ -51,7 +56,7 @@ export function Fleet(){
           setHosts(data);
           setInvite(old=>data.some(h=>h.name===old?.name)?undefined:old);
         }
-      }catch(e){if(active)setError(String(e));}
+      }catch(e){if(active){setHosts([]);setError(String(e));}}
       if(active)timer=window.setTimeout(load,5000);
     }
     void load();
@@ -98,6 +103,23 @@ export function Fleet(){
         {info.servers.map(s=><label key={s.id}><input type="checkbox" checked={selected.includes(s.id)} onChange={e=>select(e.target.checked?[...selected,s.id]:selected.filter(id=>id!==s.id))}/>{s.name} · {s.game}</label>)}
       </>}
       <label>{t("Lokales Admin-Passwort","Local admin password")}<input type="password" value={localPassword} onChange={e=>setLocalPassword(e.target.value)}/></label>
+      {info.link&&!!info.link.servers.length&&<div>
+        <h4>{t("Live-Logs und Fernkonsole","Live logs and remote console")}</h4>
+        {info.console?<p>{info.servers.find(s=>s.id===info.console?.server)?.name} · {info.console.commands?t("Mit Schnellbefehlen","With quick commands"):t("Nur lesen","Read only")} · {t("bis","until")} {new Date(info.console.expires).toLocaleTimeString()}</p>:<>
+          <p>{t("Für 15 Minuten mit der Zentrale teilen. Logs können trotz Filterung Chat, Spielernamen und vertrauliche Angaben enthalten.",
+            "Share with the controller for 15 minutes. Filtered logs may still contain chat, player names and confidential information.")}</p>
+          <label>{t("Spielserver","Game server")}<select value={consoleServer} onChange={e=>setConsoleServer(e.target.value)}>
+            <option value="">{t("Bitte auswählen","Select a server")}</option>
+            {info.servers.filter(s=>info.link?.servers.includes(s.id)).map(s=><option key={s.id} value={s.id}>{s.name} · {s.game}</option>)}
+          </select></label>
+          <label><input type="checkbox" checked={allowCommands} onChange={e=>setAllowCommands(e.target.checked)}/>
+            {t("Je nach Spiel zusätzlich Spielerliste, Spielzeit und Speichern erlauben","Also allow player list, game time and saving where supported")}</label>
+        </>}
+        <button disabled={busy||!localPassword||!info.console&&!consoleServer} onClick={()=>{
+          void send("link",{action:"console",password:localPassword,server:info.console?null:consoleServer,commands:!info.console&&allowCommands});
+          setAllowCommands(false);
+        }}>{info.console?t("Logfreigabe beenden","Stop sharing logs"):t("Logs freigeben","Share logs")}</button>
+      </div>}
       {info.link&&info.link.servers.length<32&&<div>
         <h4>{t("Einmalige Installation","One-time installation")}</h4>
         <p>{t("Die Zentrale darf innerhalb von 10 Minuten einen Terraria-Server (Vanilla, tModLoader oder TShock) installieren, starten und anschließend steuern. Nur lokale Portbindung.",
@@ -146,7 +168,15 @@ export function Fleet(){
       {h.servers?.map(s=><div key={s.id}>
         <strong>{s.name} · {s.game}</strong>
         <p>{!h.online?"Offline":s.state==="running"?t("Läuft","Running"):s.state==="stopped"?t("Gestoppt","Stopped"):t("Unbekannt","Unknown")}
-          {h.job&&h.job.action!=="install"&&h.job.server===s.id&&` · ${actions[h.job.action]}: ${outcomes[h.job.status]}`}</p>
+          {h.job&&h.job.action!=="install"&&h.job.server===s.id&&` · ${h.job.action==="console"?commands[h.job.command]:actions[h.job.action]}: ${outcomes[h.job.status]}`}</p>
+        {h.frame?.server===s.id&&h.frame.expires>Date.now()&&<div>
+          <p>Live · {t("bis","until")} {new Date(h.frame.expires).toLocaleTimeString()}</p>
+          <pre className="terminal-output" role="log" aria-label={s.name}>{h.frame.log}</pre>
+          {h.frame.output&&<pre className="terminal-output">{h.frame.output}</pre>}
+          {h.frame.commands.map(command=><button key={command}
+            disabled={busy||s.state!=="running"||h.job?.status==="sent"||h.job?.status==="queued"}
+            onClick={()=>void send("console",{id:h.id,server:s.id,grant:h.frame?.grant,command})}>{commands[command]}</button>)}
+        </div>}
         {(["start","restart","stop"] as const).map(action=><button key={action}
           disabled={busy||!h.online||s.state==="unknown"||h.job?.status==="sent"||h.job?.status==="queued"||(action==="start")!==(s.state==="stopped")}
           onClick={async()=>{

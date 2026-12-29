@@ -16,6 +16,10 @@ export type {ConsoleSupport,ConsoleCommand,ConsolePlayer,PlayerSupport} from "./
 export type PlayerAction="kick"|"ban";
 
 const FIFO_CONSOLE:Record<string,string>={terraria:"/tmp/terraria-console",bedrock:"/tmp/bedrock-console"};
+function fifoFor(target:ManagedServer){
+  if(target.kind==="terraria"&&target.server.edition==="tshock")return "/tmp/tshock-console";
+  return isCodProfileId(target.kind)?COD_CONSOLE_FIFO:FIFO_CONSOLE[target.kind];
+}
 const PROTOCOL_KINDS=new Set(["openmp","factorio","cs2","csgo-legacy","garrys-mod","ark-se","ark-survival-ascended","conan-exiles","palworld","v-rising","seven-days-to-die","rust","soulmask"]);
 const LIST_COMMANDS:Record<string,string>={
   openmp:"players",factorio:"/players online",cs2:"status","csgo-legacy":"status","garrys-mod":"status",
@@ -93,7 +97,7 @@ export async function sendManagedCommand(target:ManagedServer,text:string):Promi
   if(kind==="terraria"){
     const state=await terrariaStatus(target.server as TerrariaWorld);
     if(state!=="running")throw Error("Server muss laufen, um Konsolenbefehle zu empfangen.");
-    await sendFifo(target.server.container,FIFO_CONSOLE.terraria,text);
+    await sendFifo(target.server.container,fifoFor(target),text);
     return {ok:true,output:""};
   }
   if(kind==="bedrock"){
@@ -163,7 +167,7 @@ export async function listManagedPlayers(target:ManagedServer):Promise<ConsolePl
     return cleanPlayers(names.map(name=>({id:name,name})));
   }
   if(kind==="terraria"||kind==="bedrock"||isCodProfileId(kind)){
-    const fifo=isCodProfileId(kind)?COD_CONSOLE_FIFO:FIFO_CONSOLE[kind];
+    const fifo=fifoFor(target);
     const state=kind==="terraria"?await terrariaStatus(target.server as TerrariaWorld):await directAdapter(kind)!.status(target.server as DirectWorld);
     if(state!=="running")throw Error("Server muss laufen, um Spieler anzuzeigen.");
     const command=kind==="terraria"?"playing":kind==="bedrock"?"list":"status";

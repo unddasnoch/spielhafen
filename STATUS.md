@@ -1,4 +1,8 @@
-# Arbeitsstand, Version 0.69.0, 29.12.2026
+# Arbeitsstand, Version 0.70.0, 29.12.2026
+
+**Fernkonsole:** Unter System → Nodes lokal einen zugewiesenen Server und optional Schnellbefehle freigeben. Maximal 15 Minuten, ein Server je Host, nur im Speicher. Zentrale zeigt gefilterte Logauszüge und je nach Spiel Spielerliste, Spielzeit oder Speichern. Logs können persönliche Daten enthalten. TShock nutzt den eigenen Konsolenpfad.
+
+**Geprüft 0.70.0:** Typprüfung, Vorlagen, Web-Build, 215 Tests und Docker-Fernsteuerung mit Rechteprüfung. `NODE_TSHOCK_LIVE=1 node scripts/tshock-live.ts`: zwei lokale Panels mit TShock, Loganzeige, Leserechte, alte Freigabe und ungültiger Befehl abgelehnt, Weltdatei nach Fernspeicherung aktualisiert, Widerruf geprüft. Andere Spielkonsolen, Browser und öffentlicher VPS offen.
 
 **Ferninstallation:** Unter System → Nodes ist eine Kopplung ohne Bestand möglich. Der lokale Administrator erlaubt für zehn Minuten einen Terraria-Installationsversuch auf einem festgelegten TCP-Port. Die Zentrale wählt Namen und Profil (Vanilla, tModLoader oder TShock). Installation mit lokaler Portbindung, automatischer Start und Freigabe zur Fernsteuerung.
 
@@ -8,7 +12,7 @@
 
 **Geprüft 0.68.0:** Typprüfung, Vorlagen, Web-Build, 213 Tests mit OpenSSL. `PANEL_MEMBER_DOCKER_TEST=1` mit `node --test --test-name-pattern=Delegierte tests/auth-api.test.ts`: Zwei lokale Panelprozesse über Test-Loopback, isolierter Docker-Testcontainer, Start/Neustart/Stopp und Rechteprüfung. Kein echtes Spiel, externer VPS oder Browser getestet.
 
-**Nächste Schritte:** Weitere Spielprofile für Ferninstallation, Konsole, Dateiverwaltung, Backups, Migration. Das bestehende VPS-Tunnelpaket setzt das Panel auf dem Heimserver voraus; für ein Panel auf dem VPS ist die Integration offen.
+**Nächste Schritte:** Weitere Spielprofile für Ferninstallation, Dateiverwaltung, Backups, Migration. Das bestehende VPS-Tunnelpaket setzt das Panel auf dem Heimserver voraus; für ein Panel auf dem VPS ist die Integration offen.
 
 **Geprüft 0.67.0:** Typprüfung, Vorlagen, Web-Build, 213 Tests mit OpenSSL. Lokales Testpanel und separater Agent: Kopplung, Code-Wiederverwendung abgelehnt, Übersicht und Widerruf. `scripts/agent-live.ts`: Shell-Syntax, Docker Compose mit HTTPS-Testgegenstelle, Kopplung, Container-Neustart und Wiederverbindung nach Netztrennung. Interaktive Linux-Installation, Host-Neustart, Browser und externer VPS offen.
 

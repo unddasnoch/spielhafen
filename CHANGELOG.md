@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.70.0] - 2026-12-29
+
+### Added
+- Unter System → Nodes lassen sich die letzten 100 Logzeilen (maximal 5.000 Zeichen) eines freigegebenen Spielservers für 15 Minuten mit der Zentrale teilen. Optional sind je nach Spiel feste Befehle für Spielerliste, Spielzeit und Speichern verfügbar.
+
+### Changed
+- Die Zentrale hält die letzte Logansicht kurz im Arbeitsspeicher. Die Freigabe erfordert das lokale Admin-Passwort und ist standardmäßig schreibgeschützt.
+
+### Fixed
+- Die TShock-Konsole und Spielerabfrage verwenden den TShock-eigenen Konsolenpfad.
+
+### Known issues
+- Logs können trotz Filterung persönliche oder vertrauliche Angaben enthalten. Ein Host teilt jeweils eine Konsole. Die Anzeige aktualisiert sich mit den Statusmeldungen. Freie Befehlseingabe ist nur lokal möglich.
+
 ## [0.69.0] - 2026-12-29
 
 ### Added
