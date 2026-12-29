@@ -9,9 +9,55 @@ import assert from "node:assert/strict";
 const root=await mkdtemp(join(tmpdir(),"panel-tshock-"));
 const docker=(...args:string[])=>promisify(execFile)("docker",args);
 const origin="http://127.0.0.1:39189",port=34377,password="test-password-123456";
-const child=spawn(process.execPath,["apps/panel/api/server.ts"],{env:{...process.env,PANEL_HOST:"127.0.0.1",
+const child=spawn(process.execPath,["apps/panel/api/server.ts"],{env:{...process.env,PANEL_NODE_TEST_LOOPBACK:"1",PANEL_HOST:"127.0.0.1",
   PANEL_PORT:"39189",PANEL_DATA:root,PANEL_KEY_FILE:join(root,"key")},stdio:["ignore","pipe","inherit"]});
 let cookie="",owner="",marker="setup";
+const centralOrigin="http://127.0.0.1:39190",centralData=join(root,"central");
+let controller:ReturnType<typeof spawn>|undefined;
+async function provision(){
+  const central=controller=spawn(process.execPath,["apps/panel/api/server.ts"],{env:{...process.env,
+    PANEL_HOST:"127.0.0.1",PANEL_PORT:"39190",PANEL_DATA:centralData,PANEL_KEY_FILE:join(centralData,"key")},stdio:["ignore","pipe","inherit"]});
+  let output="",sid="";
+  for await(const chunk of central.stdout.iterator({destroyOnReturn:false})){
+    output+=chunk;
+    if(output.includes(centralOrigin))break;
+  }
+  assert.ok(output.includes(centralOrigin));
+  async function remote(path:string,body?:object,status=200){
+    const r=await fetch(centralOrigin+"/api/"+path,{method:body?"POST":"GET",headers:{origin:centralOrigin,cookie:sid,...body?{"Content-Type":"application/json"}:{}},
+      body:body?JSON.stringify(body):undefined});
+    sid=r.headers.get("set-cookie")?.split(";")[0]??sid;
+    assert.equal(r.status,status,path);
+    return r.json();
+  }
+  const code=(await readFile(join(centralData,"SETUP-CODE.txt"),"utf8")).match(/^Einrichtungscode: (\w+)$/m)?.[1];
+  await remote("setup/account",{code,password});
+  const invite=await remote("nodes",{action:"invite",name:"Test",password});
+  await request("nodes/link",{action:"connect",password,code:invite.code,servers:[],origin:centralOrigin});
+  await request("nodes/link",{action:"offer",port,password});
+  for(let i=0;i<20;i++){
+    const [host]=await remote("nodes");
+    if(host.offer){
+      assert.equal(host.offer.port,port);
+      const body={id:host.id,plan:{name:"TShock Test",edition:"tshock",grant:host.offer.grant}};
+      await remote("nodes/provision",{...body,plan:{...body.plan,exposure:"lan"}},400);
+      await remote("nodes/provision",body);
+      for(let j=0;j<240;j++){
+        const [node]=await remote("nodes");
+        if(node.job?.status==="done"){
+          assert.equal(node.servers.length,1);
+          await remote("nodes/provision",body,403);
+          return node.servers[0].id;
+        }
+        assert.ok(["queued","sent"].includes(node.job?.status),node.job?.status);
+        await new Promise(resolve=>setTimeout(resolve,1000));
+      }
+      break;
+    }
+    await new Promise(resolve=>setTimeout(resolve,1000));
+  }
+  throw Error("Remote installation timed out");
+}
 async function request(path:string,body?:object){
   const res=await fetch(origin+"/api/"+path,{method:body?"POST":"GET",headers:{origin,cookie,...body?{"Content-Type":"application/json"}:{}},
     body:body?JSON.stringify(body):undefined});
@@ -30,8 +76,7 @@ try{
   const code=(await readFile(join(root,"SETUP-CODE.txt"),"utf8")).match(/^Einrichtungscode: (\w+)$/m)?.[1];
   await request("setup/account",{code,password});
   marker="install TShock";
-  const installed=await request("terraria",{action:"install",name:"TShock Test",port,exposure:"local",edition:"tshock"});
-  owner=installed.id;
+  owner=process.env.NODE_TSHOCK_LIVE==="1"?await provision():(await request("terraria",{action:"install",name:"TShock Test",port,exposure:"local",edition:"tshock"})).id;
   const container=`terraria-${owner}`,volume=`terraria-${owner}`;
   marker="wait for TShock";
   let started=false;
@@ -42,7 +87,8 @@ try{
   }
   assert.ok(started,"TShock-Server hat nicht innerhalb von 180 s gestartet");
   const ports=(await docker("port",container)).stdout.trim();
-  assert.ok(ports.includes(`:${port}`),ports);
+  assert.ok(ports.includes(`127.0.0.1:${port}`),ports);
+  assert.ok(!ports.includes("0.0.0.0:")&&!ports.includes("[::]:"),ports);
   const listed=await request("my-servers");
   const item=listed.list.find((entry:{owner:string})=>entry.owner===owner);
   assert.equal(item.kind,"terraria");assert.equal(item.edition,"tshock");assert.equal(item.game,"Terraria TShock");
@@ -70,6 +116,7 @@ try{
   console.error("TShock-Fehler nach:",marker,error);
   process.exitCode=1;
 }finally{
+  if(controller?.exitCode===null){const exited=once(controller,"exit");controller.kill();await exited;}
   if(child.exitCode===null){const exited=once(child,"exit");child.kill();await exited;}
   if(owner){
     await docker("rm","-f",`terraria-${owner}`).catch(()=>{});

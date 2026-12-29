@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.69.0] - 2026-12-29
+
+### Added
+- Unter System → Nodes kann ein lokales Panel eine einzelne Terraria-Installation für zehn Minuten erlauben. Die Zentrale wählt Vanilla, tModLoader oder TShock und den Namen. Das lokale Panel prüft den Port, installiert mit den üblichen Ressourcenlimits und gibt den gestarteten Server für die Fernsteuerung frei.
+
+### Changed
+- Eine Kopplung ohne vorhandene Spielserver ist möglich. Der lokale Betreiber legt den TCP-Port fest. Der neue Server ist zunächst nur auf dem Host erreichbar.
+
+### Fixed
+- Die Übertragung von Servernamen berücksichtigt mehrteilige UTF-8-Zeichen an Paketgrenzen.
+
+### Known issues
+- Die Erlaubnis gilt für einen Versuch und verfällt bei einem lokalen Panel-Neustart. Bei einem Fehler den lokalen Serverbestand prüfen, bevor eine weitere Installation erlaubt wird. Weitere Spiele und öffentliche Portweiterleitung stehen aus.
+
 ## [0.68.0] - 2026-12-29
 
 ### Added

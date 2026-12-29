@@ -4,20 +4,39 @@ import {api} from "./main.tsx";
 import {confirmDialog} from "./confirm.tsx";
 
 type Game={id:string;name:string;game:string};
-type LinkInfo={link:{origin:string;servers:string[]}|null;connected:boolean;servers:Game[]};
+type Offer={grant:string;port:number;expires:number};
+type LinkInfo={link:{origin:string;servers:string[]}|null;connected:boolean;servers:Game[];offer?:Offer};
 type Host={id:string;name:string;online:boolean;seen:number;platform:string;cores:number;memory:number;free:number;
   servers?:(Game&{state:"running"|"stopped"|"unknown"})[];
-  job?:{server:string;action:"start"|"stop"|"restart";status:"queued"|"sent"|"done"|"failed"|"expired"}};
+  offer?:Offer;
+  job?:{status:"queued"|"sent"|"done"|"failed"|"expired"}&({server:string;action:"start"|"stop"|"restart"}|{action:"install";plan:{name:string;edition:string}})};
 const t=(de:string,en:string)=>english?en:de;
 const actions={start:t("Starten","Start"),stop:t("Stoppen","Stop"),restart:t("Neu starten","Restart")};
 const outcomes={queued:t("Wartet","Queued"),sent:t("Gesendet","Sent"),done:t("Erledigt","Done"),failed:t("Fehlgeschlagen","Failed"),expired:t("Abgelaufen – Status prüfen","Expired – check status")};
 const gib=(bytes:number)=>(bytes/2**30).toFixed(1);
+
+function InstallGame({host,offer,disabled,onInstall}:{host:string;offer:Offer;disabled:boolean;onInstall:(name:string,edition:string)=>void}){
+  const [name,setName]=useState(""),[edition,setEdition]=useState("vanilla");
+  return <div>
+    <h4>{t("Terraria installieren","Install Terraria")} · {offer.port} TCP</h4>
+    <p>{t("Nur auf dem Host erreichbar. Freigabe bis","Accessible only on the host. Permission expires at")} {new Date(offer.expires).toLocaleTimeString()}</p>
+    <label>{t("Profil","Profile")}<select value={edition} onChange={e=>setEdition(e.target.value)}>
+      <option value="vanilla">Terraria Vanilla</option><option value="tmodloader">tModLoader</option><option value="tshock">TShock</option>
+    </select></label>
+    <label>{t("Servername","Server name")}<input maxLength={48} value={name} onChange={e=>setName(e.target.value)}/></label>
+    <button disabled={disabled||!name.trim()} onClick={async()=>{
+      if(await confirmDialog({title:t("Installieren und starten?","Install and start?"),message:`${host} · ${name} · Terraria ${edition} · ${offer.port} TCP`}))
+        onInstall(name.trim(),edition);
+    }}>{t("Installieren und starten","Install and start")}</button>
+  </div>;
+}
 
 export function Fleet(){
   const [hosts,setHosts]=useState<Host[]>([]);
   const [info,setInfo]=useState<LinkInfo>();
   const [selected,select]=useState<string[]>([]),[origin,setOrigin]=useState(""),[code,setCode]=useState("");
   const [localPassword,setLocalPassword]=useState("");
+  const [port,setPort]=useState("7777");
   const [name,setName]=useState(""),[password,setPassword]=useState("");
   const [invite,setInvite]=useState<{name:string;code:string}>();
   const [error,setError]=useState(""),[busy,setBusy]=useState(false);
@@ -75,11 +94,21 @@ export function Fleet(){
           "Only allow a trusted central panel to view, start, stop and restart the selected servers.")}</p>
         <label>{t("Zentrales Panel","Central panel")}<input type="url" placeholder="https://panel.example.org" value={origin} onChange={e=>setOrigin(e.target.value)}/></label>
         <label>{t("Einmalcode","Pairing code")}<input type="password" autoComplete="off" value={code} onChange={e=>setCode(e.target.value.trim())}/></label>
-        {!info.servers.length&&<p>{t("Keine lokalen Spielserver vorhanden.","No local game servers yet.")}</p>}
+        <p>{t("Eine Kopplung ohne ausgewählte Server ist möglich. Danach kannst du eine einzelne Terraria-Installation erlauben.","You can pair without selecting servers and then allow a single Terraria installation.")}</p>
         {info.servers.map(s=><label key={s.id}><input type="checkbox" checked={selected.includes(s.id)} onChange={e=>select(e.target.checked?[...selected,s.id]:selected.filter(id=>id!==s.id))}/>{s.name} · {s.game}</label>)}
       </>}
       <label>{t("Lokales Admin-Passwort","Local admin password")}<input type="password" value={localPassword} onChange={e=>setLocalPassword(e.target.value)}/></label>
-      <button disabled={busy||!localPassword||!info.link&&(!origin||!code||!selected.length||selected.length>32)}
+      {info.link&&info.link.servers.length<32&&<div>
+        <h4>{t("Einmalige Installation","One-time installation")}</h4>
+        <p>{t("Die Zentrale darf innerhalb von 10 Minuten einen Terraria-Server (Vanilla, tModLoader oder TShock) installieren, starten und anschließend steuern. Nur lokale Portbindung.",
+          "The controller may install and start one Terraria server (Vanilla, tModLoader or TShock) within 10 minutes and control it afterwards. Local port binding only.")}</p>
+        {info.offer?<p>TCP {info.offer.port} · {new Date(info.offer.expires).toLocaleTimeString()}</p>:
+          <label>TCP <input type="number" min="1024" max="65535" value={port} onChange={e=>setPort(e.target.value)}/></label>}
+        <button disabled={busy||!localPassword||!info.offer&&(!Number.isInteger(+port)||+port<1024||+port>65535)}
+          onClick={()=>void send("link",{action:"offer",port:info.offer?null:+port,password:localPassword})}>
+          {info.offer?t("Erlaubnis widerrufen","Revoke permission"):t("Eine Installation erlauben","Allow one installation")}</button>
+      </div>}
+      <button disabled={busy||!localPassword||!info.link&&(!origin||!code||selected.length>32)}
         onClick={()=>void send("link",info.link?{action:"disconnect",password:localPassword}:{action:"connect",origin,code,password:localPassword,servers:selected})}>
         {info.link?t("Freigabe beenden","Stop sharing"):t("Freigabe bestätigen","Confirm sharing")}</button>
     </details>}
@@ -110,10 +139,14 @@ export function Fleet(){
     {hosts.map(h=><div className="wizard-box" key={h.id}>
       <h3>{h.name} · {h.online?"Online":"Offline"}</h3>
       <p>{h.platform} · {h.cores} CPU · {gib(h.free)} / {gib(h.memory)} GiB {t("frei","free")} · {new Date(h.seen).toLocaleString()}</p>
+      {h.job?.action==="install"&&<p role="status">{h.job.plan.name} · Terraria {h.job.plan.edition} · {outcomes[h.job.status]}</p>}
+      {h.offer&&h.offer.expires>Date.now()&&<InstallGame key={h.offer.grant} host={h.name} offer={h.offer}
+        disabled={busy||!h.online||h.job?.status==="sent"||h.job?.status==="queued"}
+        onInstall={(name,edition)=>void send("provision",{id:h.id,plan:{name,edition,grant:h.offer?.grant}})}/>}
       {h.servers?.map(s=><div key={s.id}>
         <strong>{s.name} · {s.game}</strong>
         <p>{!h.online?"Offline":s.state==="running"?t("Läuft","Running"):s.state==="stopped"?t("Gestoppt","Stopped"):t("Unbekannt","Unknown")}
-          {h.job?.server===s.id&&` · ${actions[h.job.action]}: ${outcomes[h.job.status]}`}</p>
+          {h.job&&h.job.action!=="install"&&h.job.server===s.id&&` · ${actions[h.job.action]}: ${outcomes[h.job.status]}`}</p>
         {(["start","restart","stop"] as const).map(action=><button key={action}
           disabled={busy||!h.online||s.state==="unknown"||h.job?.status==="sent"||h.job?.status==="queued"||(action==="start")!==(s.state==="stopped")}
           onClick={async()=>{

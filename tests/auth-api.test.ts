@@ -378,6 +378,16 @@ test("Auth-API: Delegierte Konten sind pro Server, Aktion und Sitzung getrennt",
   assert.equal(linked.status,200,linked.body.error);
   const host=(await remote("")).body[0];
   assert.deepEqual(host.servers.map((s:{id:string})=>s.id),[assigned]);
+  const plan={name:"Test",edition:"tshock",grant:randomUUID()};
+  assert.equal((await remote("/provision",{id:host.id,plan})).status,403);
+  assert.equal((await remote("/provision",{id:host.id,plan:{...plan,port:7777}})).status,400);
+  assert.equal((await nodes("/link",{action:"offer",port:7777,password:adminPassword})).status,400);
+  assert.equal((await nodes("/link",{action:"offer",port:await freePort(),password:adminPassword},operatorCookie)).status,403);
+  const installPort=await freePort();
+  assert.equal((await nodes("/link",{action:"offer",port:installPort,password:adminPassword})).status,200);
+  assert.equal((await nodes("/link")).body.offer.port,installPort);
+  assert.equal((await nodes("/link",{action:"offer",port:null,password:adminPassword})).status,200);
+  assert.equal((await nodes("/link")).body.offer,undefined);
   const command={id:host.id,server:assigned,action:"start"};
   assert.equal((await nodes("/control",command,operatorCookie)).status,403);
   assert.equal((await remote("/control",{...command,server:unassigned})).status,403);

@@ -938,12 +938,20 @@ async function serverCounts():Promise<ServerCounts>{
   finally{serverCountsInflight=null;}
 }
 const nodeAction=z.enum(["start","stop","restart"]);
-const nodeCommand=z.strictObject({job:z.uuid(),server:z.uuid(),action:nodeAction,nonce:z.uuid()});
-type NodeJob=Omit<z.infer<typeof nodeCommand>,"nonce">&{created:number;status:"queued"|"sent"|"done"|"failed"|"expired"};
+const serverName=z.string().trim().min(1).max(48).regex(/^[^\x00-\x1f]+$/);
+const installPort=z.int().min(1024).max(65535);
+const installOffer=z.strictObject({grant:z.uuid(),port:installPort,expires:z.int().positive()});
+const installPlan=z.strictObject({grant:z.uuid(),edition:z.enum(["vanilla","tmodloader","tshock"]),name:serverName});
+const nodeCommand=z.discriminatedUnion("action",[
+  z.strictObject({job:z.uuid(),server:z.uuid(),action:nodeAction,nonce:z.uuid()}),
+  z.strictObject({job:z.uuid(),action:z.literal("install"),plan:installPlan,nonce:z.uuid()})
+]);
+type NodeJob=({action:z.infer<typeof nodeAction>;server:string}|{action:"install";plan:z.infer<typeof installPlan>})&
+  {job:string;created:number;status:"queued"|"sent"|"done"|"failed"|"expired"};
 const nodeJobs=new Map<string,NodeJob>();
 function currentJob(id:string){
   const job=nodeJobs.get(id);
-  if(job&&Date.now()-job.created>(job.status==="queued"?30000:180000)&&["queued","sent"].includes(job.status))job.status="expired";
+  if(job&&Date.now()-job.created>(job.status==="queued"?30000:job.action==="install"?1800000:180000)&&["queued","sent"].includes(job.status))job.status="expired";
   return job;
 }
 const reportSchema=z.strictObject({
@@ -955,6 +963,7 @@ const reportSchema=z.strictObject({
   free:z.int().nonnegative(),
   servers:z.array(z.strictObject({id:z.uuid(),name:z.string().max(256),game:z.string().max(256),state:z.enum(["running","stopped","unknown"])})).max(32).optional(),
   nonce:z.uuid().optional(),
+  offer:installOffer.optional(),
   result:z.strictObject({job:z.uuid(),ok:z.boolean()}).optional()
 });
 type FleetNode=Omit<z.infer<typeof reportSchema>,"key"|"code"|"nonce"|"result">&{id:string;digest:string;name:string;seen:number};
@@ -999,6 +1008,14 @@ app.post("/api/nodes/control",async(req,reply)=>{
   nodeJobs.set(id,{server,action,job:randomUUID(),created:Date.now(),status:"queued"});
   return {ok:true};
 });
+app.post("/api/nodes/provision",async(req,reply)=>{
+  const {id,plan}=z.strictObject({id:z.uuid(),plan:installPlan}).parse(req.body);
+  const host=nodeList().find(host=>host.id===id);
+  if(!host?.online||host.offer?.grant!==plan.grant||host.offer.expires<=Date.now())return forbidden(reply);
+  if(host.job?.status==="queued"||host.job?.status==="sent")throw Error("Ein Vorgang läuft bereits.");
+  nodeJobs.set(id,{action:"install",plan,job:randomUUID(),created:Date.now(),status:"queued"});
+  return {ok:true};
+});
 app.post("/api/agent/report",{bodyLimit:65536},async(req,reply)=>{
   const parsed=reportSchema.safeParse(req.body);
   if(!parsed.success||parsed.data.free>parsed.data.memory)return reply.code(400).send({ok:false});
@@ -1012,13 +1029,16 @@ app.post("/api/agent/report",{bodyLimit:65536},async(req,reply)=>{
   }else{
     if(!node)return forbidden(reply);
     if(seen-node.seen<5000&&seen>=node.seen&&!result)return {ok:true};
-    Object.assign(node,metrics,{seen,servers:metrics.servers});
+    Object.assign(node,metrics,{seen,servers:metrics.servers,offer:metrics.offer});
     const job=currentJob(node.id);
     if(job&&job.status==="sent"&&result?.job===job.job)job.status=result.ok?"done":"failed";
-    if(nonce&&job?.status==="queued"&&metrics.servers?.some(s=>s.id===job.server&&s.state!=="unknown")){
+    if(nonce&&job?.status==="queued"&&(job.action==="install"
+      ?metrics.offer?.grant===job.plan.grant&&metrics.offer.expires>seen
+      :metrics.servers?.some(s=>s.id===job.server&&s.state!=="unknown"))){
+      if(job.action==="install")delete node.offer;
       set("nodes",nodes);
       job.status="sent";
-      return {ok:true,command:{nonce,job:job.job,server:job.server,action:job.action}};
+      return {ok:true,command:job.action==="install"?{nonce,job:job.job,plan:job.plan,action:job.action}:{nonce,job:job.job,server:job.server,action:job.action}};
     }
   }
   set("nodes",nodes);
@@ -1368,7 +1388,6 @@ function find(id:unknown){
   return i;
 }
 const version=z.string().regex(/^\d+\.\d+(?:\.\d+)?$/);
-const serverName=z.string().trim().min(1).max(48).regex(/^[^\x00-\x1f]+$/);
 const selected=(req:{params:unknown})=>find(z.object({id:z.uuid()}).parse(req.params).id);
 app.get("/api/:id/live",async req=>telemetry(selected(req)));
 app.post("/api/:id/players",async req=>({names:await playerList(selected(req))}));
@@ -2257,27 +2276,56 @@ type NodeLink={origin:string;servers:string[];id:string};
 const localLink=()=>get<NodeLink>("node-link");
 let linking=false,linkConnected=false;
 let receipt:{job:string;ok:boolean}|undefined;
+let offer:z.infer<typeof installOffer>|undefined;
+function activeOffer(){
+  return offer&&offer.expires>Date.now()?offer:undefined;
+}
+async function provisionTerraria(link:NodeLink,job:string,plan:z.infer<typeof installPlan>,port:number){
+  let ok=false;
+  try{
+    const installed=await terrariaAction({action:"install",name:plan.name,edition:plan.edition,port,exposure:"local"});
+    const current=localLink();
+    if(current?.id===link.id&&"id" in installed&&installed.id){
+      set("node-link",{...current,servers:[...current.servers,installed.id]});
+      ok=true;
+    }
+  }catch{ /* Installation details stay on the local panel. */ }
+  if(localLink()?.id===link.id)receipt={job,ok};
+}
 async function exchange(link:NodeLink,key:string,code?:string){
+  const pending=receipt;
   const targets=allManagedTargets().filter(t=>link.servers.includes(t.server.owner));
   const servers=await Promise.all(targets.map(async target=>({...memberServer(target),state:await managedRunningState(target)})));
   const nonce=randomUUID();
   const response=await fetch(link.origin+"/api/agent/report",{
     method:"POST",redirect:"error",signal:AbortSignal.timeout(10000),
     headers:{origin:link.origin,"content-type":"application/json"},
-    body:JSON.stringify({key,code,nonce,servers,result:code?undefined:receipt,platform:process.platform,
+    body:JSON.stringify({key,code,nonce,servers,result:code?undefined:pending,offer:code?undefined:activeOffer(),platform:process.platform,
       cores:availableParallelism(),memory:totalmem(),free:freemem()})
   });
   if(!response.ok||!response.body)throw Error(`HTTP ${response.status}`);
+  const decoder=new TextDecoder("utf-8",{fatal:true});
   let text="";
   for await(const part of response.body){
-    text+=Buffer.from(part).toString();
+    text+=decoder.decode(part,{stream:true});
     if(text.length>4096)throw Error();
   }
+  text+=decoder.decode();
   const result=z.strictObject({ok:z.literal(true),command:nodeCommand.optional()}).parse(JSON.parse(text));
   if(!code&&localLink()?.id===link.id){
-    receipt=undefined;
+    if(receipt===pending)receipt=undefined;
     const command=result.command;
     if(!command||command.nonce!==nonce)return;
+    if(command.action==="install"){
+      const allowed=activeOffer();
+      if(!allowed||allowed.grant!==command.plan.grant||step||link.servers.length>=32){
+        receipt={job:command.job,ok:false};
+        return;
+      }
+      offer=undefined;
+      void provisionTerraria(link,command.job,command.plan,allowed.port);
+      return;
+    }
     const target=targets.find(t=>t.server.owner===command.server);
     let ok=false;
     if(target&&!step){
@@ -2295,20 +2343,32 @@ async function exchange(link:NodeLink,key:string,code?:string){
   }
 }
 app.get("/api/nodes/link",async()=>({
-  link:localLink(),connected:linkConnected,servers:allManagedTargets().map(memberServer)
+  link:localLink(),connected:linkConnected,servers:allManagedTargets().map(memberServer),offer:activeOffer()
 }));
 app.post("/api/nodes/link",async req=>{
   const password=z.string().min(1).max(256);
   const body=z.discriminatedUnion("action",[
     z.strictObject({action:z.literal("disconnect"),password}),
+    z.strictObject({action:z.literal("offer"),port:installPort.nullable(),password}),
     z.strictObject({action:z.literal("connect"),password,origin:z.string().max(300),
-      code:z.string().regex(/^[a-f0-9]{32}$/),servers:z.array(z.uuid()).min(1).max(32)})
+      code:z.string().regex(/^[a-f0-9]{32}$/),servers:z.array(z.uuid()).max(32)})
   ]).parse(req.body);
   checkAdminPassword(body.password);
   if(linking)throw Error("Ein Vorgang läuft bereits.");
+  if(body.action==="offer"){
+    const link=localLink();
+    if(!link||link.servers.length>=32)throw Error("Freigabe nicht möglich.");
+    if(body.port===null){offer=undefined;return {ok:true};}
+    if(step)throw Error("Ein Vorgang läuft bereits.");
+    await requirePorts("terraria",body.port);
+    if(localLink()?.id!==link.id||step)throw Error("Freigabe nicht möglich.");
+    offer={grant:randomUUID(),port:body.port,expires:Date.now()+600000};
+    return {ok:true};
+  }
   if(body.action==="disconnect"){
     const previous=localLink();
     set("node-link",null);
+    offer=undefined;
     if(previous)vault.remove("node-link",previous.id);
     receipt=undefined;
     linkConnected=false;
@@ -3375,14 +3435,15 @@ app.get("/api/terraria",async()=>({
   list:await Promise.all((get<TerrariaWorld[]>("terraria")??[]).map(async w=>({owner:w.owner,name:w.name,port:w.port,version:w.version,edition:w.edition??"vanilla",exposure:w.exposure??"local",state:await terrariaDisplay(w).catch(()=>"unknown")}))),
   template:{id:terrariaTemplate.id,name:terrariaTemplate.name,diskMiB:terrariaTemplate.diskMiB,ports:terrariaTemplate.ports}
 }));
-app.post("/api/terraria",async req=>{
+app.post("/api/terraria",async req=>terrariaAction(req.body));
+async function terrariaAction(input:unknown){
   if(step)throw Error("Ein Vorgang läuft bereits.");
   const body=z.discriminatedUnion("action",[
     z.strictObject({action:z.literal("install"),name:serverName,port:z.int().min(1024).max(65535),exposure:exposureSchema,cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional(),edition:z.enum(["vanilla","tmodloader","tshock"]).optional()}),
     z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
     z.strictObject({action:z.literal("exposure"),id:z.uuid(),exposure:exposureSchema}),
     z.strictObject({action:z.literal("delete"),id:z.uuid(),confirm:z.string()})
-  ]).parse(req.body);
+  ]).parse(input);
   started=Date.now();
   const edition:TerrariaEdition=body.action==="install"?body.edition??"vanilla":"vanilla";
   reportStep(terrariaEditionLabel(edition)+" · "+({install:"Voraussetzungen prüfen",exposure:"Netzwerkzugriff umstellen",start:"Server starten",stop:"Server stoppen",delete:"Server löschen"})[body.action]);
@@ -3423,7 +3484,7 @@ app.post("/api/terraria",async req=>{
     }
     return {ok:true};
   }finally{step=lastStep="";started=changed=0;transfer=undefined;installAborting=false;}
-});
+}
 app.get("/api/venice",async()=>{
   const pending=get<VeniceDraft>("veniceDraft")??null,hostFolder=get<string>("bf3HostFolder")??null;
   let hostValid=false;

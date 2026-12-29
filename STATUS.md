@@ -1,10 +1,14 @@
-# Arbeitsstand, Version 0.68.0, 29.12.2026
+# Arbeitsstand, Version 0.69.0, 29.12.2026
+
+**Ferninstallation:** Unter System → Nodes ist eine Kopplung ohne Bestand möglich. Der lokale Administrator erlaubt für zehn Minuten einen Terraria-Installationsversuch auf einem festgelegten TCP-Port. Die Zentrale wählt Namen und Profil (Vanilla, tModLoader oder TShock). Installation mit lokaler Portbindung, automatischer Start und Freigabe zur Fernsteuerung.
+
+**Geprüft 0.69.0:** Typprüfung, Vorlagen, Web-Build, 213 Tests mit OpenSSL und Docker-Fernsteuerungstest. `NODE_TSHOCK_LIVE=1 node scripts/tshock-live.ts`: zwei lokale Testpanels, TShock-Download, Installation, Start, Loopback-Portbindung, Profil, Plugin-Upload, Löschen. Freigabe nicht erneut verwendbar. Vanilla/tModLoader als Ferninstallation, externer VPS, Browser und Clientbeitritt offen.
 
 **Node-Flotte:** Über System → Nodes im zentralen Panel einen Einmalcode erstellen, im lokalen Panel die HTTPS-Adresse der Zentrale, Code und bis zu 32 vorhandene Spielserver auswählen. Das lokale Panel meldet sich ausgehend und prüft jeden Start-, Stopp- oder Neustartauftrag gegen seine Freigabeliste. Schlüssel verschlüsselt im Tresor. Der separate Agent aus 0.67 dient ausschließlich dem Monitoring.
 
 **Geprüft 0.68.0:** Typprüfung, Vorlagen, Web-Build, 213 Tests mit OpenSSL. `PANEL_MEMBER_DOCKER_TEST=1` mit `node --test --test-name-pattern=Delegierte tests/auth-api.test.ts`: Zwei lokale Panelprozesse über Test-Loopback, isolierter Docker-Testcontainer, Start/Neustart/Stopp und Rechteprüfung. Kein echtes Spiel, externer VPS oder Browser getestet.
 
-**Nächste Schritte:** Installation auf entfernten Hosts, Konsole, Dateiverwaltung, Backups, Migration. Das bestehende VPS-Tunnelpaket setzt das Panel auf dem Heimserver voraus; für ein Panel auf dem VPS ist die Integration offen.
+**Nächste Schritte:** Weitere Spielprofile für Ferninstallation, Konsole, Dateiverwaltung, Backups, Migration. Das bestehende VPS-Tunnelpaket setzt das Panel auf dem Heimserver voraus; für ein Panel auf dem VPS ist die Integration offen.
 
 **Geprüft 0.67.0:** Typprüfung, Vorlagen, Web-Build, 213 Tests mit OpenSSL. Lokales Testpanel und separater Agent: Kopplung, Code-Wiederverwendung abgelehnt, Übersicht und Widerruf. `scripts/agent-live.ts`: Shell-Syntax, Docker Compose mit HTTPS-Testgegenstelle, Kopplung, Container-Neustart und Wiederverbindung nach Netztrennung. Interaktive Linux-Installation, Host-Neustart, Browser und externer VPS offen.
 
