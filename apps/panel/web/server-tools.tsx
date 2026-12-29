@@ -103,6 +103,7 @@ export function FilesTab({kind,owner,state,locked}:Props){
 type ConsoleInfo={supported:boolean;reason?:string;hint?:string;commands?:CommandInfo[]};
 export function LogsTab({kind,owner}:Pick<Props,"kind"|"owner">){
   const [log,setLog]=useState("Lade Serverprotokoll …"),[running,setRunning]=useState(false),[logError,setLogError]=useState(""),[commandError,setCommandError]=useState("");
+  const [files,setFiles]=useState<{path:string;size:number}[]>([]),[file,setFile]=useState<{path:string;text:string;size:number}>();
   const [consoleInfo,setConsoleInfo]=useState<ConsoleInfo>(),[sending,setSending]=useState(false),[feedback,setFeedback]=useState("");
   useEffect(()=>{
     let active=true;
@@ -113,6 +114,15 @@ export function LogsTab({kind,owner}:Pick<Props,"kind"|"owner">){
     void refresh();const timer=setInterval(()=>void refresh(),3000);
     return()=>{active=false;clearInterval(timer);};
   },[kind,owner]);
+  useEffect(()=>{
+    let active=true;
+    void api(route(kind,owner,"log-files")).then(result=>{if(active)setFiles(result.files??[]);}).catch(()=>{});
+    return()=>{active=false;};
+  },[kind,owner]);
+  async function openFile(path:string){
+    try{setFile(await api(`${route(kind,owner,"log-file")}?path=${encodeURIComponent(path)}`));}
+    catch(e){setLogError(e instanceof Error?e.message:"Spieldatei-Log konnte nicht gelesen werden.");}
+  }
   async function send(line:string){
     if(!line.trim()||sending)return false;
     setSending(true);setCommandError("");setFeedback("");
@@ -128,6 +138,11 @@ export function LogsTab({kind,owner}:Pick<Props,"kind"|"owner">){
   const firstExample=consoleInfo?.commands?.[0]?.usage;
   return <section className="server-tab-panel"><TabHeader title="Terminal · Serverprotokoll" description={`${running?"Laufender Server · letzte Ausgabe wird alle 3 Sekunden aktualisiert.":"Server gestoppt · zuletzt gespeicherte Docker-Ausgabe."} Nur echte Serverlogs und freigegebene Spielbefehle; es werden keine Shell-Befehle ausgeführt.`}/>
     {error&&<p role="alert">{error}</p>}<pre className="terminal-output" role="log" aria-label="Serverprotokoll">{log}</pre>
+    <details className="server-log-files"><summary>Zusätzliche Spieldatei-Logs{files.length?` · ${files.length}`:""}</summary>
+      {!files.length?<p className="setting-note">Keine freigegebenen Spieldatei-Logs gefunden. Das Docker-Log bleibt die aktuelle Quelle.</p>:
+        <div className="setup-fields">{files.map(entry=><button type="button" className="quiet" key={entry.path} onClick={()=>void openFile(entry.path)}>{entry.path}</button>)}</div>}
+      {file&&<><h3 translate="no">{file.path}</h3><pre className="terminal-output" role="log" aria-label={`${file.path} Log`}>{file.text}</pre></>}
+    </details>
     {consoleInfo?.supported?
       <ConsoleInput key={`${kind}:${owner}`} commands={consoleInfo.commands??[]} disabled={!running} sending={sending} label="Konsolenbefehl"
         placeholder={running?(firstExample?`Befehl eingeben, z. B. ${firstExample}`:"Befehl an die Serverkonsole senden"):"Server muss laufen, um Befehle zu senden"}

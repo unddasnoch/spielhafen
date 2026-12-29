@@ -44,7 +44,7 @@ import {changeOmpExposure,changeOmpPort,changeOmpRconPassword,configureOmp,confi
 import {exposureSchema,isWildcardBind,parseDockerPortOutput,portFree,privateIp,type Exposure} from "../../../packages/docker/network.ts";
 import {cancellableInstall,cancelInstall,installCancelable,installCancelling,InstallCancelled} from "../../../packages/docker/cancellation.ts";
 import {changeFivemPort,fivemAgreements,fivemControl,fivemInspect,fivemPreflight,fivemState,installFivem,type Edition,type FiveM} from "../../../packages/docker/fivem.ts";
-import {createManagedBackup,deleteManagedBackup,exportManagedBackup,MANAGED_KINDS,managedConfigSpecs,managedFile,managedFiles,managedLogs,managedResourceUsage,managedRunningState,managedVolume,readManagedConfig,replaceVolume,restoreManagedBackup,writeManagedConfig,writeManagedFile,type ManagedBackup,type ManagedKind,type ManagedServer} from "../../../packages/docker/management.ts";
+import {createManagedBackup,deleteManagedBackup,exportManagedBackup,MANAGED_KINDS,managedConfigSpecs,managedFile,managedFiles,managedLogs,managedLogFiles,managedLogFile,managedResourceUsage,managedRunningState,managedVolume,readManagedConfig,replaceVolume,restoreManagedBackup,writeManagedConfig,writeManagedFile,type ManagedBackup,type ManagedKind,type ManagedServer} from "../../../packages/docker/management.ts";
 import {changeGameExposure,changeGamePort,createGame,discardGame,GAME_IDS,gameAgreements,gameControl,gameDisplay,gameStatus,isGameId,templateForGame,updateGame,type GameId,type GameWorld} from "../../../packages/docker/steam-games.ts";
 import {TERRARIA_IMAGE,TMODLOADER_IMAGE,changeTerrariaExposure,changeTerrariaPort,createTerraria,discardTerraria,terrariaControl,terrariaDisplay,terrariaEditionLabel,terrariaImage,terrariaStatus,terrariaTemplate,terrariaUpdate,type TerrariaEdition,type TerrariaWorld} from "../../../packages/docker/terraria.ts";
 import {VENICE_IMAGE,changeVeniceExposure,changeVenicePort,createVenice,discardVenice,listHostFolders,validateBf3Folder,veniceAgreements,veniceControl,veniceDisplay,veniceState,veniceStatus,veniceTemplate,type VeniceWorld} from "../../../packages/docker/venice.ts";
@@ -3295,6 +3295,14 @@ app.post("/api/my-servers/:kind/:owner/file",{bodyLimit:300000},async req=>{
 app.get("/api/my-servers/:kind/:owner/logs",async req=>{
   const {kind,owner}=managedParams(req);
   return {...await managedLogs(managedServer(kind as ManagedKind,owner)),console:consoleSupport(kind as ManagedKind)};
+});
+app.get("/api/my-servers/:kind/:owner/log-files",async req=>{
+  const {kind,owner}=managedParams(req);
+  return managedLogFiles(managedServer(kind as ManagedKind,owner));
+});
+app.get("/api/my-servers/:kind/:owner/log-file",async req=>{
+  const {kind,owner}=managedParams(req),query=z.strictObject({path:z.string().min(1).max(240)}).parse(req.query);
+  return managedLogFile(managedServer(kind as ManagedKind,owner),query.path);
 });
 app.post("/api/my-servers/:kind/:owner/console",async req=>{
   const {kind,owner}=managedParams(req),{line}=z.strictObject({line:z.string().min(1).max(2048)}).parse(req.body);

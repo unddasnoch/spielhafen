@@ -258,6 +258,31 @@ export async function managedLogs(target:ManagedServer){
     /password|secret|token|license.?key|rcon.?password|steam.?token|mysql_connection_string|mysql:\/\/|[a-f0-9]{64}/i.test(line)?"[vertrauliche Logzeile ausgeblendet]":line).join("\n");
   return {running:!(await stopped(target)),log};
 }
+const managedLogRoots: Partial<Record<ManagedKind,string[]>> = {
+  minecraft:["logs","crash-reports"], enshrouded:["logs"], cs2:["logs"], fivem:["logs"],
+  "project-zomboid":["Zomboid/Logs"], palworld:["Pal/Saved/Logs"],
+  satisfactory:["FactoryGame/Saved/Logs"], "seven-days-to-die":["logs"],
+  "ark-se":["ShooterGame/Saved/Logs"], "ark-survival-ascended":["ShooterGame/Saved/Logs"],
+  valheim:["logs"], terraria:["Logs"],
+};
+export async function managedLogFiles(target:ManagedServer){
+  const roots=managedLogRoots[target.kind]??["logs"],files:{path:string;size:number}[]=[];
+  for(const root of roots){
+    const result=await helper(target,["list",root]).catch(()=>"[]");
+    let entries:{path:string;type:"file"|"directory";size:number}[]=[];
+    try{entries=JSON.parse(result);}catch{}
+    for(const entry of entries)
+      if(entry.type==="file"&&/\.(?:log|txt|out|dmp)$/i.test(entry.path))files.push({path:entry.path,size:entry.size});
+  }
+  return {files};
+}
+export async function managedLogFile(target:ManagedServer,path:string){
+  const roots=managedLogRoots[target.kind]??["logs"],relative=safeRelativePath(path);
+  if(!roots.some(root=>relative.startsWith(root+"/"))||!/\.(?:log|txt|out|dmp)$/i.test(relative))
+    throw Error("Diese Logdatei ist nicht freigegeben.");
+  const result=JSON.parse(await helper(target,["read",relative])) as {path:string;text:string;size:number};
+  return {path:result.path,text:result.text.slice(-65536),size:result.size};
+}
 async function copyVolume(source:string,destination:string){
   await docker("run","--rm","--network","none","--read-only","--security-opt","no-new-privileges","--pids-limit","128","--memory","512m","--cpus","2",
     "-v",`${source}:/source:ro`,"-v",`${destination}:/destination`,"node:24-alpine","sh","-ec",

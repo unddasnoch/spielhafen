@@ -2,6 +2,21 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.5.0] - 2026-12-29
+
+### Added
+- Der Reiter „Terminal · Serverprotokoll“ zeigt zusätzlich freigegebene Spieldatei-Logs und Crash-Dateien.
+- Neue schreibgeschützte API-Endpunkte listen Logdateien und liefern begrenzte Tails aus dem Servervolume.
+
+### Changed
+- Logdateien werden nur aus bekannten Spiel-Logverzeichnissen gelesen und niemals bearbeitet.
+
+### Fixed
+- Logzugriff bleibt auf erlaubte relative Pfade, bekannte Endungen, reguläre Dateien und 64 KiB begrenzt.
+
+### Known issues
+- Die Dateiliste durchsucht je Spiel die bekannten Logverzeichnisse auf der ersten Verzeichnisebene.
+
 ## [1.4.0] - 2026-12-29
 
 ### Added
