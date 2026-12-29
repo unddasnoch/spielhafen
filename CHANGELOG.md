@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.9.0] - 2026-12-29
+
+### Added
+- Die Startseite zeigt bei GHCR-Installationen einen dezenten Hinweis zum Panel-Update.
+
+### Changed
+- Der Hinweis verweist auf den bestehenden sicheren Update-Ablauf unter System → Sicherheit.
+
+### Fixed
+- Die Update-Funktion ist nicht mehr ausschließlich in den Systemeinstellungen auffindbar.
+
+### Known issues
+- Der Hinweis prüft die Update-Fähigkeit, nicht automatisch die Verfügbarkeit einer neueren Version.
+
 ## [1.8.1] - 2026-12-29
 
 ### Added

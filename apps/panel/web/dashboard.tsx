@@ -207,8 +207,25 @@ export function HomeDashboard({go}:{go:(page:string)=>void}){
       </div>
     </>}
   </section>
+  <PanelUpdateHint go={go}/>
   {networkOpen&&<NetworkDialog onClose={()=>setNetworkOpen(false)}/>}
   </>;
+}
+
+function PanelUpdateHint({go}:{go:(page:string)=>void}){
+  const [supported,setSupported]=useState<boolean>();
+  useEffect(()=>{
+    let active=true;
+    void api("panel-update").then((result:{supported?:boolean})=>{
+      if(active)setSupported(result.supported===true);
+    }).catch(()=>{if(active)setSupported(false);});
+    return ()=>{active=false;};
+  },[]);
+  if(!supported)return null;
+  return <button type="button" className="panel-update-hint" onClick={()=>go("System")}>
+    <span><span className="panel-update-dot" aria-hidden="true"/>Panel aktualisieren</span>
+    <small>System → Sicherheit&nbsp; · &nbsp;GHCR</small>
+  </button>;
 }
 
 /**

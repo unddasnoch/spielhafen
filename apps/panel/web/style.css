@@ -1106,6 +1106,11 @@ details.release .release-body{padding:0 2px 10px}
 .dash-tile-action .dash-link{align-self:flex-start;margin-top:8px;min-height:34px;padding:6px 12px;font-size:var(--text-sm);border-radius:9px}
 .live-dash-foot{position:relative;z-index:1;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px;padding:0 2px;color:#7f9aa8;font-size:var(--text-sm)}
 .live-dash-foot span{color:inherit;letter-spacing:0}
+.panel-update-hint{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:10px 0 0;padding:8px 12px;border:1px solid #2b414c;border-radius:10px;background:transparent;color:#9eb3bf;font:inherit;font-size:var(--text-sm);text-align:left;transition:border-color .15s ease,color .15s ease}
+.panel-update-hint:hover{border-color:#467568;color:#c5d8d8;background:#10232a;filter:none}
+.panel-update-hint>span{display:flex;align-items:center;gap:8px}
+.panel-update-hint small{color:#718b98;font-size:var(--text-xs)}
+.panel-update-dot{width:7px;height:7px;border-radius:50%;background:#70edcd;box-shadow:0 0 0 3px #70edcd1c}
 @media(max-width:780px){.live-dash{padding:18px 16px 14px}.dash-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))}.dash-tile{padding:14px}.dash-tile strong{font-size:var(--text-h2)}}
 @media(prefers-reduced-motion:reduce){.live-pill.is-live .status-dot{animation:none}}
 /* Klickbare Netzwerk-Kachel + Detaildialog „Wer nutzt wie viel Netzwerk?“ */
