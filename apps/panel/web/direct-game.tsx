@@ -17,6 +17,7 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
   const [status,set]=useState<State>(),[name,rename]=useState(defaultName??`Mein ${title}-Server`),[port,edit]=useState(0);
   const [versionId,choose]=useState(""),[exposure,setExposure]=useState<Exposure>("local");
   const [values,change]=useState<Record<string,string>>({});
+  const [enabled,setEnabled]=useState<Record<string,boolean>>({});
   const [installing,setInstalling]=useState(false),[error,warn]=useState("");
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults(id);
   const [resources,setResources]=useState<ResourceChoice>();
@@ -37,7 +38,8 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
       edit(next.pending?.port??next.template.ports[0]?.container??0);
       choose(next.pending?.versionId??next.versions[0]?.id??"");
        setExposure(next.pending?.exposure??"local");
-       change(next.pending?.options??{});
+        change(next.pending?.options??{});
+        setEnabled(Object.fromEntries(Object.keys(next.pending?.options??{}).map(key=>[key,true])));
     }
     return next;
   }
@@ -46,7 +48,7 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
     if(!name.trim()||port<1024||port>65535)return;
     await run(async()=>{
       try{
-         await api(id,{action:"prepare",name:name.trim(),port,exposure,versionId:versionId||undefined,options:values,
+         await api(id,{action:"prepare",name:name.trim(),port,exposure,versionId:versionId||undefined,options:Object.fromEntries(Object.entries(values).filter(([key])=>enabled[key]!==false)),
           ...(resources?{cpuCores:resources.cpuCores,memoryMiB:resources.memoryMiB}:{})});
         await refresh();
       }catch(e){warn(e instanceof Error?e.message:"Bedingungen konnten nicht geladen werden.");throw e;}
@@ -97,9 +99,14 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
         </div>
         {!!status?.template.options?.length&&<div className="setup-fields">
           {status.template.options?.map(option=>{
-            const key=option.key.join("."),value=values[key]??"";
-            return <label key={key}>{option.label.de}{option.values?<select value={value} onChange={e=>change({...values,[key]:e.target.value})}>{option.values.map(v=><option key={v}>{v}</option>)}</select>:
-              <input type={option.type==="integer"||option.type==="number"?"number":option.type==="password"?"password":"text"} min={option.min} max={option.max} value={value} onChange={e=>change({...values,[key]:e.target.value})}/>}</label>;
+            const key=option.key.join("."),value=values[key]??"",active=enabled[key]===true;
+            const update=(v:string)=>{change({...values,[key]:v});setEnabled({...enabled,[key]:true});};
+            const toggle=()=>setEnabled({...enabled,[key]:!active});
+            const control=option.type==="boolean"
+              ? <select value={value||"false"} disabled={!active} onChange={e=>update(e.target.value)}><option value="true">Ein</option><option value="false">Aus</option></select>
+              : option.values?<select value={value||option.values[0]} disabled={!active} onChange={e=>update(e.target.value)}>{option.values.map(v=><option key={v}>{v}</option>)}</select>
+              : <input type={option.type==="integer"||option.type==="number"?"number":option.type==="password"?"password":"text"} disabled={!active} min={option.min} max={option.max} value={value} onChange={e=>update(e.target.value)}/>;
+            return <div className="setup-option" key={key}><label className="check-option"><input type="checkbox" checked={active} onChange={toggle}/><span>{option.label.de}</span></label>{control}</div>;
           })}
         </div>}
         {selectedVersion&&versions.length===1&&<p className="setting-note">Version: {selectedVersion.label}</p>}

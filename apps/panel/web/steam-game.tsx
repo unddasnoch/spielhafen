@@ -42,6 +42,7 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
   const kit=kits[id],editor=plan?.plan.editor,java=isJavaGame(id);
   const [advanced,expand]=useState(false);
   const [values,change]=useState({...kit?.options,...(editor?.type==="kit"?editor.options:{})});
+  const [enabled,setEnabled]=useState<Record<string,boolean>>(()=>Object.fromEntries(Object.keys(kit?.options??{}).map(key=>[key,true])));
   const [status,set]=useState<State>(),[name,rename]=useState(defaultServerName(title)),[port,edit]=useState(8211),[terms,show]=useState<Term[]>([]);
   const [heap,setHeap]=useState(()=>{
     if(!java)return 0;
@@ -65,7 +66,7 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
     run(async()=>{const initial:State=await api(path);set(initial);
       const p=initial.pending?.planId===plan?.id?initial.pending:null;
       edit(p?.port??plan?.plan.ports[0].port??initial.template.ports[0].container);
-      if(p?.options)change(p.options);
+       if(p?.options){change(p.options);setEnabled(Object.fromEntries(Object.keys(p.options).map(key=>[key,true])));}
       rename(p?.name??defaultServerName(title));
       if(java){
         const legacyHeap=id==="hytale"?(p?.options?.HeapMiB?Number(p.options.HeapMiB):p?.options?.HeapGiB?Number(p.options.HeapGiB)*1024:undefined):undefined;
@@ -96,6 +97,7 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
   const requiresToken=!!status?.template.requiresToken;
   const tokenMissing=requiresToken&&!status?.connected&&(!status?.credentials.length||status.credentials.some(e=>["fehlt","abgelaufen"].includes(e.status)));
   const missing=!!status?.files?.missing.length;
+  const selectedOptions=Object.fromEntries(Object.entries(values).filter(([key])=>enabled[key]!==false));
   const fileNote=id==="hytale"?"Mit dem offiziellen Hytale Downloader Server und Assets.zip laden. Die beiden kurzlebigen Server-Tokens über die Anbieteranmeldung beziehen.":id==="space-engineers"?"Eine vorbereitete Instanz mit Linux-Wine-Präfix (.NET 4.8, ohne Verknüpfungen) und Welt unter Instance bereitstellen. Pfade in der Konfiguration auf Z:\\data\\Instance anpassen.":<span>Die Linux-Serverdateien über SteamCMD mit deinem Steam-Konto und Steam Guard laden (App {kit?.app}). Nur den Serverordner kopieren, keine Steam-Anmeldedaten.</span>;
   const sourceInfo=status?.files&&<div className="setup-block"><h3>Serverdateien auf dem Panel-Rechner</h3>
     <StatusBox tone={missing?"bad":"good"} title={missing?(english?"Missing server files":"Serverdateien fehlen"):(english?"Required files found":"Pflichtdateien gefunden")} action={<button className="quiet" disabled={locked} onClick={()=>run(refresh)}>Dateien erneut prüfen</button>}>
@@ -121,12 +123,16 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
           <SetupPortField label={(status?.template.ports.length??0)>1?"Grundport":"UDP-Port"} check={portCheck} onChange={edit}/>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
           {id==="tf2"&&<button type="button" className="quiet" aria-expanded={advanced} onClick={()=>expand(!advanced)}>{english?"Advanced game settings":"Erweiterte Spieleinstellungen"} {advanced?"−":"+"}</button>}
-           {status?.template.options.filter((o,i)=>!(java&&(o.key[0]==="HeapGiB"||o.key[0]==="HeapMiB"))&&(id!=="tf2"||i<2||advanced)).map(o=>{
-             const key=o.key.join("."),value=values[key]??"",update=(v:string)=>change({...values,[key]:v});
-             if(id==="tf2"&&o.min===0&&o.max===1)return <label key={key}>{o.label.de}<select value={value} onChange={e=>update(e.target.value)}><option value="0">{english?"Off":"Aus"}</option><option value="1">{english?"On":"Ein"}</option></select></label>;
-             return <label key={key}>{o.label.de}{o.values?<select value={value} onChange={e=>update(e.target.value)}>{o.values.map(v=><option key={v}>{v}</option>)}</select>:
-               <input type={o.type==="integer"||o.type==="number"?"number":o.type==="password"?"password":"text"} min={o.min} max={o.max} value={value} onChange={e=>update(e.target.value)}/>}</label>;
-           })}
+            {status?.template.options.filter((o,i)=>!(java&&(o.key[0]==="HeapGiB"||o.key[0]==="HeapMiB"))&&(id!=="tf2"||i<2||advanced)).map(o=>{
+              const key=o.key.join("."),value=values[key]??"",active=enabled[key]===true;
+              const update=(v:string)=>{change({...values,[key]:v});setEnabled({...enabled,[key]:true});};
+              const toggle=()=>setEnabled({...enabled,[key]:!active});
+              const control=o.type==="boolean"
+                ? <select value={value||"false"} disabled={!active} onChange={e=>update(e.target.value)}><option value="true">{english?"On":"Ein"}</option><option value="false">{english?"Off":"Aus"}</option></select>
+                : o.values?<select value={value||o.values[0]} disabled={!active} onChange={e=>update(e.target.value)}>{o.values.map(v=><option key={v}>{v}</option>)}</select>
+                : <input type={o.type==="integer"||o.type==="number"?"number":o.type==="password"?"password":"text"} disabled={!active} min={o.min} max={o.max} value={value} onChange={e=>update(e.target.value)}/>;
+              return <div className="setup-option" key={key}><label className="check-option"><input type="checkbox" checked={active} onChange={toggle}/><span>{o.label.de}</span></label>{control}</div>;
+            })}
           <PortList check={portCheck} defs={status?.template.ports}/>
         </div>
         {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={locked||!status} cpuOnly={java}
@@ -136,7 +142,7 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
         <SetupReview exposure={exposure} ports={portSummary(portCheck,String(port))} resources={resources?{cpuCores:resources.cpuCores,memoryMiB:java?heap+1024:resources.memoryMiB}:undefined}/>
         <p className="setup-blocker" role="status">{setupPortBlocker(portCheck)||(!validResourceChoice(resources)?"Prüfe CPU und RAM.":"")}</p>
         <div className="form-actions">
-          <button disabled={!name.trim()||portCheck.state!=="ok"||!validResourceChoice(resources)} onClick={()=>send({action:"prepare",name:name.trim(),port,exposure,options:values,planId:plan?.id,
+          <button disabled={!name.trim()||portCheck.state!=="ok"||!validResourceChoice(resources)} onClick={()=>send({action:"prepare",name:name.trim(),port,exposure,options:selectedOptions,planId:plan?.id,
             ...(java?{...(resources?{cpuCores:resources.cpuCores}:{}),heap}:resources?{cpuCores:resources.cpuCores,memoryMiB:resources.memoryMiB}:{})})}>{status?.pending?"Installation fortsetzen":"Lizenz prüfen"}</button>
           {status?.pending&&<button className="quiet" onClick={()=>send({action:"decline"})}>Entwurf verwerfen</button>}
         </div>

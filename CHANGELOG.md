@@ -2,6 +2,22 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.10.0] - 2026-12-29
+
+### Added
+- Serveroptionen können während der Erstellung einzeln aktiviert oder abgewählt werden.
+- Passwortfelder haben einen sichtbaren Aktivierungsschalter und bleiben echte Passwortfelder.
+
+### Changed
+- Boolean-Optionen werden als Ein/Aus-Auswahl dargestellt.
+- Nicht aktivierte Optionen werden vor der Installation nicht in die Konfiguration geschrieben.
+
+### Fixed
+- Die Erstellungsformulare behandelten Boolean-Werte teilweise als freie Textfelder und boten keine saubere Möglichkeit, Passwortschutz oder andere Optionen abzuwählen.
+
+### Known issues
+- Die tatsächliche Live-Erzeugung jeder einzelnen Spieldatei und jeder Spielbeitritt bleibt separat abzunehmen.
+
 ## [1.9.1] - 2026-12-29
 
 ### Added
