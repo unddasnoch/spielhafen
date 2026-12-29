@@ -16,7 +16,7 @@ test("Einrichtung: einheitliche Gruppen, Status und Aktionsleiste",()=>{
 test("Dune: ungeprüfte Linux-Werte bleiben neutral und die Installation bleibt gesperrt",()=>{
   const dune=source("dune.tsx");
   assert.match(dune,/host\.linux\?host\.avx2:null/);
-  assert.match(dune,/host\.linux\?host\.inotify:null/);
+  assert.doesNotMatch(dune,/PANEL_DUNE_DEDICATED|inotify|privileged/);
   assert.match(dune,/host\.free===null\?null/);
-  assert.match(dune,/disabled=\{!host\?\.ready\|\|!token/);
+  assert.match(dune,/disabled=\{!ready\|\|!token/);
 });

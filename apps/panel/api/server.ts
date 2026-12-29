@@ -657,6 +657,19 @@ async function syncSoftware(){
 setInterval(()=>void syncSoftware().catch(()=>{}),300000).unref();
 import {controlDune,createDune,duneConfig,duneHost,duneState,duneToken,type DuneWorld} from "../../../packages/docker/dune.ts";
 let duneBusy=false;
+setInterval(async()=>{
+  if(duneBusy)return;
+  const world=get<DuneWorld>("dune");
+  if(!world?.stack||Date.now()-(world.lastBackup??0)<world.hours*3600000)return;
+  duneBusy=true;
+  try{
+    if((await duneState(world)).health==="running"){
+      await controlDune(world,"auto");
+      set("dune",{...world,lastBackup:Date.now()});
+    }
+  }catch{console.warn("Dune: automatische Sicherung fehlgeschlagen.");}
+  finally{duneBusy=false;}
+},300000).unref();
 app.get("/api/dune-host",async()=>duneHost());
 app.get("/api/dune",async()=>{
   const world=get<DuneWorld>("dune");
@@ -669,7 +682,7 @@ app.get("/api/dune/terms",duneTerms);
 app.post("/api/dune",async req=>{
   if(duneBusy)throw userError("Dune-Vorgang läuft bereits.");
   const body=z.discriminatedUnion("action",[
-    z.strictObject({action:z.literal("install"),config:duneConfig,token:duneToken,revision:z.hash("sha256"),dedicated:z.literal(true)}),
+    z.strictObject({action:z.literal("install"),config:duneConfig,token:duneToken,revision:z.hash("sha256"),accepted:z.literal(true)}),
     z.strictObject({action:z.literal("token"),token:duneToken}),
     z.strictObject({action:z.enum(["start","stop","backup","update"])})
   ]).safeParse(req.body);
@@ -686,17 +699,17 @@ app.post("/api/dune",async req=>{
       const owner=randomUUID();
       vault.saveDune(owner,cmd.token);
       try{
-        const container=await createDune({...cmd.config,owner});
-        world={...cmd.config,owner,container};
+        world=await createDune({...cmd.config,owner});
+        world.lastBackup=Date.now();
         set("dune",world);
-      }catch(e){vault.forget(owner);await removeImageIfUnused("spielhafen-dune:1").catch(()=>{});throw e;}
+      }catch(e){vault.forget(owner);await removeImageIfUnused("spielhafen-dune:2").catch(()=>{});throw e;}
       await controlDune(world,"start",cmd.token);
     }else{
       if(!world)throw userError("Dune zuerst einrichten.");
       if(cmd.action==="token"){
         if(!["created","exited"].includes((await duneState(world)).state))throw userError("Dune zuerst stoppen.");
         vault.saveDune(world.owner,cmd.token);
-      }else await controlDune(world,cmd.action,cmd.action==="start"?vault.readBytes("dune-account",world.owner)?.toString():undefined);
+      }else await controlDune(world,cmd.action,["start","update"].includes(cmd.action)?vault.readBytes("dune-account",world.owner)?.toString():undefined);
     }
     return {ok:true};
   }finally{duneBusy=false;}

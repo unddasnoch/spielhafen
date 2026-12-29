@@ -17,7 +17,6 @@ services:
       PANEL_PUBLIC_HOST: ${PANEL_PUBLIC_HOST:-}
       PANEL_PUBLIC_BIND: ${PANEL_BIND:-127.0.0.1}
       PANEL_IN_CONTAINER: "1"
-      PANEL_DUNE_DEDICATED: ${PANEL_DUNE_DEDICATED:-0}
       PANEL_DATA: /data
       PANEL_KEY_FILE: /keys/panel.key
     volumes:

@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.0.0] - 2026-12-29
+
+### Added
+- Experimenteller Dune-Verbund mit sieben Diensten, gemeinsamem Netzwerkcontainer, RAM-Auswahl und CPU-Limit für die Spielwelt.
+
+### Changed
+- Dune wechselt von privilegiertem k3s zu unprivilegierten Docker-Containern. Bestehende k3s-Installationen lassen sich nur noch stoppen. Neue Installation mit Steam-Zustimmung, ohne Host-Freigabe.
+
+### Fixed
+- Die Systemprüfung ermittelt AVX2, Speicher und Architektur in der Docker-Umgebung.
+
+### Known issues
+- Keine automatische Migration. Download, Anmeldung, Weltstart, Datenbanksicherungen, Updates und Spielbeitritt mit echten Spieldaten stehen aus.
+
 ## [0.81.0] - 2026-12-29
 
 ### Added
