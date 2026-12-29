@@ -1,4 +1,6 @@
-# Spielhafen – Gameserver-Panel
+# Spielhafen - Gameserver-Panel
+
+[Website](https://unddasnoch.github.io/spielhafen-site/) · [Interaktive Installation](https://unddasnoch.github.io/spielhafen-site/#install) · [CasaOS](https://unddasnoch.github.io/spielhafen-site/#install-casaos) · [Unraid](https://unddasnoch.github.io/spielhafen-site/#install-unraid)
 
 Selbstgehostetes, deutschsprachiges Ein-Klick-Panel für eigene Spielserver. Ein Panel-Container liefert Oberfläche und API; jeder Spielserver läuft in einem eigenen Docker-Container mit eigenem Datenvolume. Verwaltung, Backups und Dateibrowser sind zentral im Panel gebündelt.
 

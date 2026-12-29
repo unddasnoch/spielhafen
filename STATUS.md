@@ -1,4 +1,6 @@
-# Arbeitsstand 1.1.0 – 29.12.2026
+# Arbeitsstand 1.2.0 – 29.12.2026
+
+Projektwebsite unter docs/ mit fünf Installationswegen und interaktiver Beispielansicht. Bei NAS-Änderungen `node scripts/pages-compose.mjs` ausführen. Nur die sechs öffentlichen Dateien aus docs/ in das separate Repository unddasnoch/spielhafen-site (main, Root) übernehmen. Kein automatischer Abgleich. Pages: https://unddasnoch.github.io/spielhafen-site/ – das Panel-Repository bleibt privat. Browserprüfung 360/768/1440 px, Installationsauswahl und IP-Ersetzung, 232 Tests und Typprüfung bestanden.
 
 NAS: deploy/compose.casaos.yml und deploy/compose.unraid.yml verwenden das lokal geladene Image spielhafen-panel:1.1.0. Anleitung in README. Beide Compose-Konfigurationen mit Docker Desktop und isolierten Volumes geprüft: Healthcheck, UID 1000, Modus 0700 und API mit NAS-Hostheader erfolgreich. Echte NAS-Pfade und GUI-Import offen.
 

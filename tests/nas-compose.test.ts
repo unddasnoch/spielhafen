@@ -6,6 +6,8 @@ import {parse} from "yaml";
 for(const [platform,base] of [["casaos","/DATA/AppData"],["unraid","/mnt/user/appdata"]]){
   test(`NAS-Compose ${platform}: lokales Image, persistente Daten und Schlüssel`,()=>{
     const config=parse(readFileSync(`deploy/compose.${platform}.yml`,"utf8"));
+    const site=readFileSync("docs/compose.js","utf8");
+    assert.ok(site.includes(JSON.stringify(readFileSync(`deploy/compose.${platform}.yml`,"utf8").replaceAll("\r\n","\n"))),"node scripts/pages-compose.mjs ausführen");
     const panel=config.services.panel;
     assert.equal(panel.pull_policy,"never");
     assert.equal(panel.build,undefined);

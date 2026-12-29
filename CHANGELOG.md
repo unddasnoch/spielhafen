@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.2.0] - 2026-12-29
+
+### Added
+- GitHub-Pages-Website mit Panel-Vorschau, FAQ und Installationsauswahl für Debian, Ubuntu, CasaOS, Unraid und Docker Compose.
+
+### Changed
+- NAS-Vorlagen lassen sich mit eigener LAN-IP herunterladen.
+
+### Fixed
+- Die Installationsbefehle setzen den Hostnamen inklusive Port passend zur eingegebenen Adresse.
+
+### Known issues
+- Zugang zum privaten Repository oder ein vorhandenes NAS-Paket erforderlich.
+
 ## [1.1.0] - 2026-12-29
 
 ### Added
