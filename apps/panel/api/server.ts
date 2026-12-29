@@ -1933,7 +1933,7 @@ app.get("/api/my-servers",async()=>{
       const current=await gameDisplay(w).catch(()=>"unknown");
       const running=current==="running", t=templateForGame(kind);
       const protocols=[...new Set(t.ports.map(p=>p.protocol.toUpperCase()))].join("/");
-      return {owner:w.owner,kind,game:t.name,brand:gameBrands[kind],name:t.name,port:w.port,protocol:protocols,addresses:addresses(w.exposure),exposure:w.exposure??"local",
+      return {owner:w.owner,kind,game:t.name,brand:gameBrands[kind],name:w.name??t.name,port:w.port,protocol:protocols,addresses:addresses(w.exposure),exposure:w.exposure??"local",
         state:current==="unknown"?"unknown":running?"running":"stopped",players:null,resources:await resourceUsage({kind,server:w},running),
         details:[`Dockerstatus: ${current}`,`Ports: ${t.ports.map(p=>`${p.container}/${p.protocol.toUpperCase()}`).join(", ")}`]};
     })))),
@@ -1965,7 +1965,7 @@ app.get("/api/my-servers",async()=>{
       const running=current==="running"||current==="ready";
       const state=current==="unknown"?"unknown":running?"running":"stopped";
       const game=kind==="cs2"?"Counter-Strike 2":"Enshrouded";
-      return {owner:w.owner,kind,game,name:game,brand:kind==="cs2"?"cs2":"enshrouded",port:w.port,protocol:"UDP",addresses:addresses(w.exposure),exposure:w.exposure??"local",state,players:null,
+      return {owner:w.owner,kind,game,name:w.name??game,brand:kind==="cs2"?"cs2":"enshrouded",port:w.port,protocol:"UDP",addresses:addresses(w.exposure),exposure:w.exposure??"local",state,players:null,
         resources:await resourceUsage({kind,server:w},running),details:[`Dockerstatus: ${current}`]};
     }))))
   ]);
@@ -3357,10 +3357,8 @@ function portServerName(target:ManagedServer):string{
     case "minecraft":case "fivem":case "openmp":case "terraria":case "venice-unleashed":
       return (target.server as {name?:string}).name?.trim()||portServerGameLabel(target);
     default:{
-      if(isDirectGameId(target.kind)){
-        const name=(target.server as {name?:string}).name?.trim();
-        if(name)return name;
-      }
+      const name=(target.server as {name?:string}).name?.trim();
+      if(name&&(isDirectGameId(target.kind)||isGameId(target.kind)||target.kind==="enshrouded"||target.kind==="cs2"))return name;
       return portServerGameLabel(target);
     }
   }
@@ -3564,7 +3562,7 @@ app.post("/api/my-servers",async req=>{
     return {ok:true,port:body.port};
   }finally{step="";}
 });
-type SteamDraft={port:number;owner:string;exposure?:Exposure;cpuCores?:number|null;memoryMiB?:number|null;options?:Record<string,string>;planId?:string};
+type SteamDraft={name?:string;port:number;owner:string;exposure?:Exposure;cpuCores?:number|null;memoryMiB?:number|null;options?:Record<string,string>;planId?:string};
 function gameCredentials(id:GameId,owner:string){
   return vault.requirements(templateForGame(id),owner).map(e=>{
     if(e.status==="fehlt"||e.status==="abgelaufen")throw userError(`${e.title} ${e.status==="fehlt"?"fehlt":"ist abgelaufen"}.`,{hint:"Bitte im Lizenzdialog oder im Tresor einen aktuellen Token speichern."});
@@ -3582,13 +3580,14 @@ for(const key of ["cs2","enshrouded"] as const){
 const game=key==="cs2"?key:undefined;
 const worlds=()=>get<World[]>(key)??[];
 const pendingWorld=()=>get<SteamDraft>(key+"Draft");
+const fallbackWorldName=()=>game?"Counter-Strike 2":"Enshrouded";
 app.get("/api/"+key,async()=>({
-  pending:pendingWorld(),tokens:game?csEntries():[],list:await Promise.all(worlds().map(async w=>({owner:w.owner,port:w.port,exposure:w.exposure??"local",state:await worldDisplay(w).catch(()=>"unknown")})))
+  pending:pendingWorld(),tokens:game?csEntries():[],list:await Promise.all(worlds().map(async w=>({owner:w.owner,name:w.name??fallbackWorldName(),port:w.port,exposure:w.exposure??"local",state:await worldDisplay(w).catch(()=>"unknown")})))
 }));
 app.post("/api/"+key,async req=>{
   if(step)throw Error("Ein Vorgang läuft bereits.");
   const body=z.discriminatedUnion("action",[
-    z.strictObject({action:z.literal("prepare"),port:z.int().min(1024).max(65535),exposure:exposureSchema,cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional()}),
+    z.strictObject({action:z.literal("prepare"),name:serverName.optional(),port:z.int().min(1024).max(65535),exposure:exposureSchema,cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional()}),
     z.strictObject({action:z.literal("decline")}),
     z.strictObject({action:z.literal("install"),port:z.int(),owner:z.uuid(),exposure:exposureSchema,revisions:z.array(z.hash("sha256")).length(game?1:2)}),
     z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
@@ -3610,7 +3609,11 @@ app.post("/api/"+key,async req=>{
     if(body.action==="prepare"||body.action==="install"){
       await requirePorts(key,body.port);
       const terms=await cancellableInstall(()=>agreements(game));
-      if(body.action==="prepare"){set(key+"Draft",{port:body.port,owner:pending?.owner??randomUUID(),exposure:body.exposure,cpuCores:body.cpuCores,memoryMiB:body.memoryMiB});return {terms};}
+      if(body.action==="prepare"){
+        const name=body.name??pending?.name??fallbackWorldName();
+        set(key+"Draft",{name,port:body.port,owner:pending?.owner??randomUUID(),exposure:body.exposure,cpuCores:body.cpuCores,memoryMiB:body.memoryMiB});
+        return {terms};
+      }
       if(pending?.port!==body.port||pending.owner!==body.owner||terms.some((t,n)=>t.revision!==body.revisions[n]))
         throw Error("Entwurf oder Lizenz geändert. Bitte neu prüfen.");
       if((pending.exposure??"local")!==(body.exposure??"local"))throw Error("Netzwerkeinstellung geändert. Bitte Lizenzdialog neu öffnen.");
@@ -3620,7 +3623,7 @@ app.post("/api/"+key,async req=>{
       let created:World|undefined;
       try{
         await cancellableInstall(async()=>{
-          created=await createWorld(body.port,reportStep,game,pending.owner,pending.exposure);
+          created=await createWorld(body.port,reportStep,game,pending.owner,pending.exposure,pending.name??fallbackWorldName());
           created=await applyCreateResources(key,pending.owner,created,parseResourceLimits(pending.cpuCores,pending.memoryMiB,recommendedResources(key)));
           db.exec("BEGIN");
           try{set(key,[...list,created]);set(key+"Draft",null);db.exec("COMMIT");}catch(e){db.exec("ROLLBACK");throw e;}
@@ -3662,7 +3665,7 @@ app.get("/api/game/:id",async req=>{
   const t=templateForGame(id),pending=get<SteamDraft>(id+"Draft")??null;
   const credentials=pending?vault.requirements(t,pending.owner):[];
   return {pending,credentials,token:credentials[0]??null,files:kitImport(id,data),
-    list:await Promise.all((get<GameWorld[]>(id)??[]).map(async w=>({owner:w.owner,port:w.port,exposure:w.exposure??"local",state:await gameDisplay(w).catch(()=>"unknown")}))),
+    list:await Promise.all((get<GameWorld[]>(id)??[]).map(async w=>({owner:w.owner,name:w.name??t.name,port:w.port,exposure:w.exposure??"local",state:await gameDisplay(w).catch(()=>"unknown")}))),
     template:{id,name:t.name,diskMiB:t.diskMiB,ports:t.ports,requiresToken:t.requirements.some(r=>r.type==="secret"),options:isKit(id)?t.configs[0].options:[]}};
 });
 app.post("/api/game/:id",async req=>{
@@ -3671,7 +3674,7 @@ app.post("/api/game/:id",async req=>{
   if(!isGameId(id))throw Error("Dieses Spiel ist noch nicht integriert.");
   const t=templateForGame(id),name=t.name;
   const body=z.discriminatedUnion("action",[
-    z.strictObject({action:z.literal("prepare"),port:z.int().min(1024).max(65535),exposure:exposureSchema,cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional(),options:z.record(z.string(),z.string().max(100)).optional(),planId:z.uuid().optional()}),
+    z.strictObject({action:z.literal("prepare"),name:serverName.optional(),port:z.int().min(1024).max(65535),exposure:exposureSchema,cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional(),options:z.record(z.string(),z.string().max(100)).optional(),planId:z.uuid().optional()}),
     z.strictObject({action:z.literal("decline")}),
     z.strictObject({action:z.literal("install"),owner:z.uuid(),revisions:z.array(z.hash("sha256")).length(t.requirements.filter(r=>r.type==="eula").length)}),
     z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
@@ -3695,7 +3698,7 @@ app.post("/api/game/:id",async req=>{
         if(id==="hytale"&&limits.memoryMiB&&Number(options.HeapGiB)*1024>=limits.memoryMiB)throw userError("Java benötigt Platz neben dem Heap. Bitte mehr RAM oder einen kleineren Heap wählen.");
         await requirePorts(id,body.port);
         const terms=await cancellableInstall(()=>gameAgreements(id));
-        set(id+"Draft",{port:body.port,owner:pending?.owner??randomUUID(),exposure:body.exposure,...limits,options,planId:body.planId});
+        set(id+"Draft",{name:body.name??pending?.name??name,port:body.port,owner:pending?.owner??randomUUID(),exposure:body.exposure,...limits,options,planId:body.planId});
         return {terms};
       }
       if(!pending||pending.owner!==body.owner)throw Error("Entwurf fehlt oder wurde geändert. Bitte Lizenzdialog neu öffnen.");
@@ -3708,7 +3711,7 @@ app.post("/api/game/:id",async req=>{
       let created:GameWorld|undefined;
       try{
         await cancellableInstall(async()=>{
-          created=await createGame(id,pending.port,reportStep,pending.owner,pending.exposure,pending.options,source?.folder);
+          created=await createGame(id,pending.port,reportStep,pending.owner,pending.exposure,pending.options,source?.folder,pending.name??name);
           created=await applyCreateResources(id,pending.owner,created,parseResourceLimits(pending.cpuCores,pending.memoryMiB,recommendedResources(id)));
           set(id,[...list(),created]);set(id+"Draft",null);
           reportStep(name+" · Server starten");

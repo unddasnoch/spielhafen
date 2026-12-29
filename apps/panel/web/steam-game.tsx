@@ -1,4 +1,4 @@
-import {SetupReview,portSummary,setupPortBlocker} from "./setup-review.tsx";
+import {SetupNameField,SetupReview,portSummary,setupPortBlocker} from "./setup-review.tsx";
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
 import {PortList,usePortCheck,SetupPortField} from "./port-check.tsx";
@@ -6,11 +6,12 @@ import {NetworkChoice,type Exposure} from "./network.tsx";
 import {SetupGuide} from "./setup-guide.tsx";
 import {SecretField,type Entry} from "./secrets.tsx";
 import {ResourceFields,useResourceDefaults,validResourceChoice,type ResourceChoice} from "./resources.tsx";
+import {english} from "./language.ts";
 import {kits} from "../../../packages/templates/server-kits.ts";
 import type {StoredPlan} from "../../../packages/templates/blueprint.ts";
 
 type Term={label:string;url:string;revision:string};
-type State={pending:{port:number;owner:string;exposure?:Exposure;cpuCores?:number|null;memoryMiB?:number|null;options?:Record<string,string>;planId?:string}|null;credentials:Entry[];
+type State={pending:{name?:string;port:number;owner:string;exposure?:Exposure;cpuCores?:number|null;memoryMiB?:number|null;options?:Record<string,string>;planId?:string}|null;credentials:Entry[];
   files?:{folder:string;missing:string[];files:string[]};
   list:{owner:string;port:number;state:string;exposure?:Exposure}[];
   template:{id:string;name:string;diskMiB:number|"auto";ports:{id:string;container:number;protocol:string}[];requiresToken?:boolean;options:{key:string[];label:{de:string};type:string;values?:string[];min?:number;max?:number}[]}};
@@ -33,10 +34,11 @@ export const KEYLESS_GAMES=[
   {id:"sons-of-the-forest",title:"Sons of the Forest",port:8766}
 ] as const;
 
+const defaultServerName=(title:string)=>english?`My ${title} server`:`Mein ${title}-Server`;
 export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:string;title:string;locked:boolean;run:(fn:()=>Promise<void>)=>Promise<void>;onNavigate?:(page:string)=>void;plan?:StoredPlan}){
   const kit=kits[id],editor=plan?.plan.editor;
   const [values,change]=useState({...kit?.options,...(editor?.type==="kit"?editor.options:{})});
-  const [status,set]=useState<State>(),[port,edit]=useState(8211),[terms,show]=useState<Term[]>([]);
+  const [status,set]=useState<State>(),[name,rename]=useState(defaultServerName(title)),[port,edit]=useState(8211),[terms,show]=useState<Term[]>([]);
   const [exposure,setExposure]=useState<Exposure>("local"),[installing,setInstalling]=useState(false);
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults(id);
   const [resources,setResources]=useState<ResourceChoice>();
@@ -55,6 +57,7 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
       const p=initial.pending?.planId===plan?.id?initial.pending:null;
       edit(p?.port??plan?.plan.ports[0].port??initial.template.ports[0].container);
       if(p?.options)change(p.options);
+      rename(p?.name??defaultServerName(title));
       setExposure(p?.exposure??"local");});
     const timer=setInterval(()=>refresh().catch(()=>set(undefined)),6000);
     return ()=>clearInterval(timer);
@@ -88,7 +91,7 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
   return <><small>EXPERIMENTELL · {wine?"WINE":id==="hytale"?"JAVA 25":"LINUX"} · {requiresToken?"TOKEN ERFORDERLICH":status?.files?"DATEIIMPORT":"STEAMCMD"}</small><h1>{title}</h1>
     {plan&&<p>Panel-Profil: {status?.template.name}. Das Panel verwendet die Docker-Laufzeit und ihre Portgruppe. Das externe Skript wird nicht ausgeführt.</p>}
     <SetupGuide steps={[
-      {title:"Speicher und Ports",details:"Speicher und benötigte Ports prüfen. Der Server bleibt zunächst lokal erreichbar.",state:status?.pending||installing?"done":"current"},
+      {title:"Speicher und Ports",details:"Servername, Speicher und benötigte Ports prüfen. Der Server bleibt zunächst lokal erreichbar.",state:status?.pending||installing?"done":"current"},
       {title:requiresToken?"Token und Verträge":"Verträge bestätigen",details:requiresToken?"Benötigte Tokens im Lizenzdialog speichern und die Bedingungen lesen.":"Lies die Bedingungen vor der Installation.",state:installing?"done":status?.pending?"current":"waiting"},
       {title:"Installieren und starten",details:"Nach deiner Zustimmung wird der Server in Docker eingerichtet. Während des Vorgangs kannst du die Installation stoppen.",state:installing?"current":"waiting"},
     ]}/>
@@ -98,6 +101,7 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
       {sourceInfo}
       <fieldset className="setup-form" disabled={locked||!status}>
         <div className="setup-fields">
+          <SetupNameField value={name} onChange={rename}/>
           <SetupPortField label={(status?.template.ports.length??0)>1?"Grundport":"UDP-Port"} check={portCheck} onChange={edit}/>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
           {status?.template.options.map(o=>{
@@ -112,7 +116,7 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
         <SetupReview exposure={exposure} ports={portSummary(portCheck,String(port))} resources={resources}/>
         <p className="setup-blocker" role="status">{setupPortBlocker(portCheck)||(!validResourceChoice(resources)?"Prüfe CPU und RAM.":"")}</p>
         <div className="form-actions">
-          <button disabled={portCheck.state!=="ok"||!validResourceChoice(resources)} onClick={()=>send({action:"prepare",port,exposure,options:values,planId:plan?.id,
+          <button disabled={!name.trim()||portCheck.state!=="ok"||!validResourceChoice(resources)} onClick={()=>send({action:"prepare",name:name.trim(),port,exposure,options:values,planId:plan?.id,
             ...(resources?{cpuCores:resources.cpuCores,memoryMiB:resources.memoryMiB}:{})})}>{status?.pending?"Installation fortsetzen":"Lizenz prüfen"}</button>
           {status?.pending&&<button className="quiet" onClick={()=>send({action:"decline"})}>Entwurf verwerfen</button>}
         </div>

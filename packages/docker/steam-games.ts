@@ -24,7 +24,7 @@ export function isGameId(value: string): value is GameId {
   return (GAME_IDS as readonly string[]).includes(value);
 }
 const exec = promisify(execFile);
-export type GameWorld = {owner: string; container: string; port: number; game: GameId; exposure?: Exposure};
+export type GameWorld = {owner: string; container: string; port: number; game: GameId; exposure?: Exposure; name?: string};
 async function docker(...args: string[]) {
   if (args[0] === "run") {
     const name = nextInstallContainerName();
@@ -98,7 +98,7 @@ async function createContainer(w: GameWorld, name = volumeOf(w)) {
   return docker(...args);
 }
 export async function createGame(game: GameId, port: number, progress: (s: string, t?: Transfer) => void,
-  owner: string = randomUUID(), exposure?: Exposure,options:Record<string,string>={},importFolder?:string) {
+  owner: string = randomUUID(), exposure?: Exposure,options:Record<string,string>={},importFolder?:string,name?:string) {
   const t = gameTemplate(game), image = `spielhafen-${game}:1`, tag = gameLabel(game), volume = `${game}-${owner}`;
   const settings=kitSettings(t,options);
   const existing = await docker("volume", "ls", "--filter", `name=^${volume}$`, "-q");
@@ -138,7 +138,7 @@ export async function createGame(game: GameId, port: number, progress: (s: strin
       }
     } finally { await cleanup("rm", "-f", setup); }
     progress(`${t.name} · Servercontainer einrichten`);
-    const created: GameWorld = {owner, container: "", port, game, exposure};
+    const created: GameWorld = {owner, container: "", port, game, exposure, name: name?.trim() || t.name};
     const container = await createContainer(created, volume);
     releaseCleanup();
     return {...created, container};

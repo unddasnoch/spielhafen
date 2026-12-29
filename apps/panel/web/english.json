@@ -1,4 +1,6 @@
 {
+  "Servername, Speicher und benötigte Ports prüfen. Der Server bleibt zunächst lokal erreichbar.": "Check server name, storage and required ports. The server is initially reachable locally only.",
+  "Servername, freien Speicher, Docker-RAM und UDP-Port prüfen. Netzwerkzugriff bleibt standardmäßig lokal.": "Check server name, free storage, Docker RAM and UDP port. Network access remains local by default.",
   "SQL-Zuordnung prüfen. Minecraft mit SQL lokal wiederherstellen.": "Check the database assignment. Restore Minecraft with SQL locally.",
   "Weltübertragung fehlgeschlagen.": "World transfer failed.",
   "Ungültige Terraria-Welt.": "Invalid Terraria world.",

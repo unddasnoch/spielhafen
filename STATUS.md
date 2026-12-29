@@ -1,4 +1,6 @@
-# Arbeitsstand 0.72.0 – 29.12.2026
+# Arbeitsstand 0.73.0 – 29.12.2026
+
+**Neu 0.73:** Servername als Pflichtfeld auch bei Keyless-SteamCMD-Spielen (Palworld, Valheim, Satisfactory, Rust u. a.), CS2 und Enshrouded; eigene Namen werden gespeichert und in „Meine Server“, Port- und Node-Übersicht verwendet. Alle Einrichtungsassistenten nutzen `<SetupNameField>`. Drafts ohne Namen fallen auf den Spielnamen zurück.
 
 **Ziel für den Praxistest:** Ein zentrales Panel auf dem VPS mit gültigem HTTPS und ein lokales Spielhafen-Panel auf dem Spielhost. System → Nodes: zentral Einmalcode erzeugen, lokal koppeln und Server auswählen. Der separate Docker-Agent aus 0.67 dient ausschließlich dem Monitoring.
 
@@ -8,6 +10,6 @@
 
 **Bisher:** Hoststatus, Start/Stopp/Neustart für zugewiesene Server. Ferninstallation für drei Terraria-Profile (TShock live geprüft). Zeitlich begrenzte Logansicht und feste Konsolenbefehle. Einzelne Textdateien und Konfigurationsfelder für gestoppte Server mit Konfliktprüfung. Rollen, 2FA, Datenbanken, Erweiterungen, Portübersicht und LAN-Firewall vorhanden.
 
-**Geprüft:** `npm run check`, `npm run templates`, Web-Build, `npm test` mit OpenSSL und `PANEL_MEMBER_DOCKER_TEST=1` (216/216). Zwei Testpanels mit isoliertem Docker-Volume: Backup, Restore, Freigaben, Konfigurationsänderung, Spielportpakete. `NODE_WORLD_LIVE=1 NODE_TSHOCK_LIVE=1 node scripts/tshock-live.ts`: zwei TShock-Server, drei lokale Panelprozesse, Hashvergleich, Code-Wiederverwendung abgelehnt, Zielserver mit übertragener Welt gestartet und ursprüngliche Zielwelt aus Backup wiederhergestellt. `scripts/vps-tunnel-live.ts` mit und ohne `NODE_TUNNEL_LIVE=1`: isolierte Docker-Netze, TCP/UDP und TLS-Negativtests. Browser mit Testdaten für Node-Bedienelemente.
+**Geprüft:** `npm run check`, `npm run templates`, Web-Build und `npm test` mit OpenSSL (217/217), darunter der statische Test auf das Namensfeld in allen Assistenten. Laufende API-Prüfung mit isoliertem Testpanel: `prepare` speichert den Namen für Satisfactory und CS2 im Entwurf. Browser-Fixture: Namensfeld und `prepare`-Payload bei Satisfactory, CS2 und Enshrouded geprüft. `PANEL_MEMBER_DOCKER_TEST=1` (Delegierte-Panel-Prozesse mit Docker-Testcontainer; Zwei Testpanels mit isoliertem Docker-Volume: Backup, Restore, Freigaben, Konfigurationsänderung, Spielportpakete. `NODE_WORLD_LIVE=1 NODE_TSHOCK_LIVE=1 node scripts/tshock-live.ts`: zwei TShock-Server, drei lokale Panelprozesse, Hashvergleich, Code-Wiederverwendung abgelehnt, Zielserver mit übertragener Welt gestartet und ursprüngliche Zielwelt aus Backup wiederhergestellt. `scripts/vps-tunnel-live.ts` mit und ohne `NODE_TUNNEL_LIVE=1`: isolierte Docker-Netze, TCP/UDP und TLS-Negativtests. Browser mit Testdaten für Node-Bedienelemente.
 
 **Offen:** Öffentliche VPS-/CGNAT-Abnahme, DNS, Zertifikate, Firewall, Linux-Neustart und NAS, VPN/Relay und echte Spielclients (Terraria, FiveM, Rust, CS2, BO3). Vollständige Servermigration, weitere Ferninstallationsprofile, Minecraft-/SQL-Fernbackup-Praxistests, weitere Spielekonsolen. UI: Formulare, Leerzustände, Katalogfilter, Minecraft-Vergleich, Bauplan-Dialoge, Patch Notes und Screenreader.

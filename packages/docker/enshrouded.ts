@@ -13,7 +13,7 @@ const cs2=parseTemplate(readFileSync("templates/cs2.yaml","utf8"));
 const label="local.gameserverpanel.enshrouded";
 const csLabel="local.gameserverpanel.cs2";
 const exec=promisify(execFile);
-export type World={owner:string;container:string;port:number;game?:"cs2";exposure?:Exposure};
+export type World={owner:string;container:string;port:number;game?:"cs2";exposure?:Exposure;name?:string};
 async function docker(...args:string[]){
   if(args[0]==="run"){
     const name=nextInstallContainerName();
@@ -65,7 +65,7 @@ async function createWorldContainer(w:World,name=`${w.game??"ens"}-${w.owner}`){
   return docker("create","--init","--label",`${tag}=${w.owner}`,"--name",name,...guard,"-v",`${w.game??"ens"}-${w.owner}:/data`,
     ...logs,"-p",portMapping(w.port,t.ports[0].container,"udp",w.exposure),image,"start");
 }
-export async function createWorld(port:number,progress:(s:string,t?:Transfer)=>void,game?:"cs2",owner:string=randomUUID(),exposure?:Exposure){
+export async function createWorld(port:number,progress:(s:string,t?:Transfer)=>void,game?:"cs2",owner:string=randomUUID(),exposure?:Exposure,name?:string){
   const t=game?cs2:profile,image=`spielhafen-${t.id}:1`,tag=game?csLabel:label;
   const volume=`${game??"ens"}-${owner}`;
   const existing=await docker("volume","ls","--filter",`name=^${volume}$`,"-q");
@@ -112,7 +112,7 @@ export async function createWorld(port:number,progress:(s:string,t?:Transfer)=>v
         "const fs=require('node:fs');fs.mkdirSync('/data/panel',{recursive:true});fs.writeFileSync('/data/panel/server.cfg',process.argv[1],{flag:'wx'});",defaults);
     }
     progress(`${t.name} · Servercontainer einrichten`);
-    const created={owner,container:"",port,game,exposure};
+    const created={owner,container:"",port,game,exposure,name:name?.trim()||t.name};
     const container=await createWorldContainer(created,volume);
     releaseCleanup();
     return {...created,container};

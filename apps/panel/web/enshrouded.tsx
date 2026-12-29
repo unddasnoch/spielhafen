@@ -1,4 +1,4 @@
-import {SetupReview,portSummary,setupPortBlocker} from "./setup-review.tsx";
+import {SetupNameField,SetupReview,portSummary,setupPortBlocker} from "./setup-review.tsx";
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
 import {usePortCheck,SetupPortField} from "./port-check.tsx";
@@ -6,11 +6,13 @@ import {SecretField,type Entry} from "./secrets.tsx";
 import {NetworkChoice,type Exposure} from "./network.tsx";
 import {SetupGuide} from "./setup-guide.tsx";
 import {ResourceFields,useResourceDefaults,validResourceChoice,type ResourceChoice} from "./resources.tsx";
+import {english} from "./language.ts";
 type Term={label:string;url:string;revision:string};
-type State={pending:{port:number;owner:string;exposure?:Exposure;cpuCores?:number|null;memoryMiB?:number|null}|null;tokens:Entry[];list:{owner:string;port:number;state:string;exposure?:Exposure}[]};
+type State={pending:{name?:string;port:number;owner:string;exposure?:Exposure;cpuCores?:number|null;memoryMiB?:number|null}|null;tokens:Entry[];list:{owner:string;name?:string;port:number;state:string;exposure?:Exposure}[]};
 export function SteamGame({title,locked,run,onNavigate}:{title:string;locked:boolean;run:(fn:()=>Promise<void>)=>Promise<void>;onNavigate?:(page:string)=>void}){
   const cs=title==="Counter-Strike 2",path=cs?"cs2":"enshrouded",initialPort=cs?27015:15637;
-  const [status,set]=useState<State>(),[port,edit]=useState(initialPort),[terms,show]=useState<Term[]>([]);
+  const defaultName=english?(cs?"My Counter-Strike 2 server":"My Enshrouded server"):(cs?"Mein Counter-Strike-2-Server":"Mein Enshrouded-Server");
+  const [status,set]=useState<State>(),[name,rename]=useState(defaultName),[port,edit]=useState(initialPort),[terms,show]=useState<Term[]>([]);
   const [exposure,setExposure]=useState<Exposure>("local");
   const [installing,setInstalling]=useState(false);
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults(path);
@@ -26,7 +28,7 @@ export function SteamGame({title,locked,run,onNavigate}:{title:string;locked:boo
   const dialog=useRef<HTMLDialogElement>(null);
   const refresh=async()=>set(await api(path));
   useEffect(()=>{
-    run(async()=>{const initial:State=await api(path);set(initial);edit(initial.pending?.port??initialPort);setExposure(initial.pending?.exposure??"local");});
+    run(async()=>{const initial:State=await api(path);set(initial);edit(initial.pending?.port??initialPort);rename(initial.pending?.name??defaultName);setExposure(initial.pending?.exposure??"local");});
     const timer=setInterval(()=>refresh().catch(()=>set(undefined)),6000);
     return ()=>clearInterval(timer);
   },[]);
@@ -46,7 +48,7 @@ export function SteamGame({title,locked,run,onNavigate}:{title:string;locked:boo
   }
   return <><small>{cs?"LINUX · STEAMCMD · DUST II":"EXPERIMENTELL · WINDOWS ÜBER WINE"}</small><h1>{title}</h1>
     <SetupGuide steps={[
-      {title:"Voraussetzungen und Verbindung",details:"Freien Speicher, Docker-RAM und UDP-Port prüfen. Netzwerkzugriff bleibt standardmäßig lokal.",state:status?.pending||installing?"done":"current"},
+      {title:"Voraussetzungen und Verbindung",details:"Servername, freien Speicher, Docker-RAM und UDP-Port prüfen. Netzwerkzugriff bleibt standardmäßig lokal.",state:status?.pending||installing?"done":"current"},
       {title:cs?"Steam-Token und Verträge":"Verträge bestätigen",details:cs?"GSLT für App 730 im eigenen Steam-Konto erstellen, im verschlüsselten Tresor speichern und Steam-Nutzungsvertrag lesen.":"Keen-Games-Lizenz und Steam-Nutzungsvertrag vor dem Download lesen.",state:installing?"done":status?.pending?"current":"waiting"},
       {title:"Server installieren und starten",details:"Erst nach den Voraussetzungen und der ausdrücklichen Zustimmung startet SteamCMD. Während des Vorgangs kannst du die Installation stoppen.",state:installing?"current":"waiting"},
     ]}/>
@@ -55,6 +57,7 @@ export function SteamGame({title,locked,run,onNavigate}:{title:string;locked:boo
       {cs&&<p>Für jeden Server einen eigenen Steam-Token für App 730 erstellen. Bei Docker Desktop auch den freien Platz auf dem Windows-Laufwerk prüfen.</p>}
       <fieldset className="setup-form" disabled={locked||!status}>
         <div className="setup-fields">
+          <SetupNameField value={name} onChange={rename}/>
           <SetupPortField label="UDP-Port" check={portCheck} onChange={edit}/>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
         </div>
@@ -63,7 +66,7 @@ export function SteamGame({title,locked,run,onNavigate}:{title:string;locked:boo
         <SetupReview exposure={exposure} ports={portSummary(portCheck,String(port))} resources={resources}/>
         <p className="setup-blocker" role="status">{setupPortBlocker(portCheck)||(!validResourceChoice(resources)?"Prüfe CPU und RAM.":"")}</p>
         <div className="form-actions">
-          <button disabled={portCheck.state!=="ok"||!validResourceChoice(resources)} onClick={()=>send({action:"prepare",port,exposure,
+          <button disabled={!name.trim()||portCheck.state!=="ok"||!validResourceChoice(resources)} onClick={()=>send({action:"prepare",name:name.trim(),port,exposure,
             ...(resources?{cpuCores:resources.cpuCores,memoryMiB:resources.memoryMiB}:{})})}>{status?.pending?"Installation fortsetzen":"Lizenzen prüfen"}</button>
           {status?.pending&&<button className="quiet" onClick={()=>send({action:"decline"})}>Entwurf verwerfen</button>}
         </div>

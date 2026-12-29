@@ -2,6 +2,21 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.73.0] - 2026-12-29
+
+### Added
+- Servername als Pflichtfeld auch bei der Einrichtung von SteamCMD-Spielen ohne Token (u. a. Palworld, Valheim, Satisfactory, Rust) sowie bei Counter-Strike 2 und Enshrouded. Damit haben alle Einrichtungsassistenten dasselbe Namensfeld.
+- Eigene Servernamen für diese Spiele werden gespeichert, in „Meine Server“, in der Portübersicht und in der Node-Übersicht angezeigt.
+
+### Changed
+- Die Einrichtungshinweise für SteamCMD-Spiele und CS2/Enshrouded nennen die Namensvergabe.
+
+### Fixed
+- Bisher zeigten Keyless-Steam-Spiele, CS2 und Enshrouded immer den festen Spielnamen statt eines individuellen Servernamens.
+
+### Known issues
+- Bestehende Server ohne gespeicherten Namen zeigen weiterhin ihren Spielnamen. Der Name lässt sich bei diesen Spielen derzeit nur bei der Einrichtung festlegen.
+
 ## [0.72.0] - 2026-12-29
 
 ### Added
