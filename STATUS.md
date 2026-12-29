@@ -2,7 +2,7 @@
 
 Gitleaks über die Git-Historie: zwei RFC-Testwerte und ein Übersetzungstext. Image 1.3.0: App und npm-Logs geprüft. Ab 1.3.1 separater Build ohne npm-Cache im Laufzeitimage. `node scripts/check-clean-image.mjs spielhafen:1.3.1` prüft zwei getrennte neue Installationen ohne Host-Socket: leere Daten, Ersteinrichtung, unterschiedliche Schlüssel und Codes. Für 1.3.0 und 1.3.1 erfolgreich.
 
-Repository öffentlich. Unraid: lokales Image spielhafen:latest und deploy/spielhafen.xml. GitHub verweigert Workflow-Push mit der vorhandenen OAuth-Berechtigung. deploy/publish-image.yml muss als .github/workflows/image.yml aktiviert und das GHCR-Paket anschließend öffentlich gesetzt werden. Anonymen Pull vor Umstellung der Anleitung prüfen.
+Repository öffentlich. Unraid verwendet `ghcr.io/unddasnoch/spielhafen:latest`; `.github/workflows/image.yml` baut das Linux-amd64-Image, prüft eine saubere Neuinstallation und veröffentlicht Commit-Tag plus `latest`. Nach dem ersten Lauf muss der GHCR-Paketstatus anonym geprüft und bei Bedarf auf öffentlich gesetzt werden.
 
 Website trennt Plattform und Installationsweg: Debian/Ubuntu/CasaOS behalten ihre Leitfäden. Unraid hat jetzt drei eigene Accordion-Wege: empfohlenes Docker-Image laden, Docker Compose und Repository/Selbstbau. Nur der erste ist geöffnet; das IP-Feld ist im Unraid-Bereich entfernt. Die Anleitung verwendet das normale Unraid-Formular mit Name, Repository, Network Type, Port, Pfaden, Privileged, Extra Parameters, Apply und Logs. Die XML-Vorlage enthält kein Adressfeld mehr.
 

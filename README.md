@@ -160,14 +160,14 @@ docker compose logs panel | grep Einrichtungscode
 
 ### Unraid: Docker → Add Container
 
-Das Repository ist öffentlich. Das Image liegt als [GitHub-Release](https://github.com/unddasnoch/spielhafen/releases) vor. `spielhafen:latest` ist ein lokaler Tag. Vor dem Anlegen des Containers im Unraid-Terminal laden:
+Das Repository ist öffentlich. Das fertige Image wird automatisch nach [GitHub Container Registry](https://ghcr.io/unddasnoch/spielhafen) veröffentlicht:
 
 ```bash
 curl -fL https://github.com/unddasnoch/spielhafen/releases/download/v1.3.1/spielhafen-linux-amd64.tar.gz -o /tmp/spielhafen.tar.gz &&
 docker load -i /tmp/spielhafen.tar.gz && rm /tmp/spielhafen.tar.gz
 ```
 
-In Unraid unter **Docker → Add Container** den Namen `Spielhafen`, Repository `spielhafen:latest`, Netzwerk `bridge` und die folgenden Werte setzen. Privileged bleibt aus. [XML-Vorlage](deploy/spielhafen.xml) für `/boot/config/plugins/dockerMan/templates-user/my-Spielhafen.xml` alternativ im Dropdown auswählen.
+In Unraid unter **Docker → Add Container** den Namen `Spielhafen`, Repository `ghcr.io/unddasnoch/spielhafen:latest`, Netzwerk `bridge` und die folgenden Werte setzen. Privileged bleibt aus. [XML-Vorlage](deploy/spielhafen.xml) für `/boot/config/plugins/dockerMan/templates-user/my-Spielhafen.xml` alternativ im Dropdown auswählen.
 
 | Typ | Container | Unraid |
 |---|---|---|
@@ -177,7 +177,7 @@ In Unraid unter **Docker → Add Container** den Namen `Spielhafen`, Repository 
 | Pfad | `/keys` | `/mnt/user/appdata/spielhafen/keys` |
 | Pfad | `/var/run/docker.sock` | `/var/run/docker.sock` |
 
-Der Docker-Socket gibt Hostzugriff. Nur im geschützten LAN verwenden. Nur eigene Spielhafen-Ordner einbinden. Nach **Apply** den Einrichtungscode in den Logs öffnen. Bei Updates neues Image laden und Container mit denselben Pfaden neu erstellen. Die automatische Registry-Veröffentlichung ist noch nicht aktiv.
+Der Docker-Socket gibt Hostzugriff. Nur im geschützten LAN verwenden. Nur eigene Spielhafen-Ordner einbinden. Nach **Apply** den Einrichtungscode in den Logs öffnen. Bei Updates das Image mit `ghcr.io/unddasnoch/spielhafen:latest` aktualisieren und den Container mit denselben Pfaden neu erstellen.
 
 ### CasaOS und Unraid: Docker Compose ohne Installationsskript
 

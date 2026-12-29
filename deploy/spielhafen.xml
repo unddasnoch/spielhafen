@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Container version="2">
   <Name>Spielhafen</Name>
-  <Repository>spielhafen:latest</Repository>
-  <Registry>https://github.com/unddasnoch/spielhafen/releases</Registry>
+  <Repository>ghcr.io/unddasnoch/spielhafen:latest</Repository>
+  <Registry>https://ghcr.io</Registry>
   <Network>bridge</Network>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
