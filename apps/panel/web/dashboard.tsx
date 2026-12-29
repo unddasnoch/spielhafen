@@ -48,12 +48,62 @@ function formatTime(timestamp:number){
   try{ return new Date(timestamp).toLocaleTimeString(locale,{hour:"2-digit",minute:"2-digit",second:"2-digit"}); }catch{ return ""; }
 }
 
+type DashSample={cpu:number;memory:number;rx:number;tx:number};
+const DASH_HISTORY=24;
+const sparkSeries=(samples:DashSample[],key:keyof DashSample,fallback:number)=>samples.length?samples.map(sample=>sample[key]):[fallback];
+
+function SparkChart({series,min=0,max,className}:{
+  series:{values:number[];className?:string}[];
+  min?:number;max:number;className:string;
+}){
+  const width=240,height=120,span=Math.max(max-min,1);
+  const points=(values:number[])=>{
+    const list=values.length>1?values:values.length?[values[0],values[0]]:[min];
+    return list.map((value,index)=>[
+      list.length>1?index/(list.length-1)*width:0,
+      height-Math.max(0,Math.min(1,(Number.isFinite(value)?value:min)-min)/span)*height
+    ] as const);
+  };
+  return <div className={`dash-chart ${className}`} aria-hidden="true">
+    <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" focusable="false">
+      {[0.25,0.5,0.75].map(level=><line key={level} className="grid" x1="0" x2={width} y1={height*level} y2={height*level}/>)}
+      {series.map((row,index)=>{
+        const coords=points(row.values);
+        const line=coords.map(([x,y],i)=>`${i?"L":"M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
+        return <g key={index} className={row.className??""}>
+          <path className="area" d={`${line} L${width} ${height} L0 ${height} Z`}/>
+          <path className="line" d={line}/>
+        </g>;
+      })}
+    </svg>
+  </div>;
+}
+
+function RingChart({segments,total,className}:{segments:{value:number;color:string}[];total:number;className:string}){
+  const radius=52,circumference=2*Math.PI*radius;
+  let offset=0;
+  return <div className={`dash-chart ring ${className}`} aria-hidden="true">
+    <svg viewBox="0 0 240 160" preserveAspectRatio="xMaxYMid slice" focusable="false">
+      <circle className="ring-bg" cx="184" cy="80" r={radius}/>
+      {segments.map((segment,index)=>{
+        const fraction=total>0?Math.max(0,segment.value)/total:0;
+        const dash=fraction*circumference;
+        const circle=<circle key={index} className="ring-seg" cx="184" cy="80" r={radius}
+          stroke={segment.color} strokeDasharray={`${dash} ${circumference-dash}`} strokeDashoffset={-offset} transform="rotate(-90 184 80)"/>;
+        offset+=dash;
+        return circle;
+      })}
+    </svg>
+  </div>;
+}
+
 /**
  * Fetter Live-Block auf der Startseite: CPU-, RAM- und Netzwerk-Auslastung, Server-Anzahl und
  * (nur bei nodebasierter Installation bzw. vorhandenen Nodes) die Node-Anzahl. Patch Notes liegen im eigenen Reiter.
  */
 export function HomeDashboard({go}:{go:(page:string)=>void}){
   const [data,setData]=useState<Overview>();
+  const [samples,setSamples]=useState<DashSample[]>([]);
   const [error,setError]=useState("");
   const [networkOpen,setNetworkOpen]=useState(false);
   const disk=data?.disk;
@@ -70,6 +120,11 @@ export function HomeDashboard({go}:{go:(page:string)=>void}){
         if(!active) return;
         hasData.current=true;
         setData(next);
+        setSamples(previous=>[...previous,{
+          cpu:next.host.cpu.percent,memory:next.host.memory.percent,
+          rx:next.host.network.available?next.host.network.rxBytesPerSec:0,
+          tx:next.host.network.available?next.host.network.txBytesPerSec:0
+        }].slice(-DASH_HISTORY));
         setError("");
       }catch(e){
         // Laufende Anzeige nicht bei einem einzelnen Abruffehler wegwerfen; nur den ersten Fehler deutlich zeigen.
@@ -96,18 +151,25 @@ export function HomeDashboard({go}:{go:(page:string)=>void}){
     {data&&<>
       <div className="dash-grid">
         <div className="dash-tile">
+          <SparkChart className="dash-chart--cpu" max={100} series={[{values:sparkSeries(samples,"cpu",data.host.cpu.percent)}]}/>
           <span className="dash-label"><span className="dash-ico" aria-hidden="true"><MetricIcon name="cpu"/></span>CPU</span>
           <strong>{formatPercent(data.host.cpu.percent)}</strong>
           <progress className={`dash-progress${data.host.cpu.percent>=85?" is-high":""}`} value={Math.max(0,Math.min(100,data.host.cpu.percent))} max={100} aria-label="CPU-Auslastung"/>
           <span className="dash-sub">{data.host.cpu.cores} Kerne{data.host.cpu.load1!==null?` · Last ${nf(data.host.cpu.load1,2)}`:""}</span>
         </div>
         <div className="dash-tile">
+          <SparkChart className="dash-chart--memory" max={100} series={[{values:sparkSeries(samples,"memory",data.host.memory.percent)}]}/>
           <span className="dash-label"><span className="dash-ico" aria-hidden="true"><MetricIcon name="memory"/></span>ARBEITSSPEICHER</span>
           <strong>{formatPercent(data.host.memory.percent)}</strong>
           <progress className={`dash-progress${data.host.memory.percent>=85?" is-high":""}`} value={Math.max(0,Math.min(100,data.host.memory.percent))} max={100} aria-label="RAM-Auslastung"/>
           <span className="dash-sub">{formatBytes(data.host.memory.usedBytes)} von {formatBytes(data.host.memory.totalBytes)} belegt</span>
         </div>
         <button type="button" className="dash-tile dash-tile-button" onClick={()=>setNetworkOpen(true)} aria-haspopup="dialog" title="Aufschlüsselung je Server/Container anzeigen">
+          {data.host.network.available&&<SparkChart className="dash-chart--network" max={Math.max(1,...samples.map(sample=>Math.max(sample.rx,sample.tx)),data.host.network.rxBytesPerSec,data.host.network.txBytesPerSec)}
+            series={[
+              {values:sparkSeries(samples,"rx",data.host.network.rxBytesPerSec),className:"series-rx"},
+              {values:sparkSeries(samples,"tx",data.host.network.txBytesPerSec),className:"series-tx"}
+            ]}/>}
           <span className="dash-label"><span className="dash-ico" aria-hidden="true"><MetricIcon name="network"/></span>NETZWERK / INTERNET</span>
           {data.host.network.available
             ? <><strong>↓ {formatRate(data.host.network.rxBytesPerSec)}</strong>
@@ -117,12 +179,18 @@ export function HomeDashboard({go}:{go:(page:string)=>void}){
           <span className="dash-more">Wer nutzt wie viel? Details ansehen →</span>
         </button>
         <div className="dash-tile dash-tile-action">
+          <RingChart className="dash-chart--servers" total={data.servers.total} segments={[
+            {value:data.servers.online,color:"#70edcd"},{value:data.servers.stopped,color:"#f3a33c"},{value:data.servers.unknown,color:"#ff6078"}
+          ]}/>
           <span className="dash-label"><span className="dash-ico" aria-hidden="true"><MetricIcon name="servers"/></span>SERVER</span>
           <strong>{data.servers.total}</strong>
           <span className="dash-sub">{data.servers.total===0?"Noch keine Server eingerichtet":`${data.servers.online} online · ${data.servers.stopped} gestoppt${data.servers.unknown?` · ${data.servers.unknown} unbekannt`:""}`}</span>
           <button type="button" className="quiet dash-link" onClick={()=>go(data.servers.total===0?"Katalog":"Meine Server")}>{data.servers.total===0?"Server anlegen →":"Meine Server →"}</button>
         </div>
         {data.nodes&&<div className="dash-tile">
+          <RingChart className="dash-chart--nodes" total={data.nodes.count} segments={[
+            {value:data.nodes.online,color:"#b58cff"},{value:data.nodes.count-data.nodes.online,color:"#8fa8b6"}
+          ]}/>
           <span className="dash-label"><span className="dash-ico" aria-hidden="true"><MetricIcon name="nodes"/></span>NODES</span>
           <strong>{data.nodes.count}</strong>
           <span className="dash-sub">{data.nodes.count===0?"Hosts unter System → Nodes koppeln.":`${data.nodes.online} online · ${data.nodes.count-data.nodes.online} offline`}</span>

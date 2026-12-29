@@ -2,6 +2,21 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.75.0] - 2026-12-29
+
+### Added
+- Die Kacheln der Live-Übersicht auf der Startseite zeigen halbtransparente Hintergrunddiagramme: CPU und Arbeitsspeicher als Verlauf, Netzwerk als Download-/Upload-Verlauf sowie Server und Nodes als Ringdiagramm passend zu den angezeigten Werten.
+- Die Verläufe nutzen die letzten 24 Messwerte (ca. 96 Sekunden bei 4-Sekunden-Aktualisierung) und starten ohne erfundene Daten.
+
+### Changed
+- Diagramme sind rein dekorativ (`aria-hidden`), liegen hinter den Inhalten, nehmen keine Eingaben an und bleiben bei schmalen Fenstern innerhalb der Karten.
+
+### Fixed
+- Keine funktionale Änderung an den Kachelwerten oder der Netzwerk-Detailansicht.
+
+### Known issues
+- Beim ersten Laden ist nur ein Messpunkt vorhanden; die Verlaufslinien füllen sich erst mit den nächsten Aktualisierungen. Echte Verlaufsdaten werden nicht dauerhaft gespeichert.
+
 ## [0.74.2] - 2026-12-29
 
 ### Added

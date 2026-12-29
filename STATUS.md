@@ -1,4 +1,6 @@
-# Arbeitsstand 0.74.2 – 29.12.2026
+# Arbeitsstand 0.75.0 – 29.12.2026
+
+**Startseiten-Diagramme 0.75.0:** Die Live-Kacheln zeigen halbtransparente Diagramme im Hintergrund: CPU/RAM und Netzwerk (Download/Upload) als Verlauf der letzten 24 Messungen, Server/Nodes als Ringdiagramm. Nur dekorativ, Inhalte und Bedienung unverändert.
 
 **Bezeichnung 0.74.2:** Die Karte heißt jetzt „Arbeitsspeicher (RAM + JVM-Puffer)“ (EN: „Memory (RAM + JVM buffer)“); Hinweise, ARIA und Speichern-Zeile in einfacher Sprache.
 
