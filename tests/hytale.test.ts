@@ -6,14 +6,24 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {randomUUID} from "node:crypto";
 import {Vault} from "../packages/secrets/vault.ts";
-import {HytaleAuth} from "../packages/secrets/hytale.ts";
+import {HytaleAuth,verificationUrl} from "../packages/secrets/hytale.ts";
+
+test("Hytale: echte und dokumentierte Bestätigungsadresse nur mit passendem Code zulassen",()=>{
+  for(const path of ["https://oauth.accounts.hytale.com/oauth2/device/verify","https://accounts.hytale.com/device"]){
+    const url=path+"?user_code=ABC";
+    assert.equal(verificationUrl(url,"ABC"),url);
+    assert.throws(()=>verificationUrl(url,"XYZ"));
+    assert.throws(()=>verificationUrl(url+"&redirect=https://example.org","ABC"));
+    assert.throws(()=>verificationUrl(url.replace(".com/",".com.example.org/"),"ABC"));
+  }
+});
 
 test("Hytale: Gerätecode, Profil, verschlüsselte Rotation und parallele Starts",async t=>{
   const dir=mkdtempSync(join(tmpdir(),"hytale-")),db=new DatabaseSync(":memory:");
   t.after(()=>{db.close();rmSync(dir,{recursive:true});});
   const vault=new Vault(db,join(dir,"test.key")),auth=new HytaleAuth(db,vault),owner=randomUUID(),uuid=randomUUID();
   const replies=[
-    {device_code:"private-code",user_code:"ABC",verification_uri_complete:"https://accounts.hytale.com/device?user_code=ABC"},
+    {device_code:"private-code",user_code:"ABC",verification_uri_complete:"https://oauth.accounts.hytale.com/oauth2/device/verify?user_code=ABC"},
     {access_token:"access",refresh_token:"original",expires_in:10},
     {profiles:[{uuid,username:"Test"}]},
     {access_token:"new",refresh_token:"rotated",expires_in:3600},

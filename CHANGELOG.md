@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.80.1] - 2026-12-29
+
+### Added
+- Regressionstest für beide bekannten Hytale-Bestätigungsadressen und den zugehörigen Gerätecode.
+
+### Changed
+- Ein fehlender Bestätigungslink hat eine eigene Fehlermeldung.
+
+### Fixed
+- Die tatsächlich von Hytale gelieferte Adresse `https://oauth.accounts.hytale.com/oauth2/device/verify` wird akzeptiert. Der Anmeldetab wurde vorher sofort geschlossen.
+
+### Known issues
+- Die abschließende Kontobestätigung und der Spielbeitritt stehen noch aus. Der Downloader bleibt separat.
+
 ## [0.80.0] - 2026-12-29
 
 ### Added

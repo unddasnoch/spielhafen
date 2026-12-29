@@ -3,6 +3,13 @@ import type {Vault} from "./vault.ts";
 import {z} from "zod";
 
 const oauth="https://oauth.accounts.hytale.com/oauth2/";
+const verificationPages=new Set([oauth+"device/verify","https://accounts.hytale.com/device"]);
+export function verificationUrl(value:unknown,code:string){
+  const url=new URL(z.string().parse(value));
+  if(!verificationPages.has(url.origin+url.pathname)||url.username||url.password||
+    url.searchParams.get("user_code")!==code||url.searchParams.size!==1||url.hash)throw Error("Invalid Hytale verification URL");
+  return url.href;
+}
 const login="Bitte Hytale im Tresor erneut verbinden.";
 const token=z.string().regex(/^[!-~]{1,32768}$/);
 const profile=z.object({uuid:z.uuid(),username:z.string()});
@@ -61,10 +68,10 @@ export class HytaleAuth{
     this.flows.set(owner,flow);
     try{
       const d=await form("device/auth",{scope:"openid offline auth:server"});
-      const url=new URL(z.string().parse(d.verification_uri_complete));
-      if(url.origin!=="https://accounts.hytale.com"||url.pathname!=="/device")throw Error();
+      const code=token.parse(d.user_code);
+      const url=verificationUrl(d.verification_uri_complete,code);
       const device=token.parse(d.device_code);
-      flow.code=token.parse(d.user_code);flow.url=url.href;
+      flow.code=code;flow.url=url;
       flow.until=Date.now()+Math.min(900,Number(d.expires_in)||900)*1000;
       let delay=Math.max(5,Number(d.interval)||5)*1000;
       const active=()=>this.flows.get(owner)===flow&&Date.now()<flow.until;
@@ -88,7 +95,7 @@ export class HytaleAuth{
         }catch{flow.error=login;delete flow.url;delete flow.code;}
       };
       setTimeout(poll,delay).unref();
-    }catch{flow.error=login;}
+    }catch{flow.error="device";}
   }
   async session(owner:string,refreshOnly=false){
     const until=Date.now()+60000;

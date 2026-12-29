@@ -1,4 +1,6 @@
-# Arbeitsstand 0.80.0 – 29.12.2026
+# Arbeitsstand 0.80.1 – 29.12.2026
+
+Hytale: Tatsächliche OAuth-Bestätigungsadresse erlaubt, Gerätecode abgeglichen. Live bis zur Weiterleitung und ersten Abfrage nach 5 Sekunden geprüft (`authorization_pending`). Kontofreigabe, Spielprofil und Serverstart mit echtem Konto offen.
 
 System → Sicherheit: lokale Wartung mit Bestätigung. `bash maintenance.sh reset` sichert die DB und setzt Zugang und Einrichtung zurück, `uninstall` entfernt Docker-Panel und ungenutztes Panel-Image. Für native Installationen `node scripts/reset-panel.mjs` nur bei gestopptem Panel. Kein vollständiges Löschen von Einstellungen: Server, Tresor, Verbindungen und Automatisierungen bleiben erhalten.
 

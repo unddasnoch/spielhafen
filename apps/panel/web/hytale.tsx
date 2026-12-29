@@ -16,7 +16,7 @@ export function HytaleLogin({owner,refresh,children}:{owner:string;refresh:()=>P
       if(tab&&next.url)tab.location.replace(next.url);else tab?.close();
       choose(action==="manual");set(next);
       if(action!=="status"||next.connected)await refresh();
-    }catch{tab?.close();set({error:failure});}
+    }catch{tab?.close();set({error:action==="begin"?"device":failure});}
     finally{lock(false);}
   }
   useEffect(()=>{void change("status");},[owner]);
@@ -34,7 +34,7 @@ export function HytaleLogin({owner,refresh,children}:{owner:string;refresh:()=>P
       {state.url&&<p><a href={state.url} target="_blank" rel="noreferrer">{text("Bestätigung öffnen","Open confirmation")} ↗</a> · {state.code}</p>}
       {state.profiles?.map(p=><button type="button" key={p.uuid} onClick={()=>change("select",p.uuid)}>{p.username}</button>)}
     </fieldset>
-    {state.error&&<p role="alert">{failure}</p>}
+    {state.error&&<p role="alert">{state.error==="device"?text("Der Bestätigungslink konnte nicht abgerufen werden. Bitte erneut versuchen.","Could not retrieve the verification link. Please try again."):failure}</p>}
     {manual&&children}
   </section>;
 }
