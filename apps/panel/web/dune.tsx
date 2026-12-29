@@ -2,41 +2,71 @@ import {useEffect,useState} from "react";
 import {api} from "./main.tsx";
 import {english} from "./language.ts";
 
-type Host={windows:boolean;edition?:string;ram?:number;hyperV?:boolean};
-const text=(de:string,en:string)=>english?en:de;
-const storage="spielhafen.dune.setup";
-export function DuneSetup(){
-  const [host,setHost]=useState<Host>(),[failed,fail]=useState(false);
-  const [name,rename]=useState(()=>localStorage.getItem(storage+".name")??"Arrakis");
-  const [done,mark]=useState(()=>localStorage.getItem(storage+".steps")??"00000");
-  const check=()=>{fail(false);setHost(undefined);api("dune-host").then(setHost).catch(()=>fail(true));};
-  useEffect(check,[]);
-  const steps=[
-    text("Windows Pro, Virtualisierung im BIOS, Hyper-V, AVX2 und mindestens 20 GB RAM prüfen. Mehr Karten brauchen mehr Speicher.",
-      "Check Windows Pro, BIOS virtualization, Hyper-V, AVX2 and at least 20 GB RAM. More maps require more memory."),
-    <>{text("In Steam „Dune: Awakening Self-Hosted Server“ installieren. Den Token nur im Funcom-Werkzeug eingeben. ",
-      "Install “Dune: Awakening Self-Hosted Server” in Steam. Enter the token only in Funcom’s tool. ")}
-      <a href="https://account.duneawakening.com/" target="_blank" rel="noreferrer">{text("Token erstellen","Create token")} ↗</a></>,
-    text(`Im Steam-Installationsordner battlegroup.bat als Administrator starten. „initial-setup“ wählen, Netzwerk und Ressourcen festlegen. Namen „${name}“ im Werkzeug übernehmen.`,
-      `Run battlegroup.bat as administrator from the Steam installation folder. Select “initial-setup”, configure networking and resources. Use “${name}” in the tool.`),
-    text("Unter VM Commands das Standardpasswort ändern und den SSH-Schlüssel erneuern. Für externe Spieler die Standardports UDP 7777–7810 und TCP 31982 zur VM weiterleiten. Bei Änderungen an Port oder IGWPort anpassen.",
-      "In VM Commands change the default password and rotate the SSH key. For external players forward UDP 7777–7810 and TCP 31982 to the VM. Adjust if Port or IGWPort changes."),
-    text("VM und Battlegroup starten. Unter Status die Server prüfen und im Spiel unter Experimental beitreten. Vor Änderungen die Battlegroup sichern. Gemeinsame Einstellungen: File Browser → UserSettings. Einzelne Karten im Funcom-Werkzeug bearbeiten.",
-      "Start the VM and battlegroup. Check Status and join via Experimental in the game. Back up the battlegroup before editing. Shared settings: File Browser → UserSettings. Edit individual maps in Funcom’s tool.")
-  ];
-  return <><h1>Dune: Awakening</h1><section>
-    <p>{text("Diese Checkliste bleibt in diesem Browser. Installation, Start und Updates erfolgen im Windows-Werkzeug von Funcom außerhalb des Panels.",
-      "This checklist stays in this browser. Install, start and update in Funcom’s Windows tool outside the panel.")}</p>
-    <label>{text("Servername für die Einrichtung","Server name for setup")}<input value={name} maxLength={60} onChange={e=>{rename(e.target.value);localStorage.setItem(storage+".name",e.target.value);}}/></label>
-    <p role="status">{text("Panel-Rechner","Panel host")}: {failed?text("Manuell prüfen","Check manually"):!host?"…":!host.windows?
-      text("Für die Einrichtung einen Windows-Rechner verwenden.","Use a Windows machine for setup."):
-      `${host.edition} · ${host.ram} GiB RAM · Hyper-V: ${host.hyperV?"✓":text("nicht erkannt","not detected")}`}</p>
-    <button className="quiet" onClick={check}>{text("Erneut prüfen","Check again")}</button>
-    <h2>{text("Deine Schritte","Your steps")} · {done.split("1").length-1}/{steps.length}</h2>
-    {steps.map((step,i)=><p key={i}><input type="checkbox" aria-label={`${text("Schritt","Step")} ${i+1}`} checked={done[i]==="1"} onChange={e=>{
-      const next=done.slice(0,i)+(e.target.checked?"1":"0")+done.slice(i+1);
-      mark(next);localStorage.setItem(storage+".steps",next);
-    }}/> {i+1}. {step}</p>)}
-    <a target="_blank" rel="noreferrer" href="https://duneawakening.com/self-hosted-servers/">{text("Anleitung von Funcom","Funcom guide")} ↗</a>
-  </section></>;
+type Host={linux:boolean;avx2:boolean;ram:number;free:number|null;inotify:boolean;enabled:boolean;ready:boolean};
+type State={busy:boolean;world?:{name:string;region:string;address:string;state:string;health:string}};
+const t=(de:string,en:string)=>english?en:de;
+export function DuneSetup({compact=false}:{compact?:boolean}){
+  const [host,setHost]=useState<Host>(),[status,set]=useState<State>();
+  const [config,edit]=useState({name:"Arrakis",region:"Europe",address:"",hours:24,keep:7});
+  const [terms,show]=useState<{url:string;revision:string}>(),[consent,agree]=useState(false);
+  const [token,save]=useState(""),[busy,lock]=useState(false),[error,warn]=useState(""),[note,notify]=useState("");
+  const world=status?.world,stopped=["created","exited"].includes(world?.state??"");
+  const refresh=async()=>set(await api("dune"));
+  const check=async()=>{warn("");try{setHost(await api("dune-host"));}catch{warn(t("Docker-Verbindung prüfen.","Check Docker connectivity."));}};
+  useEffect(()=>{
+    const load=()=>refresh().catch(()=>warn(t("Status nicht verfügbar.","Status unavailable.")));
+    void load();
+    const timer=setInterval(load,10000);
+    return ()=>clearInterval(timer);
+  },[]);
+  useEffect(()=>{if(!compact&&status&&!world&&!host)void check();},[!!status,!!world,compact]);
+  async function send(action:string){
+    lock(true);warn("");notify("");
+    try{
+      if(action==="terms"){show(await api("dune/terms"));return;}
+      await api("dune",action==="install"?{action,config,token,revision:terms?.revision,dedicated:consent}:action==="token"?{action,token}:{action});
+      save("");notify(t("Auftrag ausgeführt. Status wird aktualisiert.","Command completed. Refreshing status."));
+    }catch(e){warn((e as Error).message);}
+    finally{lock(false);await refresh().catch(()=>{});}
+  }
+  if(compact&&!world)return null;
+  const secret=<label>Funcom Self-Hosting Token<input type="password" autoComplete="off" value={token} onChange={e=>save(e.target.value)}/><a target="_blank" rel="noreferrer" href="https://account.duneawakening.com/">Funcom Account ↗</a></label>;
+  return <section><small>EXPERIMENTAL · LINUX · DOCKER + K3S</small><h2>Dune: Awakening{world&&` · ${world.name}`}</h2>
+    {error&&<p role="alert">{error}</p>}
+    <p role="status">{busy||status?.busy?t("Vorgang läuft. Das kann mehrere Minuten dauern.","Working. This can take several minutes."):note}</p>
+    <fieldset disabled={busy||status?.busy}>
+      {world?<><p>{world.region} · {world.address} · Docker: {world.state} · {t("Welt","World")}: {world.health||"—"}</p>
+        <div className="row">
+          {stopped&&<button onClick={()=>send("start")}>Start</button>}
+          {world.state==="running"&&<button onClick={()=>send("stop")}>{t("Stoppen","Stop")}</button>}
+          <button disabled={world.health!=="running"} onClick={()=>send("backup")}>Backup</button>
+          <button disabled={world.health!=="running"} onClick={()=>send("update")}>Backup + Update</button>
+        </div>
+        {stopped&&<details><summary>{t("Token ersetzen","Replace token")}</summary>{secret}<button disabled={!token} onClick={()=>send("token")}>{t("Speichern","Save")}</button></details>}
+      </>:<>
+        <p>{t("Nur auf einem eigenen Linux-System für Dune verwenden. Der privilegierte Container hat Zugriff auf den gesamten Host. Verwende dafür eine separate Maschine oder VM.","Use a dedicated Linux host for Dune. The privileged container has full host access. Use a separate machine or VM.")}</p>
+        <a href="https://github.com/Kurganprime/dune-awakening-on-docker/tree/6231d7b1f02c215f39fd0a5c5ab88ee0f10c4b17" target="_blank" rel="noreferrer">Community Runtime ↗</a>
+        {host&&<><ul>
+          <li>Linux x86_64 {host.linux?"✓":"✗"} · AVX2 {host.avx2?"✓":"✗"}</li>
+          <li>RAM: {host.ram} / 20 GiB · SSD: {host.free??"?"} / 100 GiB {t("frei benötigt","free required")}</li>
+          <li>inotify: {host.inotify?"✓":"max_user_instances ≥ 1024 · max_user_watches ≥ 524288"}</li>
+          <li>{t("Lokale Freigabe","Local opt-in")}: {host.enabled?"✓":"PANEL_DUNE_DEDICATED=1"}</li>
+        </ul><button className="quiet" onClick={check}>{t("Erneut prüfen","Check again")}</button></>}
+        <p>{t("Der Start veröffentlicht UDP 7777–7810 und TCP 31982 auf allen Netzwerkschnittstellen. Firewall vorher prüfen. Die angegebene IPv4 wird den Spielern mitgeteilt.","Startup publishes UDP 7777–7810 and TCP 31982 on all interfaces. Check your firewall first. Players receive the IPv4 address entered below.")}</p>
+        <div className="setup-fields">
+          <label>{t("Servername","Server name")}<input value={config.name} maxLength={48} onChange={e=>edit({...config,name:e.target.value})}/></label>
+          <label>IPv4<input placeholder="192.168.1.10" value={config.address} onChange={e=>edit({...config,address:e.target.value})}/></label>
+          <label>Region<select value={config.region} onChange={e=>edit({...config,region:e.target.value})}>{["Europe","Asia","North America","South America","Oceania"].map(r=><option key={r}>{r}</option>)}</select></label>
+          <label>{t("Backup alle … Stunden","Hours between backups")}<input type="number" min={1} max={168} value={config.hours} onChange={e=>edit({...config,hours:+e.target.value})}/></label>
+          <label>{t("Automatische Backups behalten","Automatic backups to keep")}<input type="number" min={1} max={100} value={config.keep} onChange={e=>edit({...config,keep:+e.target.value})}/></label>
+        </div>
+        {host?.ready&&secret}
+        {!terms?<button disabled={!host?.ready||!token||!config.address} onClick={()=>send("terms")}>{t("Lizenz prüfen","Review license")}</button>:<>
+          <a target="_blank" rel="noreferrer" href={terms.url}>Steam Subscriber Agreement ↗</a>
+          <label><input type="checkbox" checked={consent} onChange={e=>agree(e.target.checked)}/>{t("Ich akzeptiere den Steam-Vertrag und erlaube den privilegierten Betrieb auf diesem separaten Host.","I accept the Steam agreement and authorize privileged operation on this dedicated host.")}</label>
+          <button disabled={!consent||!host?.ready||!token} onClick={()=>send("install")}>{t("Installieren und starten","Install and start")}</button>
+        </>}
+      </>}
+    </fieldset>
+  </section>;
 }

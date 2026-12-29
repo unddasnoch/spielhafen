@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.78.0] - 2026-12-29
+
+### Added
+- Experimentelle Linux-Einrichtung für eine Dune-Welt auf einem separaten Host mit Docker und k3s. Funcom-Token im Panel-Tresor, Status, Start, Stopp, Backup und Update.
+
+### Changed
+- Dune nutzt den Community-Container von Kurganprime (Stand 6231d7b) und erfordert lokale Freigabe mit `PANEL_DUNE_DEDICATED=1`. Der privilegierte Container kann auf den gesamten Host zugreifen.
+
+### Fixed
+- Die Dune-Karte prüft die Linux-Voraussetzungen statt Windows und Hyper-V.
+
+### Known issues
+- Nur ein dedizierter Linux-x86_64-Host mit lokalem Docker. Kein Live-Test mit Funcom-Konto. Keine integrierte Wiederherstellung, Kartenbearbeitung oder Löschung. Backups liegen lokal im Docker-Volume.
+
 ## [0.77.0] - 2026-12-29
 
 ### Added

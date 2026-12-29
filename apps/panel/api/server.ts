@@ -593,15 +593,51 @@ const setupPathSchema=z.enum(["local","vps-panel","cgnat","ipv4","server","vpn",
 const accessModeSchema=z.enum(["local","lan","domain"]);
 const vpnProviderSchema=z.enum(["tailscale","zerotier"]);
 const execFileAsync=promisify(execFile);
-app.get("/api/dune-host",async()=>{
-  if(process.platform!=="win32")return {windows:false};
-  const script=`$ErrorActionPreference='Stop'
-    $hostInfo=Get-CimInstance Win32_ComputerSystem
-    @{windows=$true;edition=(Get-CimInstance Win32_OperatingSystem).Caption;
-      ram=[Math]::Round($hostInfo.TotalPhysicalMemory/1GB,1);
-      hyperV=[bool]($hostInfo.HypervisorPresent -and (Get-Service vmms -ErrorAction SilentlyContinue))} | ConvertTo-Json -Compress`;
-  const {stdout}=await execFileAsync("powershell.exe",["-NoProfile","-NonInteractive","-Command",script],{windowsHide:true,timeout:10000});
-  return JSON.parse(stdout);
+import {controlDune,createDune,duneConfig,duneHost,duneState,duneToken,type DuneWorld} from "../../../packages/docker/dune.ts";
+let duneBusy=false;
+app.get("/api/dune-host",async()=>duneHost());
+app.get("/api/dune",async()=>{
+  const world=get<DuneWorld>("dune");
+  if(!world)return {busy:duneBusy};
+  const status=await duneState(world).catch(()=>({state:"unknown",health:""}));
+  return {busy:duneBusy,world:{name:world.name,region:world.region,address:world.address,...status}};
+});
+const duneTerms=async()=>(await gameAgreements("tf2")).find(t=>t.id==="steam")!;
+app.get("/api/dune/terms",duneTerms);
+app.post("/api/dune",async req=>{
+  if(duneBusy)throw userError("Dune-Vorgang läuft bereits.");
+  const body=z.discriminatedUnion("action",[
+    z.strictObject({action:z.literal("install"),config:duneConfig,token:duneToken,revision:z.hash("sha256"),dedicated:z.literal(true)}),
+    z.strictObject({action:z.literal("token"),token:duneToken}),
+    z.strictObject({action:z.enum(["start","stop","backup","update"])})
+  ]).safeParse(req.body);
+  if(!body.success)throw userError("Funcom-Token, Servername und IPv4-Adresse prüfen.");
+  const cmd=body.data;
+  duneBusy=true;
+  try{
+    let world=get<DuneWorld>("dune");
+    if(cmd.action==="install"){
+      if(world)throw userError("Dune ist bereits eingerichtet.");
+      const terms=await duneTerms();
+      if(cmd.revision!==terms.revision)throw userError("Steam-Vertrag erneut prüfen.");
+      db.prepare("INSERT INTO consents VALUES(?,?,?,?)").run("admin",terms.url,terms.revision,new Date().toISOString());
+      const owner=randomUUID();
+      vault.saveDune(owner,cmd.token);
+      try{
+        const container=await createDune({...cmd.config,owner});
+        world={...cmd.config,owner,container};
+        set("dune",world);
+      }catch(e){vault.forget(owner);await removeImageIfUnused("spielhafen-dune:1").catch(()=>{});throw e;}
+      await controlDune(world,"start",cmd.token);
+    }else{
+      if(!world)throw userError("Dune zuerst einrichten.");
+      if(cmd.action==="token"){
+        if(!["created","exited"].includes((await duneState(world)).state))throw userError("Dune zuerst stoppen.");
+        vault.saveDune(world.owner,cmd.token);
+      }else await controlDune(world,cmd.action,cmd.action==="start"?vault.readBytes("dune-account",world.owner)?.toString():undefined);
+    }
+    return {ok:true};
+  }finally{duneBusy=false;}
 });
 const TAILSCALE_CONTAINER="spielhafen-tailscale";
 const TAILSCALE_IMAGE="tailscale/tailscale:latest";

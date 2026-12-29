@@ -1,6 +1,8 @@
-# Arbeitsstand 0.77.0 – 29.12.2026
+# Arbeitsstand 0.78.0 – 29.12.2026
 
-Team Fortress 2: experimentelles SteamCMD-Profil 232250, GSLT App 440, UDP 27015, 32 Optionen. Dune: Awakening: Windows-Hostprüfung und lokale Checkliste, Installation und Betrieb extern über Funcom/Hyper-V. Keine automatische VM-Verwaltung.
+Dune: Linux-Installation mit Kurganprime-Container 6231d7b, k3s, Tresor, Start/Stopp, Backup und Update. Privilegiert, nur auf separatem Linux-Host mit PANEL_DUNE_DEDICATED=1 und Zustimmung. Lokaler Rechner gesperrt: Windows und 15,6 GiB Docker-RAM. Image-Build, k3s-Version, Skriptsyntax, Typen, Vorlagen und Bundle geprüft. Offen: echter Download und Token, Welt, Updates, Backup, Beitritt, weitere Konfiguration und Restore.
+
+Team Fortress 2: experimentelles SteamCMD-Profil 232250, GSLT App 440, UDP 27015, 32 Optionen.
 
 Geprüft: npm run check, npm run templates, npm test (223 bestanden), esbuild, bash -n, Steam-Vertragsabruf ohne Zustimmung, Docker-Build und isolierter Start mit simuliertem SRCDS und Testwerten. Testimage entfernt. Windows-Abfrage separat geprüft. Offen: Browser, echter TF2-Download, Anmeldung und Beitritt, Dune-VM und Client.
 
