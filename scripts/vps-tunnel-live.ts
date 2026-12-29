@@ -49,8 +49,9 @@ async function eventually(fn:()=>Promise<string>,expected:string){
 }
 
 try{
+  const node=process.env.NODE_TUNNEL_LIVE==="1";
   const {vps,home}=buildTunnelBundles({
-    vps:"relay.example.test",panel:{domain:"panel.example.test",port:33101},
+    vps:"relay.example.test",...node?{nodeSlot:3}:{panel:{domain:"panel.example.test",port:33101}},
     games:[{port:25565,protocol:"tcp"},{port:7777,protocol:"udp"}]
   },await makeTunnelIdentity());
   const vpsDir=await extract("vps",vps),homeDir=await extract("home",home);
@@ -73,6 +74,8 @@ try{
   const client=await run("container:"+origin,[...frpFlags,"--mount",homeMount],FRPC_IMAGE,"-c","/run/frp/frpc.toml");
   for(const container of [relay,origin,client])assert.equal((await docker("port",container)),"");
 
+  const probe=(code:string,...args:string[])=>docker("exec",origin,"node","-e",code,"--",...args);
+  if(!node){
   const caddyFile=join(vpsDir,"Caddyfile");
   // Only for the private fixture: issue a local certificate without DNS/ACME.
   await writeFile(caddyFile,(await readFile(caddyFile,"utf8")).replace(
@@ -87,13 +90,13 @@ try{
     catch{await delay(400);}
   }
   assert.match(ca,/BEGIN CERTIFICATE/);
-  const probe=(code:string,...args:string[])=>docker("exec",origin,"node","-e",code,"--",...args);
   await eventually(()=>probe(`
     const req=require('node:https').get('https://panel.example.test/',{ca:process.argv[1]},res=>{
       if(res.statusCode!==200){res.resume();process.exitCode=2;return;}
       res.pipe(process.stdout);
     }); req.setTimeout(1500,()=>req.destroy());
   `,ca),"panel.example.test https");
+  }
   await eventually(()=>probe(`
     const s=require('node:net').connect(25565,'relay');s.pipe(process.stdout);
     s.setTimeout(1000,()=>s.destroy());
@@ -112,7 +115,7 @@ try{
   await writeFile(join(rejectDir,"token"),await readFile(join(homeDir,"token")));
   await writeFile(join(rejectDir,"relay.crt"),(await makeTunnelIdentity()).certificate);
   await assert.rejects(docker("run","--rm","--pull=never","--network","container:"+origin,"--mount",mount(rejectDir,"/run/frp"),FRPC_IMAGE,"-c","/run/frp/frpc.toml"),rejectedFor(/certificate|authority/i));
-  console.log("VPS-Fixture: Compose und FRP validiert. HTTPS, TCP, UDP, falsches Token und falsches TLS-Zertifikat geprüft.");
+  console.log(node?"Node-Tunnel: Compose, FRP, TCP, UDP, falsches Token und falsches TLS-Zertifikat geprüft.":"VPS-Fixture: Compose und FRP validiert. HTTPS, TCP, UDP, falsches Token und falsches TLS-Zertifikat geprüft.");
 }finally{
   try{
     for(const container of containers.reverse()){

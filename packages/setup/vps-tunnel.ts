@@ -19,7 +19,7 @@ const TLS_NAME="spielhafen-tunnel";
 const RESERVED=new Set([80,443,VPS_CONTROL_PORT,VPS_PANEL_PORT]);
 
 type TunnelPort={port:number;protocol:"tcp"|"udp"};
-type TunnelPlan={vps:string;panel?:{domain:string;port:number;address?:string};games:TunnelPort[]};
+type TunnelPlan={vps:string;panel?:{domain:string;port:number;address?:string};games:TunnelPort[];nodeSlot?:number};
 type TunnelIdentity={certificate:Buffer;key:Buffer;token:string};
 const file=(path:string,data:string|Buffer,secret=false)=>({path,data:Buffer.isBuffer(data)?data:Buffer.from(data),private:secret});
 
@@ -32,6 +32,8 @@ export function usableGamePort(port:number,protocol:string,panelPort?:number){
     (protocol==="udp"||protocol==="tcp"&&port!==panelPort);
 }
 export function checkTunnelPlan(plan:TunnelPlan){
+  if(plan.nodeSlot!==undefined&&(!Number.isInteger(plan.nodeSlot)||plan.nodeSlot<1||plan.nodeSlot>16||plan.panel||
+    plan.games.some(p=>p.port>=7101&&p.port<=7116)))throw Error("Ungültiger Node-Tunnel.");
   if(!(dnsName(plan.vps)||(isIP(plan.vps)===4&&classifyIpv4(plan.vps)==="public")))
     throw Error("Öffentliche VPS-IPv4 oder DNS-Hostname ohne Port eintragen.");
   if(plan.panel&&(!dnsName(plan.panel.domain)||!validPort(plan.panel.port)||
@@ -51,6 +53,8 @@ export function checkTunnelPlan(plan:TunnelPlan){
 
 export function buildTunnelBundles(plan:TunnelPlan,identity:TunnelIdentity){
   checkTunnelPlan(plan);
+  const control=plan.nodeSlot?7100+plan.nodeSlot:VPS_CONTROL_PORT;
+  const suffix=plan.nodeSlot?`-node-${plan.nodeSlot}`:"";
   if(!/^[a-f0-9]{64}$/.test(identity.token))throw Error("Ungültiges Tunnel-Token.");
   const allowed=[...new Set([...plan.games.map(row=>row.port),...(plan.panel?[VPS_PANEL_PORT]:[])])].sort((a,b)=>a-b);
   const auth='auth.method = "token"\nauth.additionalScopes = ["HeartBeats", "NewWorkConns"]\nauth.tokenSource.type = "file"\nauth.tokenSource.file.path = "/run/frp/token"';
@@ -58,7 +62,7 @@ export function buildTunnelBundles(plan:TunnelPlan,identity:TunnelIdentity){
     `[[proxies]]\nname = "${name}"\ntype = "${protocol}"\nlocalIP = "${address}"\nlocalPort = ${localPort}\nremotePort = ${remotePort}`;
   const tunnels=plan.games.map(game=>proxy(`game-${game.port}-${game.protocol}`,game.protocol,"127.0.0.1",game.port,game.port));
   if(plan.panel)tunnels.unshift(proxy("panel","tcp",plan.panel.address??"127.0.0.1",plan.panel.port,VPS_PANEL_PORT));
-  const frps=`bindPort = ${VPS_CONTROL_PORT}
+  const frps=`bindPort = ${control}
 allowPorts = [${allowed.map(port=>`{single = ${port}}`).join(", ")}]
 ${auth}
 transport.tls.force = true
@@ -66,7 +70,7 @@ transport.tls.certFile = "/run/frp/relay.crt"
 transport.tls.keyFile = "/run/frp/relay.key"
 `;
   const frpc=`serverAddr = "${plan.vps}"
-serverPort = ${VPS_CONTROL_PORT}
+serverPort = ${control}
 loginFailExit = false
 ${auth}
 transport.tls.enable = true
@@ -79,12 +83,12 @@ ${tunnels.join("\n\n")}
   const mount=(name:string)=>`./${name}:/run/frp/${name}:ro`;
   const publish=({port,protocol}:TunnelPort)=>`0.0.0.0:${port}:${port}/${protocol}`;
   const vpsCompose=stringify({
-    name:"spielhafen-vps",
+    name:"spielhafen-vps"+suffix,
     services:{
       relay:{
         ...serviceDefaults,image:FRPS_IMAGE,command:["-c","/run/frp/frps.toml"],read_only:true,
         volumes:["frps.toml","token","relay.crt","relay.key"].map(mount),
-        ports:[publish({port:VPS_CONTROL_PORT,protocol:"tcp"}),...plan.games.map(publish)]
+        ports:[publish({port:control,protocol:"tcp"}),...plan.games.map(publish)]
       },
       ...(plan.panel?{https:{
         ...serviceDefaults,image:CADDY_IMAGE,
@@ -95,7 +99,7 @@ ${tunnels.join("\n\n")}
     ...(plan.panel?{volumes:{"caddy-data":{},"caddy-config":{}}}:{})
   });
   const homeCompose=stringify({
-    name:"spielhafen-tunnel-home",
+    name:"spielhafen-tunnel-home"+suffix,
     services:{tunnel:{
       ...serviceDefaults,image:FRPC_IMAGE,command:["-c","/run/frp/frpc.toml"],network_mode:"host",read_only:true,
       volumes:["frpc.toml","token","relay.crt"].map(mount)

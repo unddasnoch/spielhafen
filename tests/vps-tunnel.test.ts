@@ -18,6 +18,17 @@ function unpack(archive:Buffer){
   return files;
 }
 const identity={key:Buffer.from("fixture-private-key"),certificate:Buffer.from("fixture-public-certificate"),token:"a".repeat(64)};
+test("Node-Tunnel: getrennte Compose-Namen, eigene Steuerports und kein Panel",()=>{
+  const plan={vps:"relay.example.com",nodeSlot:4,games:[{port:7777,protocol:"tcp" as const}]};
+  const bundles=buildTunnelBundles(plan,identity),vps=unpack(bundles.vps),home=unpack(bundles.home);
+  const config=parse(vps.get("compose.yaml")!.text);
+  assert.equal(config.name,"spielhafen-vps-node-4");
+  assert.deepEqual(config.services.relay.ports,["0.0.0.0:7104:7104/tcp","0.0.0.0:7777:7777/tcp"]);
+  assert.equal(vps.has("Caddyfile"),false);
+  assert.match(home.get("frpc.toml")!.text,/serverPort = 7104/);
+  assert.throws(()=>checkTunnelPlan({...plan,nodeSlot:17}));
+  assert.throws(()=>checkTunnelPlan({...plan,panel:{domain:"panel.example.com",port:3000}}));
+});
 
 test("VPS-Pakete teilen nur Token und Zertifikat; der Panel-Port bleibt intern",()=>{
   const bundles=buildTunnelBundles({

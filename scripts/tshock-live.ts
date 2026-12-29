@@ -15,6 +15,7 @@ let cookie="",owner="",marker="setup";
 const centralOrigin="http://127.0.0.1:39190",centralData=join(root,"central");
 let controller:ReturnType<typeof spawn>|undefined;
 let checkConsole:(()=>Promise<void>)|undefined;
+let checkMigration:(()=>Promise<void>)|undefined;
 async function provision(){
   const central=controller=spawn(process.execPath,["apps/panel/api/server.ts"],{env:{...process.env,
     PANEL_HOST:"127.0.0.1",PANEL_PORT:"39190",PANEL_DATA:centralData,PANEL_KEY_FILE:join(centralData,"key")},stdio:["ignore","pipe","inherit"]});
@@ -34,6 +35,75 @@ async function provision(){
   const code=(await readFile(join(centralData,"SETUP-CODE.txt"),"utf8")).match(/^Einrichtungscode: (\w+)$/m)?.[1];
   await remote("setup/account",{code,password});
   const invite=await remote("nodes",{action:"invite",name:"Test",password});
+  checkMigration=async()=>{
+    marker="world migration";
+    const destination="http://127.0.0.1:39191",directory=join(root,"destination");
+    const worker=spawn(process.execPath,["apps/panel/api/server.ts"],{env:{...process.env,PANEL_NODE_TEST_LOOPBACK:"1",
+      PANEL_HOST:"127.0.0.1",PANEL_PORT:"39191",PANEL_DATA:directory,PANEL_KEY_FILE:join(directory,"key")},stdio:["ignore","pipe","inherit"]});
+    let token="",id="";
+    async function dest(path:string,body?:object,status=200){
+      const r=await fetch(destination+"/api/"+path,{method:body?"POST":"GET",headers:{origin:destination,cookie:token,...body?{"Content-Type":"application/json"}:{}},
+        body:body?JSON.stringify(body):undefined});
+      token=r.headers.get("set-cookie")?.split(";")[0]??token;
+      const result=await r.json();
+      assert.equal(r.status,status,result.error??path);
+      return result;
+    }
+    try{
+      let output="";
+      for await(const chunk of worker.stdout.iterator({destroyOnReturn:false})){
+        output+=chunk;if(output.includes(destination))break;
+      }
+      assert.ok(output.includes(destination));
+      const code=(await readFile(join(directory,"SETUP-CODE.txt"),"utf8")).match(/^Einrichtungscode: (\w+)$/m)?.[1];
+      await dest("setup/account",{code,password});
+      marker="destination installation";
+      id=(await dest("terraria",{action:"install",name:"Destination",port:34378,edition:"tshock",exposure:"local"})).id;
+      const volume=`terraria-${id}`;
+      const checksum=async(v:string)=>(await docker("run","--rm","--network","none","-v",`${v}:/data:ro`,"node:24-alpine","sha256sum","/data/worlds/World.wld")).stdout.trim();
+      async function ready(){
+        const since=(await docker("inspect","--format","{{.State.StartedAt}}",volume)).stdout.trim();
+        for(let i=0;i<180;i++){
+          const logs=await docker("logs","--since",since,volume);
+          if(logs.stdout.includes("Server started")){
+            assert.ok(!/load failed|failed to load world/i.test(logs.stdout+logs.stderr));
+            return;
+          }
+          await new Promise(resolve=>setTimeout(resolve,1000));
+        }
+        throw Error("Destination startup timeout");
+      }
+      await ready();
+      await dest("terraria",{action:"stop",id});
+      const original=await checksum(volume);
+      assert.notEqual(original,await checksum(`terraria-${owner}`));
+      marker="world transfer";
+      const invitation=await remote("nodes",{action:"invite",name:"Destination",password});
+      await dest("nodes/link",{action:"connect",origin:centralOrigin,code:invitation.code,servers:[id],password});
+      const {transfer}=await request("nodes/world",{server:owner,password});
+      await dest("nodes/world",{server:id,password,transfer});
+      await dest("nodes/world",{server:id,password,transfer},400);
+      assert.equal(await checksum(volume),await checksum(`terraria-${owner}`));
+      marker="destination start after migration";
+      await dest("terraria",{action:"start",id});
+      await ready();
+      await dest("terraria",{action:"stop",id});
+      marker="destination rollback";
+      const path=`my-servers/terraria/${id}/backups`;
+      const backups=(await dest(path)).backups;
+      assert.equal(backups.length,1);
+      await dest(path,{action:"restore",id:backups[0].id});
+      assert.equal(await checksum(volume),original);
+      await dest(path,{action:"delete",id:backups[0].id});
+      console.log("World transfer, checksum, single use, TShock restart and destination rollback OK");
+    }finally{
+      if(id){
+        await dest("terraria",{action:"stop",id}).catch(()=>{});
+        await dest("terraria",{action:"delete",id,confirm:"34378"}).catch(()=>{process.exitCode=1;});
+      }
+      if(worker.exitCode===null){const exited=once(worker,"exit");worker.kill();await exited;}
+    }
+  };
   await request("nodes/link",{action:"connect",password,code:invite.code,servers:[],origin:centralOrigin});
   await request("nodes/link",{action:"offer",port,password});
   for(let i=0;i<20;i++){
@@ -135,6 +205,7 @@ try{
   marker="stop TShock";
   await request("terraria",{action:"stop",id:owner});
   assert.equal((await docker("inspect","--format","{{.State.Status}}",container)).stdout.trim(),"exited");
+  if(process.env.NODE_WORLD_LIVE==="1")await checkMigration?.();
   marker="upload TShock plugin";
   const dummy=Buffer.concat([Buffer.from("MZ"),Buffer.alloc(128,1)]);
   const upload=async(hash="")=>{

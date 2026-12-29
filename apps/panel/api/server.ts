@@ -4,6 +4,7 @@ import {agreements,changeWorldExposure,changeWorldPort,createWorld,discardWorld,
 import cookie from "@fastify/cookie";
 import { DatabaseSync } from "node:sqlite";
 import {agentInstaller} from "../../../packages/system/agent-install.ts";
+import {worldFile,checkWorld,worldHash,worldLimit,publishWorld,claimWorld,discardWorld as discardTransfer} from "../../../packages/docker/world-transfer.ts";
 import {consoleAction,nodeCommands,remoteLog} from "../../../packages/system/node-console.ts";
 import {documentChoices,documentFrame,documentText,prepareDocument,writeDocument,type SharedDocument} from "../../../packages/system/node-file.ts";
 import { argon2Sync, createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
@@ -335,6 +336,10 @@ app.addHook("onRequest",async(req,reply)=>{
     path:pathname,
   });
   const route=`${req.method==="HEAD"?"GET":req.method} ${pathname}`;
+  if(route==="POST /api/agent/world"){
+    if(req.headers.cookie||!worldPeer(req))return forbidden(reply);
+    return;
+  }
   if(route==="POST /api/agent/report"&&!req.headers.cookie)return;
   if(publicRoutes.has(route))return;
   const session=currentSession(req);
@@ -954,20 +959,35 @@ const serverName=z.string().trim().min(1).max(48).regex(/^[^\x00-\x1f]+$/);
 const installPort=z.int().min(1024).max(65535);
 const installOffer=z.strictObject({grant:z.uuid(),port:installPort,expires:z.int().positive()});
 const installPlan=z.strictObject({grant:z.uuid(),edition:z.enum(["vanilla","tmodloader","tshock"]),name:serverName});
+const backupGrant=z.strictObject({server:z.uuid(),grant:z.uuid(),expires:z.int().positive(),restoreAt:z.int().positive().optional(),sql:z.boolean()});
+let backupPermission:(z.infer<typeof backupGrant>&{backupId?:string;database?:string})|undefined;
+function backupDatabase(owner:string){
+  const engine=get<Engine>(`database:${owner}`);
+  return engine?`${databaseId(owner)}:${engine}`:undefined;
+}
+function activeBackup(){
+  if(backupPermission&&backupPermission.expires>Date.now()&&backupPermission.database===backupDatabase(backupPermission.server)){
+    const {backupId,database,...view}=backupPermission;
+    return view;
+  }
+  backupPermission=undefined;
+}
 const nodeCommand=z.discriminatedUnion("action",[
+  z.strictObject({job:z.uuid(),server:z.uuid(),action:z.enum(["backup","restore"]),grant:z.uuid(),nonce:z.uuid()}),
   z.strictObject({job:z.uuid(),server:z.uuid(),action:z.literal("edit"),grant:z.uuid(),text:documentText,nonce:z.uuid()}),
   z.strictObject({job:z.uuid(),server:z.uuid(),action:z.literal("console"),grant:z.uuid(),command:consoleAction,nonce:z.uuid()}),
   z.strictObject({job:z.uuid(),server:z.uuid(),action:nodeAction,nonce:z.uuid()}),
   z.strictObject({job:z.uuid(),action:z.literal("install"),plan:installPlan,nonce:z.uuid()})
 ]);
 type NodeJob=({action:z.infer<typeof nodeAction>;server:string}|{action:"install";plan:z.infer<typeof installPlan>}|
+  {action:"backup"|"restore";server:string;grant:string}|
   {action:"edit";server:string;grant:string}|
   {action:"console";server:string;grant:string;command:z.infer<typeof consoleAction>})&
   {job:string;created:number;status:"queued"|"sent"|"done"|"failed"|"expired"};
 const nodeJobs=new Map<string,NodeJob>();
 function currentJob(id:string){
   const job=nodeJobs.get(id);
-  if(job&&Date.now()-job.created>(job.status==="queued"?30000:job.action==="install"?1800000:180000)&&["queued","sent"].includes(job.status))job.status="expired";
+  if(job&&Date.now()-job.created>(job.status==="queued"?30000:["install","backup","restore"].includes(job.action)?3600000:180000)&&["queued","sent"].includes(job.status))job.status="expired";
   return job;
 }
 const reportSchema=z.strictObject({
@@ -980,6 +1000,7 @@ const reportSchema=z.strictObject({
   servers:z.array(z.strictObject({id:z.uuid(),name:z.string().max(256),game:z.string().max(256),state:z.enum(["running","stopped","unknown"])})).max(32).optional(),
   nonce:z.uuid().optional(),
   offer:installOffer.optional(),
+  backup:backupGrant.optional(),
   frame:consoleFrame.optional(),
   document:documentFrame.optional(),
   result:z.strictObject({job:z.uuid(),ok:z.boolean()}).optional()
@@ -1011,6 +1032,7 @@ app.post("/api/nodes",async req=>{
   const nodes=fleet();
   if(body.action==="remove"){
     nodeJobs.delete(body.id);
+    discardTransfer(body.id);
     frames.delete(body.id);
     documents.delete(body.id);
     set("nodes",nodes.filter(node=>node.id!==body.id));
@@ -1061,6 +1083,15 @@ app.post("/api/nodes/edit",async(req,reply)=>{
   nodeJobs.set(id,{action:"edit",job,server,grant,created:Date.now(),status:"queued"});
   return {ok:true};
 });
+app.post("/api/nodes/backup",async(req,reply)=>{
+  const {id,server,grant,action}=z.strictObject({id:z.uuid(),server:z.uuid(),grant:z.uuid(),action:z.enum(["backup","restore"])}).parse(req.body);
+  const host=nodeList().find(host=>host.id===id),permission=host?.backup;
+  if(!host?.online||!permission||permission.grant!==grant||permission.expires<=Date.now()||permission.server!==server||
+    Boolean(permission.restoreAt)!==(action==="restore")||!host.servers?.some(s=>s.id===server&&s.state==="stopped"))return forbidden(reply);
+  if(host.job?.status==="queued"||host.job?.status==="sent")throw Error("Ein Vorgang läuft bereits.");
+  nodeJobs.set(id,{action,job:randomUUID(),server,grant,created:Date.now(),status:"queued"});
+  return {ok:true};
+});
 app.post("/api/agent/report",{bodyLimit:196608},async(req,reply)=>{
   const parsed=reportSchema.safeParse(req.body);
   if(!parsed.success||parsed.data.free>parsed.data.memory)return reply.code(400).send({ok:false});
@@ -1074,7 +1105,7 @@ app.post("/api/agent/report",{bodyLimit:196608},async(req,reply)=>{
   }else{
     if(!node)return forbidden(reply);
     if(seen-node.seen<5000&&seen>=node.seen&&!result)return {ok:true};
-    Object.assign(node,metrics,{seen,servers:metrics.servers,offer:metrics.offer});
+    Object.assign(node,metrics,{seen,servers:metrics.servers,offer:metrics.offer,backup:metrics.backup});
     if(frame&&frame.expires>seen&&metrics.servers?.some(s=>s.id===frame.server)){
       frames.set(node.id,frame);
       setTimeout(()=>{if(frames.get(node.id)===frame)frames.delete(node.id);},Math.min(45000,frame.expires-seen)).unref();
@@ -1084,6 +1115,9 @@ app.post("/api/agent/report",{bodyLimit:196608},async(req,reply)=>{
       setTimeout(()=>{if(documents.get(node.id)===document)documents.delete(node.id);},Math.min(45000,document.expires-seen)).unref();
     }else documents.delete(node.id);
     const job=currentJob(node.id);
+    if((job?.action==="backup"||job?.action==="restore")&&job.status==="queued"&&
+      (job.grant!==node.backup?.grant||node.backup.expires<=seen||!node.servers?.some(s=>s.id===job.server&&s.state==="stopped")))
+      job.status="expired";
     if(job?.action==="edit"&&job.status==="queued"&&
       (!document?.editable||documents.get(node.id)!==document||job.grant!==document.grant||job.server!==document.server||!edits.has(job.job)))
       job.status="expired";
@@ -1095,6 +1129,7 @@ app.post("/api/agent/report",{bodyLimit:196608},async(req,reply)=>{
       ?metrics.offer?.grant===job.plan.grant&&metrics.offer.expires>seen
       :metrics.servers?.some(s=>s.id===job.server&&s.state!=="unknown"))){
       if(job.action==="install")delete node.offer;
+      if(job.action==="backup"||job.action==="restore")delete node.backup;
       set("nodes",nodes);
       job.status="sent";
       const {created,status,...command}=job;
@@ -2397,7 +2432,7 @@ async function exchange(link:NodeLink,key:string,code?:string){
   const response=await fetch(link.origin+"/api/agent/report",{
     method:"POST",redirect:"error",signal:AbortSignal.timeout(10000),
     headers:{origin:link.origin,"content-type":"application/json"},
-    body:JSON.stringify({key,code,nonce,servers,frame,document:code?undefined:publicDocument(),result:code?undefined:pending,offer:code?undefined:activeOffer(),platform:process.platform,
+    body:JSON.stringify({key,code,nonce,servers,frame,backup:code?undefined:activeBackup(),document:code?undefined:publicDocument(),result:code?undefined:pending,offer:code?undefined:activeOffer(),platform:process.platform,
       cores:availableParallelism(),memory:totalmem(),free:freemem()})
   });
   if(!response.ok||!response.body)throw Error(`HTTP ${response.status}`);
@@ -2425,7 +2460,16 @@ async function exchange(link:NodeLink,key:string,code?:string){
     }
     const target=targets.find(t=>t.server.owner===command.server);
     let ok=false;
-    if(target&&!step){
+    if(target&&!step&&(command.action==="backup"||command.action==="restore")){
+      const permission=activeBackup(),backupId=backupPermission?.backupId;
+      if(permission?.grant===command.grant&&permission.server===command.server&&Boolean(backupId)===(command.action==="restore")){
+        backupPermission=undefined;
+        const finish=(ok:boolean)=>{if(localLink()?.id===link.id)receipt={job:command.job,ok};};
+        void runNodeBackup(target,backupId).then(()=>finish(true),()=>finish(false));
+      }else receipt={job:command.job,ok:false};
+      return;
+    }
+    if(target&&!step&&command.action!=="backup"&&command.action!=="restore"){
       step="Node: Spielserver steuern";
       try{
         const state=await managedRunningState(target);
@@ -2450,10 +2494,66 @@ async function exchange(link:NodeLink,key:string,code?:string){
     if(localLink()?.id===link.id)receipt={job:command.job,ok};
   }
 }
+function nodeCopies(target:ManagedServer){
+  return target.kind==="minecraft"?copies(target.server).map(b=>({id:b.name,at:b.at,sql:!!b.sql})):
+    (get<ManagedBackup[]>(`managed-backups:${target.kind}:${target.server.owner}`)??[]).map(b=>({id:b.id,at:b.at,sql:!!b.sql}));
+}
 app.get("/api/nodes/link",async()=>({
-  link:localLink(),connected:linkConnected,servers:allManagedTargets().map(memberServer),offer:activeOffer(),
+  link:localLink(),connected:linkConnected,servers:allManagedTargets().map(t=>({...memberServer(t),backups:nodeCopies(t),
+    world:t.kind==="terraria"&&t.server.edition!=="tmodloader"})),offer:activeOffer(),backup:activeBackup(),
   console:consoleInfo(),document:publicDocument()
 }));
+function worldPeer(req:FastifyRequest){
+  const key=req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
+  if(!key)return;
+  const hash=digest(key);
+  return fleet().find(n=>n.digest===hash&&n.servers!==undefined);
+}
+app.post("/api/agent/world",{bodyLimit:worldLimit},async(req,reply)=>{
+  const peer=worldPeer(req);
+  if(!peer)return forbidden(reply);
+  if(Buffer.isBuffer(req.body))return {ticket:publishWorld(peer.id,req.body)};
+  const {ticket}=z.strictObject({ticket:z.string().regex(/^[a-f0-9]{48}$/)}).parse(req.body);
+  return reply.type("application/octet-stream").send(claimWorld(peer.id,ticket));
+});
+app.post("/api/nodes/world",async req=>{
+  const {server,password,transfer}=z.strictObject({server:z.uuid(),password:z.string().min(1).max(256),
+    transfer:z.string().regex(/^[a-f0-9]{48}\.[a-f0-9]{64}$/).optional()}).parse(req.body);
+  checkAdminPassword(password);
+  const link=localLink(),target=allManagedTargets().find(t=>t.server.owner===server);
+  if(!link?.servers.includes(server)||target?.kind!=="terraria"||target.server.edition==="tmodloader"||step)
+    throw Error("Freigabe nicht möglich.");
+  const key=vault.read("node-link",link.id);
+  if(!key)throw Error("Freigabe nicht möglich.");
+  step="Terraria-Welt übertragen";
+  try{
+    if(await managedRunningState(target)!=="stopped")throw Error("Server zuerst stoppen.");
+    const data=transfer?undefined:await worldFile(target);
+    if(localLink()?.id!==link.id)throw Error("Freigabe nicht möglich.");
+    const response=await fetch(link.origin+"/api/agent/world",{method:"POST",redirect:"error",signal:AbortSignal.timeout(180000),
+      headers:{origin:link.origin,authorization:`Bearer ${key}`,"content-type":data?"application/octet-stream":"application/json"},
+      body:data?new Uint8Array(data):JSON.stringify({ticket:transfer!.split(".")[0]})});
+    if(!response.ok||!response.body)throw Error("Weltübertragung fehlgeschlagen.");
+    const chunks:Buffer[]=[];
+    let size=0;
+    for await(const part of response.body){
+      size+=part.length;
+      if(size>(data?1024:worldLimit))throw Error("Weltübertragung fehlgeschlagen.");
+      chunks.push(Buffer.from(part));
+    }
+    const result=Buffer.concat(chunks);
+    if(data){
+      const {ticket}=z.strictObject({ticket:z.string().regex(/^[a-f0-9]{48}$/)}).parse(JSON.parse(result.toString()));
+      return {transfer:`${ticket}.${worldHash(data)}`};
+    }
+    checkWorld(result);
+    if(worldHash(result)!==transfer!.split(".")[1]||localLink()?.id!==link.id)throw Error("Weltübertragung fehlgeschlagen.");
+    await storeManagedSnapshot(target);
+    if(localLink()?.id!==link.id)throw Error("Freigabe nicht möglich.");
+    await worldFile(target,result);
+    return {ok:true};
+  }finally{step="";}
+});
 app.post("/api/nodes/documents",async(req,reply)=>{
   const {server}=z.strictObject({server:z.uuid()}).parse(req.body);
   const target=allManagedTargets().find(t=>t.server.owner===server);
@@ -2467,6 +2567,7 @@ app.post("/api/nodes/link",async req=>{
   const password=z.string().min(1).max(256);
   const body=z.discriminatedUnion("action",[
     z.strictObject({action:z.literal("disconnect"),password}),
+    z.strictObject({action:z.literal("backup"),server:z.uuid().nullable(),backupId:z.string().min(1).max(256).optional(),password}),
     z.strictObject({action:z.literal("document"),server:z.uuid(),path:z.string().min(1).max(256),field:z.string().max(128).optional(),editable:z.boolean(),password}),
     z.strictObject({action:z.literal("close-document"),password}),
     z.strictObject({action:z.literal("console"),server:z.uuid().nullable(),commands:z.boolean(),password}),
@@ -2476,6 +2577,19 @@ app.post("/api/nodes/link",async req=>{
   ]).parse(req.body);
   checkAdminPassword(body.password);
   if(linking)throw Error("Ein Vorgang läuft bereits.");
+  if(body.action==="backup"){
+    if(!body.server){backupPermission=undefined;return {ok:true};}
+    const link=localLink(),target=allManagedTargets().find(t=>t.server.owner===body.server);
+    if(!link||!link.servers.includes(body.server)||!target||step||await managedRunningState(target)!=="stopped"||link.id!==localLink()?.id)
+      throw Error("Server zuerst stoppen.");
+    const saved=nodeCopies(target).find(b=>b.id===body.backupId);
+    if(body.backupId&&!saved)throw Error("Freigabe nicht möglich.");
+    const database=backupDatabase(body.server);
+    if(saved&&(saved.sql!==!!database||(target.kind==="minecraft"&&database)))
+      throw Error("SQL-Zuordnung prüfen. Minecraft mit SQL lokal wiederherstellen.");
+    backupPermission={server:body.server,grant:randomUUID(),expires:Date.now()+600000,backupId:saved?.id,restoreAt:saved?.at,sql:!!database,database};
+    return {ok:true};
+  }
   if(body.action==="close-document"){sharedDocument=undefined;return {ok:true};}
   if(body.action==="document"){
     const link=localLink(),target=allManagedTargets().find(t=>t.server.owner===body.server);
@@ -2509,6 +2623,7 @@ app.post("/api/nodes/link",async req=>{
   if(body.action==="disconnect"){
     const previous=localLink();
     set("node-link",null);
+    backupPermission=undefined;
     sharedDocument=undefined;
     sharedConsole=undefined;
     offer=undefined;
@@ -3064,17 +3179,24 @@ app.post("/api/my-servers/:kind/:owner/backups",async req=>{
     z.strictObject({action:z.literal("create")}),z.strictObject({action:z.literal("delete"),id:z.uuid()}),
     z.strictObject({action:z.literal("restore"),id:z.uuid()})
   ]).parse(req.body);
+  return managedBackupAction(kind,owner,body);
+});
+async function storeManagedSnapshot(target:ManagedServer){
+  const owner=target.server.owner,key=`managed-backups:${target.kind}:${owner}`,backups=get<ManagedBackup[]>(key)??[];
+  if(backups.length>=10)throw Error("Maximal 10 Sicherungen pro Server. Bitte zuerst eine alte Sicherung löschen.");
+  const backup=await createManagedBackup(target);
+  try{
+    backup.sql=await saveSql(owner);
+    set(key,[backup,...backups]);
+  }catch(error){await deleteManagedBackup(target,backup).catch(()=>{});dropSql(owner,backup.sql);throw error;}
+}
+async function managedBackupAction(kind:ManagedKind,owner:string,body:{action:"create"}|{action:"restore"|"delete";id:string}){
   if(step)throw Error("Ein Vorgang läuft bereits. Bitte warten.");
   step=body.action==="create"?"Server-Backup erstellen":body.action==="restore"?"Server-Backup wiederherstellen":"Server-Backup löschen";
   try{
     const target=managedServer(kind as ManagedKind,owner),key=`managed-backups:${kind}:${owner}`,backups=get<ManagedBackup[]>(key)??[];
     if(body.action==="create"){
-      if(backups.length>=10)throw Error("Maximal 10 Sicherungen pro Server. Bitte zuerst eine alte Sicherung löschen.");
-      const backup=await createManagedBackup(target);
-      try{
-        backup.sql=await saveSql(owner);
-        set(key,[backup,...backups]);
-      }catch(error){await deleteManagedBackup(target,backup).catch(()=>{});dropSql(owner,backup.sql);throw error;}
+      await storeManagedSnapshot(target);
     }else{
       const backup=backups.find(item=>item.id===body.id);
       if(!backup)throw Error("Backup nicht gefunden. Bitte Liste neu laden.");
@@ -3090,7 +3212,27 @@ app.post("/api/my-servers/:kind/:owner/backups",async req=>{
     }
     return {ok:true,backups:(get<ManagedBackup[]>(key)??[]).map(({id,at})=>({id,at}))};
   }finally{step="";}
-});
+}
+async function runNodeBackup(target:ManagedServer,id?:string){
+  if(step||await managedRunningState(target)!=="stopped"||step)throw Error("Server zuerst stoppen.");
+  if(target.kind!=="minecraft"){
+    await managedBackupAction(target.kind,target.server.owner,id?{action:"restore",id}:{action:"create"});
+    return;
+  }
+  const i=target.server;
+  step="Node: Minecraft-Backup";
+  try{
+    const list=copies(i),saved=list.find(b=>b.name===id);
+    if(id&&(!saved||saved.sql||linkedSql(i.owner)))throw Error("Minecraft-SQL lokal wiederherstellen.");
+    if(list.length>=100)throw Error("Backup-Limit erreicht.");
+    const safety=await snapshot(i,"manual");
+    set("copies:"+i.owner,[safety,...list]);
+    if(saved){
+      const next=await rollback(template,i,saved,minecraftLimitsForHeap(i.owner,i.heap).settings);
+      store(next);await retire(i);await remember(next);
+    }
+  }finally{step="";}
+}
 app.get("/api/my-servers/:kind/:owner/config",async req=>{
   const {kind,owner}=managedParams(req);
   if(step)throw Error("Ein anderer Vorgang läuft. Bitte kurz warten.");
@@ -3300,6 +3442,33 @@ function vpsGamePorts(panelPort?:number){
       game:portServerGameLabel(target),port,protocol:def.protocol as "tcp"|"udp",purpose:def.id}];
   }));
 }
+function nodeTunnelPorts(panelPort:number){
+  const link=localLink();
+  return vpsGamePorts(panelPort).filter(p=>link?.servers.includes(p.id.split(":")[0])&&
+    (p.port<7101||p.port>7116)&&!/(?:query.?admin|management|rest|console|api|http|telnet)/i.test(p.purpose??""));
+}
+app.get("/api/nodes/tunnel",async()=>{
+  const link=localLink(),panel=vpsHomePanel();
+  if(!link||!panel)throw Error("Freigabe nicht möglich.");
+  return {profile:{path:"node",vps:new URL(link.origin).hostname},ports:nodeTunnelPorts(panel.port),panelPort:panel.port,controlPort:7101};
+});
+app.post("/api/nodes/tunnel",async req=>{
+  const body=z.strictObject({password:z.string().min(1).max(256),ports:z.array(z.string().max(64)).min(1).max(48),
+    slot:z.int().min(1).max(16),vps:z.string().min(1).max(253)}).parse(req.body);
+  checkAdminPassword(body.password);
+  const link=localLink(),panel=vpsHomePanel();
+  if(!link||!panel)throw Error("Freigabe nicht möglich.");
+  const inventory=nodeTunnelPorts(panel.port);
+  const games=body.ports.map(id=>{
+    const entry=inventory.find(p=>p.id===id);
+    if(!entry)throw Error("Freigabe nicht möglich.");
+    return {port:entry.port,protocol:entry.protocol};
+  });
+  const plan={vps:body.vps,nodeSlot:body.slot,games};
+  checkTunnelPlan(plan);
+  const bundle=buildTunnelBundles(plan,await makeTunnelIdentity());
+  return {vps:bundle.vps.toString("base64"),home:bundle.home.toString("base64")};
+});
 app.get("/api/setup/vps-bundles",async()=>{
   const profile=storedProfile(),panel=vpsHomePanel();
   return {

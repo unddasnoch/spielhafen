@@ -455,6 +455,29 @@ test("Auth-API: Delegierte Konten sind pro Server, Aktion und Sitzung getrennt",
       assert.equal((await remote("/edit",edit)).status,403);
     }
     assert.equal(await helper(`console.log(require("fs").readFileSync("/data/motd.txt","utf8"))`),"Willkommen!");
+    const tunnel=await nodes("/tunnel");
+    assert.equal(tunnel.status,200);
+    assert.ok(tunnel.body.ports.length&&tunnel.body.ports.every((p:{id:string})=>p.id.startsWith(assigned+":")));
+    const bundle={vps:"relay.example.com",slot:2,password:adminPassword,ports:[tunnel.body.ports[0].id]};
+    assert.equal((await nodes("/tunnel",{...bundle,ports:[unassigned+":7778/tcp"]})).status,400);
+    assert.equal((await nodes("/tunnel",bundle)).status,200);
+    let backupId:string|undefined;
+    for(const action of ["backup","restore"]){
+      assert.equal((await nodes("/link",{action:"backup",server:assigned,backupId,password:adminPassword})).status,200);
+      const {backup}=await waitFor(n=>n.backup);
+      const ticket={id:host.id,server:assigned,grant:backup.grant,action};
+      assert.equal((await remote("/backup",{...ticket,action:action==="backup"?"restore":"backup"})).status,403);
+      assert.equal((await remote("/backup",ticket)).status,200);
+      const result=await waitFor(n=>n.job?.grant===ticket.grant&&["done","failed"].includes(n.job.status));
+      assert.equal(result.job.status,"done");
+      assert.equal((await remote("/backup",ticket)).status,403);
+      if(action==="backup"){
+        backupId=(await nodes("/link")).body.servers.find((s:{id:string})=>s.id===assigned).backups[0].id;
+        await helper(`require("fs").writeFileSync("/data/motd.txt","After backup")`);
+      }
+    }
+    assert.equal(await helper(`console.log(require("fs").readFileSync("/data/motd.txt","utf8"))`),"Willkommen!");
+    assert.equal((await call(port,`/api/my-servers/terraria/${assigned}/backups`,{cookie:adminCookie,body:{action:"delete",id:backupId}})).status,200);
     assert.equal(await helper(`const s=require("fs").readFileSync("/data/serverconfig.txt","utf8");console.log(s.includes("maxplayers=12")&&s.includes("password=private-value"))`),"true");
   }
   assert.equal((await nodes("/link",{action:"disconnect",password:adminPassword})).status,200);

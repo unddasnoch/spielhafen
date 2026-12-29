@@ -2,6 +2,23 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.72.0] - 2026-12-29
+
+### Added
+- Unter System → Nodes kann der lokale Administrator der Zentrale einmalig für zehn Minuten das Erstellen oder Wiederherstellen eines bestimmten Backups erlauben. Die Daten bleiben auf dem Spielhost.
+- Terraria Vanilla und TShock: `World.wld` zwischen zwei gekoppelten Hosts kopieren. Der Zielhost prüft die Prüfsumme und sichert vor dem Ersetzen den bisherigen Stand.
+- VPS-Spielportpakete für gekoppelte Hosts mit 16 getrennten Tunnelplätzen. Je Host werden nur ausgewählte Spielports freigegebener Server berücksichtigt.
+
+### Changed
+- Die Zentrale benötigt für den Spielporttunnel keine Weiterleitung der lokalen Panel-Anmeldung. Die bisherigen VPS- und CGNAT-Pakete bleiben verfügbar.
+
+### Fixed
+- Die Backup-Freigabe verfällt bei einem Wechsel der Datenbankzuordnung.
+
+### Known issues
+- Welttransfer bis 64 MiB, eine Welt je Zentrale für zehn Minuten. Nur vertrauenswürdige Quellen und passende Spielversionen verwenden. Plugins, Konten, Einstellungen und SQL werden nicht übertragen. Minecraft mit SQL lokal wiederherstellen.
+- VPS- und Host-Pakete separat starten und freie Ports wählen. Nach Portänderung oder Widerruf laufende Tunnel auf beiden Hosts selbst aktualisieren bzw. stoppen. Öffentlicher VPS-Test steht aus.
+
 ## [0.71.0] - 2026-12-29
 
 ### Added

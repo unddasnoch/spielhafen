@@ -1,4 +1,8 @@
 {
+  "SQL-Zuordnung prüfen. Minecraft mit SQL lokal wiederherstellen.": "Check the database assignment. Restore Minecraft with SQL locally.",
+  "Weltübertragung fehlgeschlagen.": "World transfer failed.",
+  "Ungültige Terraria-Welt.": "Invalid Terraria world.",
+  "Ungültiger Node-Tunnel.": "Invalid node tunnel.",
   "Mehrere Hosts überwachen": "Monitor multiple hosts",
   "Verfügbarkeit und freien Arbeitsspeicher prüfen.": "Check availability and free memory.",
   "Hosts unter System → Nodes koppeln.": "Pair hosts under System → Nodes.",

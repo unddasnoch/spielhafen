@@ -2,24 +2,26 @@ import {useEffect,useState} from "react";
 import {english} from "./language.ts";
 import {api} from "./main.tsx";
 import {confirmDialog} from "./confirm.tsx";
+import {VpsTunnelBox} from "./vps-tunnel.tsx";
 
-type Game={id:string;name:string;game:string};
+type Game={id:string;name:string;game:string;world?:boolean;backups?:{id:string;at:number;sql:boolean}[]};
+type BackupGrant={server:string;grant:string;expires:number;restoreAt?:number;sql:boolean};
 type Offer={grant:string;port:number;expires:number};
 type Command="players"|"save"|"time";
 type Choice={path:string;field?:string};
 type SharedFile=Choice&{server:string;grant:string;text:string;editable:boolean;expires:number};
 const fileLabel=(f:Choice)=>f.field?`${f.path} · ${f.field}`:f.path;
-type LinkInfo={link:{origin:string;servers:string[]}|null;connected:boolean;servers:Game[];offer?:Offer;
+type LinkInfo={link:{origin:string;servers:string[]}|null;connected:boolean;servers:Game[];offer?:Offer;backup?:BackupGrant;
   document?:SharedFile;
   console?:{server:string;expires:number;commands:boolean}};
 type Host={id:string;name:string;online:boolean;seen:number;platform:string;cores:number;memory:number;free:number;
   servers?:(Game&{state:"running"|"stopped"|"unknown"})[];
-  offer?:Offer;
+  offer?:Offer;backup?:BackupGrant;
   document?:SharedFile;
   frame?:{server:string;grant:string;log:string;output?:string;commands:Command[];expires:number};
-  job?:{status:"queued"|"sent"|"done"|"failed"|"expired"}&({server:string;action:"start"|"stop"|"restart"|"edit"}|{action:"install";plan:{name:string;edition:string}}|{action:"console";server:string;command:Command})};
+  job?:{status:"queued"|"sent"|"done"|"failed"|"expired"}&({server:string;action:"start"|"stop"|"restart"|"edit"|"backup"|"restore"}|{action:"install";plan:{name:string;edition:string}}|{action:"console";server:string;command:Command})};
 const t=(de:string,en:string)=>english?en:de;
-const actions={start:t("Starten","Start"),stop:t("Stoppen","Stop"),restart:t("Neu starten","Restart"),edit:t("Änderung","Edit")};
+const actions={start:t("Starten","Start"),stop:t("Stoppen","Stop"),restart:t("Neu starten","Restart"),edit:t("Änderung","Edit"),backup:t("Backup erstellen","Create backup"),restore:t("Wiederherstellen","Restore")};
 const commands={players:t("Spielerliste","List players"),save:t("Welt speichern","Save world"),time:t("Spielzeit abfragen","Show game time")};
 const outcomes={queued:t("Wartet","Queued"),sent:t("Gesendet","Sent"),done:t("Erledigt","Done"),failed:t("Fehlgeschlagen","Failed"),expired:t("Abgelaufen – Status prüfen","Expired – check status")};
 const gib=(bytes:number)=>(bytes/2**30).toFixed(1);
@@ -87,6 +89,59 @@ function RemoteFile({file,disabled,save}:{file:SharedFile;disabled:boolean;save:
       if(await confirmDialog({title:t("Änderung speichern?","Save change?"),message:t("Der Schreibversuch beendet die Freigabe.","The write attempt ends this share.")}))save(text);
     }}>{t("Speichern","Save")}</button>:<p>{t("Nur lesen","Read only")}</p>}
   </div>;
+}
+
+function LocalBackup({info,password,busy,send,clear}:{info:LinkInfo;password:string;busy:boolean;send:(path:string,body:object)=>Promise<void>;clear:()=>void}){
+  const [server,choose]=useState(""),[copy,setCopy]=useState(""),[transfer,setTransfer]=useState("");
+  const [ticket,setTicket]=useState(""),[working,setWorking]=useState(false),[message,notify]=useState("");
+  const games=info.servers.filter(s=>info.link?.servers.includes(s.id));
+  const selected=games.find(s=>s.id===server),grant=info.backup;
+  const disabled=working||busy||!password;
+  useEffect(()=>{
+    if(ticket){const timer=setTimeout(()=>setTicket(""),600000);return ()=>clearTimeout(timer);}
+  },[ticket]);
+  async function world(importing:boolean){
+    if(importing&&!await confirmDialog({tone:"danger",title:t("Zielwelt ersetzen?","Replace destination world?"),
+      message:t(`Vorher wird ${selected?.name} gesichert. Nur einer vertrauenswürdigen Quelle zustimmen.`,`A backup of ${selected?.name} will be created first. Only accept a trusted source.`)}))return;
+    setWorking(true);notify("");
+    try{
+      const result=await api("nodes/world",{server,password,...importing?{transfer}:{}});
+      if(importing){setTransfer("");notify(t("Welt übernommen. Zielserver vor dem Spielen starten.","World copied. Start the destination server before playing."));}
+      else setTicket(String(result.transfer));
+    }catch(error){notify(String(error));}
+    finally{setWorking(false);clear();}
+  }
+  return <details>
+    <summary>{t("Backups und Weltumzug","Backups and world transfer")}</summary>
+    <p>{t("Server zuerst stoppen. Die Zentrale darf die ausgewählte Aktion einmal innerhalb von zehn Minuten anfordern. Backups bleiben auf diesem Host.",
+      "Stop the server first. The controller may request the selected action once within ten minutes. Backups stay on this host.")}</p>
+    {grant?<p>{games.find(s=>s.id===grant.server)?.name} · {grant.restoreAt?`${actions.restore} ${new Date(grant.restoreAt).toLocaleString()}`:actions.backup} · {new Date(grant.expires).toLocaleTimeString()}</p>:<>
+      <label>{t("Spielserver","Game server")}<select disabled={working} value={server} onChange={e=>{choose(e.target.value);setCopy("");notify("");setTransfer("");}}>
+        <option value="">{t("Bitte auswählen","Select a server")}</option>
+        {games.map(s=><option key={s.id} value={s.id}>{s.name} · {s.game}</option>)}
+      </select></label>
+      {selected&&<label>{t("Aktion","Action")}<select value={copy} onChange={e=>setCopy(e.target.value)}>
+        <option value="">{actions.backup}</option>
+        {selected.backups?.map(b=><option key={b.id} value={b.id}>{actions.restore} · {new Date(b.at).toLocaleString()}{b.sql?" · SQL":""}</option>)}
+      </select></label>}
+    </>}
+    <button disabled={disabled||!grant&&!selected} onClick={async()=>{
+      if(!grant&&copy&&!await confirmDialog({tone:"danger",title:t("Wiederherstellung erlauben?","Allow restore?"),
+        message:t("Der aktuelle Stand wird beim Abruf durch die Zentrale ersetzt, einschließlich zugehöriger SQL-Daten.","The controller can replace current data, including any associated SQL database.")}))return;
+      await send("link",{action:"backup",server:grant?null:server,password,...!grant&&copy?{backupId:copy}:{}});
+    }}>{grant?t("Erlaubnis widerrufen","Revoke permission"):t("Aktion erlauben","Allow action")}</button>
+    {selected?.world&&!grant&&<>
+      <h4>{t("Terraria-Welt umziehen","Transfer Terraria world")}</h4>
+      <p>{t("Nur World.wld bis 64 MiB, ohne Plugins, Konten oder Einstellungen. Gleiche Spielversion verwenden. Die Quelle bleibt erhalten. Der Code gilt zehn Minuten für einen Abruf auf einem anderen Host derselben Zentrale.",
+        "World.wld only, up to 64 MiB. Plugins, accounts and settings stay behind. Use matching game versions. The source remains intact. Redeem the code once within ten minutes on another host paired to this controller.")}</p>
+      <button disabled={disabled||!!ticket} onClick={()=>void world(false)}>{t("Quellwelt bereitstellen","Stage source world")}</button>
+      {ticket&&<label>{t("Geheimer Umzugscode","Private transfer code")}<input readOnly value={ticket} onFocus={e=>e.target.select()}/></label>}
+      <label>{t("Am Ziel: Umzugscode einfügen","Destination: paste transfer code")}<input type="password" autoComplete="off" value={transfer} onChange={e=>setTransfer(e.target.value.trim())}/></label>
+      <button disabled={disabled||!transfer} onClick={()=>void world(true)}>{t("Ziel sichern und Welt übernehmen","Back up destination and import world")}</button>
+    </>}
+    {working&&<p role="status">{t("Welt wird übertragen …","Transferring world …")}</p>}
+    {message&&<p role="status">{message}</p>}
+  </details>;
 }
 
 export function Fleet(){
@@ -157,6 +212,7 @@ export function Fleet(){
         {info.servers.map(s=><label key={s.id}><input type="checkbox" checked={selected.includes(s.id)} onChange={e=>select(e.target.checked?[...selected,s.id]:selected.filter(id=>id!==s.id))}/>{s.name} · {s.game}</label>)}
       </>}
       <label>{t("Lokales Admin-Passwort","Local admin password")}<input type="password" value={localPassword} onChange={e=>setLocalPassword(e.target.value)}/></label>
+      {info.link&&!!info.link.servers.length&&<LocalBackup key={`backup:${info.link.origin}`} info={info} password={localPassword} busy={busy} send={send} clear={()=>setLocalPassword("")}/>}
       {info.link&&!!info.link.servers.length&&<LocalFile key={info.document?.grant??info.link.origin} info={info} password={localPassword} busy={busy} send={send}/>}
       {info.link&&!!info.link.servers.length&&<div>
         <h4>{t("Live-Logs und Fernkonsole","Live logs and remote console")}</h4>
@@ -189,6 +245,8 @@ export function Fleet(){
         onClick={()=>void send("link",info.link?{action:"disconnect",password:localPassword}:{action:"connect",origin,code,password:localPassword,servers:selected})}>
         {info.link?t("Freigabe beenden","Stop sharing"):t("Freigabe bestätigen","Confirm sharing")}</button>
     </details>}
+    {info?.link&&<details className="wizard-box"><summary>{t("Spielports über VPS weiterleiten","Forward game ports via VPS")}</summary>
+      <VpsTunnelBox path="node" key={info.link.servers.join(",")}/></details>}
     <div className="wizard-box">
       <h3>{t("Host koppeln","Pair host")}</h3>
       <details><summary>{t("Nur Monitoring: eigenständiger Agent","Monitoring only: standalone agent")}</summary>
@@ -222,6 +280,14 @@ export function Fleet(){
         onInstall={(name,edition)=>void send("provision",{id:h.id,plan:{name,edition,grant:h.offer?.grant}})}/>}
       {h.servers?.map(s=><div key={s.id}>
         <strong>{s.name} · {s.game}</strong>
+        {h.backup?.server===s.id&&h.backup.expires>Date.now()&&<button
+          disabled={busy||!h.online||s.state!=="stopped"||h.job?.status==="sent"||h.job?.status==="queued"}
+          onClick={async()=>{
+            const action=h.backup!.restoreAt?"restore":"backup";
+            if(action==="restore"&&!await confirmDialog({tone:"danger",title:t("Aktuellen Stand ersetzen?","Replace current data?"),
+              message:`${h.name} · ${s.name} · ${new Date(h.backup!.restoreAt!).toLocaleString()}${h.backup!.sql?" · SQL":""}`}))return;
+            await send("backup",{action,id:h.id,server:s.id,grant:h.backup!.grant});
+          }}>{h.backup.restoreAt?`${actions.restore} · ${new Date(h.backup.restoreAt).toLocaleString()}`:actions.backup}{h.backup.sql?" · SQL":""}</button>}
         <p>{!h.online?"Offline":s.state==="running"?t("Läuft","Running"):s.state==="stopped"?t("Gestoppt","Stopped"):t("Unbekannt","Unknown")}
           {h.job&&h.job.action!=="install"&&h.job.server===s.id&&` · ${h.job.action==="console"?commands[h.job.command]:actions[h.job.action]}: ${outcomes[h.job.status]}`}</p>
         {h.document?.server===s.id&&h.document.expires>Date.now()&&<RemoteFile key={h.document.grant} file={h.document}
