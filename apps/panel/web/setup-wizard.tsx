@@ -9,6 +9,7 @@ import {AccountSecurity} from "./account.tsx";
 import {MemberAdmin,type MemberIdentity} from "./members.tsx";
 import {PortsOverview} from "./ports.tsx";
 import {VpsTunnelBox} from "./vps-tunnel.tsx";
+import {Fleet} from "./fleet.tsx";
 
 export type AuthState={setup:boolean;authenticated:boolean;onboarded?:boolean;member?:MemberIdentity};
 type ProfileDetails={vpnProvider?:VpnProvider;vpnAddress?:string};
@@ -277,9 +278,8 @@ function PortForwardBox({check}:{check?:CheckResponse}){
 
 function FleetNote(){
   return <div className="wizard-box">
-    <h3><SetupIcon name="network" size={20}/> Node-Flotte – in Vorbereitung (Etappe 3)</h3>
-    <p>Geplant ist ein kleiner <b>Spielhafen-Node-Agent</b> für jeden Spielhost (vom Aufbau her wie bei Pterodactyl): Er meldet sich beim Panel, führt Docker-Befehle auf seinem Host aus und wird per Einmal-Code gepaart. Server bekommen dann einen Host und lassen sich per Backup auf einen anderen Host umziehen.</p>
-    <p>Das ist noch nicht automatisch verfügbar. Dein gewählter Weg wird gespeichert; bis dahin betreibst du mehrere Hosts einzeln (z. B. LOKAL auf dem PC und ALLES AUF DEM SERVER auf dem VPS) oder nutzt VPS-PANEL, PRIVATES VPN und RELAY-HOST (playit.gg).</p>
+    <h3><SetupIcon name="network" size={20}/> Nodes</h3>
+    <p>Hosts unter System → Nodes koppeln. Für entfernte Hosts den bisherigen HTTPS-Zugriff beibehalten.</p>
   </div>;
 }
 
@@ -467,7 +467,7 @@ function NextSteps({path,profile,check}:{path:SetupPath;profile?:Profile;check?:
   </div>;
   if(path==="fleet") return <div className="wizard-next">
     <strong><SetupIcon name="network" size={17}/> So geht’s weiter</strong>
-    <p>Dein Interesse an der Node-Flotte ist gespeichert. Der Spielhafen-Node-Agent (Etappe 3) ist noch in Vorbereitung; bis dahin nutzt du Einzelhost-Wege wie LOKAL, VPS-PANEL, ALLES AUF DEM SERVER oder RELAY-HOST (playit.gg).</p>
+    <p>Hosts unter System → Nodes koppeln. Für entfernte Hosts den bisherigen HTTPS-Zugriff beibehalten.</p>
   </div>;
   if(path==="vps-panel"||path==="cgnat") return <div className="wizard-next">
     <strong><SetupIcon name="arrow" size={17}/> So geht’s weiter</strong>
@@ -776,8 +776,8 @@ function LanguageSettings(){
     {error&&<p role="alert">{de?"Sprache konnte nicht gespeichert werden. Verbindung prüfen und erneut versuchen.":"Could not save the language. Check your connection and try again."}</p>}
   </section>;
 }
-type SystemTab="path"|"ports"|"check"|"security"|"members"|"language";
-const SYSTEM_TABS:[SystemTab,string][]=[["path","Weg & Zugriff"],["ports","Ports"],["check","Systemcheck"],["security","Sicherheit"],["members","Panel-Konten"],["language","Sprache"]];
+type SystemTab="path"|"ports"|"check"|"security"|"members"|"language"|"nodes";
+const SYSTEM_TABS:[SystemTab,string][]=[["path","Weg & Zugriff"],["nodes","Nodes"],["ports","Ports"],["check","Systemcheck"],["security","Sicherheit"],["members","Panel-Konten"],["language","Sprache"]];
 export function SystemPage(){
   const [tab,setTab]=useState<SystemTab>("path");
   const [path,setPath]=useState<SetupPath>("local");
@@ -877,6 +877,7 @@ export function SystemPage(){
     {tab==="ports"&&<PortsOverview/>}
     {tab==="security"&&<AccountSecurity/>}
     {tab==="members"&&<MemberAdmin/>}
+    {tab==="nodes"&&<Fleet/>}
     {tab==="check"&&<section className="system-section">
       <h2>Systemcheck</h2>
       {loading?<p className="setting-note">System wird geprüft …</p>:check?<CheckReportView report={check} actions={check.actions} onAction={()=>dockerFix.setOpen(true)}/>:<p className="setting-note">Noch kein Prüfergebnis.</p>}

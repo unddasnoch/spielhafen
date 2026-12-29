@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.66.0] - 2026-12-29
+
+### Added
+- Unter System → Nodes lassen sich Hosts per Einmalcode koppeln und entfernen. Der Agent meldet Betriebssystem, CPU-Anzahl und Arbeitsspeicher.
+
+### Changed
+- Die Startseite zählt gekoppelte Hosts und zeigt ihren Verbindungsstatus unabhängig vom Zugriffsweg.
+
+### Fixed
+- Die Node-Anzeige verwendet den Zeitpunkt der letzten Meldung statt eines festen Platzhalters.
+
+### Known issues
+- Für entfernte Hosts sind HTTPS und ein laufender Agent mit Node.js 24.7+ erforderlich. Automatischer Dienststart, Spielserver-Zuweisung und Migration folgen separat.
+
 ## [0.65.0] - 2026-12-29
 
 ### Added

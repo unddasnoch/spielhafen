@@ -125,7 +125,7 @@ export function HomeDashboard({go}:{go:(page:string)=>void}){
         {data.nodes&&<div className="dash-tile">
           <span className="dash-label"><span className="dash-ico" aria-hidden="true"><MetricIcon name="nodes"/></span>NODES</span>
           <strong>{data.nodes.count}</strong>
-          <span className="dash-sub">{data.nodes.count===0?"Noch keine Nodes verbunden – Node-Agent in Vorbereitung (Etappe 3).":`${data.nodes.online} online · ${data.nodes.count-data.nodes.online} offline`}</span>
+          <span className="dash-sub">{data.nodes.count===0?"Hosts unter System → Nodes koppeln.":`${data.nodes.online} online · ${data.nodes.count-data.nodes.online} offline`}</span>
         </div>}
       </div>
       <footer className="live-dash-foot">

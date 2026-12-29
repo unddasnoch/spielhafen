@@ -62,7 +62,7 @@ Schlüssel `setup` (`SetupProfile`):
 | `server` | more | **nein** | ja (`vpsHost` als „Server-Adresse“) | Server-Adresse (DNS), Domain/HTTPS empfohlen; Texte mit „Server“ | VPS-Felder + `ServerCommandBox` (`git clone … && ./install.sh --public-host …`) | Anleitung + Prüfung; Installation führt Nutzer per SSH auf dem Server aus |
 | `vpn` | more | ja | nein | lokale Engine + `vpnAddress` (gültige IPv4, Pflicht); `tailscaleIp` nur als Hinweis | `VpnBox` (Tailscale-Container automatisch / ZeroTier-Anleitung), Adressfeld | Tailscale-Container real implementiert (Linux), ZeroTier manuell |
 | `relay` | more | ja | nein | lokale Engine + `relaySecret` (empfohlen) + `relayAgent` (empfohlen, läuft?) | `RelayBox` (Secret speichern, Agent starten/stoppen, Logs, playit.gg-Anleitung) | playit.gg-Agent real implementiert (Linux, `--network host`) |
-| `fleet` | more | **nein** | nein | keine Pflichtpunkte; `info` mit Tone `warn` („Etappe 3“) | `FleetNote` | nur Profil/Info – Node-Agent noch nicht gebaut |
+| `fleet` | more | **nein** | nein | keine Pflichtpunkte; `info` mit Tone `warn` | `FleetNote` | Monitoring über System → Nodes bei allen Profilen |
 
 Regeln in `evaluateChecks`:
 - `localEngine = needsLocalDocker(path)` → `docker`, `arch`, `data`, `memory`, `disk` nur dann.
@@ -174,7 +174,8 @@ Ziel: **jede** Fehlermeldung nennt Ursache, was zu tun ist (`hint`) und wenn mö
 
 ## 9b. Startseite, Live-Übersicht und Patch Notes
 
-- `GET /api/overview` ist die einzige Datenquelle des Startseiten-Blocks (`HomeDashboard`). Die Node-Kachel wird **nur** gerendert, wenn `nodes` nicht `null` ist (Node-Flotte-Weg oder `settings.nodes` vorhanden); aktuell ist `nodes` dort immer `{count:0,online:0}` (Node-Agent = Etappe 3).
+- `GET /api/overview` liefert für `fleet` oder bei gekoppelten Hosts `nodes:{count,online}`. Nach 45 s ohne Meldung gilt ein Host als offline.
+- `GET/POST /api/nodes` und `GET /api/nodes/agent` für das Hauptkonto. Eine Einladung gilt 10 Minuten im Speicher. `POST /api/agent/report` ohne Cookies mit erlaubtem Host und Origin prüft beim ersten Kontakt den Code, danach den Agentenschlüssel gegen den Hash in `settings.nodes`. Kein Docker-Zugriff. HTTPS-Profil für entfernte Hosts beibehalten.
 - Host-Messung: `HostMetrics.sample()` läuft nicht dauerhaft im Hintergrund, sondern nur bei Bedarf (Aufruf von `/api/overview`, wenn Snapshot älter als 2,5 s). CPU braucht ~150 ms; Windows-Netzwerkzähler starten einmal PowerShell (`Get-NetAdapterStatistics`, Summe aller Adapter) – deshalb kann der erste Abruf auf Windows ~0,5–1 s dauern. Linux liest `/proc/net/dev` (Container: nur Panel-eth0; nativ: Host-Schnittstellen inkl. Bridges). macOS → `available:false` („n. v.“). Tests setzen `PANEL_SKIP_NETWORK_METRICS=1`.
 - RAM/CPU sind `os`-Sicht (Host im Container), keine cgroup-Werte. Fortschrittsbalken sind native `<progress>`-Elemente (keine Inline-Styles wegen CSP).
 - Patch Notes + Versionsbox (`start-info.tsx`) liegen im Reiter „Patch Notes“ (`page==="Patch Notes"` in `main.tsx`), nicht mehr auf der Startseite. `GET /api/changelog` bleibt unverändert.
@@ -211,13 +212,13 @@ Ziel: **jede** Fehlermeldung nennt Ursache, was zu tun ist (`hint`) und wenn mö
 ## 11. Bekannte Lücken / nächste Etappen
 
 1. **VPS-PANEL / CGNAT:** Docker-Pakete für Heimserver und öffentlichen Einstieg vorhanden. Abnahme mit eigenem VPS, DNS und CGNAT-Anschluss offen.
-2. **Node-Flotte (`fleet`):** Node-Agent, Pairing, Host-Zuordnung, Migration – Etappe 3; aktuell nur Profil/Info.
+2. **Node-Flotte (`fleet`):** Dienststart, Host-Zuordnung und Migration offen.
 3. **Server-Weg:** nur Anleitung + Prüfung; kein SSH-Automatismus.
 4. **IPv4-Weg:** Router-Portfreigabe/DynDNS nicht automatisiert (Router-Modelle zu verschieden); Anleitung + CGNAT-Blocker.
 5. **Tailscale-Container:** nicht mit echtem Key live getestet; braucht Linux `/dev/net/tun`; ZeroTier manuell.
 6. **playit.gg:** gültiges Secret/Tunnel-Regeln nicht live getestet (Dashboardarbeit); `--network host` Linux.
 7. **install.sh:** nicht auf echtem Ubuntu/Unraid/CasaOS/Host ausgeführt (nur `bash -n`, `--check` simuliert, Compose-Pfad manuell im Container getestet).
-8. **Live-Übersicht:** Keine Prozent-Auslastung der Internetleitung (nur Durchsatzraten); im Container erfasst das Netzwerk nur den Panel-Container; Node-Zählung ist bis Etappe 3 immer 0; kein Live-Test mit laufenden Spielservern (Serverzahlen > 0) durchgeführt.
+8. **Live-Übersicht:** Keine Prozent-Auslastung der Internetleitung (nur Durchsatzraten); im Container erfasst das Netzwerk nur den Panel-Container; kein Live-Test mit laufenden Spielservern (Serverzahlen > 0) durchgeführt.
 9. **Portprüfung:** Momentaufnahme (500 ms Debounce). Browser-Livetests mit Terraria und Satisfactory (inklusive belegtem Zusatzport). „Meine Server“ wurde nicht mit bestehendem Server durchgeklickt. Konflikte mit Servernamen sind per Unit-Test abgedeckt.
 10. **Container-Netzwerkliste:** Nur laufende Container (`docker stats`); gestoppte Server fehlen. Label-Zuordnung zu Spielservern über `allManagedTargets()` ist nicht mit laufenden Spielservern live getestet (nur mit temporärem Test-Container für den `other`-Fall). `docker stats --no-stream` kann je nach Docker-Host 0,5–1,5 s dauern (deshalb 1-s-Cache und 2-s-Poll im Dialog).
 11. **Kontosicherheit (0.64.0):** Das Hauptkonto behält den bisherigen Schlüssel `admin`. Delegierte Konten und ihre Sitzungen liegen separat unter `panelMembers` und `memberSessions`. Dadurch wird eine delegierte Sitzung bei einem Downgrade nicht als Admin-Sitzung erkannt. Der Request-Hook erlaubt delegierten Konten ausschließlich die fest zugeordneten Endpunkte. Rechteänderung, Passwortzurücksetzung und Kontolöschung widerrufen betroffene Sitzungen und Anmelde-Challenges. Zwei-Faktor ist pro Konto optional. Ein zweites Volladmin-Konto und die Abnahme über die produktive HTTPS-Domain stehen aus.

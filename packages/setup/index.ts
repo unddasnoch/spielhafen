@@ -112,13 +112,13 @@ export const SETUP_PATHS: SetupPathInfo[] = [
   {
     id: "fleet",
     group: "more",
-    badge: "AUSBAU · BALD",
+    badge: "MONITORING",
     title: "NODE-FLOTTE",
-    subtitle: "Ein Panel, viele Spielhosts (Pterodactyl-Stil)",
-    forYou: "Für dich, wenn du mehrere Server oder Rechner gleichzeitig als Spielhosts verwalten willst.",
-    description: "Geplant: Auf jedem Spielhost läuft ein kleiner Spielhafen-Node-Agent, der sich beim Panel meldet. Server lassen sich pro Host zuweisen und per Backup umziehen. Der Node-Agent ist noch nicht verfügbar (Etappe 3) – dein Interesse wird als Weg gespeichert.",
-    highlight: "Noch in Vorbereitung: automatische Node-Agenten folgen in Etappe 3. Bis dahin Einzelhost-Wege nutzen.",
-    facts: ["mehrere Hosts", "Node-Agent (in Vorbereitung)", "Umzug per Backup"],
+    subtitle: "Mehrere Hosts überwachen",
+    forYou: "Verfügbarkeit und freien Arbeitsspeicher prüfen.",
+    description: "Hosts unter System → Nodes koppeln. Für entfernte Hosts den bisherigen HTTPS-Zugriff beibehalten.",
+    highlight: "Etappe 3: Status verfügbar. Spielserver bleiben lokal.",
+    facts: ["mehrere Hosts", "Node-Agent", "Monitoring"],
     icon: "network",
     accent: "violet",
   },
@@ -660,7 +660,7 @@ export function evaluateChecks(input: CheckInput): CheckReport {
   if (input.path === "fleet") {
     info.push({
       id: "fleet", tone: "warn", title: "Node-Flotte",
-      detail: "In Vorbereitung (Etappe 3): Der Spielhafen-Node-Agent für mehrere Spielhosts ist noch nicht verfügbar. Dein Profil wird gespeichert; bis dahin funktionieren LOKAL, VPS-PANEL, ALLES AUF DEM SERVER, PRIVATES VPN oder RELAY-HOST (playit.gg).",
+      detail: "Etappe 3: Status verfügbar. Spielserver bleiben lokal.",
     });
   }
 

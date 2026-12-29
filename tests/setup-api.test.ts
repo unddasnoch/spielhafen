@@ -421,6 +421,30 @@ test("Setup-API: Code-Refresh, weitere Wege, VPN-/Relay-Geheimnisse und Fix-Hinw
   r=await call(port,"/api/overview",{cookie});
   assert.equal(r.status,200);
   assert.deepEqual(r.body.nodes,{count:0,online:0},"Node-Flotte zeigt Node-Anzahl (0, in Vorbereitung)");
+  assert.equal((await call(port,"/api/nodes")).status,401);
+  assert.match((await call(port,"/api/nodes/agent",{cookie})).text,/Pairing code/);
+  const invite=await call(port,"/api/nodes",{method:"POST",cookie,body:{action:"invite",name:"Test",password}});
+  assert.equal(invite.status,200);
+  const agent=spawn(process.execPath,["packages/system/spielhafen-agent.mjs",base],
+    {env:{...env,HOME:root,USERPROFILE:root},stdio:["pipe","pipe","inherit"]});
+  try{
+    const paired=new Promise<void>((resolve,reject)=>{
+      agent.stdout.on("data",chunk=>{if(String(chunk).includes("Paired."))resolve();});
+      agent.once("exit",()=>reject(Error("Pairing failed")));
+    });
+    agent.stdin.end(invite.body.code+"\n");
+    await Promise.race([paired,new Promise((_,reject)=>setTimeout(()=>reject(Error("Pairing timeout")),10000).unref())]);
+  }finally{if(agent.exitCode===null){agent.kill();await once(agent,"exit");}}
+  const {key}=JSON.parse(readFileSync(join(root,".spielhafen","agent.json"),"utf8"));
+  const report=(key:string,code?:string)=>call(port,"/api/agent/report",{method:"POST",body:{key,code,platform:"linux",cores:1,memory:100,free:50}});
+  assert.equal((await report(randomBytes(32).toString("hex"),invite.body.code)).status,403);
+  assert.equal((await report(key)).status,200);
+  const list=await call(port,"/api/nodes",{cookie});
+  assert.equal(list.body[0].online,true);
+  assert.ok(!list.text.includes(key)&&!list.text.includes("digest"));
+  assert.deepEqual((await call(port,"/api/overview",{cookie})).body.nodes,{count:1,online:1});
+  assert.equal((await call(port,"/api/nodes",{method:"POST",cookie,body:{action:"remove",password,id:list.body[0].id}})).status,200);
+  assert.equal((await report(key)).status,403);
 
   const plan=(await import("../packages/templates/server-kits.ts")).makeKit("hytale",{});
   const htmlLanguage=async()=> (await (await fetch(`http://127.0.0.1:${port}/`)).text()).match(/<html lang="(\w+)"/)?.[1];

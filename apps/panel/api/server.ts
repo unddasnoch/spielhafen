@@ -3,7 +3,7 @@ import type {Transfer} from "../../../packages/docker/progress.ts";
 import {agreements,changeWorldExposure,changeWorldPort,createWorld,discardWorld,updateWorld,worldControl,worldDisplay,worldStatus,type World} from "../../../packages/docker/enshrouded.ts";
 import cookie from "@fastify/cookie";
 import { DatabaseSync } from "node:sqlite";
-import { argon2Sync, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { argon2Sync, createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from "node:fs";
 import {networkInterfaces, totalmem} from "node:os";
 import {execFile,spawn} from "node:child_process";
@@ -332,6 +332,7 @@ app.addHook("onRequest",async(req,reply)=>{
     path:pathname,
   });
   const route=`${req.method==="HEAD"?"GET":req.method} ${pathname}`;
+  if(route==="POST /api/agent/report"&&!req.headers.cookie)return;
   if(publicRoutes.has(route))return;
   const session=currentSession(req);
   if(!session)return reply.code(401).send({error:"Bitte erneut anmelden.",hint:"Deine Anmeldung ist abgelaufen oder du bist nicht angemeldet."});
@@ -935,9 +936,65 @@ async function serverCounts():Promise<ServerCounts>{
   try{return await serverCountsInflight;}
   finally{serverCountsInflight=null;}
 }
+const reportSchema=z.strictObject({
+  key:z.string().regex(/^[a-f0-9]{64}$/),
+  code:z.string().regex(/^[a-f0-9]{32}$/).optional(),
+  platform:z.enum(["linux","win32","darwin","freebsd"]),
+  cores:z.int().min(1).max(65536),
+  memory:z.int().positive(),
+  free:z.int().nonnegative()
+});
+type FleetNode=Omit<z.infer<typeof reportSchema>,"key"|"code">&{id:string;digest:string;name:string;seen:number};
+const fleet=()=>get<FleetNode[]>("nodes")??[];
+const digest=(key:string)=>createHash("sha256").update(key).digest("hex");
+let invitation:{digest:string;name:string;expires:number}|undefined;
+function nodeList(){
+  const now=Date.now();
+  return fleet().map(({digest,...node})=>({...node,online:now>=node.seen&&now-node.seen<45000}));
+}
+app.get("/api/nodes",async()=>nodeList());
+app.get("/api/nodes/agent",async(_,reply)=>reply.type("application/octet-stream")
+  .header("Content-Disposition",'attachment; filename="spielhafen-agent.mjs"')
+  .send(readFileSync("packages/system/spielhafen-agent.mjs")));
+app.post("/api/nodes",async req=>{
+  const password=z.string().min(1).max(256);
+  const body=z.discriminatedUnion("action",[
+    z.strictObject({action:z.literal("invite"),name:z.string().trim().min(1).max(48),password}),
+    z.strictObject({action:z.literal("remove"),id:z.uuid(),password})
+  ]).parse(req.body);
+  checkAdminPassword(body.password);
+  const nodes=fleet();
+  if(body.action==="remove"){
+    set("nodes",nodes.filter(node=>node.id!==body.id));
+    return {ok:true};
+  }
+  if(nodes.length>=64||nodes.some(n=>n.name.toLowerCase()===body.name.toLowerCase()))
+    throw Error("Name vergeben oder Node-Limit erreicht.");
+  const code=randomBytes(16).toString("hex");
+  invitation={digest:digest(code),expires:Date.now()+600000,name:body.name};
+  return {code};
+});
+app.post("/api/agent/report",{bodyLimit:1024},async(req,reply)=>{
+  const parsed=reportSchema.safeParse(req.body);
+  if(!parsed.success||parsed.data.free>parsed.data.memory)return reply.code(400).send({ok:false});
+  const {code,key,...metrics}=parsed.data;
+  const nodes=fleet(),hash=digest(key),seen=Date.now();
+  const node=nodes.find(n=>n.digest===hash);
+  if(code){
+    if(node||!invitation||invitation.expires<=seen||digest(code)!==invitation.digest)return forbidden(reply);
+    nodes.push({...metrics,id:randomUUID(),digest:hash,name:invitation.name,seen});
+    invitation=undefined;
+  }else{
+    if(!node)return forbidden(reply);
+    if(seen-node.seen<5000&&seen>=node.seen)return {ok:true};
+    Object.assign(node,metrics,{seen});
+  }
+  set("nodes",nodes);
+  return {ok:true};
+});
 function nodeSummary(){
   const profile=storedProfile();
-  const nodes=get<{online?:boolean}[]>("nodes")??[];
+  const nodes=nodeList();
   // Node-Kachel nur bei nodebasierter Installation (Weg „Node-Flotte“) oder vorhandenen Nodes.
   if(profile?.path!=="fleet"&&nodes.length===0) return null;
   return {count:nodes.length,online:nodes.filter(node=>node.online===true).length};
