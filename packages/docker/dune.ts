@@ -31,7 +31,7 @@ function docker(args:string[],timeout=15000,input?:string){
 export async function duneHost(){
   const linux=process.platform==="linux"&&process.arch==="x64";
   const info=JSON.parse(await docker(["info","--format","{{json .}}"]));
-  const disk=linux?await statfs(info.DockerRootDir).catch(()=>null):null;
+  const disk=linux?await statfs(process.env.PANEL_IN_CONTAINER==="1"?"/":info.DockerRootDir).catch(()=>null):null;
   const read=(file:string)=>readFile(file,"utf8").catch(()=>"");
   const avx2=linux&&/\bavx2\b/.test(await read("/proc/cpuinfo"));
   const inotify=linux&&Number(await read("/proc/sys/fs/inotify/max_user_instances"))>=1024&&

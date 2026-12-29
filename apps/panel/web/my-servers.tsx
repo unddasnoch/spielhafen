@@ -18,6 +18,7 @@ import {consoleSupport} from "../../../packages/docker/console-catalog.ts";
 import {groupedPorts} from "../../../packages/templates/blueprint.ts";
 import {kits} from "../../../packages/templates/server-kits.ts";
 import {DuneSetup} from "./dune.tsx";
+import {SoftwareCard} from "./software.tsx";
 import {english,locale} from "./language.ts";
 import {confirmDialog} from "./confirm.tsx";
 import {HeapField,ResourceFields,formatCpuLimit,formatMemoryLimit,useResourceHost,validResourceChoice,type ResourceChoice} from "./resources.tsx";
@@ -135,6 +136,7 @@ export function MyServers({locked,error,run,minecraft,listHeading,minecraftDetai
   }
   return <>{listHeading}{error&&<p role="alert">{error}</p>}
     <DuneSetup compact/>
+    <SoftwareCard list/>
     {!inventory?<p>Serverliste wird geladen …</p>:!list.length?<section><p>Lege im Katalog einen Server an. Installierte Server erscheinen hier gesammelt.</p></section>:<>
       <div className="updates-toolbar">
         <div className="updates-toolbar-text">

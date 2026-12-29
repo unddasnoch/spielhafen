@@ -3,6 +3,7 @@ import {api} from "./main.tsx";
 import {catalogIndex} from "./catalog-search.ts";
 import {PlanEditor,usePlans} from "./blueprints.tsx";
 import {kits} from "../../../packages/templates/server-kits.ts";
+import {SoftwareCard} from "./software.tsx";
 import type {StoredPlan} from "../../../packages/templates/blueprint.ts";
 
 type GameCard={id:string;title:string;description:string;target?:string;planned?:boolean;image?:string};
@@ -53,7 +54,8 @@ export function Games({go,busy,install}:{go:(page:string)=>void;busy:boolean;ins
   const results=matches.filter(g=>!!g.planned===plans&&(!g.planned||!rows.some(r=>r.plan.editor?.type==="kit"&&r.plan.editor.id===g.id&&r.plan.title===g.title)));
   const own=catalogIndex(rows.filter(r=>plans||r.integration).map(row=>({...row,title:row.plan.title,description:row.plan.launcher})))(query);
   function chooseOwn(row:StoredPlan){if(plans)open({row});else install(row);}
-  const count=results.length+own.length;
+  const software=!plans&&"software github node.js python .net dotnet java ruby rails".includes(query.trim().toLowerCase());
+  const count=results.length+own.length+Number(software);
   function choose({id,target}:Pick<GameCard,"id"|"target">){
     if(target)go(target);
     else open({kitId:id});
@@ -68,7 +70,7 @@ export function Games({go,busy,install}:{go:(page:string)=>void;busy:boolean;ins
         onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{
           if(e.nativeEvent.isComposing)return;
           if(e.key==="Escape"){e.preventDefault();clear();}
-          if(e.key==="Enter"&&!busy&&count===1){if(own[0])chooseOwn(own[0]);else choose(results[0]);}
+          if(e.key==="Enter"&&!busy&&count===1){if(own[0])chooseOwn(own[0]);else if(software)document.querySelector<HTMLButtonElement>(".games article:last-child button")?.click();else choose(results[0]);}
         }}/>
       {query&&<button type="button" aria-label="Suche löschen" onClick={clear}>×</button>}
     </div>
@@ -92,6 +94,7 @@ export function Games({go,busy,install}:{go:(page:string)=>void;busy:boolean;ins
       </CardMain>
       <footer><button disabled={busy} onClick={()=>choose({id,target})}>{target?"Einrichten":"Bauplan öffnen →"}</button></footer>
     </article>)}
+    {software&&<SoftwareCard/>}
   </div>}</>;
 }
 export function Hosting({page}:{page:string}){

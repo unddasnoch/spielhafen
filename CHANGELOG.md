@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.79.0] - 2026-12-29
+
+### Added
+- Software-Karte für Node.js, Python, .NET, Java und Ruby/Rails. GitHub-Branch mit optionalem verschlüsseltem Lesetoken, automatischer Prüfung alle fünf Minuten und Rückkehr zum vorherigen Container bei Fehlstart.
+
+### Changed
+- Anwendungen unter „Meine Server“ starten, stoppen, aktualisieren oder löschen. Nur lokal veröffentlichte TCP-Ports.
+
+### Fixed
+- Die Dune-Freigabe wird auch an das Docker-Panel übergeben. Dort prüft Spielhafen den freien Speicher im Container-Dateisystem.
+
+### Known issues
+- Nur vertrauenswürdige Projekte mit festem Startprofil, maximal 64 MiB komprimiert. Beim Wechsel der Version gehen lokale Containerdateien verloren. Für Daten externe Speicher verwenden. Kurze Ausfallzeit beim Update. Live-Test nur für Node.js.
+
 ## [0.78.0] - 2026-12-29
 
 ### Added

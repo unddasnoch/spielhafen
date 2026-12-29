@@ -1,11 +1,5 @@
 import {type ReactNode} from "react";
-export function deleteConfirmName(name:string){
-  const slug=name.trim().toLowerCase()
-    .replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue").replace(/ß/g,"ss")
-    .normalize("NFKD").replace(/[\u0300-\u036f]/g,"")
-    .replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,64).replace(/-+$/g,"");
-  return slug||"server";
-}
+export {deleteConfirmName} from "../../../packages/templates/delete-name.ts";
 
 export function TabHeader({title,description,aside}:{title:string;description?:string;aside?:ReactNode}){
   return <header className="tab-header">

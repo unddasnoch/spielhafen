@@ -593,6 +593,68 @@ const setupPathSchema=z.enum(["local","vps-panel","cgnat","ipv4","server","vpn",
 const accessModeSchema=z.enum(["local","lan","domain"]);
 const vpnProviderSchema=z.enum(["tailscale","zerotier"]);
 const execFileAsync=promisify(execFile);
+import {appState,appControl,revision as githubRevision,archive as githubArchive,deploy,softwareConfig,type Software,type AppConfig} from "../../../packages/docker/software.ts";
+import {deleteConfirmName} from "../../../packages/templates/delete-name.ts";
+const software=()=>get<Software[]>("software")??[];
+let softwareBusy=false;
+async function publishSoftware(config:AppConfig,old?:Software,key?:string){
+  const id=old?.id??randomUUID();
+  const secret=key||vault.readBytes("github-read",id)?.toString();
+  const sha=await githubRevision(config,secret);
+  if(old?.sha===sha){
+    set("software",software().map(a=>a.id===id?{...a,failed:false}:a));
+    return;
+  }
+  const file=await githubArchive(config,sha,secret);
+  const next=await deploy(config,id,sha,file,old);
+  if(key)vault.saveGithub(id,key);
+  set("software",[...software().filter(a=>a.id!==id),next]);
+  if(old)await appControl(old,"delete").catch(()=>{});
+}
+app.get("/api/software",async()=>({busy:softwareBusy,apps:await Promise.all(software().map(async item=>({
+  ...item,state:await appState(item).catch(()=>"unknown")
+})))}));
+app.post("/api/software",async req=>{
+  const cmd=z.discriminatedUnion("action",[
+    z.strictObject({action:z.literal("create"),config:softwareConfig,token:z.string().regex(/^[A-Za-z0-9_]{10,255}$/).optional(),trust:z.literal(true)}),
+    z.strictObject({action:z.literal("delete"),id:z.uuid(),confirm:z.string()}),
+    z.strictObject({action:z.enum(["start","stop","update","auto"]),id:z.uuid()})
+  ]).safeParse(req.body);
+  if(!cmd.success)throw userError("Projektname, GitHub-Repository, Branch, Port und Token prüfen.");
+  if(softwareBusy)throw userError("Software-Vorgang läuft bereits.");
+  softwareBusy=true;
+  try{
+    const body=cmd.data;
+    if(body.action==="create"){
+      if(software().some(a=>a.port===body.config.port))throw userError("Port bereits vergeben.");
+      await publishSoftware(body.config,undefined,body.token);
+    }else{
+      const item=software().find(a=>a.id===body.id);
+      if(!item)throw userError("Anwendung fehlt.");
+      if(body.action==="delete"){
+        if(body.confirm!==deleteConfirmName(item.name))throw userError("Löschcode stimmt nicht.");
+        await appControl(item,"delete");
+        set("software",software().filter(a=>a.id!==item.id));
+        vault.forget(item.id);
+      }else if(body.action==="auto")set("software",software().map(a=>a.id===item.id?{...a,auto:!a.auto}:a));
+      else if(body.action==="update")await publishSoftware(item,item);
+      else await appControl(item,body.action);
+    }
+    return {ok:true};
+  }finally{softwareBusy=false;}
+});
+async function syncSoftware(){
+  if(softwareBusy)return;
+  softwareBusy=true;
+  try{
+    for(const item of software().filter(a=>a.auto)){
+      try{
+        if(await appState(item)==="running")await publishSoftware(item,item);
+      }catch{set("software",software().map(a=>a.id===item.id?{...a,failed:true}:a));}
+    }
+  }finally{softwareBusy=false;}
+}
+setInterval(()=>void syncSoftware().catch(()=>{}),300000).unref();
 import {controlDune,createDune,duneConfig,duneHost,duneState,duneToken,type DuneWorld} from "../../../packages/docker/dune.ts";
 let duneBusy=false;
 app.get("/api/dune-host",async()=>duneHost());
