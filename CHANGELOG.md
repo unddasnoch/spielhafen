@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.2.1] - 2026-12-29
+
+### Added
+- Schrittfolgen für den Compose-Editor in Unraid und den CasaOS-Import.
+
+### Changed
+- YAML-Inhalt und alternative Terminalbefehle lassen sich aufklappen.
+
+### Fixed
+- Die Anleitung für neue Unraid-Installationen verweist auf Compose Manager Plus.
+
+### Known issues
+- Die Klickwege sind anhand der Projektquellen geprüft. Tests auf NAS-Hardware stehen aus.
+
 ## [1.2.0] - 2026-12-29
 
 ### Added

@@ -1,4 +1,6 @@
-# Arbeitsstand 1.2.0 – 29.12.2026
+# Arbeitsstand 1.2.1 – 29.12.2026
+
+NAS-Klickwege auf der Website mit Unraid Compose Manager Plus und CasaOS-Import abgeglichen. Älteres Unraid-Plugin separat erklärt. Echte NAS-Oberflächen noch offen.
 
 Projektwebsite unter docs/ mit fünf Installationswegen und interaktiver Beispielansicht. Bei NAS-Änderungen `node scripts/pages-compose.mjs` ausführen. Nur die sechs öffentlichen Dateien aus docs/ in das separate Repository unddasnoch/spielhafen-site (main, Root) übernehmen. Kein automatischer Abgleich. Pages: https://unddasnoch.github.io/spielhafen-site/ – das Panel-Repository bleibt privat. Browserprüfung 360/768/1440 px, Installationsauswahl und IP-Ersetzung, 232 Tests und Typprüfung bestanden.
 
