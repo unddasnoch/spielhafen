@@ -39,6 +39,7 @@ export const KEYLESS_GAMES=[
 const defaultServerName=(title:string)=>english?`My ${title} server`:`Mein ${title}-Server`;
 export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:string;title:string;locked:boolean;run:(fn:()=>Promise<void>)=>Promise<void>;onNavigate?:(page:string)=>void;plan?:StoredPlan}){
   const kit=kits[id],editor=plan?.plan.editor,java=isJavaGame(id);
+  const [advanced,expand]=useState(false);
   const [values,change]=useState({...kit?.options,...(editor?.type==="kit"?editor.options:{})});
   const [status,set]=useState<State>(),[name,rename]=useState(defaultServerName(title)),[port,edit]=useState(8211),[terms,show]=useState<Term[]>([]);
   const [heap,setHeap]=useState(()=>{
@@ -109,14 +110,17 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
     <section><h2>Server einrichten</h2>
       <p>{typeof disk!=="number"?"Speicherbedarf wird vom Anbieter ermittelt.":`${disk/1024} GiB freier Docker-Speicher. ${kit?`Empfohlen: ${kit.cpu} Kerne und ${kit.ram} GiB RAM.`:"Mindestens 8 GiB Docker-RAM erforderlich."}`} Standardmäßig nur lokal erreichbar.{csgo?" CS:GO Legacy benötigt einen Steam-GSLT.":wine?" "+wineNote:id==="palworld"?" Palworld empfiehlt Docker Desktop wegen möglicher Schreib-/Leseprobleme mit Spielständen nicht; vor dem Spielen Backups sichern.":""}</p>
       {kit&&<p><a href={kit.url} target="_blank" rel="noreferrer">Serveranleitung ↗</a></p>}
+      {id==="tf2"&&advanced&&<p>{english?"Use a map ID such as ctf_2fort. Map rotation, welcome text and file whitelists are separate files under tf/cfg. RCON is not published.":"Als Startkarte eine Karten-ID wie ctf_2fort eingeben. Kartenrotation, Begrüßung und Dateifreigaben liegen separat unter tf/cfg. RCON wird nicht freigegeben."}</p>}
       {sourceInfo}
       <fieldset className="setup-form" disabled={locked||!status}>
         <div className="setup-fields">
           <SetupNameField value={name} onChange={rename}/>
           <SetupPortField label={(status?.template.ports.length??0)>1?"Grundport":"UDP-Port"} check={portCheck} onChange={edit}/>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
-          {status?.template.options.filter(o=>!(java&&(o.key[0]==="HeapGiB"||o.key[0]==="HeapMiB"))).map(o=>{
+          {id==="tf2"&&<button type="button" className="quiet" aria-expanded={advanced} onClick={()=>expand(!advanced)}>{english?"Advanced game settings":"Erweiterte Spieleinstellungen"} {advanced?"−":"+"}</button>}
+          {status?.template.options.filter((o,i)=>!(java&&(o.key[0]==="HeapGiB"||o.key[0]==="HeapMiB"))&&(id!=="tf2"||i<2||advanced)).map(o=>{
             const key=o.key[0],value=values[key]??"",update=(v:string)=>change({...values,[key]:v});
+            if(id==="tf2"&&o.min===0&&o.max===1)return <label key={key}>{o.label.de}<select value={value} onChange={e=>update(e.target.value)}><option value="0">{english?"Off":"Aus"}</option><option value="1">{english?"On":"Ein"}</option></select></label>;
             return <label key={key}>{o.label.de}{o.values?<select value={value} onChange={e=>update(e.target.value)}>{o.values.map(v=><option key={v}>{v}</option>)}</select>:
               <input type={o.type==="integer"?"number":"text"} min={o.min} max={o.max} value={value} onChange={e=>update(e.target.value)}/>}</label>;
           })}

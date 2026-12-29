@@ -2,6 +2,21 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.77.0] - 2026-12-29
+
+### Added
+- Experimentelles Team-Fortress-2-Profil mit SteamCMD, Steam-Token für App 440, Startkarte, Spielerlimit und erweiterten Spieloptionen.
+- Dune: Awakening mit lokaler Checkliste, Prüfung des Panel-Rechners und Anleitung für Funcoms Windows-Werkzeug.
+
+### Changed
+- Baupläne unterstützen bis zu 64 Spieloptionen und Namen mit Unterstrichen.
+
+### Fixed
+- Die Prüfung von Spieloptionen akzeptiert jetzt auch 0, wenn die Vorlage dies erlaubt.
+
+### Known issues
+- TF2: Steam-Download, echte Anmeldung und Spielbeitritt offen. Dune: Installation und Verwaltung erfolgen extern mit Hyper-V. AVX2 und BIOS-Einstellungen manuell prüfen.
+
 ## [0.76.0] - 2026-12-29
 
 ### Added

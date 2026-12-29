@@ -470,11 +470,11 @@ test("Setup-API: Code-Refresh, weitere Wege, VPN-/Relay-Geheimnisse und Fix-Hinw
   const planId=saved.body[0].id;
   assert.equal((await savePlan({action:"save",plan,id:planId,kind:"dayz"})).status,400);
   assert.equal((await savePlan({action:"save",plan,id:planId,kind:"hytale"})).body[0].integration,"hytale");
-  for(const id of ["garrys-mod","dont-starve-together","hytale","dayz","arma-3","ark-survival-ascended","space-engineers"]){
+  for(const id of ["tf2","garrys-mod","dont-starve-together","hytale","dayz","arma-3","ark-survival-ascended","space-engineers"]){
     const info=await call(port,`/api/game/${id}`,{cookie});
     assert.equal(info.status,200,id);
     assert.ok(info.body.template.options.length,id);
-    assert.equal(info.body.template.requiresToken,["garrys-mod","dont-starve-together","hytale"].includes(id));
+    assert.equal(info.body.template.requiresToken,["tf2","garrys-mod","dont-starve-together","hytale"].includes(id));
   }
   assert.equal((await call(port,"/api/game/space-engineers",{cookie,method:"POST",body:{action:"prepare",port:27016,exposure:"local"}})).status,400);
   assert.deepEqual((await call(port,"/api/plans",{cookie})).body[0].plan,plan);

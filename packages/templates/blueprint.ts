@@ -11,7 +11,7 @@ export const blueprint=z.strictObject({
   editor:z.discriminatedUnion("type",[
     z.strictObject({type:z.literal("builder"),file:line,args:z.string().max(8000),app:z.string().regex(/^\d{0,10}$/)}),
     z.strictObject({type:z.literal("kit"),id:z.string().regex(/^[a-z0-9-]{1,60}$/),base:z.int().min(1024).max(65535),
-      options:z.record(z.string().regex(/^[A-Za-z]{1,40}$/),z.string().max(100)).refine(v=>Object.keys(v).length<=20)})
+      options:z.record(z.string().regex(/^[A-Za-z][A-Za-z_]{0,39}$/),z.string().max(100)).refine(v=>Object.keys(v).length<=64)})
   ]).optional()
 });
 export type Blueprint=z.infer<typeof blueprint>;

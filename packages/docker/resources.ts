@@ -15,7 +15,7 @@ export const MIN_CPU_CORES=0.1,MAX_CPU_CORES=256,MIN_MEMORY_MIB=128,MAX_MEMORY_M
 
 /** Empfohlene Startwerte je Spielart – entsprechen den bisherigen festen Container-Limits der Adapter. */
 export const RESOURCE_DEFAULTS:Record<string,ResourceLimits>={
-  "garrys-mod":{cpuCores:2,memoryMiB:4096},"dont-starve-together":{cpuCores:4,memoryMiB:6144},
+  tf2:{cpuCores:2,memoryMiB:4096},"garrys-mod":{cpuCores:2,memoryMiB:4096},"dont-starve-together":{cpuCores:4,memoryMiB:6144},
   hytale:{cpuCores:4,memoryMiB:7168},"ark-survival-ascended":{cpuCores:4,memoryMiB:16384},
   dayz:{cpuCores:4,memoryMiB:10240},"arma-3":{cpuCores:4,memoryMiB:8192},"space-engineers":{cpuCores:4,memoryMiB:12288},
   fivem:{cpuCores:4,memoryMiB:4096},

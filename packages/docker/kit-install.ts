@@ -3,7 +3,7 @@ import {join,resolve} from "node:path";
 import {kits} from "../templates/server-kits.ts";
 import type {Template} from "../templates/index.ts";
 
-export const kitIds=["garrys-mod","dont-starve-together","hytale","ark-survival-ascended","dayz","arma-3","space-engineers"] as const;
+export const kitIds=["tf2","garrys-mod","dont-starve-together","hytale","ark-survival-ascended","dayz","arma-3","space-engineers"] as const;
 export const isKit=(id:string)=>Object.hasOwn(kits,id);
 const files:Record<string,string[]>={
   dayz:["DayZServer","serverDZ.cfg"],"arma-3":["arma3server_x64"],
@@ -48,7 +48,7 @@ export function kitSettings(t:Template,values:Record<string,string>={}){
     if(typeof value!=="string"||!value&&defaults[key]||value.includes("..")||
       !/^[a-zA-Z0-9_@.,; -]*$/.test(value)||value.startsWith("-")||
       option.type==="choice"&&!option.values.includes(value)||
-      option.type==="integer"&&(!/^[1-9]\d*$/.test(value)||+value<option.min||+value>option.max)||
+      option.type==="integer"&&(!/^(0|[1-9]\d*)$/.test(value)||+value<option.min||+value>option.max)||
       option.type==="text"&&value.length>option.maxLength||
       key==="Workshop"&&value&&!/^\d+$/.test(value)||
       (key==="Karte"||key==="Spielmodus"||key==="Mission")&&!/^[\w.-]+$/.test(value)||

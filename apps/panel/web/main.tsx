@@ -18,6 +18,7 @@ import {FiveMPanel} from "./fivem.tsx";
 import {MyServers,RecentServer} from "./my-servers.tsx";
 import {DatabaseManager,databaseTitle} from "./database.tsx";
 import {KeylessSteamGame,KEYLESS_GAMES} from "./steam-game.tsx";
+import {DuneSetup} from "./dune.tsx";
 import {TerrariaPanel} from "./terraria.tsx";
 import {VenicePanel} from "./venice.tsx";
 import {DirectGamePanel} from "./direct-game.tsx";
@@ -76,7 +77,7 @@ function App(){
   const [selected,selectPlan]=useState<import("../../../packages/templates/blueprint.ts").StoredPlan>();
   const plan=page===`plan:${selected?.id}`?selected:undefined;
   const keyless=KEYLESS_GAMES.find(g=>plan?g.id===plan.integration:g.title===page);
-  const inCatalog=page==="Battlefield 3"||page==="Terraria"||page==="Terraria tModLoader"||page==="Terraria TShock"||page==="Minecraft Bedrock"||page==="Factorio"||page==="Windrose"||page==="Call of Duty"||["Katalog","Minecraft","Modpacks","open.mp","GTA V","Enshrouded","Counter-Strike 2",...KEYLESS_GAMES.map(g=>g.title)].includes(page);
+  const inCatalog=page==="Dune: Awakening"||page==="Battlefield 3"||page==="Terraria"||page==="Terraria tModLoader"||page==="Terraria TShock"||page==="Minecraft Bedrock"||page==="Factorio"||page==="Windrose"||page==="Call of Duty"||["Katalog","Minecraft","Modpacks","open.mp","GTA V","Enshrouded","Counter-Strike 2",...KEYLESS_GAMES.map(g=>g.title)].includes(page);
   const path=page==="Modpacks"?["Katalog","Minecraft","Modpacks"]:["Katalog",page];
   const [serverListRoute,setServerListRoute]=useState({key:"",visit:0});
   function showServers(key=""){
@@ -244,6 +245,7 @@ function App(){
         locked={busy||!!s?.step} run={run} onNavigate={navigateAfterSetup}/>}
       {page==="GTA V"&&<FiveMPanel locked={busy||!!s?.step} error={error} run={run} onNavigate={navigateAfterSetup}/>}
       {(page==="Enshrouded"||page==="Counter-Strike 2")&&<SteamGame key={page} title={page} locked={busy||!!s?.step} run={run} onNavigate={navigateAfterSetup}/>}
+      {page==="Dune: Awakening"&&<DuneSetup/>}
       {keyless&&<KeylessSteamGame key={page} plan={plan} id={keyless.id} title={plan?.plan.title??keyless.title} locked={busy||!!s?.step} run={run} onNavigate={navigateAfterSetup}/>}
       {page==="Meine Server"&&s&&<MyServers key={serverListRoute.visit} initialDetail={serverListRoute.key} locked={busy||!!s.step} error={error} run={run} minecraft={s.servers} navigate={go}
         listHeading={<div className="server-page-heading"><div><small>SERVERVERWALTUNG</small><h2>Meine Server</h2>

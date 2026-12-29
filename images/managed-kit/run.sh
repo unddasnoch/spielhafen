@@ -8,7 +8,7 @@ tmp=/run/spielhafen
 if [[ $1 == token ]]; then
   IFS= read -r first
   case "$GAME" in
-    garrys-mod) [[ $first =~ ^[A-Fa-f0-9]{32}$ ]]; printf 'sv_setsteamaccount "%s"\n' "$first" > "$tmp/new" ;;
+    garrys-mod|tf2) [[ $first =~ ^[A-Fa-f0-9]{32}$ ]]; printf 'sv_setsteamaccount "%s"\n' "$first" > "$tmp/new" ;;
     dont-starve-together) [[ $first == pds-* ]]; printf '%s\n' "$first" > "$tmp/new" ;;
     hytale) IFS= read -r second; printf '%s\n%s\n' "$first" "$second" > "$tmp/new" ;;
     *) exit 40 ;;
@@ -18,6 +18,7 @@ if [[ $1 == token ]]; then
 fi
 if [[ $1 == install ]]; then
   case "$GAME" in
+    tf2) "$steam" +force_install_dir /data +login anonymous +app_update 232250 validate +quit; test -s srcds_run || exit 41; chmod +x srcds_run ;;
     garrys-mod) "$steam" +force_install_dir /data +login anonymous +app_update 4020 validate +quit; test -s srcds_run || exit 41; chmod +x srcds_run srcds_linux ;;
     dont-starve-together) "$steam" +force_install_dir /data +login anonymous +app_update 343050 validate +quit; test -s bin64/dontstarve_dedicated_server_nullrenderer_x64 || exit 42 ;;
     ark-survival-ascended) "$steam" +@sSteamCmdForcePlatformType windows +force_install_dir /data +login anonymous +app_update 2430930 validate +quit; test -s ShooterGame/Binaries/Win64/ArkAscendedServer.exe || exit 42 ;;
@@ -40,14 +41,19 @@ if [[ $1 == install ]]; then
   exit
 fi
 [[ $1 == start ]]
-if [[ $GAME == garrys-mod || $GAME == dont-starve-together || $GAME == hytale ]]; then
+if [[ $GAME == tf2 || $GAME == garrys-mod || $GAME == dont-starve-together || $GAME == hytale ]]; then
   for ((n=0;n<300;n++)); do [[ ! -s "$tmp/ready" ]] || break; sleep 0.1; done
   test -s "$tmp/ready" || exit 43
 fi
 # No evaluation or sourcing of user-controlled configuration.
+tfargs=()
 while IFS='=' read -r key value || [[ -n $key ]]; do
   value=${value%$'\r'}
   case "$key" in
+    sv_pure|mp_timelimit|mp_maxrounds|mp_winlimit|mp_autoteambalance|mp_teams_unbalance_limit|mp_friendlyfire|mp_forcecamera|mp_allowspectators|mp_disable_respawn_times|mp_waitingforplayers_time|sv_alltalk|sv_voiceenable|sv_pausable|sv_lan|sv_region|sv_stats|sv_allowdownload|sv_allowupload|sv_minrate|sv_maxrate|sv_minupdaterate|sv_maxupdaterate|fps_max|sv_log_onefile|sv_logfile|sv_logbans|sv_logecho|tf_bot_quota|tf_bot_difficulty)
+      [[ $value =~ ^[0-9]{1,7}$ ]] || exit 44
+      tfargs+=("+$key" "$value")
+      continue ;;
     Karte|Spielmodus|Mission) [[ $value =~ ^[a-zA-Z0-9_.-]+$ && $value != -* && $value != *..* ]] || exit 44 ;;
     Spieler|HeapGiB|HeapMiB|BackupMinuten) [[ $value =~ ^[1-9][0-9]{0,5}$ ]] || exit 44 ;;
     Workshop) [[ $value =~ ^[0-9]*$ ]] || exit 44 ;;
@@ -58,6 +64,11 @@ while IFS='=' read -r key value || [[ -n $key ]]; do
 done < "$cfg"
 extra=()
 case "$GAME" in
+  tf2)
+    mkdir -p tf/cfg
+    ln -sfn "$tmp/ready" tf/cfg/spielhafen-login.cfg
+    printf 'hostname "%s"\n' "$(printf '%s' "$TF_NAME" | tr -d '";\\\r\n')" >> "$tmp/ready"
+    exec ./srcds_run -game tf -console -norestart -strictportbind -port 27015 +exec spielhafen-login.cfg "${tfargs[@]}" +maxplayers "$Spieler" +map "$Karte" ;;
   garrys-mod)
     mkdir -p garrysmod/cfg
     ln -sfn "$tmp/ready" garrysmod/cfg/spielhafen-login.cfg

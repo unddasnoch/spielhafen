@@ -31,6 +31,8 @@ export const START_GAMES:StartGame[]=[
   {id:"v-rising",title:"V Rising",image:"v-rising"},
   {id:"sons-of-the-forest",title:"Sons of the Forest",image:"sons-of-the-forest"},
   {id:"garrys-mod",title:"Garry's Mod",image:"garrys-mod"},
+  {id:"tf2",title:"Team Fortress 2",image:"tf2"},
+  {id:"dune-awakening",title:"Dune: Awakening",image:"dune-awakening"},
   {id:"dont-starve-together",title:"Don't Starve Together",image:"dont-starve-together"},
   {id:"hytale",title:"Hytale",image:"hytale"},
   {id:"ark-survival-ascended",title:"ARK: Survival Ascended",image:"ark-survival-ascended"},

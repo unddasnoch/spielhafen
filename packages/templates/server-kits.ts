@@ -6,6 +6,23 @@ type Kit={
   options:Record<string,string>;start:string;
 };
 export const kits:Record<string,Kit>={
+  tf2:{
+    title:"Team Fortress 2",launcher:"SteamCMD · Linux · Source",app:232250,cpu:2,ram:4,disk:40,udp:[27015],
+    url:"https://wiki.teamfortress.com/wiki/Linux_dedicated_server",
+    access:"Steam-Token für App 440 erstellen. Pro Server einen eigenen Token verwenden.",
+    steps:"Im Panel den Token im Tresor speichern. Beim externen Windows-Start sv_setsteamaccount lokal in tf/cfg/autoexec.cfg setzen. RCON bleibt intern.",
+    options:{Karte:"ctf_2fort",Spieler:"24",sv_pure:"1",mp_timelimit:"30",mp_maxrounds:"10",mp_winlimit:"0",
+      mp_autoteambalance:"1",mp_teams_unbalance_limit:"1",mp_friendlyfire:"0",mp_forcecamera:"1",mp_allowspectators:"1",
+      mp_disable_respawn_times:"0",mp_waitingforplayers_time:"30",sv_alltalk:"0",sv_voiceenable:"1",sv_pausable:"0",
+      sv_lan:"0",sv_region:"3",sv_stats:"1",sv_allowdownload:"1",sv_allowupload:"1",sv_minrate:"0",sv_maxrate:"0",
+      sv_minupdaterate:"20",sv_maxupdaterate:"66",fps_max:"300",sv_log_onefile:"0",sv_logfile:"1",sv_logbans:"1",sv_logecho:"1",
+      tf_bot_quota:"0",tf_bot_difficulty:"1"},
+    start:`$argsTF = @()
+foreach ($key in @('mp_timelimit','mp_maxrounds','mp_winlimit','mp_autoteambalance','mp_teams_unbalance_limit','mp_friendlyfire','mp_forcecamera','mp_allowspectators','mp_disable_respawn_times','mp_waitingforplayers_time','sv_alltalk','sv_voiceenable','sv_pausable','sv_lan','sv_region','sv_stats','sv_allowdownload','sv_allowupload','sv_minrate','sv_maxrate','sv_minupdaterate','sv_maxupdaterate','fps_max','sv_log_onefile','sv_logfile','sv_logbans','sv_logecho','tf_bot_quota','tf_bot_difficulty')) {
+  $argsTF += @("+$key", (Get-Variable -Name $key -ValueOnly))
+}
+& .\\srcds.exe -console -game tf -port "$($udp[0])" +sv_pure $sv_pure +maxplayers $Spieler +map $Karte @argsTF`
+  },
   "garrys-mod":{
     title:"Garry's Mod",launcher:"SteamCMD · Source (SRCDS)",app:4020,cpu:2,ram:4,disk:20,udp:[27015],tcp:[27015],
     url:"https://wiki.facepunch.com/gmod/Downloading_a_Dedicated_Server",
@@ -106,6 +123,7 @@ export function makeKit(id:string,options:Record<string,string>,delta=0):Bluepri
   if(!Object.hasOwn(kits,id))throw Error("Unbekanntes Spiel.");
   const vars=Object.keys(k.options).map(key=>{
     const v=options[key]??k.options[key];
+    if(id==="tf2"&&!(key==="Karte"?/^[\w-]+$/.test(v)&&!v.startsWith("-"):/^\d{1,7}$/.test(v)))throw Error(`${key}: Ungültiger Wert.`);
     if(!/^[a-zA-Z0-9_@.,; -]{0,100}$/.test(v)||(!v&&k.options[key])||v.includes(".."))throw Error(`Bitte ${key} prüfen. Nur einfache Namen ohne Pfadangaben verwenden.`);
     if(["Spieler","HeapMiB","BackupMinuten","Workshop"].includes(key)&&v&&!/^[1-9]\d{0,9}$/.test(v))throw Error(`${key}: Bitte eine positive ganze Zahl angeben.`);
     if(key==="Hoehlen"&&!["ja","nein"].includes(v))throw Error("Höhlen: ja oder nein wählen.");

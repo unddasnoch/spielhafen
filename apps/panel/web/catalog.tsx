@@ -7,6 +7,7 @@ import type {StoredPlan} from "../../../packages/templates/blueprint.ts";
 
 type GameCard={id:string;title:string;description:string;target?:string;planned?:boolean;image?:string};
 export const games:GameCard[]=[
+  {id:"dune-awakening",title:"Dune: Awakening",description:"Windows Pro · Hyper-V · Funcom Setup",target:"Dune: Awakening"},
   {id:"vanilla",title:"Minecraft Java",description:"Java Edition · Serverarten, Modpacks und Import",target:"Minecraft",image:"minecraft-java"},
   {id:"openmp",title:"open.mp",description:"GTA San Andreas · Multiplayer und Gamemodes",target:"open.mp",image:"openmp-game"},
   {id:"gtav",title:"GTA V",description:"FiveM Dedicated Server · Legacy oder Enhanced",target:"GTA V"},

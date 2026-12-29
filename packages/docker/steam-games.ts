@@ -101,6 +101,7 @@ async function createContainer(w: GameWorld, name = volumeOf(w)) {
       if(limits.cpuCores!==null)args.push("--cpus",String(limits.cpuCores));
     }
     args.push(...gameEnv(w.game));
+    if(w.game==="tf2")args.push("-e",`TF_NAME=${w.name||"Team Fortress 2"}`);
   }
   if (t.requirements.some(r=>r.type==="secret")) args.push("--tmpfs", "/run/spielhafen:rw,noexec,nosuid,nodev,size=1m,uid=1000,gid=1000,mode=0700", "--ulimit", "core=0");
   for (const p of t.ports) args.push("-p", portMapping(w.port + p.hostOffset, p.container, p.protocol, w.exposure));

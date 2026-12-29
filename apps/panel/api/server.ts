@@ -593,6 +593,16 @@ const setupPathSchema=z.enum(["local","vps-panel","cgnat","ipv4","server","vpn",
 const accessModeSchema=z.enum(["local","lan","domain"]);
 const vpnProviderSchema=z.enum(["tailscale","zerotier"]);
 const execFileAsync=promisify(execFile);
+app.get("/api/dune-host",async()=>{
+  if(process.platform!=="win32")return {windows:false};
+  const script=`$ErrorActionPreference='Stop'
+    $hostInfo=Get-CimInstance Win32_ComputerSystem
+    @{windows=$true;edition=(Get-CimInstance Win32_OperatingSystem).Caption;
+      ram=[Math]::Round($hostInfo.TotalPhysicalMemory/1GB,1);
+      hyperV=[bool]($hostInfo.HypervisorPresent -and (Get-Service vmms -ErrorAction SilentlyContinue))} | ConvertTo-Json -Compress`;
+  const {stdout}=await execFileAsync("powershell.exe",["-NoProfile","-NonInteractive","-Command",script],{windowsHide:true,timeout:10000});
+  return JSON.parse(stdout);
+});
 const TAILSCALE_CONTAINER="spielhafen-tailscale";
 const TAILSCALE_IMAGE="tailscale/tailscale:latest";
 const TAILSCALE_STATE_VOLUME="spielhafen-tailscale-state";
@@ -1272,6 +1282,7 @@ app.post("/api/plans/check",async req=>{
 });
 const gameBanners=["satisfactory","terraria","terraria-tmodloader","enshrouded","cs2","gtav","bf3","csgo","hytale","openmp-game","palworld","valheim","project-zomboid","7-days-to-die","factorio","rust","ark-survival-evolved","garrys-mod","unturned","dont-starve-together","core-keeper","soulmask","v-rising","sons-of-the-forest","ark-survival-ascended","conan-exiles","windrose","space-engineers","dayz","arma-3","arma-reforger"];
 const codBrands=["call-of-duty","cod","cod-uo","cod2","cod4x","cod-waw","cod-bo3"];
+gameBanners.push("tf2","dune-awakening");
 const jpegBrands=new Set(["forge","modrinth",...codBrands,...gameBanners]);
 for(const name of [...profiles.map(p=>p.id),"minecraft-java","minecraft-bedrock","modrinth","curseforge","openmp",...codBrands,...gameBanners]){
   const ext=jpegBrands.has(name)?"jpeg":"png";

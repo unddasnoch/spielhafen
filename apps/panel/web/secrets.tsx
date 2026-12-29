@@ -86,6 +86,7 @@ const launchers:Record<string,string>={
   bf3:"Venice Unleashed · EA · Wine"
 };
 const serverKeys:Record<string,string>={
+  tf2:"Steam-Token (App 440)",
   bf3:"Server-Key und EA-Token",csgo:"Steam-Token",cs2:"Steam-Token",
   "garrys-mod":"Steam-Token (App 4000)","dont-starve-together":"Klei-Cluster-Token",
   hytale:"Session- und Identity-Token"

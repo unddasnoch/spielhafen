@@ -67,7 +67,7 @@ const template = z.strictObject({
     z.literal("-jar"), z.literal("server.jar"), z.literal("--nogui")]),
      z.enum(["modpack", "openmp", "enshrouded", "cs2", "csgo-legacy", "venice-unleashed", "fivem", "terraria",
        "bedrock", "factorio", "windrose", "cod", "v-rising", "sons-of-the-forest","garrys-mod","dont-starve-together","hytale","dayz","arma-3","ark-survival-ascended","space-engineers",
-       "palworld", "valheim", "satisfactory", "project-zomboid", "seven-days-to-die",
+       "tf2", "palworld", "valheim", "satisfactory", "project-zomboid", "seven-days-to-die",
        "unturned", "core-keeper", "soulmask", "rust", "ark-se", "conan-exiles", "arma-reforger", "csgo-legacy"])]),
   ports: z.array(z.strictObject({ id, container: z.int().min(1).max(65535),
     protocol: z.enum(["tcp", "udp"]), hostOffset: z.int().min(0).max(65535).default(0) })).min(1),
@@ -127,6 +127,7 @@ const template = z.strictObject({
     !t.ports.some(p => p.container === 30120 && p.protocol === "udp"))) fail("FiveM benötigt Linux-Courtesy-Profil, Cfx-Key und TCP/UDP 30120");
   if(kind==="hytale"&&(t.start!=="hytale"||!secret("hytale-session")||!secret("hytale-identity")||t.runtime!=="linux"))fail("Hytale benötigt beide Server-Tokens.");
   if (kind === "steamcmd") {
+    if(t.start==="tf2"&&(!secret("steam-token")||t.source.kind!=="steamcmd"||t.source.appId!==232250))fail("TF2 benötigt App 232250 und einen Steam-Token.");
     if(t.start==="garrys-mod"&&!secret("steam-token"))fail("Garry's Mod benötigt einen Steam-Token.");
     if(t.start==="dont-starve-together"&&!secret("klei-token"))fail("Klei-Cluster-Token fehlt.");
     if (t.start === "cs2") {
@@ -135,7 +136,7 @@ const template = z.strictObject({
       if (!t.diskMiB || !secret("steam-token") || !t.experimental || t.runtime !== "linux")
         fail("CS:GO Legacy benötigt Linux, Speicherprüfung, Steam-Token und experimentellen Status");
     } else if (typeof t.start === "string" && ["garrys-mod","dont-starve-together","dayz","arma-3","palworld", "valheim", "satisfactory", "project-zomboid", "seven-days-to-die",
-      "unturned", "core-keeper", "soulmask", "rust", "ark-se", "conan-exiles", "arma-reforger"].includes(t.start)) {
+      "tf2","unturned", "core-keeper", "soulmask", "rust", "ark-se", "conan-exiles", "arma-reforger"].includes(t.start)) {
       if (!t.diskMiB || t.runtime !== "linux" || t.configs.some(c => c.format === "palworld" && t.start !== "palworld"))
         fail("Steam-Linux-Profil benötigt Linux, Speicherprüfung und passendes Konfigurationsformat");
     } else if (typeof t.start === "string" && ["ark-survival-ascended","space-engineers","v-rising", "sons-of-the-forest"].includes(t.start)) {
