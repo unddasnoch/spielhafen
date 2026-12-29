@@ -17,7 +17,7 @@ fetch('http://127.0.0.1:3000/api/auth').then(r=>r.json()).then(auth=>console.log
 docker("run","--rm","--network","none","--entrypoint","node",image,"-e",
   `for(const p of ['/data','/keys'])if(require('node:fs').readdirSync(p).length)process.exit(1)`);
 function fresh(){
-  const id=docker("run","-d","--network","none","--user","1000:1000","--entrypoint","node",image,"apps/panel/api/server.ts");
+  const id=docker("run","-d","--network","none","--user","1000:1000",image);
   try{
     docker("exec",id,"node","-e",`const end=Date.now()+15000;
       (async()=>{while(Date.now()<end){

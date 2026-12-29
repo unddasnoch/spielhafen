@@ -1,4 +1,4 @@
-# Arbeitsstand 1.8.0 – 29.12.2026
+# Arbeitsstand 1.8.1 – 29.12.2026
 
 Gitleaks über die Git-Historie: zwei RFC-Testwerte und ein Übersetzungstext. Image 1.3.0: App und npm-Logs geprüft. Ab 1.3.1 separater Build ohne npm-Cache im Laufzeitimage. `node scripts/check-clean-image.mjs spielhafen:1.3.1` prüft zwei getrennte neue Installationen ohne Host-Socket: leere Daten, Ersteinrichtung, unterschiedliche Schlüssel und Codes. Für 1.3.0 und 1.3.1 erfolgreich.
 
@@ -24,4 +24,4 @@ Startreihenfolge und Stopp mit sieben simulierten Diensten im Docker-Test erfolg
 
 Nächster Test: mindestens 20 GiB Docker-RAM, Steam-Zustimmung und Funcom-Token. Echter Download, Start, Clientbeitritt, Konfiguration, Backup, Restore und Update offen. Keine Freigabe für produktive Welten.
 
-Umgesetzt: Architektur-Aliase `x86_64`/`amd64`/`x64` zentral akzeptiert, Valheim-Crossplay-Abhängigkeit ergänzt, Spiel-Updates bauen Images zuverlässig neu, Enshrouded-Gruppenpasswörter sicher editierbar, zusätzliche Spieldatei-Logs, Vorstart-Konfigurationen für SteamCMD- und Direct-Profile sowie GHCR-Panel-Selbstupdate mit Rollback. `npm run check`, `npm run templates` und `npm test` erfolgreich (233 bestanden, 1 übersprungen). Offen: produktiver Selbstupdate-Lauf, Konfigurationsdateien mit späterer Erzeugung, Podman-Live-Abnahme und echte Spielbeitritte. Gemeinsame UI-Regeln in AGENTS.md beachten.
+Umgesetzt: Architektur-Aliase `x86_64`/`amd64`/`x64` zentral akzeptiert, Valheim-Crossplay-Abhängigkeit ergänzt, Spiel-Updates bauen Images zuverlässig neu, Enshrouded-Gruppenpasswörter sicher editierbar, zusätzliche Spieldatei-Logs, Vorstart-Konfigurationen für SteamCMD- und Direct-Profile sowie GHCR-Panel-Selbstupdate mit Rollback. GHCR-Test fand und korrigierte einen falschen Standard-Target im Workflow: veröffentlicht wird jetzt `local`, nicht `registry`. `npm run check`, `npm run templates` und `npm test` erfolgreich (233 bestanden, 1 übersprungen). Offen: neuer GHCR-Lauf, produktiver Selbstupdate-Lauf, Podman-Live-Abnahme und echte Spielbeitritte. Gemeinsame UI-Regeln in AGENTS.md beachten.

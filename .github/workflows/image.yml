@@ -23,7 +23,7 @@ jobs:
 
       - name: Build Linux amd64
         run: |
-          docker build --platform linux/amd64 -f deploy/Dockerfile --target registry \
+          docker build --platform linux/amd64 -f deploy/Dockerfile --target local \
             --label org.opencontainers.image.source=https://github.com/unddasnoch/spielhafen \
             --label org.opencontainers.image.revision="$GITHUB_SHA" \
             -t ghcr.io/unddasnoch/spielhafen:latest .

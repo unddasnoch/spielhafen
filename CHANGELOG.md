@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.8.1] - 2026-12-29
+
+### Added
+- Der GHCR-Image-Test prüft zusätzlich den normalen Standardstart des veröffentlichten Containers.
+
+### Changed
+- GitHub Actions veröffentlicht das Panel-Image aus dem Dockerfile-Target `local`.
+
+### Fixed
+- `ghcr.io/unddasnoch/spielhafen:latest` startet wieder das Panel statt des NAS-Registry-Dienstes.
+
+### Known issues
+- Der neue GHCR-Lauf und der Unraid-Live-Test müssen nach dem Push noch abgeschlossen werden.
+
 ## [1.8.0] - 2026-12-29
 
 ### Added
