@@ -39,6 +39,8 @@ export const games:GameCard[]=[
   {id:"sons-of-the-forest",title:"Sons of the Forest",description:"Experimentell · SteamCMD Windows · Wine · ohne API-Key",target:"Sons of the Forest"}
 ];
 games.push(...Object.entries(kits).map(([id,k])=>({id,title:k.title,description:`${k.launcher} · ${k.cpu} Kerne · ${k.ram} GiB RAM`,planned:id==="space-engineers",target:id==="space-engineers"?undefined:k.title})));
+const byTitle=new Intl.Collator(document.documentElement.lang,{sensitivity:"base",numeric:true});
+games.sort((a,b)=>byTitle.compare(a.title,b.title));
 const searchGames=catalogIndex(games);
 function CardMain({onOpen,disabled=false,children}:{onOpen?:()=>void;disabled?:boolean;children:ReactNode}){
   if(!onOpen)return <div className="game-card-main">{children}</div>;
@@ -52,10 +54,15 @@ export function Games({go,busy,install}:{go:(page:string)=>void;busy:boolean;ins
   const matches=searchGames(query);
   const plans=filter==="Baupläne";
   const results=matches.filter(g=>!!g.planned===plans&&(!g.planned||!rows.some(r=>r.plan.editor?.type==="kit"&&r.plan.editor.id===g.id&&r.plan.title===g.title)));
-  const own=catalogIndex(rows.filter(r=>plans||r.integration).map(row=>({...row,title:row.plan.title,description:row.plan.launcher})))(query);
+  const own=catalogIndex(rows.filter(r=>plans||r.integration).map(row=>({...row,title:row.plan.title,description:row.plan.launcher})).sort((a,b)=>byTitle.compare(a.title,b.title)))(query);
   function chooseOwn(row:StoredPlan){if(plans)open({row});else install(row);}
   const software=!plans&&"software github node.js python .net dotnet java ruby rails".includes(query.trim().toLowerCase());
   const count=results.length+own.length+Number(software);
+  const cards=[...results];
+  if(software){
+    const index=query.trim()?-1:cards.findIndex(g=>byTitle.compare(g.title,"Software")>0);
+    cards.splice(index<0?cards.length:index,0,{id:"software",title:"Software",description:""});
+  }
   function choose({id,target}:Pick<GameCard,"id"|"target">){
     if(target)go(target);
     else open({kitId:id});
@@ -84,7 +91,7 @@ export function Games({go,busy,install}:{go:(page:string)=>void;busy:boolean;ins
       <p>{matches.length?"In einem anderen Filter gibt es Treffer.":"Versuch einen kürzeren Namen oder ein Kürzel wie CS2."}</p>
       <button className="quiet" onClick={()=>{if(matches.length)setFilter(plans?"Spiele":"Baupläne");else clear();}}>{matches.length?"Reiter wechseln":"Suche zurücksetzen"}</button>
     </section>:<div className="cards games">
-    {results.map(({id,title,description,target,planned,image})=><article key={id}>
+    {cards.map(({id,title,description,target,planned,image})=>id==="software"?<SoftwareCard key={id}/>:<article key={id}>
       <CardMain onOpen={()=>choose({id,target})} disabled={busy}>
         <div className={`cover brand ${id}${planned?" planned-cover":""}`}>
           <img loading="lazy" src={"/brands/"+(image??id)} alt=""/>
@@ -94,7 +101,6 @@ export function Games({go,busy,install}:{go:(page:string)=>void;busy:boolean;ins
       </CardMain>
       <footer><button disabled={busy} onClick={()=>choose({id,target})}>{target?"Einrichten":"Bauplan öffnen →"}</button></footer>
     </article>)}
-    {software&&<SoftwareCard/>}
   </div>}</>;
 }
 export function Hosting({page}:{page:string}){

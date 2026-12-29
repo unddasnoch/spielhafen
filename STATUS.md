@@ -1,4 +1,6 @@
-# Arbeitsstand 1.0.0 – 29.12.2026
+# Arbeitsstand 1.0.1 – 29.12.2026
+
+Katalog alphabetisch inklusive Software, eigene Baupläne separat alphabetisch. Suche priorisiert weiterhin passende Treffer.
 
 Dune: experimenteller Wechsel von k3s auf sieben unprivilegierte Dienste mit gemeinsamem Netzwerkcontainer. CubeCoders AMPTemplates e3f0caa stellt Startskripte und eine lokale API-Nachbildung für die Spielprozesse. Keine Host-Freigabe, kein Docker-Socket. Alte Installationen nur stoppen, keine automatische Migration. Nur Spielports TCP 31982 und UDP 7777–7801. Backups sind PostgreSQL-Dumps, Zeitplan benötigt laufendes Panel.
 

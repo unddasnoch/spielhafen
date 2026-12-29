@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.0.1] - 2026-12-29
+
+### Added
+- Alphabetische Sortierung für Katalog und eigene Baupläne.
+
+### Changed
+- Software steht unter S.
+
+### Fixed
+- Neue Spiele werden automatisch nach Titel einsortiert.
+
+### Known issues
+- Die Einschränkungen für Dune aus 1.0.0 bestehen weiter.
+
 ## [1.0.0] - 2026-12-29
 
 ### Added
