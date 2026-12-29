@@ -4098,19 +4098,33 @@ app.post("/api/venice",async req=>{
     return {ok:true};
   }finally{step=lastStep="";started=changed=0;transfer=undefined;installAborting=false;}
 });
-type DirectDraft={name:string;owner:string;port:number;exposure?:Exposure;versionId?:string;cpuCores?:number|null;memoryMiB?:number|null};
+type DirectDraft={name:string;owner:string;port:number;exposure?:Exposure;versionId?:string;cpuCores?:number|null;memoryMiB?:number|null;options?:Record<string,string>};
+async function applyManagedCreationOptions(kind:ManagedKind,server:{owner:string;container:string},options:Record<string,string>){
+  if(!Object.keys(options).length)return;
+  const target={kind,server} as ManagedServer;
+  for(const spec of managedConfigSpecs(kind)){
+    const config=await readManagedConfig(target,spec.path);
+    const changes=Object.fromEntries(spec.options
+      .map(option=>[option.key.join("."),options[option.key.join(".")]??options[option.key[0]]])
+      .filter((entry):entry is [string,string]=>entry[1]!==undefined&&entry[1]!==""));
+    if(Object.keys(changes).length){
+      if(!config.exists)throw Error(`${kind}: Konfigurationsdatei ${spec.path} wurde nach der Installation nicht angelegt.`);
+      await writeManagedConfig(target,spec.path,changes,config.hash);
+    }
+  }
+}
 for(const adapter of DIRECT_GAMES){
   const draftKey=`directDraft:${adapter.id}`,listKey=adapter.id,t=adapter.template,route="/api/"+adapter.id;
   app.get(route,async()=>{
     const pending=get<DirectDraft>(draftKey)??null;
     const [versions,terms]=await Promise.all([adapter.versions(),adapter.terms()]);
-    return {pending,versions,terms,template:{id:adapter.id,name:t.name,diskMiB:t.diskMiB,ports:t.ports}};
+     return {pending,versions,terms,template:{id:adapter.id,name:t.name,diskMiB:t.diskMiB,ports:t.ports,options:t.configs.flatMap(c=>c.options)}};
   });
   app.post(route,async req=>{
     if(step)throw Error("Ein Vorgang läuft bereits.");
     const body=z.discriminatedUnion("action",[
-      z.strictObject({action:z.literal("prepare"),name:serverName,port:z.int().min(1024).max(65535),exposure:exposureSchema,versionId:z.string().min(1).max(64).optional(),
-        cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional()}),
+       z.strictObject({action:z.literal("prepare"),name:serverName,port:z.int().min(1024).max(65535),exposure:exposureSchema,versionId:z.string().min(1).max(64).optional(),
+         cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional(),options:z.record(z.string(),z.string().max(256)).optional()}),
       z.strictObject({action:z.literal("decline")}),
       z.strictObject({action:z.literal("install"),owner:z.uuid(),revisions:z.array(z.hash("sha256")).length(1)}),
       z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
@@ -4128,7 +4142,7 @@ for(const adapter of DIRECT_GAMES){
         if(!versionId||!versions.some(v=>v.id===versionId))throw Error("Gewählte Version ist nicht verfügbar.");
         await requirePorts(adapter.id,body.port);
         const terms=await cancellableInstall(()=>adapter.terms());
-        set(draftKey,{name:body.name,owner:pending?.owner??randomUUID(),port:body.port,exposure:body.exposure,versionId,cpuCores:body.cpuCores,memoryMiB:body.memoryMiB});
+         set(draftKey,{name:body.name,owner:pending?.owner??randomUUID(),port:body.port,exposure:body.exposure,versionId,cpuCores:body.cpuCores,memoryMiB:body.memoryMiB,options:body.options});
         return {terms};
       }
       if(body.action==="install"){
@@ -4140,7 +4154,8 @@ for(const adapter of DIRECT_GAMES){
         let created:DirectWorld|undefined;
         try{
           await cancellableInstall(async()=>{
-            created=await adapter.create({name:pending.name,port:pending.port,versionId:pending.versionId},reportStep,pending.owner,pending.exposure);
+             created=await adapter.create({name:pending.name,port:pending.port,versionId:pending.versionId},reportStep,pending.owner,pending.exposure);
+             await applyManagedCreationOptions(adapter.id as ManagedKind,created,pending.options??{});
             created=await applyCreateResources(adapter.id,pending.owner,created,parseResourceLimits(pending.cpuCores,pending.memoryMiB,recommendedResources(adapter.id)));
             set(listKey,[...list(),created]);set(draftKey,null);
             reportStep(adapter.label+" · Server starten");

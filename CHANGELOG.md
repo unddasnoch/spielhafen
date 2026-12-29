@@ -2,6 +2,21 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.7.0] - 2026-12-29
+
+### Added
+- Auch Direct-Profile zeigen ihre freigegebenen Serveroptionen bereits beim Erstellen.
+- Direct-Profile speichern gewählte Werte vor dem ersten Serverstart.
+
+### Changed
+- Die Direct-API speichert Erstellungsoptionen im fortsetzbaren Entwurf.
+
+### Fixed
+- Bedrock, Factorio, Windrose und Call-of-Duty-Profile verlieren beim Lizenzschritt keine eingetragenen Einstellungen.
+
+### Known issues
+- Konfigurationsdateien, die ein Anbieter erst nach einem erfolgreichen Serverstart erzeugt, müssen weiterhin über den Konfigurationsreiter initialisiert werden.
+
 ## [1.6.0] - 2026-12-29
 
 ### Added

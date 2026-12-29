@@ -8,14 +8,15 @@ import {ResourceFields,useResourceDefaults,validResourceChoice,type ResourceChoi
 
 type Term={id:string;label:string;url:string;revision:string};
 type Version={id:string;label:string;version:string};
-type Pending={name:string;owner:string;port:number;exposure?:Exposure;versionId?:string;cpuCores?:number|null;memoryMiB?:number|null};
+type Pending={name:string;owner:string;port:number;exposure?:Exposure;versionId?:string;cpuCores?:number|null;memoryMiB?:number|null;options?:Record<string,string>};
 type State={pending:Pending|null;versions:Version[];terms:Term[];
-  template:{id:string;name:string;diskMiB:number|"auto";ports:{id:string;container:number;protocol:string;hostOffset?:number}[]}};
+  template:{id:string;name:string;diskMiB:number|"auto";ports:{id:string;container:number;protocol:string;hostOffset?:number}[];options:{key:string[];label:{de:string};type:string;values?:string[];min?:number;max?:number}[]}};
 type Props={id:string;title:string;kicker:string;intro:string;notes?:string[];facts?:{label:string;value:string}[];defaultName?:string;locked:boolean;run:(fn:()=>Promise<void>)=>Promise<void>;onNavigate?:(page:string)=>void};
 
 export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],defaultName,locked,run,onNavigate}:Props){
   const [status,set]=useState<State>(),[name,rename]=useState(defaultName??`Mein ${title}-Server`),[port,edit]=useState(0);
   const [versionId,choose]=useState(""),[exposure,setExposure]=useState<Exposure>("local");
+  const [values,change]=useState<Record<string,string>>({});
   const [installing,setInstalling]=useState(false),[error,warn]=useState("");
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults(id);
   const [resources,setResources]=useState<ResourceChoice>();
@@ -35,7 +36,8 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
       rename(next.pending?.name??defaultName??`Mein ${title}-Server`);
       edit(next.pending?.port??next.template.ports[0]?.container??0);
       choose(next.pending?.versionId??next.versions[0]?.id??"");
-      setExposure(next.pending?.exposure??"local");
+       setExposure(next.pending?.exposure??"local");
+       change(next.pending?.options??{});
     }
     return next;
   }
@@ -44,7 +46,7 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
     if(!name.trim()||port<1024||port>65535)return;
     await run(async()=>{
       try{
-        await api(id,{action:"prepare",name:name.trim(),port,exposure,versionId:versionId||undefined,
+         await api(id,{action:"prepare",name:name.trim(),port,exposure,versionId:versionId||undefined,options:values,
           ...(resources?{cpuCores:resources.cpuCores,memoryMiB:resources.memoryMiB}:{})});
         await refresh();
       }catch(e){warn(e instanceof Error?e.message:"Bedingungen konnten nicht geladen werden.");throw e;}
@@ -93,6 +95,13 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
           </select></label>}
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
         </div>
+        {!!status?.template.options?.length&&<div className="setup-fields">
+          {status.template.options?.map(option=>{
+            const key=option.key.join("."),value=values[key]??"";
+            return <label key={key}>{option.label.de}{option.values?<select value={value} onChange={e=>change({...values,[key]:e.target.value})}>{option.values.map(v=><option key={v}>{v}</option>)}</select>:
+              <input type={option.type==="integer"||option.type==="number"?"number":option.type==="password"?"password":"text"} min={option.min} max={option.max} value={value} onChange={e=>change({...values,[key]:e.target.value})}/>}</label>;
+          })}
+        </div>}
         {selectedVersion&&versions.length===1&&<p className="setting-note">Version: {selectedVersion.label}</p>}
         <PortList check={portCheck} defs={status?.template.ports}/>
         {exposure==="network"&&<p className="setting-note">Der Server ist aus dem lokalen Netzwerk erreichbar. Host-Firewall prüfen; keine Router-Portweiterleitung einrichten.</p>}
