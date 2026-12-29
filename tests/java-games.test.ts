@@ -44,6 +44,14 @@ test("Java-Spiele: Einrichtung und Einstellungen nutzen HeapField statt Java-Spe
   assert.match(settings,/<HeapField\b/);
   assert.match(settings,/cpuOnly=\{java\}/);
   assert.match(settings,/heap:javaHeap/);
+  assert.match(setup,/leading=\{java\?\(host=><HeapField/);
+  assert.match(settings,/leading=\{java\?\(host=><HeapField/);
+  assert.doesNotMatch(setup,/resource-fields heap-fields/);
+  assert.match(source("apps/panel/web/main.tsx"),/leading=\{<HeapField/);
+  const fieldSource=source("apps/panel/web/resources.tsx");
+  assert.match(fieldSource,/leading\?:ReactNode\|\(\(host\?:HostResources\)=>ReactNode\)/);
+  assert.match(fieldSource,/\{typeof leading==="function"\?leading\(host\):leading\}/);
+  assert.match(fieldSource,/<div className="resource-fields">\n    \{typeof leading/);
   const api=source("apps/panel/api/server.ts");
   assert.match(api,/isJavaHeapOption/);
   assert.match(api,/SPIELHAFEN_JAVA_HEAP_MIB/);

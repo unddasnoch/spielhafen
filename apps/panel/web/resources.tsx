@@ -1,4 +1,4 @@
-import {useEffect,useId,useRef,useState,type CSSProperties} from "react";
+import {useEffect,useId,useRef,useState,type CSSProperties,type ReactNode} from "react";
 import {english,locale} from "./language.ts";
 
 export type ResourceChoice={cpuCores:number|null;memoryMiB:number|null};
@@ -206,9 +206,10 @@ export function HeapField({value,onChange,disabled=false,host,recommendedMiB}:{v
 }
 
 /** CPU-/RAM-Karten mit Regler, eigenem Wert und „Unbegrenzt“; Einheit passt sich an SMT/Threads des Hosts an. */
-export function ResourceFields({defaults,value,onChange,disabled=false,cpuOnly=false}:{defaults:ResourceChoice;value:ResourceChoice;onChange:(value:ResourceChoice)=>void;disabled?:boolean;cpuOnly?:boolean}){
+export function ResourceFields({defaults,value,onChange,disabled=false,cpuOnly=false,leading}:{defaults:ResourceChoice;value:ResourceChoice;onChange:(value:ResourceChoice)=>void;disabled?:boolean;cpuOnly?:boolean;leading?:ReactNode|((host?:HostResources)=>ReactNode)}){
   const host=useResourceHost();
   return <div className="resource-fields">
+    {typeof leading==="function"?leading(host):leading}
     <ResourceCard kind="cpu" value={value.cpuCores} recommended={defaults.cpuCores} host={host} disabled={disabled}
       onChange={cpuCores=>onChange({...value,cpuCores})}/>
     {!cpuOnly&&<ResourceCard kind="memory" value={value.memoryMiB} recommended={defaults.memoryMiB} host={host} disabled={disabled}

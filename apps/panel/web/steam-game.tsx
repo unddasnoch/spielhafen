@@ -121,8 +121,9 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
           })}
           <PortList check={portCheck} defs={status?.template.ports}/>
         </div>
-        {java&&<div className="resource-fields heap-fields"><HeapField value={heap} onChange={setHeap} disabled={locked||!status} recommendedMiB={javaHeapDefault(id)}/></div>}
-        {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={locked||!status} cpuOnly={java}/>
+        {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={locked||!status} cpuOnly={java}
+          leading={java?(host=><HeapField value={heap} onChange={setHeap} disabled={locked||!status} host={host} recommendedMiB={javaHeapDefault(id)}/>):undefined}/>
+          :java?<div className="resource-fields"><HeapField value={heap} onChange={setHeap} disabled={locked||!status} recommendedMiB={javaHeapDefault(id)}/><p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p></div>
           :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
         <SetupReview exposure={exposure} ports={portSummary(portCheck,String(port))} resources={resources?{cpuCores:resources.cpuCores,memoryMiB:java?heap+1024:resources.memoryMiB}:undefined}/>
         <p className="setup-blocker" role="status">{setupPortBlocker(portCheck)||(!validResourceChoice(resources)?"Prüfe CPU und RAM.":"")}</p>

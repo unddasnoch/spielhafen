@@ -1,4 +1,6 @@
-# Arbeitsstand 0.74.0 – 29.12.2026
+# Arbeitsstand 0.74.1 – 29.12.2026
+
+**Layoutfix 0.74.1:** Java-Heap- und CPU-Karte liegen wieder nebeneinander im selben `.resource-fields`-Raster (Einrichtung, Meine Server → Einstellungen, Minecraft-Einrichtung).
 
 **Java-Spiele:** Minecraft, Hytale und Project Zomboid nutzen dieselbe Java-Heap-Auswahl (HeapField, 1–64 GiB, Regler/Eigen, Empfehlung) statt roher „Java-Speicher“-Eingabe. Docker-RAM folgt automatisch als Heap + 1024 MiB JVM-Puffer; der Hinweis im Feld ist kurz. Hytale nutzt `HeapMiB` (Alt: `HeapGiB`) und `SPIELHAFEN_JAVA_HEAP_MIB`, Project Zomboid setzt `-Xms`/`-Xmx` in `ProjectZomboid64.json`. Konfigurationseditor, Einrichtung und Hytale-Bauplan blenden das Rohfeld aus; Einstellungen speichern Heap + CPU und erzeugen den Container mit neuem Env neu.
 

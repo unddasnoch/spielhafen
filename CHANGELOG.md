@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.74.1] - 2026-12-29
+
+### Added
+- Regressionstest auf die gemeinsame Platzierung von Heap- und CPU-Karte im selben Ressourcenraster.
+
+### Fixed
+- Java-Heap-Karte und CPU-Karte stehen in der Einrichtung und in „Meine Server“ → Einstellungen wieder nebeneinander im selben Ressourcenraster (vorher durch zwei getrennte Raster untereinander). Die Minecraft-Einrichtung nutzt dasselbe Raster.
+
+### Changed
+- `ResourceFields` kann eine führende Karte (z. B. `HeapField`) im selben Grid aufnehmen.
+
+### Known issues
+- Auf schmalen Fenstern unterhalb der Grid-Mindestbreite stapeln sich die Karten weiterhin automatisch.
+
 ## [0.74.0] - 2026-12-29
 
 ### Added

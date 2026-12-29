@@ -304,9 +304,9 @@ function App(){
                 {[...new Set([d.release.version,...versions])].map(v=><option key={v}>{v}</option>)}</select></label>
               <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
             </div>
-            <div className="resource-fields heap-fields"><HeapField value={ram} onChange={edit} disabled={busy} recommendedMiB={s?.heap.default}/></div>
-            {resourceDefaults&&mcCpu?<ResourceFields cpuOnly defaults={resourceDefaults} value={mcCpu} onChange={setMcCpu} disabled={busy}/>
-              :<p className="setting-note">{resourceError||"CPU-Auswahl wird geladen …"}</p>}
+            {resourceDefaults&&mcCpu?<ResourceFields cpuOnly defaults={resourceDefaults} value={mcCpu} onChange={setMcCpu} disabled={busy}
+              leading={<HeapField value={ram} onChange={edit} disabled={busy} recommendedMiB={s?.heap.default}/>}/>
+              :<div className="resource-fields"><HeapField value={ram} onChange={edit} disabled={busy} recommendedMiB={s?.heap.default}/><p className="setting-note">{resourceError||"CPU-Auswahl wird geladen …"}</p></div>}
             {exposure==="network"&&<p className="setting-note">Der Spielport ist aus dem lokalen Netzwerk erreichbar. Host-Firewall prüfen; keine Router-Portweiterleitung einrichten.</p>}
             {(d.release.kind==="forge"||d.release.kind==="neoforge")&&!d.update&&(!pack||pack.source==="Import")&&<div className="overlay-box">
               <div className="overlay-head"><div><h3>Optional: Modpack-Auswahl</h3>
