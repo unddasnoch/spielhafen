@@ -1,6 +1,7 @@
 import {execFile} from "node:child_process";
 import {promisify} from "node:util";
 import {randomUUID} from "node:crypto";
+import {isJavaGame,javaHeapDefault} from "../templates/java-games.ts";
 
 const exec=promisify(execFile);
 async function docker(...args:string[]){
@@ -15,7 +16,7 @@ export const MIN_CPU_CORES=0.1,MAX_CPU_CORES=256,MIN_MEMORY_MIB=128,MAX_MEMORY_M
 /** Empfohlene Startwerte je Spielart – entsprechen den bisherigen festen Container-Limits der Adapter. */
 export const RESOURCE_DEFAULTS:Record<string,ResourceLimits>={
   "garrys-mod":{cpuCores:2,memoryMiB:4096},"dont-starve-together":{cpuCores:4,memoryMiB:6144},
-  hytale:{cpuCores:4,memoryMiB:8192},"ark-survival-ascended":{cpuCores:4,memoryMiB:16384},
+  hytale:{cpuCores:4,memoryMiB:7168},"ark-survival-ascended":{cpuCores:4,memoryMiB:16384},
   dayz:{cpuCores:4,memoryMiB:10240},"arma-3":{cpuCores:4,memoryMiB:8192},"space-engineers":{cpuCores:4,memoryMiB:12288},
   fivem:{cpuCores:4,memoryMiB:4096},
   openmp:{cpuCores:2,memoryMiB:768},
@@ -24,7 +25,7 @@ export const RESOURCE_DEFAULTS:Record<string,ResourceLimits>={
   enshrouded:{cpuCores:null,memoryMiB:8192},
   cs2:{cpuCores:null,memoryMiB:8192},
   palworld:{cpuCores:null,memoryMiB:8192},valheim:{cpuCores:null,memoryMiB:8192},satisfactory:{cpuCores:null,memoryMiB:8192},
-  "project-zomboid":{cpuCores:null,memoryMiB:8192},"seven-days-to-die":{cpuCores:null,memoryMiB:8192},
+  "project-zomboid":{cpuCores:null,memoryMiB:7168},"seven-days-to-die":{cpuCores:null,memoryMiB:8192},
   unturned:{cpuCores:null,memoryMiB:8192},"core-keeper":{cpuCores:null,memoryMiB:8192},soulmask:{cpuCores:null,memoryMiB:8192},
   rust:{cpuCores:null,memoryMiB:8192},"ark-se":{cpuCores:null,memoryMiB:8192},"conan-exiles":{cpuCores:null,memoryMiB:8192},
   "arma-reforger":{cpuCores:null,memoryMiB:8192},"csgo-legacy":{cpuCores:null,memoryMiB:8192},
@@ -34,9 +35,13 @@ export const RESOURCE_DEFAULTS:Record<string,ResourceLimits>={
   cod4x:{cpuCores:2,memoryMiB:4096},"cod-waw":{cpuCores:2,memoryMiB:4096},"cod-bo3":{cpuCores:2,memoryMiB:4096}
 };
 
-/** Empfohlene Limits für eine Spielart; Minecraft nutzt standardmäßig Java-Heap + 1024 MiB als Containerlimit. */
+/** Empfohlene Limits für eine Spielart; Java-Spiele nutzen Java-Heap + 1024 MiB als automatisches Containerlimit. */
 export function recommendedResources(kind:string,heapMiB?:number):ResourceLimits{
-  if(kind==="minecraft")return {cpuCores:2,memoryMiB:typeof heapMiB==="number"?Math.round(heapMiB)+1024:null};
+  if(isJavaGame(kind)){
+    const heap=typeof heapMiB==="number"?Math.round(heapMiB):javaHeapDefault(kind);
+    const cpuCores=Object.hasOwn(RESOURCE_DEFAULTS,kind)?RESOURCE_DEFAULTS[kind].cpuCores:2;
+    return {cpuCores,memoryMiB:heap+1024};
+  }
   const fallback=RESOURCE_DEFAULTS[kind];
   return fallback?{...fallback}:{cpuCores:2,memoryMiB:4096};
 }
@@ -53,11 +58,12 @@ export function parseResourceLimits(cpuCores:unknown,memoryMiB:unknown,fallback:
 }
 
 /**
- * Minecraft hat genau eine RAM-Auswahl: der Java-Heap. Das Docker-Container-RAM wird immer automatisch
+ * Java-Spiele haben genau eine RAM-Auswahl: den Java-Heap. Das Docker-Container-RAM wird immer automatisch
  * auf Java-Heap + 1024 MiB JVM-Overhead gesetzt (wie ein automatischer Overhead-Aufschlag bei Pterodactyl).
  */
-export function reconcileMinecraftResourceSettings(stored:Partial<ResourceSettings>|undefined,newHeapMiB:number){
-  const defaults=recommendedResources("minecraft",newHeapMiB);
+export function reconcileJavaResourceSettings(kind:string,stored:Partial<ResourceSettings>|undefined,newHeapMiB:number){
+  if(!isJavaGame(kind))throw Error("Kein Java-Spiel.");
+  const defaults=recommendedResources(kind,newHeapMiB);
   const settings:ResourceSettings={
     cpuCores:stored?.cpuCores===undefined?defaults.cpuCores:stored.cpuCores,
     memoryMiB:defaults.memoryMiB,
@@ -65,6 +71,9 @@ export function reconcileMinecraftResourceSettings(stored:Partial<ResourceSettin
   };
   const memoryAdjusted=stored!==undefined&&stored.memoryMiB!==settings.memoryMiB;
   return {settings,memoryAdjusted};
+}
+export function reconcileMinecraftResourceSettings(stored:Partial<ResourceSettings>|undefined,newHeapMiB:number){
+  return reconcileJavaResourceSettings("minecraft",stored,newHeapMiB);
 }
 
 /** Setzt die Docker-Restart-Policy (`on-failure` = Neustart nach Absturz, `no` = aus). Funktioniert auch bei laufendem Container. */
@@ -86,7 +95,7 @@ type InspectContainer={
  * neu – nur mit anderen CPU-/RAM-Limits und Restart-Policy. Docker kann Limits per `update` nicht entfernen (unbegrenzt),
  * deshalb der Weg über `inspect` + `create` + Umbenennen. Der Container-ID ändert sich; der Aufrufer muss die Serverdaten aktualisieren.
  */
-export async function recreateContainerWithLimits(container:string,limits:ResourceLimits,autoRestart=false):Promise<string>{
+export async function recreateContainerWithLimits(container:string,limits:ResourceLimits,autoRestart=false,envUpdates?:Record<string,string>):Promise<string>{
   const [info]=JSON.parse(await docker("inspect",container)) as [InspectContainer];
   const name=String(info.Name??"").replace(/^\//,"");
   if(!name)throw Error("Container konnte nicht gelesen werden.");
@@ -96,7 +105,12 @@ export async function recreateContainerWithLimits(container:string,limits:Resour
   if(cfg.OpenStdin)args.push("--interactive");
   if(cfg.Tty)args.push("--tty");
   for(const [key,value] of Object.entries(cfg.Labels??{}))args.push("--label",`${key}=${value}`);
-  for(const env of cfg.Env??[])args.push("-e",env);
+  const env=[...(cfg.Env??[])];
+  for(const [key,value] of Object.entries(envUpdates??{})){
+    const prefix=`${key}=`,index=env.findIndex(item=>item.startsWith(prefix));
+    if(index>=0)env[index]=`${prefix}${value}`;else env.push(`${prefix}${value}`);
+  }
+  for(const item of env)args.push("-e",item);
   if(cfg.User)args.push("--user",String(cfg.User));
   if(cfg.WorkingDir)args.push("-w",String(cfg.WorkingDir));
   for(const mount of info.Mounts??[]){

@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {parseResourceLimits,recommendedResources,reconcileMinecraftResourceSettings,RESOURCE_DEFAULTS} from "../packages/docker/resources.ts";
+import {parseResourceLimits,recommendedResources,reconcileJavaResourceSettings,reconcileMinecraftResourceSettings,RESOURCE_DEFAULTS} from "../packages/docker/resources.ts";
 import {MANAGED_KINDS} from "../packages/docker/management.ts";
 
 test("Ressourcen: Empfehlungswerte je Spielart vollständig",()=>{
@@ -11,6 +11,8 @@ test("Ressourcen: Empfehlungswerte je Spielart vollständig",()=>{
     if(kind!=="minecraft")assert.ok(RESOURCE_DEFAULTS[kind],`Empfehlung für ${kind} fehlt`);
   }
   assert.deepEqual(recommendedResources("minecraft",2048),{cpuCores:2,memoryMiB:3072});
+  assert.deepEqual(recommendedResources("hytale",6144),{cpuCores:4,memoryMiB:7168});
+  assert.deepEqual(recommendedResources("project-zomboid",6144),{cpuCores:null,memoryMiB:7168});
   assert.deepEqual(recommendedResources("fivem"),{cpuCores:4,memoryMiB:4096});
   assert.deepEqual(recommendedResources("cod4x"),{cpuCores:2,memoryMiB:4096});
   assert.deepEqual(recommendedResources("enshrouded"),{cpuCores:null,memoryMiB:8192});
@@ -46,4 +48,8 @@ test("Minecraft-Limits: genau eine RAM-Auswahl, Container-RAM ist immer Heap + 1
   assert.deepEqual(unlimited,{settings:{cpuCores:2,memoryMiB:5120,autoRestart:false},memoryAdjusted:true});
   const unchanged=reconcileMinecraftResourceSettings({cpuCores:2,memoryMiB:5120,autoRestart:false},4096);
   assert.equal(unchanged.memoryAdjusted,false);
+  assert.deepEqual(reconcileJavaResourceSettings("hytale",{cpuCores:2,memoryMiB:8192,autoRestart:true},8192),
+    {settings:{cpuCores:2,memoryMiB:9216,autoRestart:true},memoryAdjusted:true});
+  assert.deepEqual(reconcileJavaResourceSettings("project-zomboid",undefined,4096),
+    {settings:{cpuCores:null,memoryMiB:5120,autoRestart:false},memoryAdjusted:false});
 });

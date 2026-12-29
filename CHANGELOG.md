@@ -2,6 +2,22 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.74.0] - 2026-12-29
+
+### Added
+- Alle Java-Spiele nutzen dieselbe Java-Heap-Auswahl wie Minecraft: Regler mit Empfehlung, eigener Wert und automatisches Docker-Container-Limit (Java-Heap + 1024 MiB JVM-Puffer).
+- Hytale und Project Zomboid erhalten die Heap-Auswahl in der Einrichtung, in „Meine Server“ → Einstellungen und im Hytale-Bauplan. Project Zomboid setzt `-Xms`/`-Xmx` in `ProjectZomboid64.json`, Hytale nutzt `SPIELHAFEN_JAVA_HEAP_MIB` (Fallback `HeapMiB`/altes `HeapGiB`).
+
+### Changed
+- Die rohe Eingabe „Java-Speicher (GiB/MiB)“ entfällt in Einrichtung, Konfigurationseditor und Bauplan; der kurze Hinweis nennt nur noch Java-Heap und den automatischen 1024-MiB-Docker-Puffer.
+- Hytale speichert den Heap intern in MiB (`HeapMiB`); alte `HeapGiB`-Entwürfe und -Baupläne werden übernommen.
+
+### Fixed
+- Hytale und Project Zomboid zeigten zuvor sowohl eine allgemeine RAM-Auswahl als auch ein separates Java-Speicher-Feld, das Docker-Limit und tatsächlicher JVM-Heap konnten auseinanderlaufen.
+
+### Known issues
+- Bestehende Hytale-/Project-Zomboid-Container übernehmen den neuen Heap erst nach dem Neuerstellen des Containers (z. B. Speichern der Einstellungen bei gestopptem Server) bzw. nach erneutem Image-Build. Vollständige Spielstarts und Clientbeitritte bleiben offen.
+
 ## [0.73.0] - 2026-12-29
 
 ### Added

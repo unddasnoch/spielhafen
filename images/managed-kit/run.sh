@@ -49,7 +49,7 @@ while IFS='=' read -r key value || [[ -n $key ]]; do
   value=${value%$'\r'}
   case "$key" in
     Karte|Spielmodus|Mission) [[ $value =~ ^[a-zA-Z0-9_.-]+$ && $value != -* && $value != *..* ]] || exit 44 ;;
-    Spieler|HeapGiB|BackupMinuten) [[ $value =~ ^[1-9][0-9]{0,3}$ ]] || exit 44 ;;
+    Spieler|HeapGiB|HeapMiB|BackupMinuten) [[ $value =~ ^[1-9][0-9]{0,5}$ ]] || exit 44 ;;
     Workshop) [[ $value =~ ^[0-9]*$ ]] || exit 44 ;;
     Mods|ServerMods|Servername|Sitzung|Cluster|Welt|Plattform|Hoehlen) [[ $value =~ ^[a-zA-Z0-9_@.,\;\ -]*$ && $value != *..* ]] || exit 44 ;;
     *) continue ;;
@@ -89,8 +89,12 @@ case "$GAME" in
     { IFS= read -r HYTALE_SERVER_SESSION_TOKEN; IFS= read -r HYTALE_SERVER_IDENTITY_TOKEN; } < "$tmp/ready"
     rm "$tmp/ready"
     export HYTALE_SERVER_SESSION_TOKEN HYTALE_SERVER_IDENTITY_TOKEN
+    heap="${SPIELHAFEN_JAVA_HEAP_MIB:-${HeapMiB:-}}"
+    if [[ -z $heap && -n ${HeapGiB:-} ]]; then heap=$((HeapGiB*1024)); fi
+    heap=${heap:-6144}
+    if ! [[ $heap =~ ^[1-9][0-9]*$ ]] || (( heap < 512 || heap > 1048576 )); then exit 44; fi
     cd Server
-    exec /opt/java/openjdk/bin/java "-Xmx${HeapGiB}G" -jar HytaleServer.jar --assets ../Assets.zip --bind 0.0.0.0:5520 --backup --backup-dir backups --backup-frequency "$BackupMinuten" ;;
+    exec /opt/java/openjdk/bin/java "-Xmx${heap}M" -jar HytaleServer.jar --assets ../Assets.zip --bind 0.0.0.0:5520 --backup --backup-dir backups --backup-frequency "$BackupMinuten" ;;
   arma-3)
     printf 'hostname = "%s";\nmaxPlayers = %s;\nverifySignatures = 2;\nBattlEye = 1;\n' "$Servername" "$Spieler" > panel/arma.cfg
     [[ -z ${Mods:-} ]] || extra+=("-mod=$Mods")

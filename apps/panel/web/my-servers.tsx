@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState,type ReactNode} from "react";
+﻿import {useEffect,useRef,useState,type ReactNode} from "react";
 import {api} from "./main.tsx";
 import {PortList,usePortCheck} from "./port-check.tsx";
 import type {Server} from "./server.tsx";
@@ -19,7 +19,8 @@ import {groupedPorts} from "../../../packages/templates/blueprint.ts";
 import {kits} from "../../../packages/templates/server-kits.ts";
 import {english,locale} from "./language.ts";
 import {confirmDialog} from "./confirm.tsx";
-import {ResourceFields,formatCpuLimit,formatMemoryLimit,useResourceHost,validResourceChoice,type ResourceChoice} from "./resources.tsx";
+import {HeapField,ResourceFields,formatCpuLimit,formatMemoryLimit,useResourceHost,validResourceChoice,type ResourceChoice} from "./resources.tsx";
+import {javaHeapDefault,isJavaGame} from "../../../packages/templates/java-games.ts";
 
 const STEAM_GAME_KINDS=new Set(["palworld","valheim","satisfactory","project-zomboid","seven-days-to-die","unturned","core-keeper","soulmask","rust","ark-se","conan-exiles","arma-reforger","csgo-legacy","v-rising","sons-of-the-forest"]);
 const kindPath=(kind:string)=>kind==="venice-unleashed"?"venice":STEAM_GAME_KINDS.has(kind)||Object.hasOwn(kits,kind)?`game/${kind}`:kind;
@@ -28,7 +29,7 @@ type UpdateInfo={at:number;available:boolean|null;current:string;latest?:string;
 type Item={owner:string;kind:string;game:string;brand?:string;name:string;port:number;
   protocol:string;ports:{port:number;protocol:string}[];exposure?:"local"|"network";addresses?:string[];state:"running"|"stopped"|"unknown";players:{online:number;max:number}|null;
   resources?:{cpuPercent:number;memoryUsage:string;memoryLimit:string;memoryPercent:number}|null;details?:string[];version?:string;readiness?:string;maxClients?:number;
-  update?:UpdateInfo|null;autoUpdate?:boolean;modsSupported?:boolean;edition?:string;
+  update?:UpdateInfo|null;autoUpdate?:boolean;modsSupported?:boolean;edition?:string;heap?:number;
   limits?:{cpuCores:number|null;memoryMiB:number|null;autoRestart:boolean};
   limitDefaults?:{cpuCores:number|null;memoryMiB:number|null}};
 type Inventory={list:Item[];updatesChecking?:boolean;lastCheck?:number};
@@ -215,17 +216,19 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
   const [port,setPort]=useState(item.port);
   const [name,setName]=useState(item.name),[maxClients,setMaxClients]=useState(item.maxClients??8);
   const limits=item.limits??{cpuCores:item.limitDefaults?.cpuCores??null,memoryMiB:item.limitDefaults?.memoryMiB??null,autoRestart:false};
+  const java=isJavaGame(item.kind),currentHeap=item.heap??(java?javaHeapDefault(item.kind):0);
   const [cpuLimit,setCpuLimit]=useState<number|null>(limits.cpuCores),[memoryLimit,setMemoryLimit]=useState<number|null>(limits.memoryMiB),[limitMsg,setLimitMsg]=useState("");
+  const [javaHeap,setJavaHeap]=useState(currentHeap);
   const [ompRcon,setOmpRcon]=useState(""),[ompRconMsg,setOmpRconMsg]=useState("");
   const ompRconOk=/^[A-Za-z0-9]{8,32}$/.test(ompRcon)&&!/^change-?me\d*$/i.test(ompRcon);
   const resourceHost=useResourceHost();
-  const limitChoice:ResourceChoice={cpuCores:cpuLimit,memoryMiB:memoryLimit};
-  const limitsChanged=cpuLimit!==limits.cpuCores||memoryLimit!==limits.memoryMiB;
+  const limitChoice:ResourceChoice={cpuCores:cpuLimit,memoryMiB:java?javaHeap+1024:memoryLimit};
+  const limitsChanged=java?cpuLimit!==limits.cpuCores||javaHeap!==currentHeap:cpuLimit!==limits.cpuCores||memoryLimit!==limits.memoryMiB;
   const databaseSupported=["minecraft","fivem","openmp"].includes(item.kind),extensionsSupported=databaseSupported||["rust","cs2"].includes(item.kind)||(item.kind==="terraria"&&item.edition==="tshock");
   const [tab,setTab]=useState<"Übersicht"|"Einstellungen"|"Konfiguration"|"Mods"|"Dateien"|"Spieler"|"Terminal"|"Backups"|"Automation"|"Datenbank"|"Erweiterungen">("Übersicht");
   const consoleProfile=consoleSupport(item.kind),playerManager=consoleProfile.players?.list?consoleProfile.players:undefined;
   useEffect(()=>{setPort(item.port);setName(item.name);setMaxClients(item.maxClients??8);},[item.port,item.owner,item.name,item.maxClients]);
-  useEffect(()=>{setCpuLimit(limits.cpuCores);setMemoryLimit(limits.memoryMiB);},[item.owner,limits.cpuCores,limits.memoryMiB]);
+  useEffect(()=>{setCpuLimit(limits.cpuCores);setMemoryLimit(limits.memoryMiB);setJavaHeap(item.heap??(java?javaHeapDefault(item.kind):0));},[item.owner,limits.cpuCores,limits.memoryMiB,item.heap,item.kind]);
   useEffect(()=>{setLimitMsg("");setOmpRcon("");setOmpRconMsg("");},[item.owner]);
   useEffect(()=>{if(tab==="Mods"&&!item.modsSupported)setTab("Übersicht");},[item.owner,item.modsSupported,tab]);
   const isRunning=item.state==="running",unknown=item.state==="unknown";
@@ -266,13 +269,15 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
   async function applyLimits(){
     setLimitMsg("");
     await run(async()=>{
-      await api(`my-servers/${item.kind}/${item.owner}/resources`,{cpuCores:cpuLimit,memoryMiB:memoryLimit,autoRestart:limits.autoRestart});
-      await refresh();setLimitMsg("CPU- und RAM-Limit gespeichert.");
+      const body=java?{cpuCores:cpuLimit,memoryMiB:javaHeap+1024,heap:javaHeap,autoRestart:limits.autoRestart}:{cpuCores:cpuLimit,memoryMiB:memoryLimit,autoRestart:limits.autoRestart};
+      await api(`my-servers/${item.kind}/${item.owner}/resources`,body);
+      await refresh();setLimitMsg(java?(english?"CPU and Java heap saved.":"CPU und Java-Heap gespeichert."):"CPU- und RAM-Limit gespeichert.");
     });
   }
   async function toggleAutoRestart(next:boolean){
     await run(async()=>{
-      await api(`my-servers/${item.kind}/${item.owner}/resources`,{cpuCores:limits.cpuCores,memoryMiB:limits.memoryMiB,autoRestart:next});
+      const body=java?{cpuCores:limits.cpuCores,memoryMiB:currentHeap+1024,heap:currentHeap,autoRestart:next}:{cpuCores:limits.cpuCores,memoryMiB:limits.memoryMiB,autoRestart:next};
+      await api(`my-servers/${item.kind}/${item.owner}/resources`,body);
       await refresh();
     });
   }
@@ -347,13 +352,16 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
         </SettingCard>:<SettingCard title="Netzwerkzugriff" description="FiveM nutzt TCP und UDP auf demselben Port. Die Netzwerkbindung wird beim Anlegen des Servers festgelegt." disabled={isRunning||unknown}>
           <div className="current-value"><span>Aktueller Modus</span><code>{exposedLabel}</code></div>
         </SettingCard>}
-        <SettingCard title="CPU & Arbeitsspeicher" description="Legt fest, wie viel CPU-Zeit (Threads bzw. Kerne) und RAM der Server-Container maximal nutzen darf – als hartes Docker-Limit. Änderungen sind nur bei gestopptem Server möglich; „Unbegrenzt“ entfernt das jeweilige Limit." disabled={isRunning||unknown}>
-          {item.limitDefaults?<ResourceFields defaults={item.limitDefaults} value={limitChoice} onChange={value=>{setCpuLimit(value.cpuCores);setMemoryLimit(value.memoryMiB);setLimitMsg("");}} disabled={locked||unknown||isRunning}/>
+        <SettingCard title={java?(english?"CPU & Java heap":"CPU & Java-Heap"):"CPU & Arbeitsspeicher"} description={java?(english?"Controls CPU time and the Java heap (game memory). Docker RAM automatically follows heap + 1024 MiB JVM overhead. Changes are only possible while stopped.":"Steuert CPU-Zeit und den Java-Heap (Spielspeicher). Docker-RAM folgt automatisch als Heap + 1024 MiB JVM-Puffer. Änderungen nur bei gestopptem Server."):"Legt fest, wie viel CPU-Zeit (Threads bzw. Kerne) und RAM der Server-Container maximal nutzen darf – als hartes Docker-Limit. Änderungen sind nur bei gestopptem Server möglich; „Unbegrenzt“ entfernt das jeweilige Limit."} disabled={isRunning||unknown}>
+          {java&&<div className="resource-fields heap-fields"><HeapField value={javaHeap} onChange={value=>{setJavaHeap(value);setLimitMsg("");}} disabled={locked||unknown||isRunning} host={resourceHost} recommendedMiB={javaHeapDefault(item.kind)}/></div>}
+          {item.limitDefaults?<ResourceFields defaults={item.limitDefaults} value={limitChoice} onChange={value=>{setCpuLimit(value.cpuCores);if(!java)setMemoryLimit(value.memoryMiB);setLimitMsg("");}} disabled={locked||unknown||isRunning} cpuOnly={java}/>
             :<p className="setting-note">Empfohlene Werte werden geladen …</p>}
-          <p className="setting-note">{english?`Currently saved: CPU ${formatCpuLimit(limits.cpuCores,resourceHost)} · RAM ${formatMemoryLimit(limits.memoryMiB)}.`:`Aktuell gespeichert: CPU ${formatCpuLimit(limits.cpuCores,resourceHost)} · RAM ${formatMemoryLimit(limits.memoryMiB)}.`}</p>
+          <p className="setting-note">{java
+            ?(english?`Currently saved: CPU ${formatCpuLimit(limits.cpuCores,resourceHost)} · Java heap ${formatMemoryLimit(currentHeap)} · Container limit ${formatMemoryLimit(currentHeap+1024)} (automatic).`:`Aktuell gespeichert: CPU ${formatCpuLimit(limits.cpuCores,resourceHost)} · Java-Heap ${formatMemoryLimit(currentHeap)} · Container-Limit ${formatMemoryLimit(currentHeap+1024)} (automatisch).`)
+            :(english?`Currently saved: CPU ${formatCpuLimit(limits.cpuCores,resourceHost)} · RAM ${formatMemoryLimit(limits.memoryMiB)}.`:`Aktuell gespeichert: CPU ${formatCpuLimit(limits.cpuCores,resourceHost)} · RAM ${formatMemoryLimit(limits.memoryMiB)}.`)}</p>
           {limitMsg&&<p className="inline-success" role="status">{limitMsg}</p>}
           <ActionBar align="center">
-            <button disabled={locked||unknown||isRunning||!validResourceChoice(limitChoice)||!limitsChanged} onClick={()=>void applyLimits()}>CPU & RAM übernehmen</button>
+            <button disabled={locked||unknown||isRunning||!validResourceChoice(limitChoice)||!limitsChanged} onClick={()=>void applyLimits()}>{java?(english?"Apply CPU & heap":"CPU & Java-Heap übernehmen"):"CPU & RAM übernehmen"}</button>
           </ActionBar>
         </SettingCard>
         <SettingCard title="Automatischer Neustart" description="Startet den Server-Container nach einem Absturz automatisch neu (Docker-Restart-Policy on-failure). Ein manuelles Stoppen bleibt ein Stopp.">

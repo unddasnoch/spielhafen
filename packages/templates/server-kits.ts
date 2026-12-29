@@ -43,10 +43,10 @@ Start-Process $exe -WorkingDirectory $bin -ArgumentList ($common + @('-shard','M
     url:"https://support.hytale.com/hc/en-us/articles/45326769420827-Hytale-Server-Manual",
     access:"Geräteanmeldung in der Serverkonsole mit /auth login device. Keine Anmeldedaten teilen.",
     steps:"Java 25 installieren. Mit dem offiziellen Downloader die passende Version beziehen. Den Ordner Server und Assets.zip neben das Skript legen. In der Konsole /auth login device ausführen, anschließend bei Bedarf /auth persistence Encrypted. config.json bei gestopptem Server bearbeiten. QUIC nutzt UDP.",
-    options:{HeapGiB:"6",BackupMinuten:"30"},
+    options:{HeapMiB:"6144",BackupMinuten:"30"},
     start:`if (!(Test-Path 'Server/HytaleServer.jar') -or !(Test-Path 'Assets.zip')) { throw 'Server/HytaleServer.jar und Assets.zip fehlen.' }
 Set-Location Server
-& java "-Xmx\${HeapGiB}G" -jar HytaleServer.jar --assets ../Assets.zip --bind "0.0.0.0:$($udp[0])" --backup --backup-dir backups --backup-frequency $BackupMinuten`
+& java "-Xmx\${HeapMiB}M" -jar HytaleServer.jar --assets ../Assets.zip --bind "0.0.0.0:$($udp[0])" --backup --backup-dir backups --backup-frequency $BackupMinuten`
   },
   "ark-survival-ascended":{
     title:"ARK: Survival Ascended",launcher:"SteamCMD · ArkAscendedServer",app:2430930,cpu:4,ram:16,disk:60,udp:[7777,7778,27015],
@@ -107,7 +107,7 @@ export function makeKit(id:string,options:Record<string,string>,delta=0):Bluepri
   const vars=Object.keys(k.options).map(key=>{
     const v=options[key]??k.options[key];
     if(!/^[a-zA-Z0-9_@.,; -]{0,100}$/.test(v)||(!v&&k.options[key])||v.includes(".."))throw Error(`Bitte ${key} prüfen. Nur einfache Namen ohne Pfadangaben verwenden.`);
-    if(["Spieler","HeapGiB","BackupMinuten","Workshop"].includes(key)&&v&&!/^[1-9]\d{0,9}$/.test(v))throw Error(`${key}: Bitte eine positive ganze Zahl angeben.`);
+    if(["Spieler","HeapMiB","BackupMinuten","Workshop"].includes(key)&&v&&!/^[1-9]\d{0,9}$/.test(v))throw Error(`${key}: Bitte eine positive ganze Zahl angeben.`);
     if(key==="Hoehlen"&&!["ja","nein"].includes(v))throw Error("Höhlen: ja oder nein wählen.");
     if(key==="Spieler"&&Number(v)>(id==="dont-starve-together"?64:256))throw Error("Spielerlimit zu hoch. Bitte die Serveranleitung prüfen.");
     if(key==="Cluster"&&!/^[\w-]+$/.test(v))throw Error("Clusterordner ohne Leerzeichen angeben.");

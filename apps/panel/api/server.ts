@@ -56,7 +56,8 @@ import {MAX_TASK_LABEL,MAX_TASK_STEPS,MAX_STEP_WAIT_SECONDS,isTaskDue,nextOccurr
 import {checkTerrariaUpdate,fetchSteamBuilds,formatSteamCheck,planMinecraftUpdate,readSteamBuilds,steamInfo,unsupportedUpdate} from "../../../packages/docker/updates.ts";
 import type {StoredUpdateCheck,UpdateCheck} from "../../../packages/docker/versions.ts";
 import {parseChangelog} from "../../../packages/changelog.ts";
-import {parseResourceLimits,recommendedResources,reconcileMinecraftResourceSettings,recreateContainerWithLimits,setContainerRestartPolicy,type ResourceLimits,type ResourceSettings} from "../../../packages/docker/resources.ts";
+import {parseResourceLimits,recommendedResources,reconcileJavaResourceSettings,recreateContainerWithLimits,setContainerRestartPolicy,type ResourceLimits,type ResourceSettings} from "../../../packages/docker/resources.ts";
+import {isJavaGame,javaHeapDefault,parseJavaHeap,MIN_JAVA_HEAP_MIB,MAX_JAVA_HEAP_MIB} from "../../../packages/templates/java-games.ts";
 import {allowedHosts,classifyIpv4,evaluateChecks,isAllowedHost,isVpsPath,normalizeHost,panelUrls,recommendPath,setupFileContent,type AccessMode,type CheckInput,type DomainCheck,type PublicIpInfo,type SetupPath,type SetupProfile,type SetupProfileDetails,type VpnProvider,type VpsCheck} from "../../../packages/setup/index.ts";
 import {buildTunnelBundles,checkTunnelPlan,makeTunnelIdentity,usableGamePort,VPS_CONTROL_PORT} from "../../../packages/setup/vps-tunnel.ts";
 import {HostMetrics} from "../../../packages/system/metrics.ts";
@@ -1704,14 +1705,29 @@ function persistManagedServer(updated:ManagedServer){
 const resourceKey=(kind:string,owner:string)=>`resources:${kind}:${owner}`;
 function serverResourceSettings(kind:string,owner:string,heap?:number):ResourceSettings{
   const stored=get<Partial<ResourceSettings>>(resourceKey(kind,owner));
-  const defaults=recommendedResources(kind,heap);
-  const memoryMiB=kind==="minecraft"?defaults.memoryMiB:(stored?.memoryMiB===undefined?defaults.memoryMiB:stored.memoryMiB);
+  const resolvedHeap=isJavaGame(kind)?(typeof heap==="number"?heap:javaHeapDefault(kind)):undefined;
+  const defaults=recommendedResources(kind,resolvedHeap);
+  const memoryMiB=isJavaGame(kind)?defaults.memoryMiB:(stored?.memoryMiB===undefined?defaults.memoryMiB:stored.memoryMiB);
   return {cpuCores:stored?.cpuCores===undefined?defaults.cpuCores:stored.cpuCores,memoryMiB,autoRestart:stored?.autoRestart===true};
 }
 function saveResourceSettings(kind:string,owner:string,settings:ResourceSettings){set(resourceKey(kind,owner),settings);}
-/** Minecraft-Limits für einen Heap: Container-RAM ist immer automatisch Heap + 1024 MiB. */
+/** Java-Heap für einen Server: Container-RAM ist immer automatisch Heap + 1024 MiB. */
+function javaHeapOf(kind:string,owner:string){
+  if(kind==="minecraft"){
+    const world=servers().find(w=>w.owner===owner);
+    if(!world)throw Error("Server fehlt.");
+    return world.heap;
+  }
+  const world=(get<GameWorld[]>(kind)??[]).find(w=>w.owner===owner);
+  if(!world||!isJavaGame(kind))throw Error("Server fehlt.");
+  return world.heap??javaHeapDefault(kind);
+}
+function persistJavaHeap(kind:string,owner:string,heap:number){
+  if(kind==="minecraft")return;
+  set(kind,(get<GameWorld[]>(kind)??[]).map(w=>w.owner===owner?{...w,heap}:w));
+}
 function minecraftLimitsForHeap(owner:string,newHeap:number){
-  return reconcileMinecraftResourceSettings(get<Partial<ResourceSettings>>(resourceKey("minecraft",owner))??undefined,newHeap);
+  return reconcileJavaResourceSettings("minecraft",get<Partial<ResourceSettings>>(resourceKey("minecraft",owner))??undefined,newHeap);
 }
 const containerStorageKey=(kind:string)=>kind==="minecraft"?"servers":kind;
 function persistContainerId(kind:string,owner:string,container:string){
@@ -1720,10 +1736,13 @@ function persistContainerId(kind:string,owner:string,container:string){
 }
 /** Speichert die beim Anlegen gewählten Ressourcen; weicht die Auswahl vom Empfehlungswert ab, wird der Container angepasst. */
 async function applyCreateResources<T extends {container:string}>(kind:string,owner:string,world:T,limits:ResourceLimits){
-  const defaults=recommendedResources(kind,kind==="minecraft"?(world as unknown as {heap?:number}).heap:undefined);
+  const heap=isJavaGame(kind)?((world as unknown as {heap?:number}).heap??javaHeapDefault(kind)):undefined;
+  const defaults=recommendedResources(kind,heap);
   saveResourceSettings(kind,owner,{cpuCores:limits.cpuCores,memoryMiB:limits.memoryMiB,autoRestart:false});
-  if(world.container&&(limits.cpuCores!==defaults.cpuCores||limits.memoryMiB!==defaults.memoryMiB))
-    world.container=await recreateContainerWithLimits(world.container,limits,false);
+  if(world.container&&(limits.cpuCores!==defaults.cpuCores||limits.memoryMiB!==defaults.memoryMiB)){
+    const env=isJavaGame(kind)&&kind!=="minecraft"?{SPIELHAFEN_JAVA_HEAP_MIB:String(heap)}:undefined;
+    world.container=await recreateContainerWithLimits(world.container,limits,false,env);
+  }
   return world;
 }
 async function createUpdateBackup(target:ManagedServer){
@@ -1933,7 +1952,9 @@ app.get("/api/my-servers",async()=>{
       const current=await gameDisplay(w).catch(()=>"unknown");
       const running=current==="running", t=templateForGame(kind);
       const protocols=[...new Set(t.ports.map(p=>p.protocol.toUpperCase()))].join("/");
+      const heap=isJavaGame(kind)?w.heap??javaHeapDefault(kind):undefined;
       return {owner:w.owner,kind,game:t.name,brand:gameBrands[kind],name:w.name??t.name,port:w.port,protocol:protocols,addresses:addresses(w.exposure),exposure:w.exposure??"local",
+        ...(heap!==undefined?{heap}:{}),
         state:current==="unknown"?"unknown":running?"running":"stopped",players:null,resources:await resourceUsage({kind,server:w},running),
         details:[`Dockerstatus: ${current}`,`Ports: ${t.ports.map(p=>`${p.container}/${p.protocol.toUpperCase()}`).join(", ")}`]};
     })))),
@@ -1976,7 +1997,8 @@ app.get("/api/my-servers",async()=>{
   const modsKeys=new Set(allManagedTargets().filter(target=>modsSupported(target.kind,target.server)).map(target=>updateCheckKey(target.kind,target.server.owner)));
   return {list:list.map(item=>{
     const key=updateCheckKey(item.kind,item.owner);
-    const heap=item.kind==="minecraft"?servers().find(w=>w.owner===item.owner)?.heap:undefined;
+    const heap=item.kind==="minecraft"?servers().find(w=>w.owner===item.owner)?.heap:
+      isJavaGame(item.kind)?((item as {heap?:number}).heap??javaHeapDefault(item.kind)):undefined;
     const ports=portCandidateDefs(item.kind).map(p=>({port:item.port+(p.hostOffset??0),protocol:p.protocol}));
     return {...item,ports,update:checks[key]??null,autoUpdate:autoUpdateEnabled(item.kind,item.owner),modsSupported:modsKeys.has(key),limits:serverResourceSettings(item.kind,item.owner,heap),limitDefaults:recommendedResources(item.kind,heap)};
   }),updatesChecking:!!updateCheckPromise,lastCheck};
@@ -3233,13 +3255,21 @@ async function runNodeBackup(target:ManagedServer,id?:string){
     }
   }finally{step="";}
 }
+const isJavaHeapOption=(kind:string,path:string,key:string)=>isJavaGame(kind)&&path==="panel/server.properties"&&(key==="HeapGiB"||key==="HeapMiB");
 app.get("/api/my-servers/:kind/:owner/config",async req=>{
   const {kind,owner}=managedParams(req);
   if(step)throw Error("Ein anderer Vorgang läuft. Bitte kurz warten.");
   step="Serverkonfiguration lesen";
   try{
     const target=managedServer(kind as ManagedKind,owner),configs=[];
-    for(const spec of managedConfigSpecs(kind as ManagedKind))configs.push(await readManagedConfig(target,spec.path));
+    for(const spec of managedConfigSpecs(kind as ManagedKind)){
+      const config=await readManagedConfig(target,spec.path);
+      if(isJavaGame(kind)){
+        config.options=config.options.filter(option=>!isJavaHeapOption(kind,spec.path,option.key.join(".")));
+        for(const key of ["HeapGiB","HeapMiB"])delete (config.values as Record<string,string>)[key];
+      }
+      configs.push(config);
+    }
     return {configs};
   }finally{step="";}
 });
@@ -3247,6 +3277,8 @@ app.post("/api/my-servers/:kind/:owner/config",async req=>{
   const {kind,owner}=managedParams(req);
   const body=z.strictObject({path:z.string().min(1).max(256),hash:z.string().max(64),
     changes:z.record(z.string().max(256),z.string().max(256)).refine(value=>Object.keys(value).length<=32&&Object.keys(value).length>0)}).parse(req.body);
+  if(Object.keys(body.changes).some(key=>isJavaHeapOption(kind,body.path,key)))
+    throw userError("Der Java-Speicher wird über die Java-Heap-Auswahl in den Einstellungen verwaltet.",{hint:"Dort Regler oder eigenen Heap-Wert wählen; Docker-RAM folgt automatisch."});
   if(kind==="ark-survival-ascended"&&body.changes.Mods!==undefined){
     const mods=body.changes.Mods.trim();
     if(mods&&!/^[1-9]\d{0,11}(,[1-9]\d{0,11})*$/.test(mods))
@@ -3562,7 +3594,14 @@ app.post("/api/my-servers",async req=>{
     return {ok:true,port:body.port};
   }finally{step="";}
 });
-type SteamDraft={name?:string;port:number;owner:string;exposure?:Exposure;cpuCores?:number|null;memoryMiB?:number|null;options?:Record<string,string>;planId?:string};
+type SteamDraft={name?:string;port:number;owner:string;exposure?:Exposure;cpuCores?:number|null;memoryMiB?:number|null;heap?:number;options?:Record<string,string>;planId?:string};
+function legacyHytaleHeap(options?:Record<string,string>){
+  if(!options)return undefined;
+  const mib=options.HeapMiB!==undefined?Number(options.HeapMiB):undefined;
+  if(typeof mib==="number"&&Number.isInteger(mib)&&mib>0)return mib;
+  const gib=options.HeapGiB!==undefined?Number(options.HeapGiB):undefined;
+  return typeof gib==="number"&&Number.isInteger(gib)&&gib>0?gib*1024:undefined;
+}
 function gameCredentials(id:GameId,owner:string){
   return vault.requirements(templateForGame(id),owner).map(e=>{
     if(e.status==="fehlt"||e.status==="abgelaufen")throw userError(`${e.title} ${e.status==="fehlt"?"fehlt":"ist abgelaufen"}.`,{hint:"Bitte im Lizenzdialog oder im Tresor einen aktuellen Token speichern."});
@@ -3674,7 +3713,7 @@ app.post("/api/game/:id",async req=>{
   if(!isGameId(id))throw Error("Dieses Spiel ist noch nicht integriert.");
   const t=templateForGame(id),name=t.name;
   const body=z.discriminatedUnion("action",[
-    z.strictObject({action:z.literal("prepare"),name:serverName.optional(),port:z.int().min(1024).max(65535),exposure:exposureSchema,cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional(),options:z.record(z.string(),z.string().max(100)).optional(),planId:z.uuid().optional()}),
+    z.strictObject({action:z.literal("prepare"),name:serverName.optional(),port:z.int().min(1024).max(65535),exposure:exposureSchema,cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional(),heap:z.int().min(MIN_JAVA_HEAP_MIB).max(MAX_JAVA_HEAP_MIB).optional(),options:z.record(z.string(),z.string().max(100)).optional(),planId:z.uuid().optional()}),
     z.strictObject({action:z.literal("decline")}),
     z.strictObject({action:z.literal("install"),owner:z.uuid(),revisions:z.array(z.hash("sha256")).length(t.requirements.filter(r=>r.type==="eula").length)}),
     z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
@@ -3693,16 +3732,18 @@ app.post("/api/game/:id",async req=>{
       if(body.action==="prepare"){
         if(body.planId&&!plans().some(p=>p.id===body.planId&&p.integration===id))throw userError("Bauplan nicht integriert. Im Reiter Baupläne zuerst integrieren.");
         if(id==="space-engineers"&&!body.planId)throw userError("Space Engineers zuerst über den Reiter Baupläne integrieren.");
-        const options=kitSettings(t,body.options);
-        const limits=parseResourceLimits(body.cpuCores,body.memoryMiB,recommendedResources(id));
-        if(id==="hytale"&&limits.memoryMiB&&Number(options.HeapGiB)*1024>=limits.memoryMiB)throw userError("Java benötigt Platz neben dem Heap. Bitte mehr RAM oder einen kleineren Heap wählen.");
+        const options=kitSettings(t,body.options),java=isJavaGame(id);
+        const legacyHeap=id==="hytale"?legacyHytaleHeap(pending?.options):undefined;
+        const heap=java?parseJavaHeap(id,body.heap??pending?.heap??legacyHeap):undefined;
+        const limits=parseResourceLimits(body.cpuCores,java?undefined:body.memoryMiB,recommendedResources(id,heap));
         await requirePorts(id,body.port);
         const terms=await cancellableInstall(()=>gameAgreements(id));
-        set(id+"Draft",{name:body.name??pending?.name??name,port:body.port,owner:pending?.owner??randomUUID(),exposure:body.exposure,...limits,options,planId:body.planId});
+        set(id+"Draft",{name:body.name??pending?.name??name,port:body.port,owner:pending?.owner??randomUUID(),exposure:body.exposure,...limits,...(heap!==undefined?{heap}:{}),options,planId:body.planId});
         return {terms};
       }
       if(!pending||pending.owner!==body.owner)throw Error("Entwurf fehlt oder wurde geändert. Bitte Lizenzdialog neu öffnen.");
-      const gslt=gameCredentials(id,pending.owner);
+      const gslt=gameCredentials(id,pending.owner),java=isJavaGame(id);
+      const heap=java?parseJavaHeap(id,pending.heap??(id==="hytale"?legacyHytaleHeap(pending.options):undefined)):undefined;
       const source=kitImport(id,data,true);
       await requirePorts(id,pending.port);
       const terms=await cancellableInstall(()=>gameAgreements(id));
@@ -3711,8 +3752,8 @@ app.post("/api/game/:id",async req=>{
       let created:GameWorld|undefined;
       try{
         await cancellableInstall(async()=>{
-          created=await createGame(id,pending.port,reportStep,pending.owner,pending.exposure,pending.options,source?.folder,pending.name??name);
-          created=await applyCreateResources(id,pending.owner,created,parseResourceLimits(pending.cpuCores,pending.memoryMiB,recommendedResources(id)));
+          created=await createGame(id,pending.port,reportStep,pending.owner,pending.exposure,pending.options,source?.folder,pending.name??name,heap);
+          created=await applyCreateResources(id,pending.owner,created,parseResourceLimits(pending.cpuCores,java?undefined:pending.memoryMiB,recommendedResources(id,heap)));
           set(id,[...list(),created]);set(id+"Draft",null);
           reportStep(name+" · Server starten");
           await gameControl(created,"start",gslt);
@@ -4190,30 +4231,34 @@ app.get("/api/resources",async()=>({
 }));
 app.post("/api/my-servers/:kind/:owner/resources",async req=>{
   const {kind,owner}=managedParams(req);
-  const body=z.strictObject({cpuCores:z.number().nullable(),memoryMiB:z.int().nullable(),autoRestart:z.boolean()}).parse(req.body);
+  const body=z.strictObject({cpuCores:z.number().nullable(),memoryMiB:z.int().nullable(),autoRestart:z.boolean(),heap:z.int().min(MIN_JAVA_HEAP_MIB).max(MAX_JAVA_HEAP_MIB).optional()}).parse(req.body);
   if(step)throw Error("Ein Vorgang läuft bereits. Bitte warten.");
   step="Serverressourcen speichern";
   try{
-    const target=managedServer(kind,owner);
-    const heap=kind==="minecraft"?(target.server as unknown as {heap?:number}).heap:undefined;
-    const current=serverResourceSettings(kind,owner,heap);
-    const limits=parseResourceLimits(body.cpuCores,kind==="minecraft"?undefined:body.memoryMiB,recommendedResources(kind,heap));
-    const limitsChanged=limits.cpuCores!==current.cpuCores||limits.memoryMiB!==current.memoryMiB;
+    const target=managedServer(kind,owner),java=isJavaGame(kind);
+    const currentHeap=java?javaHeapOf(kind,owner):undefined;
+    const requestedHeap=java?(kind==="minecraft"?currentHeap:parseJavaHeap(kind,body.heap??currentHeap)):undefined;
+    const current=serverResourceSettings(kind,owner,currentHeap);
+    const limits=parseResourceLimits(body.cpuCores,java?undefined:body.memoryMiB,recommendedResources(kind,requestedHeap));
+    const heapChanged=java&&requestedHeap!==currentHeap;
+    const limitsChanged=limits.cpuCores!==current.cpuCores||limits.memoryMiB!==current.memoryMiB||heapChanged;
     const restartChanged=body.autoRestart!==current.autoRestart;
-    if(!limitsChanged&&!restartChanged)return {ok:true,resources:current};
+    if(!limitsChanged&&!restartChanged)return {ok:true,resources:{...current,...(java?{heap:requestedHeap}:{})}};
     const state=await managedRunningState(target);
     if(state==="unknown")throw Error("Serverstatus unbekannt. Ressourcen können nicht geändert werden.");
     const container=String(target.server.container);
     if(limitsChanged){
       if(state==="running")throw Error("Server zuerst stoppen, um CPU oder Arbeitsspeicher zu ändern.");
-      const next=await recreateContainerWithLimits(container,limits,body.autoRestart);
+      const env=java&&kind!=="minecraft"?{SPIELHAFEN_JAVA_HEAP_MIB:String(requestedHeap)}:undefined;
+      const next=await recreateContainerWithLimits(container,limits,body.autoRestart,env);
       persistContainerId(kind,owner,next);
+      if(java&&kind!=="minecraft")persistJavaHeap(kind,owner,requestedHeap!);
     }else if(restartChanged){
       await setContainerRestartPolicy(container,body.autoRestart);
     }
     const settings:ResourceSettings={...limits,autoRestart:body.autoRestart};
     saveResourceSettings(kind,owner,settings);
-    return {ok:true,resources:settings};
+    return {ok:true,resources:{...settings,...(java?{heap:requestedHeap}:{})}};
   }finally{step="";}
 });
 app.get("/api/changelog",async()=>{

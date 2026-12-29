@@ -5,13 +5,14 @@ import {PortList,usePortCheck,SetupPortField} from "./port-check.tsx";
 import {NetworkChoice,type Exposure} from "./network.tsx";
 import {SetupGuide} from "./setup-guide.tsx";
 import {SecretField,type Entry} from "./secrets.tsx";
-import {ResourceFields,useResourceDefaults,validResourceChoice,type ResourceChoice} from "./resources.tsx";
+import {HeapField,ResourceFields,useResourceDefaults,validResourceChoice,type ResourceChoice} from "./resources.tsx";
 import {english} from "./language.ts";
+import {isJavaGame,javaHeapDefault} from "../../../packages/templates/java-games.ts";
 import {kits} from "../../../packages/templates/server-kits.ts";
 import type {StoredPlan} from "../../../packages/templates/blueprint.ts";
 
 type Term={label:string;url:string;revision:string};
-type State={pending:{name?:string;port:number;owner:string;exposure?:Exposure;cpuCores?:number|null;memoryMiB?:number|null;options?:Record<string,string>;planId?:string}|null;credentials:Entry[];
+type State={pending:{name?:string;port:number;owner:string;exposure?:Exposure;cpuCores?:number|null;memoryMiB?:number|null;heap?:number;options?:Record<string,string>;planId?:string}|null;credentials:Entry[];
   files?:{folder:string;missing:string[];files:string[]};
   list:{owner:string;port:number;state:string;exposure?:Exposure}[];
   template:{id:string;name:string;diskMiB:number|"auto";ports:{id:string;container:number;protocol:string}[];requiresToken?:boolean;options:{key:string[];label:{de:string};type:string;values?:string[];min?:number;max?:number}[]}};
@@ -36,9 +37,14 @@ export const KEYLESS_GAMES=[
 
 const defaultServerName=(title:string)=>english?`My ${title} server`:`Mein ${title}-Server`;
 export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:string;title:string;locked:boolean;run:(fn:()=>Promise<void>)=>Promise<void>;onNavigate?:(page:string)=>void;plan?:StoredPlan}){
-  const kit=kits[id],editor=plan?.plan.editor;
+  const kit=kits[id],editor=plan?.plan.editor,java=isJavaGame(id);
   const [values,change]=useState({...kit?.options,...(editor?.type==="kit"?editor.options:{})});
   const [status,set]=useState<State>(),[name,rename]=useState(defaultServerName(title)),[port,edit]=useState(8211),[terms,show]=useState<Term[]>([]);
+  const [heap,setHeap]=useState(()=>{
+    if(!java)return 0;
+    const legacy=id==="hytale"?(values.HeapMiB?Number(values.HeapMiB):values.HeapGiB?Number(values.HeapGiB)*1024:undefined):undefined;
+    return typeof legacy==="number"&&Number.isInteger(legacy)&&legacy>=1024?legacy:javaHeapDefault(id);
+  });
   const [exposure,setExposure]=useState<Exposure>("local"),[installing,setInstalling]=useState(false);
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults(id);
   const [resources,setResources]=useState<ResourceChoice>();
@@ -58,6 +64,10 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
       edit(p?.port??plan?.plan.ports[0].port??initial.template.ports[0].container);
       if(p?.options)change(p.options);
       rename(p?.name??defaultServerName(title));
+      if(java){
+        const legacyHeap=id==="hytale"?(p?.options?.HeapMiB?Number(p.options.HeapMiB):p?.options?.HeapGiB?Number(p.options.HeapGiB)*1024:undefined):undefined;
+        setHeap(p?.heap??(typeof legacyHeap==="number"&&Number.isInteger(legacyHeap)?legacyHeap:undefined)??javaHeapDefault(id));
+      }
       setExposure(p?.exposure??"local");});
     const timer=setInterval(()=>refresh().catch(()=>set(undefined)),6000);
     return ()=>clearInterval(timer);
@@ -104,20 +114,21 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
           <SetupNameField value={name} onChange={rename}/>
           <SetupPortField label={(status?.template.ports.length??0)>1?"Grundport":"UDP-Port"} check={portCheck} onChange={edit}/>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
-          {status?.template.options.map(o=>{
+          {status?.template.options.filter(o=>!(java&&(o.key[0]==="HeapGiB"||o.key[0]==="HeapMiB"))).map(o=>{
             const key=o.key[0],value=values[key]??"",update=(v:string)=>change({...values,[key]:v});
             return <label key={key}>{o.label.de}{o.values?<select value={value} onChange={e=>update(e.target.value)}>{o.values.map(v=><option key={v}>{v}</option>)}</select>:
               <input type={o.type==="integer"?"number":"text"} min={o.min} max={o.max} value={value} onChange={e=>update(e.target.value)}/>}</label>;
           })}
           <PortList check={portCheck} defs={status?.template.ports}/>
         </div>
-        {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={locked||!status}/>
+        {java&&<div className="resource-fields heap-fields"><HeapField value={heap} onChange={setHeap} disabled={locked||!status} recommendedMiB={javaHeapDefault(id)}/></div>}
+        {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={locked||!status} cpuOnly={java}/>
           :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
-        <SetupReview exposure={exposure} ports={portSummary(portCheck,String(port))} resources={resources}/>
+        <SetupReview exposure={exposure} ports={portSummary(portCheck,String(port))} resources={resources?{cpuCores:resources.cpuCores,memoryMiB:java?heap+1024:resources.memoryMiB}:undefined}/>
         <p className="setup-blocker" role="status">{setupPortBlocker(portCheck)||(!validResourceChoice(resources)?"Prüfe CPU und RAM.":"")}</p>
         <div className="form-actions">
           <button disabled={!name.trim()||portCheck.state!=="ok"||!validResourceChoice(resources)} onClick={()=>send({action:"prepare",name:name.trim(),port,exposure,options:values,planId:plan?.id,
-            ...(resources?{cpuCores:resources.cpuCores,memoryMiB:resources.memoryMiB}:{})})}>{status?.pending?"Installation fortsetzen":"Lizenz prüfen"}</button>
+            ...(java?{...(resources?{cpuCores:resources.cpuCores}:{}),heap}:resources?{cpuCores:resources.cpuCores,memoryMiB:resources.memoryMiB}:{})})}>{status?.pending?"Installation fortsetzen":"Lizenz prüfen"}</button>
           {status?.pending&&<button className="quiet" onClick={()=>send({action:"decline"})}>Entwurf verwerfen</button>}
         </div>
       </fieldset>

@@ -111,7 +111,7 @@ function parseCustomInput(kind:ResourceKind,raw:string):number|null{
 }
 
 /** Java-Heap-Karte für Minecraft: Regler/Eigen in GiB, Umrechnung in MiB; kein „Unbegrenzt“ für den JVM-Heap. */
-export function HeapField({value,onChange,disabled=false,host}:{value:number;onChange:(mib:number)=>void;disabled?:boolean;host?:HostResources}){
+export function HeapField({value,onChange,disabled=false,host,recommendedMiB}:{value:number;onChange:(mib:number)=>void;disabled?:boolean;host?:HostResources;recommendedMiB?:number}){
   const headingId=useId();
   const hostUsableGiB=host&&host.memoryMiB>0?Math.max(2,Math.floor(host.memoryMiB/1024)-1):30;
   const roundedValue=Math.ceil((Math.max(MIN_HEAP_MIB,value)/1024)/HEAP_SLIDER_STEP_GIB)*HEAP_SLIDER_STEP_GIB;
@@ -162,12 +162,13 @@ export function HeapField({value,onChange,disabled=false,host}:{value:number;onC
     setDraft(formatCustomInput("memory",next??value));
   }
   const title=english?"Java heap (game memory)":"Java-Heap (Spielspeicher)";
+  const badge=typeof recommendedMiB==="number"?(english?`Recommended: ${formatMemoryLimit(recommendedMiB)}`:`Empfohlen: ${formatMemoryLimit(recommendedMiB)}`):(english?"Game memory":"Spielspeicher");
   const error=english?`Allowed: ${formatNumber(MIN_HEAP_MIB/1024)} to ${formatNumber(MAX_HEAP_MIB/1024)} GiB`:`Erlaubt: ${formatNumber(MIN_HEAP_MIB/1024)} bis ${formatNumber(MAX_HEAP_MIB/1024)} GiB`;
-  const note=english?"Java heap (-Xmx) is the memory Minecraft uses for the game; changes are saved with “Save” below. Docker automatically adds 1024 MiB JVM overhead as a buffer on top; there is no separate RAM setting to manage.":"Der Java-Heap (-Xmx) ist der Speicher, den Minecraft für das Spiel nutzt; Änderungen werden unten mit „Speichern“ übernommen. Docker gibt automatisch 1024 MiB JVM-Overhead als Puffer obendrauf – eine separate RAM-Einstellung gibt es nicht.";
+  const note=english?"Java heap (-Xmx) for the game. Docker automatically adds 1024 MiB JVM overhead.":"Java-Heap (-Xmx) für das Spiel. Docker ergänzt automatisch 1024 MiB JVM-Puffer.";
   return <section className={`resource-card${disabled?" is-disabled":""}`} aria-labelledby={headingId}>
     <header className="resource-head">
       <h4 id={headingId}>{title}</h4>
-      <span className="resource-recommended">{english?"Game memory":"Spielspeicher"}</span>
+      <span className="resource-recommended">{badge}</span>
     </header>
     <div className="resource-value-row">
       <strong className="resource-value">{memoryLabel(value)}</strong>

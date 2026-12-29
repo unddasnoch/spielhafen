@@ -44,7 +44,7 @@ type Release={version:string;build:number;java:number;kind?:string;loader?:strin
 type Profile={id:string;label:string;content:"none"|"mods"|"plugins"};
 type Status={profiles:Profile[];servers:Server[];contact:string;draft:null|{update?:string;scope?:string;secrets:Entry[];name:string;release:Release;revision:string;heap:number;accepted:boolean;exposure?:Exposure;cpuCores?:number|null};
   instance:null|{release:Release;heap:number};step:string;status:string;termsUrl:string;
-  heap:{label:string;min:number;max:number}};
+  heap:{label:string;min:number;max:number;default?:number}};
 export async function api(path:string,body?:object,extraHeaders?:Record<string,string>){
   const task=body instanceof File?"Datei hochladen und prüfen":body?"Anfrage wird bearbeitet":
     ({packs:"Modpacks suchen","pack-versions":"Pack-Versionen laden",versions:"Serverversionen laden",secrets:"Schlüsselstatus laden"} as Record<string,string>)[path.split("?")[0]];
@@ -304,7 +304,7 @@ function App(){
                 {[...new Set([d.release.version,...versions])].map(v=><option key={v}>{v}</option>)}</select></label>
               <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
             </div>
-            <div className="resource-fields heap-fields"><HeapField value={ram} onChange={edit} disabled={busy}/></div>
+            <div className="resource-fields heap-fields"><HeapField value={ram} onChange={edit} disabled={busy} recommendedMiB={s?.heap.default}/></div>
             {resourceDefaults&&mcCpu?<ResourceFields cpuOnly defaults={resourceDefaults} value={mcCpu} onChange={setMcCpu} disabled={busy}/>
               :<p className="setting-note">{resourceError||"CPU-Auswahl wird geladen …"}</p>}
             {exposure==="network"&&<p className="setting-note">Der Spielport ist aus dem lokalen Netzwerk erreichbar. Host-Firewall prüfen; keine Router-Portweiterleitung einrichten.</p>}

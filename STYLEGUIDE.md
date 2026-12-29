@@ -70,7 +70,7 @@ Standardstruktur für neue Spieleseiten und Dialoge:
 - `.field-group`: umschließt zusammengehörige Auswahlfelder inklusive dynamischer Hinweise.
 - `.form-actions`: Aktionszeile; in `.setup-form` rechts neben `.setup-fields` und bündig mit der Unterkante, ansonsten mittig bzw. auf Mobil unter dem Inhalt.
 - Labels innerhalb von `.setup-fields` haben keinen zusätzlichen oberen Außenabstand.
-- CPU-/RAM-Limits werden über `ResourceFields` als Karten mit Regler, „Eigen“ und „Unbegrenzt“ gewählt; Einheit (Threads bei SMT, sonst Kerne) und Reglerbereich kommen aus der Host-Erkennung. Bei Minecraft-Loadern steuert stattdessen `HeapField` den Java-Heap und zeigt das automatische Container-Limit transparent mit an; Bedrock nutzt `ResourceFields` ohne Java-Heap (Container-RAM = Server-RAM).
+- CPU-/RAM-Limits werden über `ResourceFields` als Karten mit Regler, „Eigen“ und „Unbegrenzt“ gewählt; Einheit (Threads bei SMT, sonst Kerne) und Reglerbereich kommen aus der Host-Erkennung. Bei allen Java-Spielen (Minecraft, Hytale, Project Zomboid) steuert stattdessen `HeapField` den Java-Heap und zeigt das automatische Container-Limit transparent mit an; Bedrock nutzt `ResourceFields` ohne Java-Heap (Container-RAM = Server-RAM).
 - Formularhinweise stehen als eigener Absatz zwischen Eingaben und Aktion.
 - Dialoge behalten ihre eigene Breite (`max. 490px` bzw. breite Review-Dialoge), Buttons nutzen dort eine gleichmäßige Zeile.
 
@@ -91,7 +91,7 @@ Neue Tabs oder Spiele binden diese Bausteine ein, statt eigenes Markup mit abwei
 - Karten nutzen Grid mit automatischer Spaltenanzahl, Radius `18-20px`, dunklen Verlauf und dezenten Rahmen.
 - Der Startseiten-Hero nutzt ein zufälliges Spielcover aus `start-games.ts` (bei jedem Seitenaufruf neu, ohne direkte Wiederholung) mit dunklem Verlauf und Textschatten für gute Lesbarkeit; das Layout bleibt unverändert.
 - Alle Serverdetail-Seiten (auch Minecraft/NeoForge) nutzen dieselbe Kopfzeile mit Status-Badge und Play-/Stopp-/Neustart-Icons oben rechts (Stopp als rotes Quadrat, kein Pause-Symbol) sowie die Ressourcenkarten in den Einstellungen; bei laufendem Server bleiben die Regler sichtbar, aber gesperrt.
-- Bei Minecraft/NeoForge ist die RAM-Karte der Java-Heap (Spielspeicher, `HeapField`); direkt in der Karte wird transparent das automatische Docker-Container-Limit (Heap + 1024 MiB JVM-Puffer) live angezeigt. Eine separate Container-RAM-Einstellung gibt es in der Oberfläche nicht.
+- Bei allen Java-Spielen (Minecraft, Hytale, Project Zomboid) ist die RAM-Karte der Java-Heap (Spielspeicher, `HeapField`); direkt in der Karte wird transparent das automatische Docker-Container-Limit (Heap + 1024 MiB JVM-Puffer) live angezeigt. Eine separate Container-RAM-Einstellung gibt es in der Oberfläche nicht.
 - Gleiche Karten in einer Reihe haben gleiche Höhe; Footer/Aktionen werden mit `margin-top:auto` nach unten ausgerichtet.
 - Klickbare Karten besitzen einen eigenen oberen Klickbereich (`.game-card-main`) für Bild, Titel und Beschreibung; der Footer bleibt davon getrennt, damit Aktionsbuttons nie mit der Karten-Navigation kollidieren.
 - Serverübersicht: Keine dauerhafte farbige Statuskante oben an der Karte; Status zeigt das Badge. Beim Hover erhält die Karte eine vollständige Umrandung rundherum. Name links, Adresse rechts, Aktionen in einer Fußzeile. Maximal zwei Serverkarten pro Zeile; weitere Karten brechen darunter um, auf schmalen Bildschirmen eine Spalte.

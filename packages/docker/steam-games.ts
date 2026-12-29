@@ -8,6 +8,7 @@ import {followSteam, type Transfer} from "./progress.ts";
 import {portFree, portMapping, type Exposure} from "./network.ts";
 import {kitIds,isKit,kitSettings} from "./kit-install.ts";
 import {recommendedResources} from "./resources.ts";
+import {isJavaGame,javaHeapDefault} from "../templates/java-games.ts";
 import {prepareConsoleBeforeStart} from "./console-provision.ts";
 import {installSignal, nextInstallContainerName, registerInstallCleanup, timeoutSignal, withoutInstallCancellation} from "./cancellation.ts";
 
@@ -24,7 +25,7 @@ export function isGameId(value: string): value is GameId {
   return (GAME_IDS as readonly string[]).includes(value);
 }
 const exec = promisify(execFile);
-export type GameWorld = {owner: string; container: string; port: number; game: GameId; exposure?: Exposure; name?: string};
+export type GameWorld = {owner: string; container: string; port: number; game: GameId; exposure?: Exposure; name?: string; heap?: number};
 async function docker(...args: string[]) {
   if (args[0] === "run") {
     const name = nextInstallContainerName();
@@ -87,10 +88,19 @@ async function createContainer(w: GameWorld, name = volumeOf(w)) {
   const t = gameTemplate(w.game);
   const args = ["create", "--init", "--label", `${gameLabel(w.game)}=${w.owner}`, "--name", name, ...guard,
     "-v", `${volumeOf(w)}:/data`, "--log-opt", "max-size=5m", "--log-opt", "max-file=2"];
-  if(isKit(w.game)){
-    const limits=recommendedResources(w.game);
+  if(isJavaGame(w.game)){
+    const heap=w.heap??javaHeapDefault(w.game),limits=recommendedResources(w.game,heap);
     args[args.indexOf("--memory")+1]=`${limits.memoryMiB}m`;
-    args.push("--cpus",String(limits.cpuCores),...gameEnv(w.game));
+    if(limits.cpuCores!==null)args.push("--cpus",String(limits.cpuCores));
+    args.push("-e",`SPIELHAFEN_JAVA_HEAP_MIB=${heap}`);
+  }
+  if(isKit(w.game)){
+    if(!isJavaGame(w.game)){
+      const limits=recommendedResources(w.game);
+      args[args.indexOf("--memory")+1]=`${limits.memoryMiB}m`;
+      if(limits.cpuCores!==null)args.push("--cpus",String(limits.cpuCores));
+    }
+    args.push(...gameEnv(w.game));
   }
   if (t.requirements.some(r=>r.type==="secret")) args.push("--tmpfs", "/run/spielhafen:rw,noexec,nosuid,nodev,size=1m,uid=1000,gid=1000,mode=0700", "--ulimit", "core=0");
   for (const p of t.ports) args.push("-p", portMapping(w.port + p.hostOffset, p.container, p.protocol, w.exposure));
@@ -98,7 +108,7 @@ async function createContainer(w: GameWorld, name = volumeOf(w)) {
   return docker(...args);
 }
 export async function createGame(game: GameId, port: number, progress: (s: string, t?: Transfer) => void,
-  owner: string = randomUUID(), exposure?: Exposure,options:Record<string,string>={},importFolder?:string,name?:string) {
+  owner: string = randomUUID(), exposure?: Exposure,options:Record<string,string>={},importFolder?:string,name?:string,heap?:number) {
   const t = gameTemplate(game), image = `spielhafen-${game}:1`, tag = gameLabel(game), volume = `${game}-${owner}`;
   const settings=kitSettings(t,options);
   const existing = await docker("volume", "ls", "--filter", `name=^${volume}$`, "-q");
@@ -138,7 +148,8 @@ export async function createGame(game: GameId, port: number, progress: (s: strin
       }
     } finally { await cleanup("rm", "-f", setup); }
     progress(`${t.name} · Servercontainer einrichten`);
-    const created: GameWorld = {owner, container: "", port, game, exposure, name: name?.trim() || t.name};
+    const created: GameWorld = {owner, container: "", port, game, exposure, name: name?.trim() || t.name,
+      ...(isJavaGame(game)?{heap:heap??javaHeapDefault(game)}:{})};
     const container = await createContainer(created, volume);
     releaseCleanup();
     return {...created, container};

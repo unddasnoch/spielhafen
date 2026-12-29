@@ -33,10 +33,18 @@ export function kitImport(id:string,data:string,deep=false){
 
 export function kitSettings(t:Template,values:Record<string,string>={}){
   if(!isKit(t.id))return {};
-  const defaults=kits[t.id].options,settings:Record<string,string>={};
-  for(const key of Object.keys(values))if(!Object.hasOwn(defaults,key))throw Error("Unbekannte Spieloption. Formular neu laden.");
+  const defaults=kits[t.id].options,normalized:Record<string,string>={...values};
+  if(t.id==="hytale"){
+    if(normalized.HeapMiB===undefined&&normalized.HeapGiB!==undefined){
+      const gib=Number(normalized.HeapGiB);
+      if(Number.isInteger(gib)&&gib>=1)normalized.HeapMiB=String(gib*1024);
+    }
+    delete normalized.HeapGiB;
+  }
+  const settings:Record<string,string>={};
+  for(const key of Object.keys(normalized))if(!Object.hasOwn(defaults,key))throw Error("Unbekannte Spieloption. Formular neu laden.");
   for(const option of t.configs[0].options){
-    const key=option.key[0],value=values[key]??defaults[key];
+    const key=option.key[0],value=normalized[key]??defaults[key];
     if(typeof value!=="string"||!value&&defaults[key]||value.includes("..")||
       !/^[a-zA-Z0-9_@.,; -]*$/.test(value)||value.startsWith("-")||
       option.type==="choice"&&!option.values.includes(value)||

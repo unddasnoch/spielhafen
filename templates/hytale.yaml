@@ -17,5 +17,5 @@ configs:
   - path: panel/server.properties
     format: properties
     options:
-      - {key: [HeapGiB], type: integer, min: 2, max: 128, label: {de: Java-Speicher (GiB)}}
+      - {key: [HeapMiB], type: integer, min: 1024, max: 65536, label: {de: Java-Speicher (MiB)}}
       - {key: [BackupMinuten], type: integer, min: 1, max: 1440, label: {de: Backup-Intervall (Minuten)}}

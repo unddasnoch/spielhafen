@@ -1728,6 +1728,7 @@
   "Java-Heap (Spielspeicher)": "Java heap (game memory)",
   "Java-Heap bleibt als separater Wert klar beschriftet; Container-RAM wird dagegen als Docker-Limit geprüft (mindestens Java-Heap + 1024 MiB oder unbegrenzt).": "The Java heap remains clearly labelled as a separate value; container RAM, on the other hand, is validated as a Docker limit (at least Java heap + 1024 MiB or unlimited).",
   "Java-Laufzeit vorbereiten": "Preparing Java Runtime",
+  "Java-Speicher (MiB)": "Java memory (MiB)",
   "Java-Speicher (GiB)": "Java memory (GiB)",
   "Java-Versionslisten vollständig geöffnet: Paper ab 1.7.10, Purpur ab 1.14.1, Vanilla ab 1.2.5, Fabric ab 1.14, Quilt ab 1.14.4, Forge ab 1.7.10 und NeoForge ab 1.20.1.": "Java version lists are fully open: Paper from 1.710, Purple from 1.14.1 Vanilla from 1.2.5, Fabric from 1.14 Quilt from 1.14.4 Forge from 1.710 and NeoForge from 1.20.1.",
   "Jede Profilkarte nennt auf den ersten Blick, was das Spiel ausmacht (Jahr, Setting, Karten, Spielmodi); Katalogkarte „Call of Duty“: „6 Dedicated Server von 2003 bis 2015 · ohne API-Key oder Token“. Standard-Servernamen ohne Abkürzungen („Mein United-Offensive-Server“, „Mein Call-of-Duty-4-Server“ …).": "Each profile card at first sight lists what makes the game (year, maps, game modes); catalog card \"Call of Duty,: \"6 Dedicated Server from 2003 to 2015 · without API key or token,. Standard server names without abbreviations (\"My United-Offensive Server, \"My Call-of-Duty-4 Server,...).",

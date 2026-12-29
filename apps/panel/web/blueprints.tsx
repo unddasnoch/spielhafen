@@ -6,6 +6,7 @@ import {kits,makeKit} from "../../../packages/templates/server-kits.ts";
 import {KEYLESS_GAMES} from "./steam-game.tsx";
 import {english} from "./language.ts";
 import {confirmDialog} from "./confirm.tsx";
+import {HeapField} from "./resources.tsx";
 
 const empty:Blueprint={version:1,title:"",launcher:"Windows",cpu:2,ram:4,disk:20,ports:[{port:27015,protocol:"udp"}],steps:"Serverdateien und Skript in einen eigenen Ordner legen. Danach das Skript prüfen und starten.",format:"ps1",script:""};
 export function usePlans(){
@@ -133,10 +134,12 @@ export function PlanEditor({kitId,row,close,update,install}:{kitId?:string;row?:
         <label>Launcher / Laufzeit<input value={form.launcher} onChange={e=>set({...form,launcher:e.target.value})}/></label>
         {building&&<><label>Steam-App-ID (optional)<input placeholder="Anonymer Download" value={app} onChange={e=>steam(e.target.value)}/></label>
           <label>Startdatei<input value={file} onChange={e=>exe(e.target.value)}/></label></>}
-        {guided&&Object.entries(options).map(([key,v])=><label key={key}>{key==="Hoehlen"?"Höhlen":key==="HeapGiB"?"Java-Speicher (GiB)":key==="BackupMinuten"?"Backup alle (Minuten)":key==="Workshop"?"Workshop-ID (optional)":key}
+        {guided&&Object.entries(options).filter(([key])=>!(kitId==="hytale"&&(key==="HeapGiB"||key==="HeapMiB"))).map(([key,v])=><label key={key}>{key==="Hoehlen"?"Höhlen":key==="BackupMinuten"?"Backup alle (Minuten)":key==="Workshop"?"Workshop-ID (optional)":key}
           {key==="Hoehlen"||key==="Plattform"?<select value={v} onChange={e=>change({...options,[key]:e.target.value})}>{(key==="Hoehlen"?["ja","nein"]:["Steam","EOS"]).map(option=><option key={option}>{option}</option>)}</select>:
           <input value={v} onChange={e=>change({...options,[key]:e.target.value})}/>}</label>)}
       </div>
+      {guided&&kitId==="hytale"&&<div className="resource-fields heap-fields"><HeapField value={Number(options.HeapMiB)||6144} recommendedMiB={6144}
+        onChange={mib=>{const {HeapGiB: _legacy,...rest}=options as Record<string,string>;change({...rest,HeapMiB:String(mib)});}}/></div>}
       {building&&<label>Startparameter (ein Argument pro Zeile, inklusive Spielport)<textarea rows={3} value={args} onChange={e=>parameters(e.target.value)}/></label>}
       <div className="plan-grid">{(["cpu","ram","disk"] as const).map((key,i)=><label key={key}>{["CPU-Kerne","RAM (GiB)","Speicher (GiB)"][i]}
         <input type="number" min={1} value={form[key]||""} onChange={e=>set({...form,[key]:+e.target.value})}/></label>)}</div>
