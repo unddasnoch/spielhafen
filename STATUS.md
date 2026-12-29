@@ -4,11 +4,11 @@ Gitleaks über die Git-Historie: zwei RFC-Testwerte und ein Übersetzungstext. I
 
 Repository öffentlich. Unraid: lokales Image spielhafen:latest und deploy/spielhafen.xml. GitHub verweigert Workflow-Push mit der vorhandenen OAuth-Berechtigung. deploy/publish-image.yml muss als .github/workflows/image.yml aktiviert und das GHCR-Paket anschließend öffentlich gesetzt werden. Anonymen Pull vor Umstellung der Anleitung prüfen.
 
-Website trennt Plattform und Installationsweg: TAR-Import, Compose und lokaler Build aus Git als spielhafen:latest.
+Website trennt Plattform und Installationsweg: Debian/Ubuntu/CasaOS behalten ihre Leitfäden. Unraid hat jetzt drei eigene Accordion-Wege: empfohlenes Docker-Image laden, Docker Compose und Repository/Selbstbau. Nur der erste ist geöffnet; das IP-Feld ist im Unraid-Bereich entfernt. Die Anleitung verwendet die Unraid-Begriffe Apps, Docker → Add Container, Template, Repository, Privileged, Apply und Logs.
 
 NAS-Klickwege auf der Website mit Unraid Compose Manager Plus und CasaOS-Import abgeglichen. Älteres Unraid-Plugin separat erklärt. Echte NAS-Oberflächen noch offen.
 
-Projektwebsite unter docs/ mit interaktiver Beispielansicht. Bei NAS-Änderungen `node scripts/pages-compose.mjs` ausführen. Die sechs öffentlichen Dateien aus docs/ in das separate Repository unddasnoch/spielhafen-site (main, Root) übernehmen. Kein automatischer Abgleich. Pages: https://unddasnoch.github.io/spielhafen-site/ – Browserprüfung der Unraid-Auswahl, 232 Tests und Typprüfung bestanden.
+Projektwebsite unter docs/ mit interaktiver Beispielansicht. Bei NAS-Änderungen `node scripts/pages-compose.mjs` ausführen. Die sechs öffentlichen Dateien aus docs/ in das separate Repository unddasnoch/spielhafen-site (main, Root) übernehmen. Kein automatischer Abgleich. Pages: https://unddasnoch.github.io/spielhafen-site/ – Unraid-Accordion bei Desktopbreite geprüft, `node --check docs/install.js` bestanden. Echte NAS-Oberflächen noch offen.
 
 NAS: deploy/compose.casaos.yml und deploy/compose.unraid.yml verwenden das lokal geladene Image spielhafen:1.3.1. Anleitung in README. Lokaler Docker-Test mit isolierten Volumes: UID 1000 und API mit NAS-Hostheader erfolgreich. Echte NAS-Pfade und GUI-Import offen.
 
