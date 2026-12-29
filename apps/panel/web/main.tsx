@@ -244,7 +244,7 @@ function App(){
         notes={["Benötigt mindestens 8 GiB Docker-RAM (12 GiB für 4 Spieler, 16 GiB für 10 Spieler) und 35 GiB freien Speicher.","Das Panel aktiviert die Direktverbindung auf Port 7777 im Container und bildet den gewählten Startport für TCP und UDP darauf ab. Serverbeschreibung und Saves liegen im Volume."]}
         locked={busy||!!s?.step} run={run} onNavigate={navigateAfterSetup}/>}
       {page==="GTA V"&&<FiveMPanel locked={busy||!!s?.step} error={error} run={run} onNavigate={navigateAfterSetup}/>}
-      {(page==="Enshrouded"||page==="Counter-Strike 2")&&<SteamGame key={page} title={page} locked={busy||!!s?.step} run={run} onNavigate={navigateAfterSetup}/>}
+      {(page==="Enshrouded"||page==="Counter-Strike 2")&&<>{message}<SteamGame key={page} title={page} locked={busy||!!s?.step} run={run} onNavigate={navigateAfterSetup}/></>}
       {page==="Dune: Awakening"&&<DuneSetup/>}
       {keyless&&<KeylessSteamGame key={page} plan={plan} id={keyless.id} title={plan?.plan.title??keyless.title} locked={busy||!!s?.step} run={run} onNavigate={navigateAfterSetup}/>}
       {page==="Meine Server"&&s&&<MyServers key={serverListRoute.visit} initialDetail={serverListRoute.key} locked={busy||!!s.step} error={error} run={run} minecraft={s.servers} navigate={go}

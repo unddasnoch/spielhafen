@@ -24,4 +24,4 @@ Startreihenfolge und Stopp mit sieben simulierten Diensten im Docker-Test erfolg
 
 Nächster Test: mindestens 20 GiB Docker-RAM, Steam-Zustimmung und Funcom-Token. Echter Download, Start, Clientbeitritt, Konfiguration, Backup, Restore und Update offen. Keine Freigabe für produktive Welten.
 
-Weitere offene Punkte: Hytale-Kontofreigabe und Downloader, VPS-/Heimserver- und NAS-Abnahme, Software-Laufzeiten und persistente Daten, vollständige Migration und Werkseinstellungen. Gemeinsame UI-Regeln in AGENTS.md beachten. Bisherige Etappen und Einschränkungen im CHANGELOG.
+Weitere offene Punkte: Hytale-Kontofreigabe und Downloader, VPS-/Heimserver- und NAS-Abnahme, Software-Laufzeiten und persistente Daten, vollständige Migration und Werkseinstellungen. Podman ist für die Enshrouded-/CS2-Adapter nicht unterstützt; sie verwenden fest die Docker-CLI. Fehler werden auf den Enshrouded-/CS2-Seiten jetzt sichtbar angezeigt. Gemeinsame UI-Regeln in AGENTS.md beachten. Bisherige Etappen und Einschränkungen im CHANGELOG.
