@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.80.0] - 2026-12-29
+
+### Added
+- Lokale Wartung mit Bestätigung: `bash maintenance.sh reset` für Zugang und Ersteinrichtung, `bash maintenance.sh uninstall` für das Docker-Panel. Vor dem Reset wird die Panel-Datenbank gesichert und geprüft.
+
+### Changed
+- Unter System → Sicherheit stehen die Befehle und Hinweise für die Standardinstallation und den nativen Node-Reset.
+
+### Fixed
+- Keine weiteren Fehlerkorrekturen.
+
+### Known issues
+- Der Reset erhält Server, Spielzugänge, Fernverbindungen und Automatisierungen. Die Deinstallation erhält Daten, Schlüssel, Firewallregeln und laufende Spielserver. Native Installationen werden nicht automatisch entfernt.
+
 ## [0.79.0] - 2026-12-29
 
 ### Added

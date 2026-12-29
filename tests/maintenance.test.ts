@@ -1,0 +1,31 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {DatabaseSync} from "node:sqlite";
+import {spawnSync} from "node:child_process";
+import {mkdtempSync,readdirSync,rmSync} from "node:fs";
+import {join} from "node:path";
+import {tmpdir} from "node:os";
+
+test("Panel-Wartung: Abbruch, Sicherung und Zugriff zurücksetzen ohne Serververlust",t=>{
+  const dir=mkdtempSync(join(tmpdir(),"panel-maintenance-")),file=join(dir,"panel.db");
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const db=new DatabaseSync(file);
+  db.exec(`CREATE TABLE settings(k TEXT PRIMARY KEY,v TEXT);
+    CREATE TABLE secrets(kind TEXT);
+    INSERT INTO settings VALUES ('admin','test'),('sessions','test'),('twoFactor:abc','test'),('tf2','keep');
+    INSERT INTO secrets VALUES ('panel-totp'),('steam-token');`);
+  db.close();
+  const run=(answer:string)=>spawnSync(process.execPath,["scripts/reset-panel.mjs"],{env:{...process.env,PANEL_DATA:dir},input:answer+"\n",encoding:"utf8"});
+  assert.notEqual(run("cancel").status,0);
+  assert.deepEqual(readdirSync(dir),["panel.db"]);
+  const result=run("RESET");
+  assert.equal(result.status,0,result.stderr);
+  const after=new DatabaseSync(file);
+  assert.deepEqual(after.prepare("SELECT k FROM settings").all().map(row=>row.k),["tf2"]);
+  assert.equal(after.prepare("SELECT kind FROM secrets").get()?.kind,"steam-token");
+  after.close();
+  const backups=join(dir,"maintenance");
+  const copy=new DatabaseSync(join(backups,readdirSync(backups)[0]),{readOnly:true});
+  assert.equal(copy.prepare("SELECT v FROM settings WHERE k='admin'").get()?.v,"test");
+  copy.close();
+});

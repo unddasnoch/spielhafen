@@ -6,6 +6,7 @@ import {
 import {api} from "./main.tsx";
 import {toast} from "./toast.tsx";
 import {AccountSecurity} from "./account.tsx";
+import {english} from "./language.ts";
 import {MemberAdmin,type MemberIdentity} from "./members.tsx";
 import {PortsOverview} from "./ports.tsx";
 import {VpsTunnelBox} from "./vps-tunnel.tsx";
@@ -875,7 +876,17 @@ export function SystemPage(){
     </nav>
     {tab==="language"&&<LanguageSettings/>}
     {tab==="ports"&&<PortsOverview/>}
-    {tab==="security"&&<AccountSecurity/>}
+    {tab==="security"&&<><AccountSecurity/><section className="system-section">
+      <details><summary>{english?"Reset access or uninstall the panel":"Zugriff zurücksetzen oder Panel entfernen"}</summary>
+        <p>{english?"Run locally in the project folder. Each command requires confirmation. Keep your panel key, server data and backups.":"Lokal im Projektordner ausführen. Jeder Befehl fragt nach einer Bestätigung. Panel-Schlüssel, Serverdaten und Sicherungen aufbewahren."}</p>
+        <p>{english?"Reset accounts, sessions, two-factor authentication, contact and setup after backing up the database. Servers and the vault remain registered.":"Konten, Sitzungen, Zwei-Faktor-Anmeldung, Kontakt und Ersteinrichtung nach einer Datenbanksicherung zurücksetzen. Server und Tresor bleiben registriert."}</p>
+        <code>bash maintenance.sh reset</code>
+        <p>{english?"Native Node installation: stop the panel first, then run:":"Bei nativer Node-Installation zuerst das Panel stoppen, dann:"}</p>
+        <code>node scripts/reset-panel.mjs</code>
+        <p>{english?"Remove the Docker panel and unused panel image. Server containers, volumes and network rules remain. Scheduled panel tasks stop.":"Docker-Panel und ungenutztes Panel-Image entfernen. Servercontainer, Volumes und Netzwerkregeln bleiben. Zeitpläne des Panels enden."}</p>
+        <code>bash maintenance.sh uninstall</code>
+      </details>
+    </section></>}
     {tab==="members"&&<MemberAdmin/>}
     {tab==="nodes"&&<Fleet/>}
     {tab==="check"&&<section className="system-section">
