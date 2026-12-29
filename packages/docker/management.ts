@@ -190,7 +190,7 @@ if(process.argv[1]==='list'){
 }else if(process.argv[1]==='config-write'){
   const file=configFile(process.argv[2],true),dir=path.dirname(file);
   const text=new TextDecoder('utf-8',{fatal:true}).decode(fs.readFileSync(0));
-  if(fs.existsSync(file))regularText(file);
+  if(fs.existsSync(file)?hashOf(regularText(file))!==process.argv[3]:!!process.argv[3])throw Error('Datei wurde inzwischen geändert.');
   fs.mkdirSync(dir,{recursive:true});
   const tmp=path.join(dir,'.panel-'+require('node:crypto').randomUUID());
   fs.writeFileSync(tmp,text,{flag:'wx',mode:0o600});
@@ -349,6 +349,6 @@ export async function writeManagedConfig(target:ManagedServer,path:string,change
   if(!result.exists&&spec.format==="json")throw Error("Konfigurationsdatei fehlt noch. Server einmal starten, damit das Spiel sie anlegt.");
   const text=applyConfigChanges(spec.format,raw,spec.options,changes);
   if(Buffer.byteLength(text)>262144)throw Error("Konfigurationsdatei wäre zu groß.");
-  await helperInput(target,["config-write",spec.path],text);
+  await helperInput(target,["config-write",spec.path,hash],text);
   return {ok:true,hash:sha256(text)};
 }

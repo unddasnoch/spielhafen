@@ -5,6 +5,7 @@ import cookie from "@fastify/cookie";
 import { DatabaseSync } from "node:sqlite";
 import {agentInstaller} from "../../../packages/system/agent-install.ts";
 import {consoleAction,nodeCommands,remoteLog} from "../../../packages/system/node-console.ts";
+import {documentChoices,documentFrame,documentText,prepareDocument,writeDocument,type SharedDocument} from "../../../packages/system/node-file.ts";
 import { argon2Sync, createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from "node:fs";
 import {networkInterfaces, totalmem, freemem, availableParallelism} from "node:os";
@@ -942,6 +943,8 @@ const nodeAction=z.enum(["start","stop","restart"]);
 const consoleFrame=z.strictObject({server:z.uuid(),grant:z.uuid(),expires:z.int().positive(),
   commands:z.array(consoleAction).max(3),log:z.string().max(5000),output:z.string().max(2000).optional()});
 const frames=new Map<string,z.infer<typeof consoleFrame>>();
+const documents=new Map<string,z.infer<typeof documentFrame>>();
+const edits=new Map<string,string>();
 function frameFor(id:string){
   const frame=frames.get(id);
   if(frame&&frame.expires>Date.now())return frame;
@@ -952,11 +955,13 @@ const installPort=z.int().min(1024).max(65535);
 const installOffer=z.strictObject({grant:z.uuid(),port:installPort,expires:z.int().positive()});
 const installPlan=z.strictObject({grant:z.uuid(),edition:z.enum(["vanilla","tmodloader","tshock"]),name:serverName});
 const nodeCommand=z.discriminatedUnion("action",[
+  z.strictObject({job:z.uuid(),server:z.uuid(),action:z.literal("edit"),grant:z.uuid(),text:documentText,nonce:z.uuid()}),
   z.strictObject({job:z.uuid(),server:z.uuid(),action:z.literal("console"),grant:z.uuid(),command:consoleAction,nonce:z.uuid()}),
   z.strictObject({job:z.uuid(),server:z.uuid(),action:nodeAction,nonce:z.uuid()}),
   z.strictObject({job:z.uuid(),action:z.literal("install"),plan:installPlan,nonce:z.uuid()})
 ]);
 type NodeJob=({action:z.infer<typeof nodeAction>;server:string}|{action:"install";plan:z.infer<typeof installPlan>}|
+  {action:"edit";server:string;grant:string}|
   {action:"console";server:string;grant:string;command:z.infer<typeof consoleAction>})&
   {job:string;created:number;status:"queued"|"sent"|"done"|"failed"|"expired"};
 const nodeJobs=new Map<string,NodeJob>();
@@ -976,9 +981,10 @@ const reportSchema=z.strictObject({
   nonce:z.uuid().optional(),
   offer:installOffer.optional(),
   frame:consoleFrame.optional(),
+  document:documentFrame.optional(),
   result:z.strictObject({job:z.uuid(),ok:z.boolean()}).optional()
 });
-type FleetNode=Omit<z.infer<typeof reportSchema>,"key"|"code"|"nonce"|"result"|"frame">&{id:string;digest:string;name:string;seen:number};
+type FleetNode=Omit<z.infer<typeof reportSchema>,"key"|"code"|"nonce"|"result"|"frame"|"document">&{id:string;digest:string;name:string;seen:number};
 const fleet=()=>get<FleetNode[]>("nodes")??[];
 const digest=(key:string)=>createHash("sha256").update(key).digest("hex");
 let invitation:{digest:string;name:string;expires:number}|undefined;
@@ -986,7 +992,10 @@ function nodeList(){
   const now=Date.now();
   return fleet().map(({digest,...node})=>({...node,job:currentJob(node.id),online:now>=node.seen&&now-node.seen<45000}));
 }
-app.get("/api/nodes",async()=>nodeList().map(node=>({...node,frame:node.online?frameFor(node.id):undefined})));
+app.get("/api/nodes",async()=>nodeList().map(node=>{
+  const file=documents.get(node.id);
+  return {...node,frame:node.online?frameFor(node.id):undefined,document:node.online&&file&&file.expires>Date.now()?file:undefined};
+}));
 app.get("/api/nodes/install",async(_,reply)=>reply.type("application/octet-stream")
   .header("Content-Disposition",'attachment; filename="spielhafen-node.sh"').send(agentInstaller()));
 app.get("/api/nodes/agent",async(_,reply)=>reply.type("application/octet-stream")
@@ -1003,6 +1012,7 @@ app.post("/api/nodes",async req=>{
   if(body.action==="remove"){
     nodeJobs.delete(body.id);
     frames.delete(body.id);
+    documents.delete(body.id);
     set("nodes",nodes.filter(node=>node.id!==body.id));
     return {ok:true};
   }
@@ -1039,10 +1049,22 @@ app.post("/api/nodes/console",async(req,reply)=>{
   nodeJobs.set(id,{action:"console",job:randomUUID(),server,grant,command,created:Date.now(),status:"queued"});
   return {ok:true};
 });
-app.post("/api/agent/report",{bodyLimit:131072},async(req,reply)=>{
+app.post("/api/nodes/edit",async(req,reply)=>{
+  const {id,server,grant,text}=z.strictObject({id:z.uuid(),server:z.uuid(),grant:z.uuid(),text:documentText}).parse(req.body);
+  const host=nodeList().find(host=>host.id===id),file=documents.get(id);
+  if(!host?.online||!file?.editable||file.grant!==grant||file.expires<=Date.now()||file.server!==server||
+    !host.servers?.some(s=>s.id===server&&s.state==="stopped"))return forbidden(reply);
+  if(host.job?.status==="queued"||host.job?.status==="sent")throw Error("Ein Vorgang läuft bereits.");
+  const job=randomUUID();
+  edits.set(job,text);
+  setTimeout(()=>edits.delete(job),30000).unref();
+  nodeJobs.set(id,{action:"edit",job,server,grant,created:Date.now(),status:"queued"});
+  return {ok:true};
+});
+app.post("/api/agent/report",{bodyLimit:196608},async(req,reply)=>{
   const parsed=reportSchema.safeParse(req.body);
   if(!parsed.success||parsed.data.free>parsed.data.memory)return reply.code(400).send({ok:false});
-  const {code,key,nonce,result,frame,...metrics}=parsed.data;
+  const {code,key,nonce,result,frame,document,...metrics}=parsed.data;
   const nodes=fleet(),hash=digest(key),seen=Date.now();
   const node=nodes.find(n=>n.digest===hash);
   if(code){
@@ -1057,7 +1079,14 @@ app.post("/api/agent/report",{bodyLimit:131072},async(req,reply)=>{
       frames.set(node.id,frame);
       setTimeout(()=>{if(frames.get(node.id)===frame)frames.delete(node.id);},Math.min(45000,frame.expires-seen)).unref();
     }else frames.delete(node.id);
+    if(document&&document.expires>seen&&metrics.servers?.some(s=>s.id===document.server&&s.state==="stopped")){
+      documents.set(node.id,document);
+      setTimeout(()=>{if(documents.get(node.id)===document)documents.delete(node.id);},Math.min(45000,document.expires-seen)).unref();
+    }else documents.delete(node.id);
     const job=currentJob(node.id);
+    if(job?.action==="edit"&&job.status==="queued"&&
+      (!document?.editable||documents.get(node.id)!==document||job.grant!==document.grant||job.server!==document.server||!edits.has(job.job)))
+      job.status="expired";
     if(job&&job.status==="sent"&&result?.job===job.job)job.status=result.ok?"done":"failed";
     if(job?.action==="console"&&job.status==="queued"&&
       (frame?.grant!==job.grant||frame.server!==job.server||!frame.commands.includes(job.command)||frame.expires<=seen))
@@ -1069,6 +1098,11 @@ app.post("/api/agent/report",{bodyLimit:131072},async(req,reply)=>{
       set("nodes",nodes);
       job.status="sent";
       const {created,status,...command}=job;
+      if(command.action==="edit"){
+        const text=edits.get(job.job);
+        edits.delete(job.job);
+        return {ok:true,command:{nonce,...command,text}};
+      }
       return {ok:true,command:{nonce,...command}};
     }
   }
@@ -2309,6 +2343,15 @@ let linking=false,linkConnected=false;
 let receipt:{job:string;ok:boolean}|undefined;
 type ConsoleShare={server:string;grant:string;expires:number;commands:boolean;output?:string};
 let sharedConsole:ConsoleShare|undefined;
+let sharedDocument:SharedDocument|undefined;
+function activeDocument(){
+  if(sharedDocument&&sharedDocument.expires>Date.now())return sharedDocument;
+  sharedDocument=undefined;
+}
+function publicDocument(){
+  const file=activeDocument();
+  if(file){const {hash,...view}=file;return view;}
+}
 function activeConsole(){
   if(sharedConsole&&sharedConsole.expires>Date.now())return sharedConsole;
   sharedConsole=undefined;
@@ -2349,11 +2392,12 @@ async function exchange(link:NodeLink,key:string,code?:string){
   const servers=await Promise.all(targets.map(async target=>({...memberServer(target),state:await managedRunningState(target)})));
   const frame=code?undefined:await consoleSnapshot(targets);
   if(!code&&localLink()?.id!==link.id)return;
+  if(!code&&!servers.some(s=>s.id===sharedDocument?.server&&s.state==="stopped"))sharedDocument=undefined;
   const nonce=randomUUID();
   const response=await fetch(link.origin+"/api/agent/report",{
     method:"POST",redirect:"error",signal:AbortSignal.timeout(10000),
     headers:{origin:link.origin,"content-type":"application/json"},
-    body:JSON.stringify({key,code,nonce,servers,frame,result:code?undefined:pending,offer:code?undefined:activeOffer(),platform:process.platform,
+    body:JSON.stringify({key,code,nonce,servers,frame,document:code?undefined:publicDocument(),result:code?undefined:pending,offer:code?undefined:activeOffer(),platform:process.platform,
       cores:availableParallelism(),memory:totalmem(),free:freemem()})
   });
   if(!response.ok||!response.body)throw Error(`HTTP ${response.status}`);
@@ -2361,7 +2405,7 @@ async function exchange(link:NodeLink,key:string,code?:string){
   let text="";
   for await(const part of response.body){
     text+=decoder.decode(part,{stream:true});
-    if(text.length>4096)throw Error();
+    if(text.length>65536)throw Error();
   }
   text+=decoder.decode();
   const result=z.strictObject({ok:z.literal(true),command:nodeCommand.optional()}).parse(JSON.parse(text));
@@ -2386,7 +2430,12 @@ async function exchange(link:NodeLink,key:string,code?:string){
       try{
         const state=await managedRunningState(target);
         if(state!=="unknown"&&localLink()?.id===link.id){
-          if(command.action==="console"){
+          if(command.action==="edit"){
+            const file=activeDocument();
+            if(state!=="stopped"||file?.grant!==command.grant||file.server!==command.server||!file.editable)throw Error();
+            sharedDocument=undefined;
+            await writeDocument(target,file,command.text);
+          }else if(command.action==="console"){
             const share=activeConsole();
             const line=nodeCommands(target.kind)[command.command];
             if(state!=="running"||!line||!share?.commands||share.grant!==command.grant||share.server!==command.server)throw Error();
@@ -2403,12 +2452,23 @@ async function exchange(link:NodeLink,key:string,code?:string){
 }
 app.get("/api/nodes/link",async()=>({
   link:localLink(),connected:linkConnected,servers:allManagedTargets().map(memberServer),offer:activeOffer(),
-  console:consoleInfo()
+  console:consoleInfo(),document:publicDocument()
 }));
+app.post("/api/nodes/documents",async(req,reply)=>{
+  const {server}=z.strictObject({server:z.uuid()}).parse(req.body);
+  const target=allManagedTargets().find(t=>t.server.owner===server);
+  if(!target||!localLink()?.servers.includes(server))return forbidden(reply);
+  if(step)throw Error("Ein Vorgang läuft bereits.");
+  step="Freigaben prüfen";
+  try{return {files:await documentChoices(target)};}
+  finally{step="";}
+});
 app.post("/api/nodes/link",async req=>{
   const password=z.string().min(1).max(256);
   const body=z.discriminatedUnion("action",[
     z.strictObject({action:z.literal("disconnect"),password}),
+    z.strictObject({action:z.literal("document"),server:z.uuid(),path:z.string().min(1).max(256),field:z.string().max(128).optional(),editable:z.boolean(),password}),
+    z.strictObject({action:z.literal("close-document"),password}),
     z.strictObject({action:z.literal("console"),server:z.uuid().nullable(),commands:z.boolean(),password}),
     z.strictObject({action:z.literal("offer"),port:installPort.nullable(),password}),
     z.strictObject({action:z.literal("connect"),password,origin:z.string().max(300),
@@ -2416,6 +2476,19 @@ app.post("/api/nodes/link",async req=>{
   ]).parse(req.body);
   checkAdminPassword(body.password);
   if(linking)throw Error("Ein Vorgang läuft bereits.");
+  if(body.action==="close-document"){sharedDocument=undefined;return {ok:true};}
+  if(body.action==="document"){
+    const link=localLink(),target=allManagedTargets().find(t=>t.server.owner===body.server);
+    if(!target||!link?.servers.includes(body.server)||activeDocument())throw Error("Freigabe nicht möglich.");
+    if(step)throw Error("Ein Vorgang läuft bereits.");
+    step="Freigabe vorbereiten";
+    try{
+      const file=await prepareDocument(target,body.path,body.field,body.editable);
+      if(localLink()?.id!==link.id)throw Error("Freigabe nicht möglich.");
+      sharedDocument=file;
+      return {ok:true};
+    }finally{step="";}
+  }
   if(body.action==="console"){
     const server=body.server;
     if(server&&(!localLink()?.servers.includes(server)||!allManagedTargets().some(t=>t.server.owner===server)))
@@ -2436,6 +2509,7 @@ app.post("/api/nodes/link",async req=>{
   if(body.action==="disconnect"){
     const previous=localLink();
     set("node-link",null);
+    sharedDocument=undefined;
     sharedConsole=undefined;
     offer=undefined;
     if(previous)vault.remove("node-link",previous.id);

@@ -1,4 +1,8 @@
-# Arbeitsstand, Version 0.70.0, 29.12.2026
+# Arbeitsstand, Version 0.71.0, 29.12.2026
+
+**Dateien und Einstellungen:** System → Nodes, lokal gestoppten Server auswählen und Inhalte suchen. Freigabe einer vorhandenen Begrüßungs-/Regeldatei oder eines unterstützten Konfigurationsfeldes für zehn Minuten. Nur lesen oder ein Schreibversuch. Host prüft Freigabe, Status und Dateihash. Eine Momentaufnahme pro Host, maximal 8 KiB. Keine freie Pfadwahl durch die Zentrale.
+
+**Geprüft 0.71.0:** Typprüfung, Vorlagen, Web-Build, Diff, 215 Tests. `PANEL_MEMBER_DOCKER_TEST=1 node --test --test-name-pattern=Delegierte tests/auth-api.test.ts`: zwei lokale Panels mit isoliertem Docker-Testvolume, gesperrter Zugriff im Betrieb, Leserechte, Konflikt bei lokaler Änderung, Textänderung, Änderung von `maxplayers` bei unverändertem Passwort, Schutz vor Wiederverwendung. Browser, öffentlicher VPS und weitere Spielprofile offen.
 
 **Fernkonsole:** Unter System → Nodes lokal einen zugewiesenen Server und optional Schnellbefehle freigeben. Maximal 15 Minuten, ein Server je Host, nur im Speicher. Zentrale zeigt gefilterte Logauszüge und je nach Spiel Spielerliste, Spielzeit oder Speichern. Logs können persönliche Daten enthalten. TShock nutzt den eigenen Konsolenpfad.
 
@@ -12,7 +16,7 @@
 
 **Geprüft 0.68.0:** Typprüfung, Vorlagen, Web-Build, 213 Tests mit OpenSSL. `PANEL_MEMBER_DOCKER_TEST=1` mit `node --test --test-name-pattern=Delegierte tests/auth-api.test.ts`: Zwei lokale Panelprozesse über Test-Loopback, isolierter Docker-Testcontainer, Start/Neustart/Stopp und Rechteprüfung. Kein echtes Spiel, externer VPS oder Browser getestet.
 
-**Nächste Schritte:** Weitere Spielprofile für Ferninstallation, Dateiverwaltung, Backups, Migration. Das bestehende VPS-Tunnelpaket setzt das Panel auf dem Heimserver voraus; für ein Panel auf dem VPS ist die Integration offen.
+**Nächste Schritte:** Backups und Migration, weitere Spielprofile für Ferninstallation und Dateiverwaltung. Das bestehende VPS-Tunnelpaket setzt das Panel auf dem Heimserver voraus; für ein Panel auf dem VPS ist die Integration offen.
 
 **Geprüft 0.67.0:** Typprüfung, Vorlagen, Web-Build, 213 Tests mit OpenSSL. Lokales Testpanel und separater Agent: Kopplung, Code-Wiederverwendung abgelehnt, Übersicht und Widerruf. `scripts/agent-live.ts`: Shell-Syntax, Docker Compose mit HTTPS-Testgegenstelle, Kopplung, Container-Neustart und Wiederverbindung nach Netztrennung. Interaktive Linux-Installation, Host-Neustart, Browser und externer VPS offen.
 

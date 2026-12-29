@@ -6,15 +6,20 @@ import {confirmDialog} from "./confirm.tsx";
 type Game={id:string;name:string;game:string};
 type Offer={grant:string;port:number;expires:number};
 type Command="players"|"save"|"time";
+type Choice={path:string;field?:string};
+type SharedFile=Choice&{server:string;grant:string;text:string;editable:boolean;expires:number};
+const fileLabel=(f:Choice)=>f.field?`${f.path} · ${f.field}`:f.path;
 type LinkInfo={link:{origin:string;servers:string[]}|null;connected:boolean;servers:Game[];offer?:Offer;
+  document?:SharedFile;
   console?:{server:string;expires:number;commands:boolean}};
 type Host={id:string;name:string;online:boolean;seen:number;platform:string;cores:number;memory:number;free:number;
   servers?:(Game&{state:"running"|"stopped"|"unknown"})[];
   offer?:Offer;
+  document?:SharedFile;
   frame?:{server:string;grant:string;log:string;output?:string;commands:Command[];expires:number};
-  job?:{status:"queued"|"sent"|"done"|"failed"|"expired"}&({server:string;action:"start"|"stop"|"restart"}|{action:"install";plan:{name:string;edition:string}}|{action:"console";server:string;command:Command})};
+  job?:{status:"queued"|"sent"|"done"|"failed"|"expired"}&({server:string;action:"start"|"stop"|"restart"|"edit"}|{action:"install";plan:{name:string;edition:string}}|{action:"console";server:string;command:Command})};
 const t=(de:string,en:string)=>english?en:de;
-const actions={start:t("Starten","Start"),stop:t("Stoppen","Stop"),restart:t("Neu starten","Restart")};
+const actions={start:t("Starten","Start"),stop:t("Stoppen","Stop"),restart:t("Neu starten","Restart"),edit:t("Änderung","Edit")};
 const commands={players:t("Spielerliste","List players"),save:t("Welt speichern","Save world"),time:t("Spielzeit abfragen","Show game time")};
 const outcomes={queued:t("Wartet","Queued"),sent:t("Gesendet","Sent"),done:t("Erledigt","Done"),failed:t("Fehlgeschlagen","Failed"),expired:t("Abgelaufen – Status prüfen","Expired – check status")};
 const gib=(bytes:number)=>(bytes/2**30).toFixed(1);
@@ -32,6 +37,55 @@ function InstallGame({host,offer,disabled,onInstall}:{host:string;offer:Offer;di
       if(await confirmDialog({title:t("Installieren und starten?","Install and start?"),message:`${host} · ${name} · Terraria ${edition} · ${offer.port} TCP`}))
         onInstall(name.trim(),edition);
     }}>{t("Installieren und starten","Install and start")}</button>
+  </div>;
+}
+
+function LocalFile({info,password,busy,send}:{info:LinkInfo;password:string;busy:boolean;send:(path:string,body:object)=>Promise<void>}){
+  const [server,setServer]=useState(""),[files,setFiles]=useState<Choice[]>(),[selected,setSelected]=useState(0);
+  const [editable,setEditable]=useState(false),[loading,setLoading]=useState(false),[error,setError]=useState("");
+  async function load(){
+    setLoading(true);setError("");setFiles(undefined);setEditable(false);setSelected(0);
+    try{setFiles((await api("nodes/documents",{server})).files as Choice[]);}
+    catch(e){setError(String(e));}
+    finally{setLoading(false);}
+  }
+  const file=info.document;
+  return <div>
+    <h4>{t("Datei oder Einstellung freigeben","Share a file or setting")}</h4>
+    {file?<>
+      <p>{info.servers.find(s=>s.id===file.server)?.name} · {fileLabel(file)} · {file.editable?t("Eine Änderung","One edit"):t("Nur lesen","Read only")} · {new Date(file.expires).toLocaleTimeString()}</p>
+      <button disabled={busy||!password} onClick={()=>void send("link",{action:"close-document",password})}>{t("Dateifreigabe beenden","Stop file sharing")}</button>
+    </>:<>
+      <p>{t("Server zuerst stoppen. Die Zentrale erhält für zehn Minuten den ausgewählten Inhalt. Nur nicht vertrauliche Daten teilen.",
+        "Stop the server first. The controller gets the selected content for ten minutes. Only share non-confidential data.")}</p>
+      <label>{t("Spielserver","Game server")}<select disabled={loading} value={server} onChange={e=>{setServer(e.target.value);setFiles(undefined);setError("");}}>
+        <option value="">{t("Bitte auswählen","Select a server")}</option>
+        {info.servers.filter(s=>info.link?.servers.includes(s.id)).map(s=><option key={s.id} value={s.id}>{s.name} · {s.game}</option>)}
+      </select></label>
+      <button disabled={!server||loading||busy} onClick={()=>void load()}>{t("Verfügbare Inhalte suchen","Find available content")}</button>
+      {error&&<p role="alert">{error}</p>}
+      {files?.length===0&&<p>{t("Keine geeigneten Dateien oder Einstellungen gefunden.","No eligible files or settings found.")}</p>}
+      {!!files?.length&&<>
+        <label>{t("Inhalt","Content")}<select value={selected} onChange={e=>{setSelected(+e.target.value);setEditable(false);}}>
+          {files.map((f,i)=><option key={i} value={i}>{fileLabel(f)}</option>)}
+        </select></label>
+        <label><input type="checkbox" checked={editable} onChange={e=>setEditable(e.target.checked)}/>{t("Einen Schreibversuch erlauben","Allow one write attempt")}</label>
+        <button disabled={busy||!password} onClick={()=>void send("link",{action:"document",password,server,editable,...files[selected]})}>{t("Inhalt freigeben","Share content")}</button>
+      </>}
+    </>}
+  </div>;
+}
+
+function RemoteFile({file,disabled,save}:{file:SharedFile;disabled:boolean;save:(value:string)=>void}){
+  const [text,setText]=useState(file.text);
+  const readOnly=disabled||!file.editable;
+  return <div>
+    <label>{fileLabel(file)} · {t("bis","until")} {new Date(file.expires).toLocaleTimeString()}
+      <textarea rows={file.field?2:8} readOnly={readOnly} disabled={disabled} maxLength={file.field?256:8192} value={text} onChange={e=>setText(e.target.value)}/>
+    </label>
+    {file.editable?<button disabled={disabled||text===file.text||new TextEncoder().encode(text).length>8192} onClick={async()=>{
+      if(await confirmDialog({title:t("Änderung speichern?","Save change?"),message:t("Der Schreibversuch beendet die Freigabe.","The write attempt ends this share.")}))save(text);
+    }}>{t("Speichern","Save")}</button>:<p>{t("Nur lesen","Read only")}</p>}
   </div>;
 }
 
@@ -103,6 +157,7 @@ export function Fleet(){
         {info.servers.map(s=><label key={s.id}><input type="checkbox" checked={selected.includes(s.id)} onChange={e=>select(e.target.checked?[...selected,s.id]:selected.filter(id=>id!==s.id))}/>{s.name} · {s.game}</label>)}
       </>}
       <label>{t("Lokales Admin-Passwort","Local admin password")}<input type="password" value={localPassword} onChange={e=>setLocalPassword(e.target.value)}/></label>
+      {info.link&&!!info.link.servers.length&&<LocalFile key={info.document?.grant??info.link.origin} info={info} password={localPassword} busy={busy} send={send}/>}
       {info.link&&!!info.link.servers.length&&<div>
         <h4>{t("Live-Logs und Fernkonsole","Live logs and remote console")}</h4>
         {info.console?<p>{info.servers.find(s=>s.id===info.console?.server)?.name} · {info.console.commands?t("Mit Schnellbefehlen","With quick commands"):t("Nur lesen","Read only")} · {t("bis","until")} {new Date(info.console.expires).toLocaleTimeString()}</p>:<>
@@ -169,6 +224,9 @@ export function Fleet(){
         <strong>{s.name} · {s.game}</strong>
         <p>{!h.online?"Offline":s.state==="running"?t("Läuft","Running"):s.state==="stopped"?t("Gestoppt","Stopped"):t("Unbekannt","Unknown")}
           {h.job&&h.job.action!=="install"&&h.job.server===s.id&&` · ${h.job.action==="console"?commands[h.job.command]:actions[h.job.action]}: ${outcomes[h.job.status]}`}</p>
+        {h.document?.server===s.id&&h.document.expires>Date.now()&&<RemoteFile key={h.document.grant} file={h.document}
+          disabled={busy||s.state!=="stopped"||h.job?.status==="sent"||h.job?.status==="queued"}
+          save={text=>void send("edit",{id:h.id,server:s.id,grant:h.document?.grant,text})}/>}
         {h.frame?.server===s.id&&h.frame.expires>Date.now()&&<div>
           <p>Live · {t("bis","until")} {new Date(h.frame.expires).toLocaleTimeString()}</p>
           <pre className="terminal-output" role="log" aria-label={s.name}>{h.frame.log}</pre>

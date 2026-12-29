@@ -2,6 +2,21 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.71.0] - 2026-12-29
+
+### Added
+- Unter System → Nodes kann der lokale Administrator eine vorhandene `motd.txt`, `rules.txt`, `welcome.txt` oder eine unterstützte Einstellung eines gestoppten Servers für zehn Minuten freigeben. Für TShock werden auch `server/tshock/motd.txt` und `server/tshock/rules.txt` berücksichtigt.
+- Standardmäßig ist die Ansicht schreibgeschützt. Optional erlaubt die Freigabe einen Schreibversuch. Die Zentrale gibt keinen Dateipfad vor.
+
+### Changed
+- Die Zentrale erhält nur das ausgewählte Feld einer Konfigurationsdatei. Vor dem Speichern prüft der Host den Serverstatus, die Freigabe und den ursprünglichen Dateistand.
+
+### Fixed
+- Der lokale Konfigurationshelfer prüft vor dem Schreiben nochmals, ob die Datei seit dem Lesen geändert wurde.
+
+### Known issues
+- Eine Freigabe pro Host, maximal 8 KiB. Der Inhalt ist eine Momentaufnahme. Änderungen vor Ort erfordern eine neue Freigabe. Bereits übertragene Daten können beim Empfänger verbleiben.
+
 ## [0.70.0] - 2026-12-29
 
 ### Added
