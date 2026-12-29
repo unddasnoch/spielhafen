@@ -6,6 +6,7 @@ import {NetworkChoice,type Exposure} from "./network.tsx";
 import {SetupGuide} from "./setup-guide.tsx";
 import {SecretField,type Entry} from "./secrets.tsx";
 import {HytaleLogin} from "./hytale.tsx";
+import {StatusBox} from "./ui.tsx";
 import {HeapField,ResourceFields,useResourceDefaults,validResourceChoice,type ResourceChoice} from "./resources.tsx";
 import {english} from "./language.ts";
 import {isJavaGame,javaHeapDefault} from "../../../packages/templates/java-games.ts";
@@ -96,10 +97,12 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
   const tokenMissing=requiresToken&&!status?.connected&&(!status?.credentials.length||status.credentials.some(e=>["fehlt","abgelaufen"].includes(e.status)));
   const missing=!!status?.files?.missing.length;
   const fileNote=id==="hytale"?"Mit dem offiziellen Hytale Downloader Server und Assets.zip laden. Die beiden kurzlebigen Server-Tokens über die Anbieteranmeldung beziehen.":id==="space-engineers"?"Eine vorbereitete Instanz mit Linux-Wine-Präfix (.NET 4.8, ohne Verknüpfungen) und Welt unter Instance bereitstellen. Pfade in der Konfiguration auf Z:\\data\\Instance anpassen.":<span>Die Linux-Serverdateien über SteamCMD mit deinem Steam-Konto und Steam Guard laden (App {kit?.app}). Nur den Serverordner kopieren, keine Steam-Anmeldedaten.</span>;
-  const sourceInfo=status?.files&&<div className="kit-review"><b>Serverdateien auf dem Panel-Rechner</b>
+  const sourceInfo=status?.files&&<div className="setup-block"><h3>Serverdateien auf dem Panel-Rechner</h3>
+    <StatusBox tone={missing?"bad":"good"} title={missing?(english?"Missing server files":"Serverdateien fehlen"):(english?"Required files found":"Pflichtdateien gefunden")} action={<button className="quiet" disabled={locked} onClick={()=>run(refresh)}>Dateien erneut prüfen</button>}>
+      {status.files.missing.join(" · ")}
+    </StatusBox>
     <p>{id==="hytale"?<><a href="https://downloader.hytale.com/hytale-downloader.zip" target="_blank" rel="noreferrer">Hytale Downloader ↗</a> · {english?"Sign in separately in the downloader. Extract Server and Assets.zip here. Connect your server in the license dialog.":"Im Downloader separat anmelden. Server und Assets.zip hier ablegen. Danach im Lizenzdialog den Server verbinden."}</>:fileNote}</p><code style={{overflowWrap:"anywhere"}}>{status.files.folder}</code>
-    <p>{missing?`Fehlt: ${status.files.missing.join(", ")}`:"Pflichtdateien gefunden."} Der Ordner wird bei der Installation kopiert. Nur vertrauenswürdige Dateien verwenden.</p>
-    <button className="quiet" disabled={locked} onClick={()=>run(refresh)}>Dateien erneut prüfen</button></div>;
+    <p>{english?"The folder is copied during installation. Only use trusted files.":"Der Ordner wird bei der Installation kopiert. Nur vertrauenswürdige Dateien verwenden."}</p></div>;
   return <><small>EXPERIMENTELL · {wine?"WINE":id==="hytale"?"JAVA 25":"LINUX"} · {requiresToken?"TOKEN ERFORDERLICH":status?.files?"DATEIIMPORT":"STEAMCMD"}</small><h1>{title}</h1>
     {plan&&<p>Panel-Profil: {status?.template.name}. Das Panel verwendet die Docker-Laufzeit und ihre Portgruppe. Das externe Skript wird nicht ausgeführt.</p>}
     <SetupGuide steps={[
@@ -139,14 +142,14 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
         </div>
       </fieldset>
     </section>
-    <dialog ref={dialog}><h2>{title} installieren</h2>
+    <dialog ref={dialog} className="setup-dialog"><h2>{title} installieren</h2>
       {id==="hytale"&&status?.pending?<HytaleLogin key={status.pending.owner} owner={status.pending.owner} refresh={refresh}>
         {status.credentials.map(e=><SecretField key={e.kind} entry={e} refresh={refresh}/>)}
       </HytaleLogin>:status?.credentials.map(e=><SecretField key={e.kind+e.scope} entry={e} refresh={refresh}/>)}
       {sourceInfo}
       <p>Bitte lies die Bedingungen. Mit deiner Zustimmung beginnt die Installation.</p>
       {terms.map(t=><p key={t.url}><a href={t.url} target="_blank" rel="noreferrer">{t.label} ↗</a></p>)}
-      <fieldset disabled={locked}>
+      <fieldset disabled={locked} className="section-actions">
         <button className="quiet" onClick={()=>{dialog.current?.close();send({action:"decline"});}}>Ablehnen</button>
         <button disabled={status?.pending?.port!==port||portCheck.state!=="ok"||tokenMissing||missing} onClick={()=>{dialog.current?.close();send({action:"install",owner:status?.pending?.owner,revisions:terms.map(t=>t.revision)});}}>{tokenMissing?"Zuerst Tokens speichern":missing?"Zuerst Dateien bereitstellen":"Annehmen und installieren"}</button>
       </fieldset>

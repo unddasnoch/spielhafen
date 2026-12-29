@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.81.0] - 2026-12-29
+
+### Added
+- Gemeinsame Statusboxen, Prüflisten und Formulargruppen mit Symbol, Text und Farbe. Gestaltungsregeln für künftige Assistenten im Projekt festgehalten.
+
+### Changed
+- Dune trennt Systemprüfung, Serverdaten, Backups und Aktionen. Software, Hytale und die Dateiprüfung im Installer verwenden dieselben Bausteine.
+
+### Fixed
+- Die Dune-Einrichtung ordnet Texte und Eingaben unabhängig von der Fensterbreite in fester Reihenfolge an. Nicht geprüfte Linux-Werte werden neutral angezeigt.
+
+### Known issues
+- Ältere Formulare sind noch nicht vollständig auf die gemeinsamen Bausteine umgestellt.
+
 ## [0.80.1] - 2026-12-29
 
 ### Added

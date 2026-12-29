@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
 import {english} from "./language.ts";
-import {deleteConfirmName} from "./ui.tsx";
+import {ActionBar,SetupFlow,StatusBox,deleteConfirmName} from "./ui.tsx";
 import type {Software,AppConfig} from "../../../packages/docker/software.ts";
 
 const t=(de:string,en:string)=>english?en:de;
@@ -41,7 +41,7 @@ export function SoftwareCard({list=false}:{list?:boolean}){
   const rows=apps.map(a=><section key={a.id}>
     <small>{choices[a.runtime][0]} · {a.state}</small><h3>{a.name}</h3>
     <p>{a.repo} · {a.branch} · {a.sha.slice(0,8)} · 127.0.0.1:{a.port}</p>
-    {a.failed&&<p role="alert">{t("Letzte GitHub-Prüfung oder Aktualisierung fehlgeschlagen.","Last GitHub check or deployment failed.")}</p>}
+    {a.failed&&<StatusBox tone="bad" title={t("Letzte GitHub-Prüfung oder Aktualisierung fehlgeschlagen.","Last GitHub check or deployment failed.")}/>}
     <fieldset disabled={busy||a.state==="unknown"}><div className="row">
       <button onClick={()=>send({action:a.state==="running"?"stop":"start",id:a.id})}>{a.state==="running"?t("Stoppen","Stop"):"Start"}</button>
       <button disabled={a.state!=="running"} onClick={()=>send({action:"update",id:a.id})}>GitHub Update</button>
@@ -51,19 +51,19 @@ export function SoftwareCard({list=false}:{list?:boolean}){
   </section>);
   return <>
     {!list&&<article><button type="button" className="game-card-main" onClick={()=>open()}>
-      <div className="cover brand"><strong style={{fontSize:"2rem",color:"#70edcd"}}>&lt;/&gt;</strong></div>
+      <div className="cover brand"><strong className="software-symbol">&lt;/&gt;</strong></div>
       <h3>Software</h3><p>.NET · Node.js · Python · Java · Ruby on Rails</p></button>
       <footer><button onClick={()=>open()}>{t("Mit GitHub verbinden","Connect GitHub")}</button></footer></article>}
     {list&&rows}
     {error&&!dialog.current?.open&&<p role="alert">{error}</p>}
-    {!list&&apps.length>0&&<p role="status">{t("Software installiert. Verwaltung unter „Meine Server“.","Software installed. Manage it under My Servers.")}</p>}
-    <dialog ref={dialog} onClose={()=>save("")} onCancel={e=>{if(busy)e.preventDefault();}}>
+    {!list&&apps.length>0&&<StatusBox tone="good" title={t("Software installiert. Verwaltung unter „Meine Server“.","Software installed. Manage it under My Servers.")}/>}
+    <dialog className="setup-dialog" ref={dialog} onClose={()=>save("")} onCancel={e=>{if(busy)e.preventDefault();}}>
       <h2>{deleting?deleting.name:"Software · GitHub"}</h2>
-      <fieldset disabled={busy}>
+      <SetupFlow disabled={busy}>
         {deleting?<><p>{t("Anwendung und lokale Containerdaten löschen. Löschcode:","Delete app and local container data. Confirmation code:")} <code>{deleteConfirmName(deleting.name)}</code></p>
           <input value={code} onChange={e=>enter(e.target.value)}/>
-          <button disabled={code!==deleteConfirmName(deleting.name)} onClick={()=>send({action:"delete",id:deleting.id,confirm:code})}>{t("Löschen","Delete")}</button></>:<>
-          <div className="row">{(Object.keys(choices) as AppConfig["runtime"][]).map(runtime=>
+          </>:<>
+          <div className="runtime-options">{(Object.keys(choices) as AppConfig["runtime"][]).map(runtime=>
             <button key={runtime} className={runtime===config.runtime?"":"quiet"} aria-pressed={runtime===config.runtime} onClick={()=>edit({...config,runtime})}>{choices[runtime][0]}</button>)}</div>
           <p>{choices[config.runtime][1]} · {t("im Hauptverzeichnis","in repository root")} · 0.0.0.0:8080 · max. 64 MiB</p>
           <div className="setup-fields">
@@ -71,17 +71,19 @@ export function SoftwareCard({list=false}:{list?:boolean}){
             <label>GitHub Repository<input placeholder="owner/repo" value={config.repo} onChange={e=>edit({...config,repo:e.target.value})}/></label>
             <label>Branch<input value={config.branch} onChange={e=>edit({...config,branch:e.target.value})}/></label>
             <label>{t("Lokaler Port","Local port")}<input type="number" min={1024} max={65535} value={config.port} onChange={e=>edit({...config,port:+e.target.value})}/></label>
-            <label>{t("Privates Repository: Lesetoken (optional)","Private repository: read token (optional)")}<input type="password" autoComplete="off" value={key} onChange={e=>save(e.target.value)}/></label>
+            <label className="full-field">{t("Privates Repository: Lesetoken (optional)","Private repository: read token (optional)")}<input type="password" autoComplete="off" value={key} onChange={e=>save(e.target.value)}/></label>
           </div>
           <a target="_blank" rel="noreferrer" href="https://github.com/settings/personal-access-tokens/new">GitHub · Contents: Read-only ↗</a>
-          <p>{t("Nur lokal erreichbar. Beim Update wird der Container ersetzt. Lokale Dateien gehen verloren. Externe Datenhaltung verwenden.","Local access only. Updates replace the container and discard local files. Use external storage.")}</p>
-          <label><input type="checkbox" checked={config.auto} onChange={e=>edit({...config,auto:e.target.checked})}/>{t("Alle 5 Minuten auf neue Commits prüfen und automatisch aktualisieren","Check for new commits every 5 minutes and deploy automatically")}</label>
-          <label><input type="checkbox" checked={trust} onChange={e=>agree(e.target.checked)}/>{t("Ich vertraue diesem Branch und erlaube die Ausführung seines Codes in Docker.","I trust this branch and allow its code to run in Docker.")}</label>
-          <button disabled={!trust||!config.name||!config.repo||!config.branch} onClick={()=>send({action:"create",config,trust,token:key||undefined})}>{t("Installieren und starten","Install and start")}</button>
+          <StatusBox tone="warning" title={t("Lokale Dateien gehen beim Update verloren","Updates discard local files")}>{t("Nutze externen Speicher. Die Anwendung ist nur lokal erreichbar.","Use external storage. The app is accessible locally only.")}</StatusBox>
+          <label className="check-option"><input type="checkbox" checked={config.auto} onChange={e=>edit({...config,auto:e.target.checked})}/>{t("Alle 5 Minuten auf neue Commits prüfen und automatisch aktualisieren","Check for new commits every 5 minutes and deploy automatically")}</label>
+          <label className="check-option"><input type="checkbox" checked={trust} onChange={e=>agree(e.target.checked)}/>{t("Ich vertraue diesem Branch und erlaube die Ausführung seines Codes in Docker.","I trust this branch and allow its code to run in Docker.")}</label>
         </>}
+        <ActionBar align="between">
         <button className="quiet" onClick={()=>dialog.current?.close()}>{t("Schließen","Close")}</button>
-      </fieldset>
-      {busy&&<progress/>}{error&&<p role="alert">{error}</p>}
+        {deleting?<button disabled={code!==deleteConfirmName(deleting.name)} onClick={()=>send({action:"delete",id:deleting.id,confirm:code})}>{t("Löschen","Delete")}</button>:<button disabled={!trust||!config.name||!config.repo||!config.branch} onClick={()=>send({action:"create",config,trust,token:key||undefined})}>{t("Installieren und starten","Install and start")}</button>}
+        </ActionBar>
+      </SetupFlow>
+      {busy&&<progress/>}{error&&<StatusBox tone="bad" title={error}/>}
     </dialog>
   </>;
 }

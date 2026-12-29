@@ -1,6 +1,7 @@
 import {useEffect,useState,type ReactNode} from "react";
 import {api} from "./main.tsx";
 import {english} from "./language.ts";
+import {ActionBar,SetupFlow,StatusBox} from "./ui.tsx";
 
 type Status={url?:string;code?:string;connected?:boolean;profiles?:{username:string;uuid:string}[];error?:string};
 export function HytaleLogin({owner,refresh,children}:{owner:string;refresh:()=>Promise<void>;children:ReactNode}){
@@ -25,16 +26,19 @@ export function HytaleLogin({owner,refresh,children}:{owner:string;refresh:()=>P
     const timer=setTimeout(()=>void change("status"),5000);
     return ()=>clearTimeout(timer);
   },[state,busy]);
-  return <section>
-    <h3>{state.connected?text("Verbunden ✓","Connected ✓"):text("Hytale-Anmeldung","Hytale sign-in")}</h3>
+  return <div className="setup-block">
+    <h3>{text("Hytale-Anmeldung","Hytale sign-in")}</h3>
+    {state.connected&&<StatusBox tone="good" title={text("Verbunden","Connected")}/>}
     <p>{text("Im Browser bestätigen oder zwei vorhandene Tokens eingeben. Nach längerer Pause (30 Tage) erneut verbinden.","Confirm in your browser or enter two existing tokens. Reconnect after a long break (30 days).")}</p>
-    <fieldset disabled={busy}>
+    <SetupFlow disabled={busy}>
+      <ActionBar>
       <button type="button" onClick={()=>change("begin")}>{text("Mit Hytale verbinden","Connect Hytale")}</button>
       <button type="button" className="quiet" onClick={()=>change("manual")}>{state.connected?text("Verbindung entfernen und Tokens nutzen","Disconnect and use tokens"):text("Tokens selbst eingeben","Enter tokens manually")}</button>
-      {state.url&&<p><a href={state.url} target="_blank" rel="noreferrer">{text("Bestätigung öffnen","Open confirmation")} ↗</a> · {state.code}</p>}
+      </ActionBar>
+      {state.url&&<StatusBox tone="neutral" title={text("Warte auf Bestätigung","Awaiting confirmation")}><a href={state.url} target="_blank" rel="noreferrer">{text("Bestätigung öffnen","Open confirmation")} ↗</a> · {state.code}</StatusBox>}
       {state.profiles?.map(p=><button type="button" key={p.uuid} onClick={()=>change("select",p.uuid)}>{p.username}</button>)}
-    </fieldset>
-    {state.error&&<p role="alert">{state.error==="device"?text("Der Bestätigungslink konnte nicht abgerufen werden. Bitte erneut versuchen.","Could not retrieve the verification link. Please try again."):failure}</p>}
+    </SetupFlow>
+    {state.error&&<StatusBox tone="bad" title={state.error==="device"?text("Der Bestätigungslink konnte nicht abgerufen werden. Bitte erneut versuchen.","Could not retrieve the verification link. Please try again."):failure}/>}
     {manual&&children}
-  </section>;
+  </div>;
 }

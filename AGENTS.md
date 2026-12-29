@@ -1,4 +1,14 @@
 # Gameserver-Panel
+
+## Gestaltungsregeln für neue und überarbeitete Oberflächen
+
+- Gemeinsame Bausteine in `apps/panel/web/ui.tsx` und `style.css` verwenden. Einrichtungsformulare mit `SetupFlow`, zusammengehörige Bereiche mit `.setup-block`, Dialoge mit `.setup-dialog`. Reihenfolge: Überschrift, Voraussetzungen, Eingaben, Bestätigung, Aktionen.
+- `StatusBox` für Rückmeldungen, `CheckList` für einzelne Voraussetzungen. Rot nur bei bestätigtem Fehler oder fehlender Voraussetzung, Grün bei bestätigtem Erfolg, Gelb für Risiken, neutral für laufende oder unbekannte Prüfungen. Immer Text und Symbol zusätzlich zur Farbe. Bei Problemen den nächsten Schritt nennen.
+- Hinweise auf eigener Zeile. Nur verwandte Eingaben in `.setup-fields` nebeneinander; lange Felder mit `.full-field`, Checkboxen mit `.check-option`. Keine frei umbrechenden Gruppen aus Hilfetexten, Feldern und Schaltflächen. Technische Details aufklappbar halten.
+- `ActionBar` für Aktionen, pro Schritt eine Hauptaktion. Nebenaktionen mit `quiet`. Bei gesperrter Hauptaktion den Grund sichtbar machen. Keine neuen individuellen Statusfarben oder Inline-Layouts.
+- Schmale und breite Ansichten sowie Erfolg, Fehler und fehlende Messwerte im Browser prüfen. Texte auf Deutsch und Englisch bereitstellen.
+
+## Projektstart
 Zu Beginn jeder Sitzung zuerst STATUS.md lesen, danach PLAN.md (Architektur und Etappen) und DECISIONS.md (Gründe). Ziel: selbst gehostete Ein-Klick-Gameserver ohne Linux-Vorkenntnisse. Bei Arbeiten an Ersteinrichtung, Setup-Wegen, Host-Filter, Fehlermeldungen, Installationsskript oder Relay-/VPN-Integrationen zusätzlich SETUP-INTERNALS.md lesen (Datenmodell, Endpunkte, Fallstricke, Testrezepte).
 
 - Im Projektordner mit Node ab 24.7 und Docker Linux: `npm ci`, `npm start`, http://127.0.0.1:3000. PaperMC-Kontakt im Panel speichern. Prüfen: `npm run check`, `npm run templates`, `npm test`, `npm run live` (CLI: `PAPER_CONTACT` auf eigene E-Mail oder HTTPS-Kontaktseite setzen). PowerShell ggf. `npm.cmd`.

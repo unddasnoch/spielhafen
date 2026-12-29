@@ -55,6 +55,57 @@ fieldset{border:0;padding:0;margin:28px 0 0}
 dialog fieldset button{flex:1}
 fieldset.setup-form{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:18px;width:100%;margin:26px 0 0}
 .setup-form>.form-actions{margin:0}
+/* Shared installer layout: vertical groups, responsive fields, semantic feedback. */
+fieldset.setup-flow,.setup-block{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:16px;min-width:0;width:100%;margin:0;container-type:inline-size}
+.setup-flow>:is(p,label,h3,.section-actions,.setting-card),.setup-block>:is(p,label,h3,.section-actions){margin:0;max-width:none}
+.setup-flow>.setup-fields,.setup-block>.setup-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 20px}
+.setup-flow .setup-fields>*{min-width:0}
+.setup-flow .setup-fields :is(input,select){min-width:0;width:100%}
+.setup-flow .setup-fields>.full-field{grid-column:1/-1}
+.setup-block{padding:18px;border:1px solid #314653;background:#101c26;border-radius:14px}
+.setup-block>h3{font-size:var(--text-h4)}
+details.setup-block{display:block;padding:0 16px;overflow-wrap:anywhere}
+details.setup-block[open]{padding-bottom:16px}
+.setup-block>summary{cursor:pointer;font-weight:var(--weight-semibold);padding:14px 0}
+.setup-block>p+p{margin-top:8px}
+.setup-block[open]>summary{margin-bottom:16px}
+.setup-block>summary+.setup-flow{margin-top:0}
+.setup-flow>.section-actions{border-top:1px solid #314653;padding-top:16px}
+.setup-flow .check-option{display:flex;align-items:flex-start;gap:10px;line-height:1.5;margin:0}
+.setup-flow .check-option input[type=checkbox]{flex:none;width:18px;height:18px;margin:2px 0;accent-color:#70edcd}
+.state-good{--signal:#75e3b1;--edge:#296553;--wash:#102e29}
+.state-bad{--signal:#ff91a0;--edge:#874050;--wash:#341e29}
+.state-warning{--signal:#ffcb78;--edge:#775837;--wash:#30291f}
+.state-neutral{--signal:#a5c1d5;--edge:#385363;--wash:#162936}
+.status-box,.check-list>li{display:flex;gap:12px;align-items:center;border:1px solid var(--edge);background:var(--wash);border-radius:12px;padding:14px 16px;min-width:0;overflow-wrap:anywhere}
+.status-box{flex-wrap:wrap;margin:14px 0}
+.setup-flow>.status-box,.setup-block>.status-box{margin:0}
+.state-mark{display:grid;place-items:center;flex:none;width:23px;height:23px;border:1px solid currentColor;border-radius:50%;font-size:var(--text-body);font-weight:var(--weight-bold);color:var(--signal);line-height:1}
+.software-symbol{font-size:var(--text-h2);color:#70edcd}
+.status-copy{flex:1 1 190px;min-width:0}
+.status-copy>strong,.check-list b{color:var(--signal)}
+.status-copy>div,.check-list li div>span{display:block;color:#cad7df;font-size:var(--text-sm);line-height:1.5;margin-top:3px}
+.status-action button{min-height:38px;padding:8px 14px;background:#0b141b55;color:#f1f6fa;border-color:var(--edge)}
+.check-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0;padding:0;list-style:none}
+.check-list>li{padding:12px 14px}
+.check-list li>div{flex:1;min-width:0}
+.check-list li>b{font-size:var(--text-xs)}
+.check-list li strong{font-size:var(--text-body)}
+dialog.setup-dialog{width:min(720px,calc(100% - 24px));max-height:90dvh;padding:clamp(16px,4vw,30px)}
+.setup-dialog>.setup-block{margin:16px 0}
+.setup-block code{overflow-wrap:anywhere}
+.setup-dialog{scrollbar-color:#466171 #101c26;scrollbar-width:thin}
+.setup-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:20px}
+.setup-heading h2{margin:6px 0 0}
+.setup-heading small{color:#ffcb78}
+.setup-heading a{font-size:var(--text-sm)}
+.setup-flow .runtime-options{display:flex;gap:8px;flex-wrap:wrap}
+.setup-flow .runtime-options button{flex:1 1 auto;padding:10px;min-height:40px}
+@container (max-width:620px){
+  .setup-flow>.setup-fields,.setup-block>.setup-fields,.check-list{grid-template-columns:minmax(0,1fr)}
+  .status-action,.status-action button{width:100%}
+  .setup-flow>.section-actions>button{flex:1 1 160px}
+}
 .setup-form>.form-actions button{min-width:190px;min-height:50px}
 .setup-form>p{grid-column:1/-1;margin:0}
 .setup-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 24px;align-items:start}

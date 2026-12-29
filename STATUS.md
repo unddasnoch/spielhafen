@@ -1,4 +1,6 @@
-# Arbeitsstand 0.80.1 – 29.12.2026
+# Arbeitsstand 0.81.0 – 29.12.2026
+
+Gemeinsame Einrichtung mit SetupFlow, CheckList, StatusBox und ActionBar. Dune, Software, Hytale und Importstatus angepasst. Regeln in AGENTS.md. Browser-Fixture: Dune mit fehlenden und erfüllten Voraussetzungen bei mehreren Breiten, Software-Dialog. Ältere Formulare schrittweise übernehmen.
 
 Hytale: Tatsächliche OAuth-Bestätigungsadresse erlaubt, Gerätecode abgeglichen. Live bis zur Weiterleitung und ersten Abfrage nach 5 Sekunden geprüft (`authorization_pending`). Kontofreigabe, Spielprofil und Serverstart mit echtem Konto offen.
 
