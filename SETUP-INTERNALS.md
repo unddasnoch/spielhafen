@@ -216,7 +216,7 @@ Ziel: **jede** Fehlermeldung nennt Ursache, was zu tun ist (`hint`) und wenn mö
 - Temp-Panel für Browser/API (PowerShell):
   ```powershell
   $env:PANEL_DATA="…\temp\data"; $env:PANEL_KEY_FILE="…\temp\keys\panel.key"; $env:PANEL_PORT="31891"; $env:PANEL_HOST="127.0.0.1"
-  Start-Process node -ArgumentList 'apps/panel/api/server.ts' -WorkingDirectory 'F:\Games\GTA 6\gameserver-panel' -RedirectStandardOutput "$env:PANEL_DATA\..\panel.log" -RedirectStandardError "$env:PANEL_DATA\..\panel.err" -WindowStyle Hidden
+  Start-Process node -ArgumentList 'apps/panel/api/server.ts' -WorkingDirectory (Get-Location).Path -RedirectStandardOutput "$env:PANEL_DATA\..\panel.log" -RedirectStandardError "$env:PANEL_DATA\..\panel.err" -WindowStyle Hidden
   ```
   Code aus Log/`SETUP-CODE.txt`; Link `http://127.0.0.1:31891/#setup=<code>`. Danach Prozess über Port killen und Temp-Ordner löschen.
 - Container-Test (Compose, isoliertes Projekt): `$env:PANEL_PORT=31895; $env:PANEL_BIND='127.0.0.1'; $env:DOCKER_GID='0'; docker compose -p spielhafen-setup-test up -d --build` → Code via `docker compose -p spielhafen-setup-test exec -T panel cat /data/SETUP-CODE.txt`; danach `docker compose -p spielhafen-setup-test down -v --rmi local`.

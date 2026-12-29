@@ -1,0 +1,23 @@
+# Only inputs needed by the panel and game image builds.
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!CHANGELOG.md
+!deploy/nas.mjs
+!apps/panel/api/server.ts
+!apps/panel/web/*.ts
+!apps/panel/web/*.tsx
+!apps/panel/web/*.css
+!apps/panel/web/english.json
+!apps/panel/web/vendor/snowflakes-comic.js
+!apps/panel/web/brands/*.jpeg
+!apps/panel/web/brands/*.png
+!apps/panel/web/brands/*.svg
+!packages/**/*.ts
+!packages/system/spielhafen-agent.mjs
+!templates/*.yaml
+!images/**/Dockerfile
+!images/**/*.sh
+**/node_modules/**
+**/.*/**

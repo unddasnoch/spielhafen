@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.3.1] - 2026-12-29
+
+### Added
+- Automatischer Test mit zwei frischen Installationen für getrennte Schlüssel und Einrichtungscodes.
+
+### Changed
+- Der Docker-Build nimmt nur definierte Projektdateien auf und trennt den Web-Build vom fertigen Image.
+
+### Fixed
+- npm-Cache und npm-Buildprotokolle verbleiben in der Build-Stufe.
+
+### Known issues
+- Ein vorhandenes Datenvolume bleibt bei Updates erhalten. Das Image allein setzt keine Installation zurück.
+
 ## [1.3.0] - 2026-12-29
 
 ### Added

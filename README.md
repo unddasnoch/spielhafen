@@ -163,7 +163,7 @@ docker compose logs panel | grep Einrichtungscode
 Das Repository ist öffentlich. Das Image liegt als [GitHub-Release](https://github.com/unddasnoch/spielhafen/releases) vor. `spielhafen:latest` ist ein lokaler Tag. Vor dem Anlegen des Containers im Unraid-Terminal laden:
 
 ```bash
-curl -fL https://github.com/unddasnoch/spielhafen/releases/download/v1.3.0/spielhafen-linux-amd64.tar.gz -o /tmp/spielhafen.tar.gz &&
+curl -fL https://github.com/unddasnoch/spielhafen/releases/download/v1.3.1/spielhafen-linux-amd64.tar.gz -o /tmp/spielhafen.tar.gz &&
 docker load -i /tmp/spielhafen.tar.gz && rm /tmp/spielhafen.tar.gz
 ```
 
@@ -183,7 +183,7 @@ Der Docker-Socket gibt Hostzugriff. Nur im geschützten LAN verwenden. Nur eigen
 
 Für Linux x86-64 mit Docker. Die Vorlagen verwenden ein lokal geladenes Image. **Nur im vertrauenswürdigen LAN starten:** Port 3000 wird auf allen Schnittstellen veröffentlicht. Der Docker-Socket gibt dem Panel weitreichende Kontrolle über den Host. Keine direkte Internetfreigabe einrichten.
 
-1. Das Image wie oben mit `docker load` importieren. Alternativ aus dem ausgecheckten Projekt (Tag `v1.3.0`): `docker build --target registry -t spielhafen:1.3.0 -f deploy/Dockerfile .`
+1. Das Image wie oben mit `docker load` importieren. Alternativ aus dem ausgecheckten Projekt (Tag `v1.3.1`): `docker build --target registry -t spielhafen:1.3.1 -f deploy/Dockerfile .`
 2. In der passenden YAML-Datei `192.168.1.50:3000` durch die LAN-IP des NAS mit Port ersetzen. Bei einem anderen Port zusätzlich die linke Seite von `3000:3000`, `PANEL_PUBLIC_PORT` und bei CasaOS `port_map` anpassen.
 3. **CasaOS:** App Store → Benutzerdefinierte Installation → Importieren → Docker Compose. [compose.casaos.yml](deploy/compose.casaos.yml) einfügen → Speichern → Installieren. Daten: `/DATA/AppData/spielhafen`.
    **Unraid:** Apps → [Compose Manager Plus](https://github.com/mstrhakr/compose_plugin) installieren → Docker → Compose → Add Stack → `spielhafen`. Im Reiter Compose den Inhalt von [compose.unraid.yml](deploy/compose.unraid.yml) einfügen, mit Strg+S speichern und „Compose Up“ wählen. Daten: `/mnt/user/appdata/spielhafen`.

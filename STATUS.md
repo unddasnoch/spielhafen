@@ -1,4 +1,6 @@
-# Arbeitsstand 1.3.0 – 29.12.2026
+# Arbeitsstand 1.3.1 – 29.12.2026
+
+Gitleaks über die Git-Historie: zwei RFC-Testwerte und ein Übersetzungstext. Image 1.3.0: App und npm-Logs geprüft. Ab 1.3.1 separater Build ohne npm-Cache im Laufzeitimage. `node scripts/check-clean-image.mjs spielhafen:1.3.1` prüft zwei getrennte neue Installationen ohne Host-Socket: leere Daten, Ersteinrichtung, unterschiedliche Schlüssel und Codes. Für 1.3.0 und 1.3.1 erfolgreich.
 
 Repository öffentlich. Unraid: lokales Image spielhafen:latest und deploy/spielhafen.xml. GitHub verweigert Workflow-Push mit der vorhandenen OAuth-Berechtigung. deploy/publish-image.yml muss als .github/workflows/image.yml aktiviert und das GHCR-Paket anschließend öffentlich gesetzt werden. Anonymen Pull vor Umstellung der Anleitung prüfen.
 
@@ -8,7 +10,7 @@ NAS-Klickwege auf der Website mit Unraid Compose Manager Plus und CasaOS-Import 
 
 Projektwebsite unter docs/ mit interaktiver Beispielansicht. Bei NAS-Änderungen `node scripts/pages-compose.mjs` ausführen. Die sechs öffentlichen Dateien aus docs/ in das separate Repository unddasnoch/spielhafen-site (main, Root) übernehmen. Kein automatischer Abgleich. Pages: https://unddasnoch.github.io/spielhafen-site/ – Browserprüfung der Unraid-Auswahl, 232 Tests und Typprüfung bestanden.
 
-NAS: deploy/compose.casaos.yml und deploy/compose.unraid.yml verwenden das lokal geladene Image spielhafen:1.3.0. Anleitung in README. Beide Compose-Konfigurationen validiert, Archiv mit beiden Tags importiert. Lokaler Docker-Test des neuen Startwegs mit isolierten Volumes: UID 1000 und API mit NAS-Hostheader erfolgreich. Echte NAS-Pfade und GUI-Import offen.
+NAS: deploy/compose.casaos.yml und deploy/compose.unraid.yml verwenden das lokal geladene Image spielhafen:1.3.1. Anleitung in README. Lokaler Docker-Test mit isolierten Volumes: UID 1000 und API mit NAS-Hostheader erfolgreich. Echte NAS-Pfade und GUI-Import offen.
 
 TShock-Logo mit der offiziellen README per SHA-256 abgeglichen und Bildroute ergänzt. Software hat ein eigenes SVG-Banner.
 

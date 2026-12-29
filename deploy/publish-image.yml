@@ -22,6 +22,8 @@ jobs:
             --label org.opencontainers.image.source=https://github.com/unddasnoch/spielhafen \
             --label org.opencontainers.image.revision="$GITHUB_SHA" \
             -t ghcr.io/unddasnoch/spielhafen:latest .
+      - name: Verify clean installation
+        run: node scripts/check-clean-image.mjs ghcr.io/unddasnoch/spielhafen:latest
       - name: Publish commit and latest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
