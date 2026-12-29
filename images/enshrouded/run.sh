@@ -14,9 +14,9 @@ install)
   "voiceChatMode": "Proximity",
   "gameSettingsPreset": "Default",
   "userGroups": [
-    {"name": "Admin", "password": ""},
-    {"name": "Friend", "password": ""},
-    {"name": "Guest", "password": ""}
+    {"name": "Admin", "password": "", "canKickBan": true, "canAccessInventories": true, "canEditBase": true, "canExtendBase": true, "reservedSlots": 0},
+    {"name": "Friend", "password": "", "canKickBan": false, "canAccessInventories": true, "canEditBase": true, "canExtendBase": true, "reservedSlots": 0},
+    {"name": "Guest", "password": "", "canKickBan": false, "canAccessInventories": false, "canEditBase": false, "canExtendBase": false, "reservedSlots": 0}
   ]
 }
 JSON

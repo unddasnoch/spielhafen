@@ -1,3 +1,4 @@
+import {useCreation} from "./creation.tsx";
 import {SetupAction,SetupNameField,SetupReview,portSummary,setupPortBlocker} from "./setup-review.tsx";
 import {useEffect,useState} from "react";
 import {api} from "./main.tsx";
@@ -16,6 +17,7 @@ export function TerrariaPanel({locked,run,onNavigate,edition="vanilla"}:{locked:
   const [exposure,setExposure]=useState<Exposure>("local"),[installing,setInstalling]=useState(false),[error,warn]=useState("");
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults("terraria");
   const [resources,setResources]=useState<ResourceChoice>();
+  const creation=useCreation("terraria");
   const portCheck=usePortCheck({kind:"terraria",port,enabled:!locked&&!installing&&!!status,autoSelect:edit});
   useEffect(()=>{if(resourceDefaults&&!resources)setResources(resourceDefaults);},[resourceDefaults]);
   useEffect(()=>{
@@ -26,7 +28,7 @@ export function TerrariaPanel({locked,run,onNavigate,edition="vanilla"}:{locked:
     setInstalling(true);warn("");
     await run(async()=>{
       try{
-        await api("terraria",{action:"install",name:name.trim(),port,exposure,
+        await api("terraria",{action:"install",creation:creation.values,name:name.trim(),port,exposure,
           ...(edition!=="vanilla"?{edition}:{}),
           ...(resources?{cpuCores:resources.cpuCores,memoryMiB:resources.memoryMiB}:{})});
         onNavigate?.("Meine Server");
@@ -63,10 +65,11 @@ export function TerrariaPanel({locked,run,onNavigate,edition="vanilla"}:{locked:
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
         </div>
         {exposure==="network"&&<p className="setting-note">Der Spielport ist aus dem lokalen Netzwerk erreichbar. Host-Firewall prüfen; keine Router-Portweiterleitung einrichten.</p>}
+        {creation.form}
         {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={locked||installing}/>
           :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
         <SetupReview exposure={exposure} ports={portSummary(portCheck,port+" TCP")} resources={resources}/>
-        <SetupAction reason={(locked||installing?"Ein anderer Vorgang läuft oder die Daten werden geladen.":"")||(!name.trim()?"Gib einen Namen für den Server ein.":"")||setupPortBlocker(portCheck)||(!validResourceChoice(resources)?"Prüfe CPU und RAM.":"")} onClick={()=>void install()}>{installing?"Wird installiert und gestartet …":"Installieren und starten"}</SetupAction>
+        <SetupAction reason={creation.reason||(locked||installing?"Ein anderer Vorgang läuft oder die Daten werden geladen.":"")||(!name.trim()?"Gib einen Namen für den Server ein.":"")||setupPortBlocker(portCheck)||(!validResourceChoice(resources)?"Prüfe CPU und RAM.":"")} onClick={()=>void install()}>{installing?"Wird installiert und gestartet …":"Installieren und starten"}</SetupAction>
       </fieldset>
     </section>
   </>;

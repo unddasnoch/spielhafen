@@ -340,6 +340,7 @@ export async function exportManagedBackup(target:ManagedServer,backup:ManagedBac
     "-v",`${backup.volume}:/source:ro`,"node:24-alpine","tar","-czf","-","-C","/source","."],{windowsHide:true,stdio:["ignore","pipe","pipe"]});
 }
 const configTemplates:Partial<Record<ManagedKind,Template>>={
+  openmp:parseTemplate(readFileSync("templates/openmp.yaml","utf8")),
   enshrouded:parseTemplate(readFileSync("templates/enshrouded.yaml","utf8")),
   cs2:parseTemplate(readFileSync("templates/cs2.yaml","utf8")),
   terraria:parseTemplate(readFileSync("templates/terraria.yaml","utf8")),
@@ -361,7 +362,9 @@ export async function readManagedConfig(target:ManagedServer,path:string){
   const result=JSON.parse(await helper(target,["config-read",spec.path])) as {exists:boolean;text?:string};
   if(!result.exists)return {path:spec.path,format:spec.format,options:spec.options,values:{},hash:"",exists:false};
   const raw=result.text!;
-  return {path:spec.path,format:spec.format,options:spec.options,values:configValues(spec.format,raw,spec.options),hash:sha256(raw),exists:true};
+  const values=configValues(spec.format,raw,spec.options);
+  for(const option of spec.options)if(option.type==="password")delete values[option.key.join(".")];
+  return {path:spec.path,format:spec.format,options:spec.options,values,hash:sha256(raw),exists:true};
 }
 export async function writeManagedConfig(target:ManagedServer,path:string,changes:Record<string,string>,hash:string){
   const spec=configSpec(target.kind,path);

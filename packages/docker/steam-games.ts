@@ -109,21 +109,6 @@ async function createContainer(w: GameWorld, name = volumeOf(w)) {
   args.push(`spielhafen-${w.game}:1`, "start");
   return docker(...args);
 }
-async function applyInitialOptions(game:GameId,created:GameWorld,options:Record<string,string>){
-  if(!Object.keys(options).length)return;
-  const management=await import("./management.ts");
-  const target={kind:game,server:created} as import("./management.ts").ManagedServer;
-  for(const spec of management.managedConfigSpecs(game)){
-    const config=await management.readManagedConfig(target,spec.path);
-    const changes=Object.fromEntries(spec.options
-      .map(option=>[option.key.join("."),options[option.key.join(".")]??options[option.key[0]]])
-      .filter((entry):entry is [string,string]=>entry[1]!==undefined&&entry[1]!==""));
-    if(Object.keys(changes).length){
-      if(!config.exists)throw Error(`${gameTemplate(game).name}: Konfigurationsdatei ${spec.path} wurde nach der Installation nicht angelegt.`);
-      await management.writeManagedConfig(target,spec.path,changes,config.hash);
-    }
-  }
-}
 export async function createGame(game: GameId, port: number, progress: (s: string, t?: Transfer) => void,
   owner: string = randomUUID(), exposure?: Exposure,options:Record<string,string>={},importFolder?:string,name?:string,heap?:number) {
   const t = gameTemplate(game), image = `spielhafen-${game}:1`, tag = gameLabel(game), volume = `${game}-${owner}`;
@@ -167,11 +152,9 @@ export async function createGame(game: GameId, port: number, progress: (s: strin
     progress(`${t.name} · Servercontainer einrichten`);
     const created: GameWorld = {owner, container: "", port, game, exposure, name: name?.trim() || t.name,
       ...(isJavaGame(game)?{heap:heap??javaHeapDefault(game)}:{})};
-     const container = await createContainer(created, volume);
-     created.container=container;
-     await applyInitialOptions(game,created,options);
-     releaseCleanup();
-     return {...created, container};
+    created.container=await createContainer(created,volume);
+    releaseCleanup();
+    return created;
   } catch (e) {
     await removeOwnedContainer(volume, owner, game).catch(() => {});
     await removeOwnedContainer(volume + "-setup", owner, game).catch(() => {});

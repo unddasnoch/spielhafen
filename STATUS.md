@@ -1,4 +1,6 @@
-# Arbeitsstand 1.10.0 – 29.12.2026
+# Arbeitsstand 1.11.0 – 30.12.2026
+
+Lokales Panel auf Port 3000 von 1.0.2 auf 1.11.0 neu gestartet, Bundle geprüft. „Zugang & Spieleinstellungen“: neue Optionen werden beim Installieren übertragen, nach Neuladen neu wählen. Login und Lizenzen bleiben getrennt. Kit-Profile verwenden weiterhin die eigenen Startparameter. Chrome: Katalog, sechs CoD- und drei Terraria-Varianten geöffnet. `npm run check`, `npm run templates`, `npm test` (235 bestanden, 1 übersprungen), Bash-Syntax und Enshrouded-Dateitest im isolierten Docker-Volume bestanden. Offen: tatsächliche Spielstarts, Anbieter-Downloads, Clientbeitritte, Podman, GHCR-Selbstupdate. Dune-Token erst nach erfolgreicher Systemprüfung. Kein vollständiger Nachweis für alle Spieleinstellungen im Betrieb.
 
 Gitleaks über die Git-Historie: zwei RFC-Testwerte und ein Übersetzungstext. Image 1.3.0: App und npm-Logs geprüft. Ab 1.3.1 separater Build ohne npm-Cache im Laufzeitimage. `node scripts/check-clean-image.mjs spielhafen:1.3.1` prüft zwei getrennte neue Installationen ohne Host-Socket: leere Daten, Ersteinrichtung, unterschiedliche Schlüssel und Codes. Für 1.3.0 und 1.3.1 erfolgreich.
 

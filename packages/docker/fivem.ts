@@ -149,7 +149,7 @@ async function startWithKey(w:FiveM,key:string,sqlPassword?:string){
     throw error;
   }
 }
-export async function installFivem(name:string,port:number,edition:Edition,key:string,exposure:Exposure|undefined,progress:(step:string)=>void){
+export async function installFivem(name:string,port:number,edition:Edition,key:string,exposure:Exposure|undefined,progress:(step:string)=>void,maxClients=8){
   if(!/^[\x21-\x7e]{8,4096}$/.test(key))throw Error("Cfx-Schlüssel fehlt oder enthält ungültige Zeichen.");
   const info=await docker("info","--format","{{.Architecture}} {{.MemTotal}}");
   if(!isX86_64(info.split(/\s+/,1)[0]))throw Error("FXServer benötigt Docker auf x86-64.");
@@ -158,7 +158,7 @@ export async function installFivem(name:string,port:number,edition:Edition,key:s
   if(await docker("image","inspect","--format",'{{index .Config.Labels "spielhafen.source"}}',image(edition)).catch(()=>"")!==source)
     await buildFivem(edition,progress);
   const owner=randomUUID(),volume=`fivem-${owner}`;
-  const w:FiveM={owner,container:`fivem-${owner}`,name,port,edition,build:release.build,exposure};
+  const w:FiveM={owner,container:`fivem-${owner}`,name,port,edition,build:release.build,exposure,maxClients};
   const remove=registerInstallCleanup(async()=>{await removeOwnedContainer(w.container,owner);await removeOwnedVolume(volume,owner);});
   let created=false;
   try{

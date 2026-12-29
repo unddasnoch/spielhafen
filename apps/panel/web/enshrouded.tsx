@@ -1,3 +1,4 @@
+import {useCreation} from "./creation.tsx";
 import {SetupNameField,SetupReview,portSummary,setupPortBlocker} from "./setup-review.tsx";
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
@@ -17,6 +18,7 @@ export function SteamGame({title,locked,run,onNavigate}:{title:string;locked:boo
   const [installing,setInstalling]=useState(false);
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults(path);
   const [resources,setResources]=useState<ResourceChoice>();
+  const creation=useCreation(path);
   const portCheck=usePortCheck({kind:path,port,enabled:!locked&&!!status,autoSelect:status?.pending?undefined:edit});
   useEffect(()=>{
     if(resourceDefaults&&!resources){
@@ -61,12 +63,13 @@ export function SteamGame({title,locked,run,onNavigate}:{title:string;locked:boo
           <SetupPortField label="UDP-Port" check={portCheck} onChange={edit}/>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
         </div>
+        {creation.form}
         {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={locked||!status}/>
           :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
         <SetupReview exposure={exposure} ports={portSummary(portCheck,String(port))} resources={resources}/>
         <p className="setup-blocker" role="status">{setupPortBlocker(portCheck)||(!validResourceChoice(resources)?"Prüfe CPU und RAM.":"")}</p>
         <div className="form-actions">
-          <button disabled={!name.trim()||portCheck.state!=="ok"||!validResourceChoice(resources)} onClick={()=>send({action:"prepare",name:name.trim(),port,exposure,
+          <button disabled={!!creation.reason||!name.trim()||portCheck.state!=="ok"||!validResourceChoice(resources)} onClick={()=>send({action:"prepare",name:name.trim(),port,exposure,
             ...(resources?{cpuCores:resources.cpuCores,memoryMiB:resources.memoryMiB}:{})})}>{status?.pending?"Installation fortsetzen":"Lizenzen prüfen"}</button>
           {status?.pending&&<button className="quiet" onClick={()=>send({action:"decline"})}>Entwurf verwerfen</button>}
         </div>
@@ -78,7 +81,7 @@ export function SteamGame({title,locked,run,onNavigate}:{title:string;locked:boo
       {terms.map(t=><p key={t.url}><a href={t.url} target="_blank" rel="noreferrer">{t.label} ↗</a></p>)}
       <fieldset disabled={locked}>
         <button className="quiet" onClick={()=>{dialog.current?.close();send({action:"decline"});}}>Ablehnen</button>
-        <button disabled={!status?.pending||portCheck.state!=="ok"||status.pending.port!==port||(cs&&(!entry||entry.status==="fehlt"))} onClick={()=>{dialog.current?.close();send({action:"install",port:status?.pending?.port,owner:status?.pending?.owner,exposure:status?.pending?.exposure??"local",revisions:terms.map(t=>t.revision)});}}>{cs?"Annehmen":"Beide annehmen"}</button>
+        <button disabled={!status?.pending||portCheck.state!=="ok"||status.pending.port!==port||(cs&&(!entry||entry.status==="fehlt"))} onClick={()=>{dialog.current?.close();send({action:"install",creation:creation.values,port:status?.pending?.port,owner:status?.pending?.owner,exposure:status?.pending?.exposure??"local",revisions:terms.map(t=>t.revision)});}}>{cs?"Annehmen":"Beide annehmen"}</button>
       </fieldset>
     </dialog>
   </>;

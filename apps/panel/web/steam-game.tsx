@@ -1,3 +1,4 @@
+import {useCreation} from "./creation.tsx";
 import {SetupNameField,SetupReview,portSummary,setupPortBlocker} from "./setup-review.tsx";
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
@@ -52,6 +53,7 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
   const [exposure,setExposure]=useState<Exposure>("local"),[installing,setInstalling]=useState(false);
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults(id);
   const [resources,setResources]=useState<ResourceChoice>();
+  const creation=useCreation(id,!!kit);
   const portCheck=usePortCheck({kind:id,port,enabled:!locked&&!!status,autoSelect:status?.pending?undefined:edit});
   useEffect(()=>{
     if(resourceDefaults&&!resources&&status){
@@ -118,23 +120,25 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
       {id==="tf2"&&advanced&&<p>{english?"Use a map ID such as ctf_2fort. Map rotation, welcome text and file whitelists are separate files under tf/cfg. RCON is not published.":"Als Startkarte eine Karten-ID wie ctf_2fort eingeben. Kartenrotation, Begrüßung und Dateifreigaben liegen separat unter tf/cfg. RCON wird nicht freigegeben."}</p>}
       {sourceInfo}
       <fieldset className="setup-form" disabled={locked||!status}>
+        {kit&&<h3>{english?"Game settings":"Spieleinstellungen"}</h3>}
         <div className="setup-fields">
           <SetupNameField value={name} onChange={rename}/>
           <SetupPortField label={(status?.template.ports.length??0)>1?"Grundport":"UDP-Port"} check={portCheck} onChange={edit}/>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
           {id==="tf2"&&<button type="button" className="quiet" aria-expanded={advanced} onClick={()=>expand(!advanced)}>{english?"Advanced game settings":"Erweiterte Spieleinstellungen"} {advanced?"−":"+"}</button>}
-            {status?.template.options.filter((o,i)=>!(java&&(o.key[0]==="HeapGiB"||o.key[0]==="HeapMiB"))&&(id!=="tf2"||i<2||advanced)).map(o=>{
+            {kit&&status?.template.options.filter((o,i)=>o.type!=="password"&&!(java&&(o.key[0]==="HeapGiB"||o.key[0]==="HeapMiB"))&&(id!=="tf2"||i<2||advanced)).map(o=>{
               const key=o.key.join("."),value=values[key]??"",active=enabled[key]===true;
               const update=(v:string)=>{change({...values,[key]:v});setEnabled({...enabled,[key]:true});};
-              const toggle=()=>setEnabled({...enabled,[key]:!active});
+              const toggle=()=>{if(!active&&value==="")update(o.values?.[0]??"");else setEnabled({...enabled,[key]:!active});};
               const control=o.type==="boolean"
                 ? <select value={value||"false"} disabled={!active} onChange={e=>update(e.target.value)}><option value="true">{english?"On":"Ein"}</option><option value="false">{english?"Off":"Aus"}</option></select>
                 : o.values?<select value={value||o.values[0]} disabled={!active} onChange={e=>update(e.target.value)}>{o.values.map(v=><option key={v}>{v}</option>)}</select>
-                : <input type={o.type==="integer"||o.type==="number"?"number":o.type==="password"?"password":"text"} disabled={!active} min={o.min} max={o.max} value={value} onChange={e=>update(e.target.value)}/>;
+                : <input type={o.type==="integer"||o.type==="number"?"number":"text"} disabled={!active} min={o.min} max={o.max} value={value} onChange={e=>update(e.target.value)}/>;
               return <div className="setup-option" key={key}><label className="check-option"><input type="checkbox" checked={active} onChange={toggle}/><span>{o.label.de}</span></label>{control}</div>;
             })}
           <PortList check={portCheck} defs={status?.template.ports}/>
         </div>
+        {creation.form}
         {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={locked||!status} cpuOnly={java}
           leading={java?(host=><HeapField value={heap} onChange={setHeap} disabled={locked||!status} host={host} recommendedMiB={javaHeapDefault(id)}/>):undefined}/>
           :java?<div className="resource-fields"><HeapField value={heap} onChange={setHeap} disabled={locked||!status} recommendedMiB={javaHeapDefault(id)}/><p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p></div>
@@ -142,7 +146,7 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
         <SetupReview exposure={exposure} ports={portSummary(portCheck,String(port))} resources={resources?{cpuCores:resources.cpuCores,memoryMiB:java?heap+1024:resources.memoryMiB}:undefined}/>
         <p className="setup-blocker" role="status">{setupPortBlocker(portCheck)||(!validResourceChoice(resources)?"Prüfe CPU und RAM.":"")}</p>
         <div className="form-actions">
-          <button disabled={!name.trim()||portCheck.state!=="ok"||!validResourceChoice(resources)} onClick={()=>send({action:"prepare",name:name.trim(),port,exposure,options:selectedOptions,planId:plan?.id,
+          <button disabled={!!creation.reason||!name.trim()||portCheck.state!=="ok"||!validResourceChoice(resources)} onClick={()=>send({action:"prepare",name:name.trim(),port,exposure,options:selectedOptions,planId:plan?.id,
             ...(java?{...(resources?{cpuCores:resources.cpuCores}:{}),heap}:resources?{cpuCores:resources.cpuCores,memoryMiB:resources.memoryMiB}:{})})}>{status?.pending?"Installation fortsetzen":"Lizenz prüfen"}</button>
           {status?.pending&&<button className="quiet" onClick={()=>send({action:"decline"})}>Entwurf verwerfen</button>}
         </div>
@@ -157,7 +161,7 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
       {terms.map(t=><p key={t.url}><a href={t.url} target="_blank" rel="noreferrer">{t.label} ↗</a></p>)}
       <fieldset disabled={locked} className="section-actions">
         <button className="quiet" onClick={()=>{dialog.current?.close();send({action:"decline"});}}>Ablehnen</button>
-        <button disabled={status?.pending?.port!==port||portCheck.state!=="ok"||tokenMissing||missing} onClick={()=>{dialog.current?.close();send({action:"install",owner:status?.pending?.owner,revisions:terms.map(t=>t.revision)});}}>{tokenMissing?"Zuerst Tokens speichern":missing?"Zuerst Dateien bereitstellen":"Annehmen und installieren"}</button>
+        <button disabled={status?.pending?.port!==port||portCheck.state!=="ok"||tokenMissing||missing} onClick={()=>{dialog.current?.close();send({action:"install",creation:creation.values,owner:status?.pending?.owner,revisions:terms.map(t=>t.revision)});}}>{tokenMissing?"Zuerst Tokens speichern":missing?"Zuerst Dateien bereitstellen":"Annehmen und installieren"}</button>
       </fieldset>
     </dialog>
   </>;

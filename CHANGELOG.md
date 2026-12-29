@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.11.0] - 2026-12-30
+
+### Added
+- Der Erstellungsbereich „Zugang & Spieleinstellungen“ umfasst auch Enshrouded, CS2, Terraria und Battlefield 3. Minecraft Java bietet unter anderem Welt-Seed, Whitelist und Spielmodus.
+
+### Changed
+- Eigene Passwörter werden erst bei der Installation übertragen. Valheim verlangt ein eigenes Passwort. FiveM erlaubt die Wahl der Spielerplätze.
+
+### Fixed
+- Die Kit-Prüfung verwarf Einstellungen anderer Steam-Spiele. Die Installation ordnet sie jetzt den freigegebenen Dateien zu.
+
+### Known issues
+- Nach einem Neuladen müssen die neuen Einstellungen erneut gewählt werden. Spielstarts und Clientbeitritte sind noch nicht für alle Titel geprüft.
+
 ## [1.10.0] - 2026-12-29
 
 ### Added

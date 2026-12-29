@@ -21,3 +21,4 @@ configs:
       - {key: [Spielmodus], type: text, maxLength: 80, label: {de: Spielmodus}}
       - {key: [Spieler], type: integer, min: 1, max: 128, label: {de: Spielerlimit}}
       - {key: [Workshop], type: text, maxLength: 20, label: {de: Workshop-Sammlung (ID)}}
+      - {key: [JoinPassword], type: password, maxLength: 32, label: {de: Beitrittspasswort}}

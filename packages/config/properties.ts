@@ -15,6 +15,7 @@ add(g,"difficulty","Schwierigkeit","Stärke der Gegner und Hungerregeln.",{peace
 add(g,"force-gamemode","Spielmodus erzwingen","Vorgabe bei jeder Anmeldung anwenden.",true);
 add(g,"hardcore","Hardcore","Nach dem Tod nur noch zuschauen.",true);
 add(g,"allow-flight","Fliegen erlauben","Fliegende Spieler nicht automatisch trennen.",true);
+add(w,"level-seed","Welt-Seed","Nur für die Erzeugung einer neuen Welt.","text");
 add(w,"view-distance","Sichtweite","Gesendete Chunks im Umkreis.",[2,32]);
 add(w,"simulation-distance","Simulationsweite","Radius für aktive Tiere und Pflanzen in Chunks.",[3,32]);
 add(w,"spawn-protection","Spawnschutz","Schutzradius in Blöcken. 0 schaltet ihn ab.",[0,1024]);

@@ -1,0 +1,41 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {MANAGED_KINDS,managedConfigSpecs} from "../packages/docker/management.ts";
+import {creationChanges} from "../packages/config/creation.ts";
+import {optionId,applyConfigChanges,configValues} from "../packages/config/managed.ts";
+
+test("Erstellung: jede Vorlagenoption wird genau ihrer Datei zugeordnet",()=>{
+  for(const kind of MANAGED_KINDS){
+    const specs=managedConfigSpecs(kind);
+    if(kind==="minecraft"||kind==="fivem")continue;
+    assert.ok(specs.some(s=>s.options.length),kind);
+    const keys=new Set<string>();
+    for(const spec of specs)for(const o of spec.options){
+      const key=optionId(o);
+      assert.ok(!keys.has(key),kind+":"+key);
+      keys.add(key);
+      if(key==="ServerDescription_Persistent.IsPasswordProtected")continue;
+      const value=o.type==="boolean"?"false":o.type==="choice"?o.values[0]:o.type==="number"||o.type==="integer"?String(o.min??0):o.type==="password"?"Demo123":"A";
+      const values:Record<string,string>=kind==="valheim"?{password:"Demo123"}:{};
+      values[key]=value;
+      const result=creationChanges(kind,specs,values);
+      assert.equal(result.get(spec.path)?.[key],value,kind+":"+key);
+    }
+  }
+});
+test("Erstellung: Passwortschalter, Grenzen und verschachtelte Werte",()=>{
+  const wind=managedConfigSpecs("windrose"),flag="ServerDescription_Persistent.IsPasswordProtected";
+  assert.equal(creationChanges("windrose",wind,{}).get(wind[0].path)?.[flag],"false");
+  assert.equal(creationChanges("windrose",wind,{"ServerDescription_Persistent.Password":"Demo123"}).get(wind[0].path)?.[flag],"true");
+  for(const password of ["","1234","change-me"])assert.throws(()=>creationChanges("valheim",managedConfigSpecs("valheim"),{password}));
+  const specs=managedConfigSpecs("enshrouded");
+  assert.throws(()=>creationChanges("enshrouded",specs,{slotCount:"17"}));
+  assert.throws(()=>creationChanges("enshrouded",specs,{unknown:"true"}));
+  const key="userGroups.name=Friend.password",spec=specs[0];
+  const changes=creationChanges("enshrouded",specs,{[key]:"Demo123",enableTextChat:"false"}).get(spec.path)!;
+  const json=applyConfigChanges("json",'{"userGroups":[{"name":"Friend"},{"name":"Admin"},{"name":"Guest"}]}',spec.options,changes);
+  assert.ok(JSON.parse(json).userGroups[1].password.length>=16);
+  assert.equal(JSON.parse(json).userGroups[2].password,undefined);
+  assert.equal(JSON.parse(json).enableTextChat,false);
+  assert.equal(configValues("json",json,spec.options)[key],"Demo123");
+});

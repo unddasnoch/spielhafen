@@ -453,13 +453,13 @@ function applyPalworld(raw: string, options: ConfigOption[], changes: Record<str
   let body = parsed.source;
   for (const [id, value] of Object.entries(changes)) {
     const o = options.find(x => optionId(x) === id)!;
-    const encoded = o.type === "text" ? `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`
+    const encoded = o.type === "text" || o.type==="password" ? `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`
       : o.type === "boolean" ? (value === "true" ? "True" : "False") : value;
     const pattern = new RegExp(`(^|,)\\s*${o.key[0]}=("(?:\\\\.|[^"\\\\])*"|[^,()]+|\\([^)]*\\))`);
-    if (pattern.test(body)) body = body.replace(pattern, `$1${o.key[0]}=${encoded}`);
+    if (pattern.test(body)) body = body.replace(pattern, (_,prefix)=>`${prefix}${o.key[0]}=${encoded}`);
     else body = body ? `${body},${o.key[0]}=${encoded}` : `${o.key[0]}=${encoded}`;
   }
-  return raw.replace(/^(\s*OptionSettings=\()(.*)(\)\s*)$/m, `$1${body}$3`);
+  return raw.replace(/^(\s*OptionSettings=\()(.*)(\)\s*)$/m, (_,start,old,end)=>start+body+end);
 }
 
 export function configValues(format: ConfigSpec["format"], raw: string, options: ConfigOption[]) {

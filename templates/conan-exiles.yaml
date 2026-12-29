@@ -23,9 +23,14 @@ configs:
     options:
       - {key: [name], type: text, maxLength: 64, label: {de: Servername}}
       - {key: [maxPlayers], type: integer, min: 1, max: 70, label: {de: Maximale Spielerzahl}}
+  - path: ConanSandbox/Saved/Config/LinuxServer/Engine.ini
+    format: ini
+    options:
+      - {key: [OnlineSubsystem, ServerPassword], type: password, maxLength: 64, label: {de: Beitrittspasswort}}
   - path: ConanSandbox/Saved/Config/LinuxServer/ServerSettings.ini
     format: ini
     options:
+      - {key: [ServerSettings, AdminPassword], type: password, maxLength: 64, label: {de: Admin-Passwort}}
       - {key: [ServerSettings, PVPEnabled], type: boolean, label: {de: PvP aktivieren}}
       - {key: [ServerSettings, HarvestAmountMultiplier], type: text, maxLength: 8, label: {de: Erntemultiplikator}}
       - {key: [ServerSettings, PlayerXPRateMultiplier], type: text, maxLength: 8, label: {de: XP-Multiplikator}}

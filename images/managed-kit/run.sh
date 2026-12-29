@@ -47,9 +47,11 @@ if [[ $GAME == tf2 || $GAME == garrys-mod || $GAME == dont-starve-together || $G
 fi
 # No evaluation or sourcing of user-controlled configuration.
 tfargs=()
+JoinPassword=""
 while IFS='=' read -r key value || [[ -n $key ]]; do
   value=${value%$'\r'}
   case "$key" in
+    JoinPassword) [[ $value =~ ^[a-zA-Z0-9_.@!-]{0,32}$ ]] || exit 44 ;;
     sv_pure|mp_timelimit|mp_maxrounds|mp_winlimit|mp_autoteambalance|mp_teams_unbalance_limit|mp_friendlyfire|mp_forcecamera|mp_allowspectators|mp_disable_respawn_times|mp_waitingforplayers_time|sv_alltalk|sv_voiceenable|sv_pausable|sv_lan|sv_region|sv_stats|sv_allowdownload|sv_allowupload|sv_minrate|sv_maxrate|sv_minupdaterate|sv_maxupdaterate|fps_max|sv_log_onefile|sv_logfile|sv_logbans|sv_logecho|tf_bot_quota|tf_bot_difficulty)
       [[ $value =~ ^[0-9]{1,7}$ ]] || exit 44
       tfargs+=("+$key" "$value")
@@ -67,11 +69,13 @@ case "$GAME" in
   tf2)
     mkdir -p tf/cfg
     ln -sfn "$tmp/ready" tf/cfg/spielhafen-login.cfg
+    printf '\nsv_password "%s"\n' "$JoinPassword" >> "$tmp/ready"
     printf 'hostname "%s"\n' "$(printf '%s' "$TF_NAME" | tr -d '";\\\r\n')" >> "$tmp/ready"
     exec ./srcds_run -game tf -console -norestart -strictportbind -port 27015 +exec spielhafen-login.cfg "${tfargs[@]}" +maxplayers "$Spieler" +map "$Karte" ;;
   garrys-mod)
     mkdir -p garrysmod/cfg
     ln -sfn "$tmp/ready" garrysmod/cfg/spielhafen-login.cfg
+    printf '\nsv_password "%s"\n' "$JoinPassword" >> "$tmp/ready"
     if [[ ! -s /data/.panel-rcon ]]; then (umask 077; od -An -N16 -tx1 /dev/urandom | tr -d ' \n' > /data/.panel-rcon); fi
     RCON_PASS="$(cat /data/.panel-rcon)"
     [[ -z ${Workshop:-} ]] || extra+=(+host_workshop_collection "$Workshop")
@@ -82,7 +86,7 @@ case "$GAME" in
     ln -sfn "$tmp/ready" "$root/cluster_token.txt"
     enabled=false
     [[ $Hoehlen != ja ]] || enabled=true
-    printf '[GAMEPLAY]\nmax_players = %s\n[NETWORK]\ncluster_name = %s\n[SHARD]\nshard_enabled = %s\nbind_ip = 127.0.0.1\nmaster_ip = 127.0.0.1\nmaster_port = 10888\ncluster_key = local\n' "$Spieler" "$Cluster" "$enabled" > "$root/cluster.ini"
+    printf '[GAMEPLAY]\nmax_players = %s\n[NETWORK]\ncluster_name = %s\ncluster_password = %s\n[SHARD]\nshard_enabled = %s\nbind_ip = 127.0.0.1\nmaster_ip = 127.0.0.1\nmaster_port = 10888\ncluster_key = local\n' "$Spieler" "$Cluster" "$JoinPassword" "$enabled" > "$root/cluster.ini"
     printf '[NETWORK]\nserver_port = 10999\n[SHARD]\nis_master = true\n[STEAM]\nmaster_server_port = 27016\nauthentication_port = 8766\n' > "$root/Master/server.ini"
     cd bin64
     cmd=(./dontstarve_dedicated_server_nullrenderer_x64 -persistent_storage_root /data -conf_dir worlds -cluster Spielhafen)
@@ -108,12 +112,17 @@ case "$GAME" in
     exec /opt/java/openjdk/bin/java "-Xmx${heap}M" -jar HytaleServer.jar --assets ../Assets.zip --bind 0.0.0.0:5520 --backup --backup-dir backups --backup-frequency "$BackupMinuten" ;;
   arma-3)
     printf 'hostname = "%s";\nmaxPlayers = %s;\nverifySignatures = 2;\nBattlEye = 1;\n' "$Servername" "$Spieler" > panel/arma.cfg
+    printf 'password = "%s";\n' "$JoinPassword" >> panel/arma.cfg
     [[ -z ${Mods:-} ]] || extra+=("-mod=$Mods")
     [[ -z ${ServerMods:-} ]] || extra+=("-serverMod=$ServerMods")
     [[ ! -f basic.cfg ]] || extra+=(-cfg=basic.cfg)
     exec ./arma3server_x64 -port=2302 -config=panel/arma.cfg -profiles=profiles -name=Spielhafen "${extra[@]}" ;;
   dayz)
     sed -E "s/^[[:space:]]*maxPlayers[[:space:]]*=.*/maxPlayers = $Spieler;/;s/^[[:space:]]*template[[:space:]]*=.*/template = \"$Mission\";/;/^[[:space:]]*steamQueryPort[[:space:]]*=/d" serverDZ.cfg > panel/dayz.cfg
+    if [[ -n $JoinPassword ]]; then
+      sed -i -E '/^[[:space:]]*password[[:space:]]*=/d' panel/dayz.cfg
+      printf '\npassword = "%s";\n' "$JoinPassword" >> panel/dayz.cfg
+    fi
     printf '\nsteamQueryPort = 27016;\n' >> panel/dayz.cfg
     [[ -z ${Mods:-} ]] || extra+=("-mod=$Mods")
     exec ./DayZServer -config=panel/dayz.cfg -port=2302 -profiles=profiles -adminlog -dologs "${extra[@]}" ;;
@@ -126,6 +135,14 @@ case "$GAME" in
       exit 44
     fi
     [[ -z ${Mods:-} ]] || extra+=("-mods=$Mods")
+    if [[ -n $JoinPassword ]]; then
+      mkdir -p ShooterGame/Saved/Config/WindowsServer
+      ini=ShooterGame/Saved/Config/WindowsServer/GameUserSettings.ini
+      touch "$ini"
+      sed -i -E '/^[[:space:]]*ServerPassword[[:space:]]*=/d' "$ini"
+      grep -qxF '[ServerSettings]' "$ini" || printf '\n[ServerSettings]\n' >> "$ini"
+      sed -i "/^\[ServerSettings\]$/a ServerPassword=$JoinPassword" "$ini"
+    fi
     cd ShooterGame/Binaries/Win64
     exec xvfb-run -a wine ArkAscendedServer.exe "${Karte}?listen?SessionName=$Sitzung" -Port=7777 -QueryPort=27015 "-WinLiveMaxPlayers=$Spieler" -RconEnabled=True -RconPort=27020 "-ServerAdminPassword=$RCON_PASS" -server -log "${extra[@]}" ;;
   space-engineers)

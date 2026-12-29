@@ -1,3 +1,4 @@
+import {creationChanges} from "../../../packages/config/creation.ts";
 import Fastify,{type FastifyReply,type FastifyRequest} from "fastify";
 import type {Transfer} from "../../../packages/docker/progress.ts";
 import {agreements,changeWorldExposure,changeWorldPort,createWorld,discardWorld,updateWorld,worldControl,worldDisplay,worldStatus,type World} from "../../../packages/docker/enshrouded.ts";
@@ -1742,7 +1743,7 @@ app.post("/api/fivem",async req=>{
   const body=z.discriminatedUnion("action",[
     z.strictObject({action:z.literal("prepare"),name:serverName,port:z.int().min(1024).max(65535),edition:z.enum(["legacy","enhanced"]),exposure:exposureSchema,cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional()}),
     z.strictObject({action:z.literal("decline")}),
-    z.strictObject({action:z.literal("install"),owner:z.uuid(),revision:z.hash("sha256")}),
+    z.strictObject({action:z.literal("install"),owner:z.uuid(),revision:z.hash("sha256"),maxClients:z.int().min(1).max(48).default(8)}),
     z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
     z.strictObject({action:z.literal("settings"),id:z.uuid(),name:serverName,maxClients:z.int().min(1).max(48)}),
     z.strictObject({action:z.literal("delete"),id:z.uuid(),confirm:z.string()})
@@ -1780,7 +1781,7 @@ app.post("/api/fivem",async req=>{
     let created:FiveM|undefined;
     try{
       await cancellableInstall(async()=>{
-        created=await installFivem(pending.name,pending.port,pending.edition,key,pending.exposure,reportStep);
+        created=await installFivem(pending.name,pending.port,pending.edition,key,pending.exposure,reportStep,body.maxClients);
         created=await applyCreateResources("fivem",pending.owner,created,parseResourceLimits(pending.cpuCores,pending.memoryMiB,recommendedResources("fivem")));
         set("fivem",[...fiveMList(),created]);set("fivemDraft",null);
       });
@@ -3807,6 +3808,11 @@ app.post("/api/my-servers",async req=>{
     return {ok:true,port:body.port};
   }finally{step="";}
 });
+const creationSchema=z.record(z.string(),z.string().max(4096)).optional();
+app.get("/api/creation/:kind",async req=>{
+  const {kind}=z.object({kind:z.enum(MANAGED_KINDS)}).parse(req.params);
+  return {options:managedConfigSpecs(kind).flatMap(spec=>spec.options)};
+});
 type SteamDraft={name?:string;port:number;owner:string;exposure?:Exposure;cpuCores?:number|null;memoryMiB?:number|null;heap?:number;options?:Record<string,string>;planId?:string};
 function legacyHytaleHeap(options?:Record<string,string>){
   if(!options)return undefined;
@@ -3842,7 +3848,7 @@ app.post("/api/"+key,async req=>{
   const body=z.discriminatedUnion("action",[
     z.strictObject({action:z.literal("prepare"),name:serverName.optional(),port:z.int().min(1024).max(65535),exposure:exposureSchema,cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional()}),
     z.strictObject({action:z.literal("decline")}),
-    z.strictObject({action:z.literal("install"),port:z.int(),owner:z.uuid(),exposure:exposureSchema,revisions:z.array(z.hash("sha256")).length(game?1:2)}),
+    z.strictObject({action:z.literal("install"),creation:creationSchema,port:z.int(),owner:z.uuid(),exposure:exposureSchema,revisions:z.array(z.hash("sha256")).length(game?1:2)}),
     z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
     z.strictObject({action:z.literal("exposure"),id:z.uuid(),exposure:exposureSchema}),
     z.strictObject({action:z.literal("delete"),id:z.uuid(),confirm:z.string()})
@@ -3876,7 +3882,9 @@ app.post("/api/"+key,async req=>{
       let created:World|undefined;
       try{
         await cancellableInstall(async()=>{
+          const initial=creationChanges(key,managedConfigSpecs(key),body.creation??{});
           created=await createWorld(body.port,reportStep,game,pending.owner,pending.exposure,pending.name??fallbackWorldName());
+          await applyManagedCreationOptions(key,created,initial);
           created=await applyCreateResources(key,pending.owner,created,parseResourceLimits(pending.cpuCores,pending.memoryMiB,recommendedResources(key)));
           db.exec("BEGIN");
           try{set(key,[...list,created]);set(key+"Draft",null);db.exec("COMMIT");}catch(e){db.exec("ROLLBACK");throw e;}
@@ -3885,7 +3893,7 @@ app.post("/api/"+key,async req=>{
           set(key,worlds().map(v=>v.owner===created!.owner?created!:v));
         });
       }catch(error){
-        if(error instanceof InstallCancelled&&created){
+        if(created&&(error instanceof InstallCancelled||error instanceof CreationWriteError)){
           set(key,worlds().filter(v=>v.owner!==created!.owner));set(key+"Draft",pending);
           await discardWorld(created);
         }
@@ -3929,7 +3937,7 @@ app.post("/api/game/:id",async req=>{
   const body=z.discriminatedUnion("action",[
     z.strictObject({action:z.literal("prepare"),name:serverName.optional(),port:z.int().min(1024).max(65535),exposure:exposureSchema,cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional(),heap:z.int().min(MIN_JAVA_HEAP_MIB).max(MAX_JAVA_HEAP_MIB).optional(),options:z.record(z.string(),z.string().max(100)).optional(),planId:z.uuid().optional()}),
     z.strictObject({action:z.literal("decline")}),
-    z.strictObject({action:z.literal("install"),owner:z.uuid(),revisions:z.array(z.hash("sha256")).length(t.requirements.filter(r=>r.type==="eula").length)}),
+    z.strictObject({action:z.literal("install"),creation:creationSchema,owner:z.uuid(),revisions:z.array(z.hash("sha256")).length(t.requirements.filter(r=>r.type==="eula").length)}),
     z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
     z.strictObject({action:z.literal("exposure"),id:z.uuid(),exposure:exposureSchema}),
     z.strictObject({action:z.literal("delete"),id:z.uuid(),confirm:z.string()})
@@ -3947,7 +3955,7 @@ app.post("/api/game/:id",async req=>{
       if(body.action==="prepare"){
         if(body.planId&&!plans().some(p=>p.id===body.planId&&p.integration===id))throw userError("Bauplan nicht integriert. Im Reiter Baupläne zuerst integrieren.");
         if(id==="space-engineers"&&!body.planId)throw userError("Space Engineers zuerst über den Reiter Baupläne integrieren.");
-        const options=kitSettings(t,body.options),java=isJavaGame(id);
+        const options=isKit(id)?kitSettings(t,body.options):{},java=isJavaGame(id);
         const legacyHeap=id==="hytale"?legacyHytaleHeap(pending?.options):undefined;
         const heap=java?parseJavaHeap(id,body.heap??pending?.heap??legacyHeap):undefined;
         const limits=parseResourceLimits(body.cpuCores,java?undefined:body.memoryMiB,recommendedResources(id,heap));
@@ -3968,14 +3976,16 @@ app.post("/api/game/:id",async req=>{
       let created:GameWorld|undefined;
       try{
         await cancellableInstall(async()=>{
+          const initial=creationChanges(id,managedConfigSpecs(id),body.creation??{});
           created=await createGame(id,pending.port,reportStep,pending.owner,pending.exposure,pending.options,source?.folder,pending.name??name,heap);
+          await applyManagedCreationOptions(id,created,initial);
           created=await applyCreateResources(id,pending.owner,created,parseResourceLimits(pending.cpuCores,java?undefined:pending.memoryMiB,recommendedResources(id,heap)));
           set(id,[...list(),created]);set(id+"Draft",null);
           reportStep(name+" · Server starten");
           await gameControl(created,"start",gslt);
         });
       }catch(error){
-        if(error instanceof InstallCancelled&&created){
+        if(created&&(error instanceof InstallCancelled||error instanceof CreationWriteError)){
           set(id,list().filter(v=>v.owner!==created!.owner));set(id+"Draft",pending);
           await discardGame(created);
         }
@@ -4012,7 +4022,7 @@ app.post("/api/terraria",async req=>terrariaAction(req.body));
 async function terrariaAction(input:unknown){
   if(step)throw Error("Ein Vorgang läuft bereits.");
   const body=z.discriminatedUnion("action",[
-    z.strictObject({action:z.literal("install"),name:serverName,port:z.int().min(1024).max(65535),exposure:exposureSchema,cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional(),edition:z.enum(["vanilla","tmodloader","tshock"]).optional()}),
+    z.strictObject({action:z.literal("install"),creation:creationSchema,name:serverName,port:z.int().min(1024).max(65535),exposure:exposureSchema,cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional(),edition:z.enum(["vanilla","tmodloader","tshock"]).optional()}),
     z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
     z.strictObject({action:z.literal("exposure"),id:z.uuid(),exposure:exposureSchema}),
     z.strictObject({action:z.literal("delete"),id:z.uuid(),confirm:z.string()})
@@ -4027,14 +4037,16 @@ async function terrariaAction(input:unknown){
       let created:TerrariaWorld|undefined;
       try{
         await cancellableInstall(async()=>{
+          const initial=creationChanges("terraria",managedConfigSpecs("terraria"),body.creation??{});
           created=await createTerraria(body.name,body.port,reportStep,undefined,body.exposure,edition);
+          await applyManagedCreationOptions("terraria",created,initial);
           created=await applyCreateResources("terraria",created.owner,created,parseResourceLimits(body.cpuCores,body.memoryMiB,recommendedResources("terraria")));
           set("terraria",[...list(),created]);
           reportStep(`${terrariaEditionLabel(created.edition)} · Server starten`);
           await terrariaControl(created,"start");
         });
       }catch(error){
-        if(error instanceof InstallCancelled&&created){
+        if(created&&(error instanceof InstallCancelled||error instanceof CreationWriteError)){
           set("terraria",list().filter(v=>v.owner!==created!.owner));
           await discardTerraria(created);
         }
@@ -4088,7 +4100,7 @@ app.post("/api/venice",async req=>{
   const body=z.discriminatedUnion("action",[
     z.strictObject({action:z.literal("prepare"),name:serverName,port:z.int().min(1024).max(65535),exposure:exposureSchema,cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional()}),
     z.strictObject({action:z.literal("decline")}),
-    z.strictObject({action:z.literal("install"),owner:z.uuid(),revisions:z.array(z.hash("sha256")).length(1)}),
+    z.strictObject({action:z.literal("install"),creation:creationSchema,owner:z.uuid(),revisions:z.array(z.hash("sha256")).length(1)}),
     z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
     z.strictObject({action:z.literal("exposure"),id:z.uuid(),exposure:exposureSchema}),
     z.strictObject({action:z.literal("delete"),id:z.uuid(),confirm:z.string()})
@@ -4123,14 +4135,16 @@ app.post("/api/venice",async req=>{
       let created:VeniceWorld|undefined;
       try{
         await cancellableInstall(async()=>{
+          const initial=creationChanges("venice-unleashed",managedConfigSpecs("venice-unleashed"),body.creation??{});
           created=await createVenice(pending.name,pending.port,bf3Path,reportStep,pending.owner,pending.exposure);
+          await applyManagedCreationOptions("venice-unleashed",created,initial);
           created=await applyCreateResources("venice-unleashed",pending.owner,created,parseResourceLimits(pending.cpuCores,pending.memoryMiB,recommendedResources("venice-unleashed")));
           set("venice-unleashed",[...list(),created]);set("veniceDraft",null);
           reportStep("Battlefield 3 · Server starten");
           await veniceControl(created,"start",{key:key!,token:token!});
         });
       }catch(error){
-        if(error instanceof InstallCancelled&&created){
+        if(created&&(error instanceof InstallCancelled||error instanceof CreationWriteError)){
           set("venice-unleashed",list().filter(v=>v.owner!==created!.owner));set("veniceDraft",pending);
           await discardVenice(created);
         }
@@ -4162,18 +4176,14 @@ app.post("/api/venice",async req=>{
   }finally{step=lastStep="";started=changed=0;transfer=undefined;installAborting=false;}
 });
 type DirectDraft={name:string;owner:string;port:number;exposure?:Exposure;versionId?:string;cpuCores?:number|null;memoryMiB?:number|null;options?:Record<string,string>};
-async function applyManagedCreationOptions(kind:ManagedKind,server:{owner:string;container:string},options:Record<string,string>){
-  if(!Object.keys(options).length)return;
+class CreationWriteError extends Error{}
+async function applyManagedCreationOptions(kind:ManagedKind,server:{owner:string;container:string},files:Map<string,Record<string,string>>){
   const target={kind,server} as ManagedServer;
-  for(const spec of managedConfigSpecs(kind)){
-    const config=await readManagedConfig(target,spec.path);
-    const changes=Object.fromEntries(spec.options
-      .map(option=>[option.key.join("."),options[option.key.join(".")]??options[option.key[0]]])
-      .filter((entry):entry is [string,string]=>entry[1]!==undefined&&entry[1]!==""));
-    if(Object.keys(changes).length){
-      if(!config.exists)throw Error(`${kind}: Konfigurationsdatei ${spec.path} wurde nach der Installation nicht angelegt.`);
-      await writeManagedConfig(target,spec.path,changes,config.hash);
-    }
+  for(const [path,changes] of files){
+    try{
+      const config=await readManagedConfig(target,path);
+      await writeManagedConfig(target,path,changes,config.hash);
+    }catch{throw new CreationWriteError("Einstellungen konnten nicht gespeichert werden. Datei prüfen: "+path);}
   }
 }
 for(const adapter of DIRECT_GAMES){
@@ -4189,7 +4199,7 @@ for(const adapter of DIRECT_GAMES){
        z.strictObject({action:z.literal("prepare"),name:serverName,port:z.int().min(1024).max(65535),exposure:exposureSchema,versionId:z.string().min(1).max(64).optional(),
          cpuCores:z.number().nullable().optional(),memoryMiB:z.int().nullable().optional(),options:z.record(z.string(),z.string().max(256)).optional()}),
       z.strictObject({action:z.literal("decline")}),
-      z.strictObject({action:z.literal("install"),owner:z.uuid(),revisions:z.array(z.hash("sha256")).length(1)}),
+      z.strictObject({action:z.literal("install"),creation:creationSchema,owner:z.uuid(),revisions:z.array(z.hash("sha256")).length(1)}),
       z.strictObject({action:z.enum(["start","stop"]),id:z.uuid()}),
       z.strictObject({action:z.literal("exposure"),id:z.uuid(),exposure:exposureSchema}),
       z.strictObject({action:z.literal("delete"),id:z.uuid(),confirm:z.string()})
@@ -4205,7 +4215,7 @@ for(const adapter of DIRECT_GAMES){
         if(!versionId||!versions.some(v=>v.id===versionId))throw Error("Gewählte Version ist nicht verfügbar.");
         await requirePorts(adapter.id,body.port);
         const terms=await cancellableInstall(()=>adapter.terms());
-         set(draftKey,{name:body.name,owner:pending?.owner??randomUUID(),port:body.port,exposure:body.exposure,versionId,cpuCores:body.cpuCores,memoryMiB:body.memoryMiB,options:body.options});
+         set(draftKey,{name:body.name,owner:pending?.owner??randomUUID(),port:body.port,exposure:body.exposure,versionId,cpuCores:body.cpuCores,memoryMiB:body.memoryMiB});
         return {terms};
       }
       if(body.action==="install"){
@@ -4217,15 +4227,16 @@ for(const adapter of DIRECT_GAMES){
         let created:DirectWorld|undefined;
         try{
           await cancellableInstall(async()=>{
+             const initial=creationChanges(adapter.id as ManagedKind,managedConfigSpecs(adapter.id as ManagedKind),body.creation??{});
              created=await adapter.create({name:pending.name,port:pending.port,versionId:pending.versionId},reportStep,pending.owner,pending.exposure);
-             await applyManagedCreationOptions(adapter.id as ManagedKind,created,pending.options??{});
+             await applyManagedCreationOptions(adapter.id as ManagedKind,created,initial);
             created=await applyCreateResources(adapter.id,pending.owner,created,parseResourceLimits(pending.cpuCores,pending.memoryMiB,recommendedResources(adapter.id)));
             set(listKey,[...list(),created]);set(draftKey,null);
             reportStep(adapter.label+" · Server starten");
             await adapter.control(created,"start");
           });
         }catch(error){
-          if(error instanceof InstallCancelled&&created){
+          if(created&&(error instanceof InstallCancelled||error instanceof CreationWriteError)){
             set(listKey,list().filter(v=>v.owner!==created!.owner));set(draftKey,pending);
             await adapter.discard(created);
           }
@@ -4274,13 +4285,19 @@ app.post("/api/openmp",{bodyLimit:134217728},async req=>{
       try{
         await cancellableInstall(async()=>{
           const result=await installOmp(name,port,exposure,start,password);
+          created=result.server;
+          const join=req.headers["x-openmp-join-password"];
+          if(join!==undefined){
+            const changes=creationChanges("openmp",managedConfigSpecs("openmp"),{password:z.string().regex(/^[A-Za-z0-9_.@!-]{1,32}$/).parse(join)});
+            await applyManagedCreationOptions("openmp",created,changes);
+          }
           packageInfo=result.packageInfo;
           created=await applyCreateResources("openmp",result.server.owner,result.server,parseResourceLimits(resources?.cpuCores,resources?.memoryMiB,recommendedResources("openmp")));
           set("openmp",[...ompList(),created]);
           await ompControl(created,"start");
         });
       }catch(error){
-        if(error instanceof InstallCancelled&&created){
+        if(created&&(error instanceof InstallCancelled||error instanceof CreationWriteError)){
           set("openmp",ompList().filter(v=>v.owner!==created!.owner));
           await discardOmp(created);
         }
@@ -4581,8 +4598,8 @@ app.post("/api/:id/manage",async req=>{
   }finally{step="";}
 });
 app.post("/api/action",async req=>{
-  const {action,heap,revision:seen,id,name,version:requested,kind,exposure,cpuCores}=z.strictObject({
-    action:z.enum(["prepare","save","decline","accept","install","start","restart","stop"]),
+  const {creation,action,heap,revision:seen,id,name,version:requested,kind,exposure,cpuCores}=z.strictObject({
+    creation:creationSchema,action:z.enum(["prepare","save","decline","accept","install","start","restart","stop"]),
     id:z.uuid().optional(),name:serverName.optional(),version:version.optional(),kind:kindSchema.optional(),
     heap:z.int().optional(),revision:z.string().optional(),exposure:exposureSchema.optional(),cpuCores:z.number().nullable().optional()
   }).parse(req.body);
@@ -4691,6 +4708,7 @@ app.post("/api/action",async req=>{
           await applyPack(created,prepared,uploads,s=>{step=s;});
           created.release.pack=prepared.pack;
         }
+        if(creation&&Object.keys(creation).length)created=await reconfigure(template,created,{...created},creation);
         set("servers",[...servers(),created]);
         step="Server starten";
         await start(created);

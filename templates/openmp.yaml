@@ -14,4 +14,8 @@ requirements:
     required: false
     url: https://open.mp/docs/server/Installation
 protected: [omp-server, gamemodes, components, plugins, scriptfiles]
-configs: [{path: config.json, format: json}]
+configs:
+  - path: config.json
+    format: json
+    options:
+      - {key: [password], type: password, maxLength: 32, label: {de: Beitrittspasswort}}

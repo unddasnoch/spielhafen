@@ -24,3 +24,4 @@ configs:
       - {key: [Cluster], type: text, maxLength: 48, label: {de: Clustername}}
       - {key: [Spieler], type: integer, min: 1, max: 64, label: {de: Spielerlimit}}
       - {key: [Hoehlen], type: choice, values: [ja, nein], label: {de: Höhlen}}
+      - {key: [JoinPassword], type: password, maxLength: 32, label: {de: Beitrittspasswort}}

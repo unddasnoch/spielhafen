@@ -1,3 +1,4 @@
+import {useCreation} from "./creation.tsx";
 import {SetupAction,SetupNameField,SetupReview,portSummary,setupPortBlocker} from "./setup-review.tsx";
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
@@ -20,6 +21,7 @@ export function VenicePanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()=>
   const [installing,setInstalling]=useState(false),[error,warn]=useState("");
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults("venice-unleashed");
   const [resources,setResources]=useState<ResourceChoice>();
+  const creation=useCreation("venice-unleashed");
   const portCheck=usePortCheck({kind:"venice-unleashed",port,enabled:!locked&&!installing&&!!status,autoSelect:status?.pending?undefined:edit});
   useEffect(()=>{
     if(resourceDefaults&&!resources){
@@ -75,7 +77,7 @@ export function VenicePanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()=>
     setInstalling(true);warn("");
     await run(async()=>{
       try{
-        await api("venice",{action:"install",owner:status.pending!.owner,revisions:terms.map(t=>t.revision)});
+        await api("venice",{action:"install",creation:creation.values,owner:status.pending!.owner,revisions:terms.map(t=>t.revision)});
         onNavigate?.("Meine Server");
       }catch(e){warn(e instanceof Error?e.message:"Battlefield 3 konnte nicht installiert werden.");throw e;}
       finally{setInstalling(false);}
@@ -135,10 +137,11 @@ export function VenicePanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()=>
         </div>
         <PortList check={portCheck} defs={status?.template.ports}/>
         {exposure==="network"&&<p className="setting-note">Der Server ist im lokalen Netzwerk erreichbar. Für die VU-Serverliste und Beitritte von außen müssen Ports und Join-Adresse passen; die echte Erreichbarkeit wird erst beim Clienttest bestätigt.</p>}
+        {creation.form}
         {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={locked||installing}/>
           :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
         <SetupReview version={undefined} exposure={exposure} ports={portSummary(portCheck,String(port))} resources={resources}/>
-        <SetupAction reason={(locked||installing?"Ein anderer Vorgang läuft.":"")||(!name.trim()?"Gib einen Namen für den Server ein.":"")||setupPortBlocker(portCheck)||(!hostReady?"Wähle zuerst den Battlefield-3-Spielordner.":"")||(!validResourceChoice(resources)?"Prüfe CPU und RAM.":"")} onClick={()=>void prepare()}>{pending?"Entwurf aktualisieren":"Weiter zu Schlüssel und Lizenz"}</SetupAction>
+        <SetupAction reason={creation.reason||(locked||installing?"Ein anderer Vorgang läuft.":"")||(!name.trim()?"Gib einen Namen für den Server ein.":"")||setupPortBlocker(portCheck)||(!hostReady?"Wähle zuerst den Battlefield-3-Spielordner.":"")||(!validResourceChoice(resources)?"Prüfe CPU und RAM.":"")} onClick={()=>void prepare()}>{pending?"Entwurf aktualisieren":"Weiter zu Schlüssel und Lizenz"}</SetupAction>
       </fieldset>
       {!hostReady&&<p className="setting-note">Zuerst den BF3-Spielordner auswählen. Bis dahin wird kein Download und kein Container gestartet.</p>}
       {pending&&<div className="venice-credentials">

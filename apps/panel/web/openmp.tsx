@@ -13,6 +13,8 @@ type StartMode="gungame"|"amx"|"package";
 const mib=(bytes:number)=>(bytes/1048576).toFixed(1)+" MiB";
 export function OpenMP({busy,step,run,onNavigate}:{busy:boolean;step?:string;run:(fn:()=>Promise<void>)=>Promise<void>;onNavigate?:(page:string)=>void}){
   const [status,set]=useState<Status>(),[name,rename]=useState("Mein open.mp-Server"),[port,edit]=useState(7777),[exposure,setExposure]=useState<Exposure>("local"),[installing,setInstalling]=useState(false);
+  const [join,setJoin]=useState<string>();
+  const joinHeaders:Record<string,string>=join?{"X-OpenMP-Join-Password":join}:{};
   const [rconPassword,setRconPassword]=useState("");
   const rconValid=/^[A-Za-z0-9]{8,32}$/.test(rconPassword)&&!/^change-?me\d*$/i.test(rconPassword);
   const [startMode,setStartMode]=useState<StartMode>("gungame"),[upload,selectUpload]=useState<File>(),[error,warn]=useState("");
@@ -44,11 +46,11 @@ export function OpenMP({busy,step,run,onNavigate}:{busy:boolean;step?:string;run
         const limitParam=(value:number|null|undefined)=>value===null?"unlimited":value===undefined?"":String(value);
         if(startMode==="gungame"){
           result=await api("openmp",{action:"install",name:name.trim(),port,exposure,rconPassword,
-            ...(resources?{cpuCores:resources.cpuCores,memoryMiB:resources.memoryMiB}:{})});
+            ...(resources?{cpuCores:resources.cpuCores,memoryMiB:resources.memoryMiB}:{})},joinHeaders);
         }else{
           const query=new URLSearchParams({action:"install",mode:startMode,name:name.trim(),port:String(port),exposure,
             cpuCores:limitParam(resources?.cpuCores),memoryMiB:limitParam(resources?.memoryMiB)});
-          result=await api("openmp?"+query.toString(),upload!,{"X-OpenMP-Rcon-Password":rconPassword});
+          result=await api("openmp?"+query.toString(),upload!,{...joinHeaders,"X-OpenMP-Rcon-Password":rconPassword});
         }
         if(result.packageInfo){
           toast(`open.mp-Paket integriert: ${result.packageInfo.imported} Dateien übernommen, ${result.packageInfo.skipped} übersprungen.`);
@@ -73,6 +75,10 @@ export function OpenMP({busy,step,run,onNavigate}:{busy:boolean;step?:string;run
         <div className="setup-fields">
           <SetupNameField value={name} onChange={rename}/>
           <SetupPortField label="UDP-Port" check={portCheck} onChange={edit}/>
+          <div className="setup-option">
+            <label className="check-option"><input type="checkbox" checked={join!==undefined} onChange={e=>setJoin(e.target.checked?"":undefined)}/>Beitrittspasswort</label>
+            <input aria-label="Beitrittspasswort" type="password" autoComplete="new-password" maxLength={32} disabled={join===undefined} value={join??""} onChange={e=>setJoin(e.target.value)}/>
+          </div>
           <label>RCON-Passwort (Pflichtfeld)<input aria-describedby="omp-rcon-hint" type="password" name="rconPassword" value={rconPassword} minLength={8} maxLength={32} autoComplete="new-password" spellCheck={false} placeholder="8–32 Zeichen, Buchstaben und Zahlen" onChange={e=>{setRconPassword(e.target.value);warn("");}} aria-invalid={rconPassword.length>0&&!rconValid||undefined} required/></label>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
         </div>
@@ -111,7 +117,7 @@ export function OpenMP({busy,step,run,onNavigate}:{busy:boolean;step?:string;run
         {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={busy||!!step||installing}/>
           :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
         <SetupReview version={status?.version} exposure={exposure} ports={portSummary(portCheck,port+" UDP")} resources={resources}/>
-        <SetupAction reason={(busy||!!step||installing?"Ein anderer Vorgang läuft oder die Daten werden geladen.":"")||(!name.trim()?"Gib einen Namen für den Server ein.":"")||setupPortBlocker(portCheck)||(!fileOk?"Wähle die erforderliche Datei für diese Startoption.":"")||(!rconValid?"Gib ein gültiges RCON-Passwort ein.":"")||(!validResourceChoice(resources)?"Prüfe CPU und RAM.":"")} onClick={()=>void install()}>{installing?"Wird installiert und gestartet …":"Installieren und starten"}</SetupAction>
+        <SetupAction reason={(join!==undefined&&!/^[A-Za-z0-9_.@!-]{1,32}$/.test(join)?"Beitrittspasswort: A–Z, a–z, 0–9, _.@!-":"")||(busy||!!step||installing?"Ein anderer Vorgang läuft oder die Daten werden geladen.":"")||(!name.trim()?"Gib einen Namen für den Server ein.":"")||setupPortBlocker(portCheck)||(!fileOk?"Wähle die erforderliche Datei für diese Startoption.":"")||(!rconValid?"Gib ein gültiges RCON-Passwort ein.":"")||(!validResourceChoice(resources)?"Prüfe CPU und RAM.":"")} onClick={()=>void install()}>{installing?"Wird installiert und gestartet …":"Installieren und starten"}</SetupAction>
       </fieldset>
     </section>
   </>;

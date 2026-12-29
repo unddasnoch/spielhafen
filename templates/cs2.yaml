@@ -24,6 +24,7 @@ configs:
   - path: panel/server.cfg
     format: source
     options:
+      - {key: [sv_password], type: password, maxLength: 64, label: {de: Beitrittspasswort}}
       - {key: [hostname], type: text, maxLength: 64, label: {de: Servername}}
       - {key: [sv_lan], type: boolean, label: {de: Nur LAN}}
       - {key: [mp_autoteambalance], type: boolean, label: {de: Teams automatisch ausgleichen}}

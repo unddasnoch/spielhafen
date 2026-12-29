@@ -6,6 +6,7 @@ install)
   $STEAM +force_install_dir /data +login anonymous +app_update 380870 validate +quit
   test -s /data/start-server.sh || exit 41
   chmod +x /data/start-server.sh
+  mkdir -p /data/Zomboid/Server
   ;;
 start)
   cd /data
@@ -31,7 +32,8 @@ if isinstance(doc, dict) and isinstance(doc.get("vmArgs"), list):
     os.replace(tmp, path)
 PY
   fi
-  exec ./start-server.sh -servername panel -adminpassword change-me-admin
+  if [ ! -s /data/.panel-admin ]; then (umask 077; od -An -N16 -tx1 /dev/urandom | tr -d ' \n' > /data/.panel-admin); fi
+  exec ./start-server.sh -servername panel -adminpassword "$(cat /data/.panel-admin)"
   ;;
 *) exit 1 ;;
 esac

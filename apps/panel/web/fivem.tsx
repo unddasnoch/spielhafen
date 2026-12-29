@@ -13,6 +13,7 @@ type Status={pending:Draft|null;entry:Entry|null;list:unknown[]};
 type Preflight={os:string;arch:string;port:number;artifactBytes:number;dataBytes:number;availableBytes:number;requiredBytes:number};
 export function FiveMPanel({locked,error,run,onNavigate=()=>{}}:{locked:boolean;error:string;run:(fn:()=>Promise<void>)=>Promise<void>;onNavigate?:(page:string)=>void}){
   const [status,setStatus]=useState<Status>(),[name,setName]=useState("Mein FiveM-Server"),[port,setPort]=useState(30120);
+  const [slots,setSlots]=useState(8);
   const [edition,setEdition]=useState<Edition>("legacy"),[exposure,setExposure]=useState<Exposure>("local"),[terms,setTerms]=useState<Terms>(),[preflight,setPreflight]=useState<Preflight>();
   const [installing,setInstalling]=useState(false),dialog=useRef<HTMLDialogElement>(null),reopened=useRef(false);
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults("fivem");
@@ -55,7 +56,7 @@ export function FiveMPanel({locked,error,run,onNavigate=()=>{}}:{locked:boolean;
     setInstalling(true);
     await run(async()=>{
       try{
-        await api("fivem",{action:"install",owner:pending.owner,revision:terms.revision});
+        await api("fivem",{action:"install",owner:pending.owner,revision:terms.revision,maxClients:slots});
         setStatus(await api("fivem"));setTerms(undefined);setPreflight(undefined);dialog.current?.close();reopened.current=false;onNavigate("Meine Server");
       }finally{setInstalling(false);}
     });
@@ -73,6 +74,7 @@ export function FiveMPanel({locked,error,run,onNavigate=()=>{}}:{locked:boolean;
       <fieldset className="setup-form" disabled={busy||!status}>
         <div className="setup-fields">
           <SetupNameField value={name} onChange={setName}/>
+          <label>Spielerplätze<input type="number" min={1} max={48} value={slots} onChange={e=>setSlots(+e.target.value)}/></label>
           <label>GTA-V-Ausgabe<select value={edition} onChange={e=>setEdition(e.target.value as Edition)}>
             <option value="legacy">GTA V Legacy · empfohlen für diesen Test</option><option value="enhanced">GTA V Enhanced · Early Access</option>
           </select></label>

@@ -1,3 +1,4 @@
+import {useCreation} from "./creation.tsx";
 import {SetupAction,SetupNameField,SetupReview} from "./setup-review.tsx";
 import { useState,useEffect,useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -131,6 +132,7 @@ function App(){
     if(!res.ok)throw Error(result.error);
   }
   const d=s?.draft;
+  const mc=useCreation(d&&!d.update?"minecraft":"");
   useEffect(()=>{
     if(resourceDefaults&&!mcCpu&&d)setMcCpu({cpuCores:d.cpuCores===undefined?resourceDefaults.cpuCores:d.cpuCores,memoryMiB:resourceDefaults.memoryMiB});
   },[resourceDefaults,d]);
@@ -162,7 +164,7 @@ function App(){
     if(action==="prepare"&&(kind??d?.release.kind??"paper")==="paper"&&!s?.contact){contact.current?.showModal();return;}
     run(async()=>{
       try{
-        const result=await api("action",{action,kind,revision:d?.revision,
+        const result=await api("action",{action,kind,revision:d?.revision,creation:action==="install"&&!d?.update?mc.values:undefined,
           name:d&&name.trim()?name:undefined,version:d&&version&&action!=="decline"?version:undefined,
           heap:["save","install","accept"].includes(action)?ram:undefined,
           cpuCores:["save","install"].includes(action)&&mcCpu?mcCpu.cpuCores:undefined,
@@ -289,6 +291,7 @@ function App(){
               {uploaded.includes(m.hash)?<p className="inline-success">Datei geprüft und hochgeladen.</p>:<FilePicker compact accept=".jar" disabled={busy} title="JAR-Datei auswählen" hint="Heruntergeladene Datei hier ablegen oder auswählen" onSelect={file=>run(async()=>{await api("upload?hash="+m.hash,file);mark(old=>[...old,m.hash]);})}/>}
             </div>)}
           </section>}
+          {!d.accepted&&mc.form}
           {!d.accepted?<section className="minecraft-setup-card">
             <h2>Minecraft-Lizenz</h2>
             <p>Für den Betrieb des Servers ist deine Zustimmung zur Minecraft-Lizenz erforderlich. Bei Ablehnung wird die Installation abgebrochen.</p>
@@ -306,6 +309,7 @@ function App(){
                 {[...new Set([d.release.version,...versions])].map(v=><option key={v}>{v}</option>)}</select></label>
               <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
             </div>
+            {mc.form}
             {resourceDefaults&&mcCpu?<ResourceFields cpuOnly defaults={resourceDefaults} value={mcCpu} onChange={setMcCpu} disabled={busy}
               leading={<HeapField value={ram} onChange={edit} disabled={busy} recommendedMiB={s?.heap.default}/>}/>
               :<div className="resource-fields"><HeapField value={ram} onChange={edit} disabled={busy} recommendedMiB={s?.heap.default}/><p className="setting-note">{resourceError||"CPU-Auswahl wird geladen …"}</p></div>}
@@ -326,7 +330,7 @@ function App(){
             <p className="setting-note">{invalid?`Bitte ${s.heap.min} bis ${s.heap.max} ganze MiB eingeben.`:"Docker benötigt zusätzlich 1024 MiB für die Laufzeit."}</p>
             <div className="form-actions">
               <button className="quiet" disabled={busy||invalid||!validResourceChoice(mcCpu)} onClick={()=>action("save")}>Fortschritt speichern</button>
-              <button disabled={busy||invalid||!validResourceChoice(mcCpu)||!name.trim()||pack?.missing.some(m=>!uploaded.includes(m.hash))||d.secrets.some(e=>e.status==="fehlt")} onClick={()=>action("install")}>{d.update?"Sichern und aktualisieren":"Installieren und starten"}</button>
+              <button disabled={!!mc.reason||busy||invalid||!validResourceChoice(mcCpu)||!name.trim()||pack?.missing.some(m=>!uploaded.includes(m.hash))||d.secrets.some(e=>e.status==="fehlt")} onClick={()=>action("install")}>{d.update?"Sichern und aktualisieren":"Installieren und starten"}</button>
               <button className="danger" disabled={busy} onClick={()=>action("decline")}>Installation abbrechen</button>
             </div>
           </section>}

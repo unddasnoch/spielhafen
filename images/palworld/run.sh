@@ -14,7 +14,7 @@ install)
 start)
   test -s /data/PalServer.sh
   cd /data
-  exec ./PalServer.sh -port=8211 -players=32
+  exec ./PalServer.sh -port=8211
   ;;
 *) exit 1 ;;
 esac

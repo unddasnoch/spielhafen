@@ -585,6 +585,8 @@
   "Beim Verbinden pausieren": "Pause on join",
   "Beim Wechsel wird das Skript aus den Formularwerten neu erzeugt.": "Switching regenerates the script from the form values.",
   "Beitrittspasswort": "Join password",
+  "Welt-Seed": "World seed",
+  "Nur für die Erzeugung einer neuen Welt.": "Only used when generating a new world.",
   "Bekannt / offen": "Known / Open",
   "belegt": "used",
   "Belegt": "In use",

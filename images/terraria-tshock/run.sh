@@ -33,6 +33,9 @@ install)
   rm -rf /data/server.old
   chmod -R u+rwX,go+rX /data/server
   chmod +x /data/server/TShock.Server
+  if ! test -s /data/serverconfig.txt; then
+    printf 'world=/data/worlds/World.wld\nautocreate=2\nmaxplayers=8\npassword=\n' > /data/serverconfig.txt
+  fi
   ;;
 start)
   test -s "$SERVER/TShock.Server" || { echo 'TShock-Serverdatei fehlt.' >&2; exit 41; }
@@ -43,7 +46,7 @@ start)
   mkfifo "$FIFO"
   exec 3<>"$FIFO"
   cd "$SERVER"
-  ./TShock.Server -world /data/worlds/World.wld -autocreate 2 -port 7777 -maxplayers 8 <&3 &
+  ./TShock.Server -config /data/serverconfig.txt -port 7777 <&3 &
   CHILD=$!
   stop_server() {
     printf 'exit\n' >&3 2>/dev/null || true

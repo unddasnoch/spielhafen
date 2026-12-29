@@ -44,6 +44,7 @@ export function kitSettings(t:Template,values:Record<string,string>={}){
   const settings:Record<string,string>={};
   for(const key of Object.keys(normalized))if(!Object.hasOwn(defaults,key))throw Error("Unbekannte Spieloption. Formular neu laden.");
   for(const option of t.configs[0].options){
+    if(option.type==="password")continue;
     const key=option.key[0],value=normalized[key]??defaults[key];
     if(typeof value!=="string"||!value&&defaults[key]||value.includes("..")||
       !/^[a-zA-Z0-9_@.,; -]*$/.test(value)||value.startsWith("-")||

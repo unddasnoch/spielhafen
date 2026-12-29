@@ -19,6 +19,7 @@ configs:
   - path: Pal/Saved/Config/LinuxServer/PalWorldSettings.ini
     format: palworld
     options:
+      - {key: [ServerPassword], type: password, maxLength: 64, label: {de: Beitrittspasswort}}
       - {key: [ServerName], type: text, maxLength: 64, label: {de: Servername}}
       - {key: [ServerDescription], type: text, maxLength: 128, label: {de: Serverbeschreibung}}
       - {key: [ServerPlayerMaxNum], type: integer, min: 1, max: 128, label: {de: Maximale Spielerzahl}}

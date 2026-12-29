@@ -1,3 +1,4 @@
+import {useCreation} from "./creation.tsx";
 import {SetupAction,SetupNameField,SetupReview,portSummary,setupPortBlocker} from "./setup-review.tsx";
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
@@ -16,11 +17,10 @@ type Props={id:string;title:string;kicker:string;intro:string;notes?:string[];fa
 export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],defaultName,locked,run,onNavigate}:Props){
   const [status,set]=useState<State>(),[name,rename]=useState(defaultName??`Mein ${title}-Server`),[port,edit]=useState(0);
   const [versionId,choose]=useState(""),[exposure,setExposure]=useState<Exposure>("local");
-  const [values,change]=useState<Record<string,string>>({});
-  const [enabled,setEnabled]=useState<Record<string,boolean>>({});
   const [installing,setInstalling]=useState(false),[error,warn]=useState("");
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults(id);
   const [resources,setResources]=useState<ResourceChoice>();
+  const creation=useCreation(id);
   const portCheck=usePortCheck({kind:id,port,enabled:!locked&&!installing&&!!status,autoSelect:status?.pending?undefined:edit});
   const initialized=useRef(false);
   useEffect(()=>{
@@ -38,8 +38,6 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
       edit(next.pending?.port??next.template.ports[0]?.container??0);
       choose(next.pending?.versionId??next.versions[0]?.id??"");
        setExposure(next.pending?.exposure??"local");
-        change(next.pending?.options??{});
-        setEnabled(Object.fromEntries(Object.keys(next.pending?.options??{}).map(key=>[key,true])));
     }
     return next;
   }
@@ -48,7 +46,7 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
     if(!name.trim()||port<1024||port>65535)return;
     await run(async()=>{
       try{
-         await api(id,{action:"prepare",name:name.trim(),port,exposure,versionId:versionId||undefined,options:Object.fromEntries(Object.entries(values).filter(([key])=>enabled[key]!==false)),
+         await api(id,{action:"prepare",name:name.trim(),port,exposure,versionId:versionId||undefined,
           ...(resources?{cpuCores:resources.cpuCores,memoryMiB:resources.memoryMiB}:{})});
         await refresh();
       }catch(e){warn(e instanceof Error?e.message:"Bedingungen konnten nicht geladen werden.");throw e;}
@@ -66,7 +64,7 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
     setInstalling(true);warn("");
     await run(async()=>{
       try{
-        await api(id,{action:"install",owner:pending.owner,revisions:terms.map(t=>t.revision)});
+        await api(id,{action:"install",creation:creation.values,owner:pending.owner,revisions:terms.map(t=>t.revision)});
         onNavigate?.("Meine Server");
       }catch(e){warn(e instanceof Error?e.message:`${title} konnte nicht installiert werden.`);throw e;}
       finally{setInstalling(false);}
@@ -97,25 +95,14 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
           </select></label>}
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
         </div>
-        {!!status?.template.options?.length&&<div className="setup-fields">
-          {status.template.options?.map(option=>{
-            const key=option.key.join("."),value=values[key]??"",active=enabled[key]===true;
-            const update=(v:string)=>{change({...values,[key]:v});setEnabled({...enabled,[key]:true});};
-            const toggle=()=>setEnabled({...enabled,[key]:!active});
-            const control=option.type==="boolean"
-              ? <select value={value||"false"} disabled={!active} onChange={e=>update(e.target.value)}><option value="true">Ein</option><option value="false">Aus</option></select>
-              : option.values?<select value={value||option.values[0]} disabled={!active} onChange={e=>update(e.target.value)}>{option.values.map(v=><option key={v}>{v}</option>)}</select>
-              : <input type={option.type==="integer"||option.type==="number"?"number":option.type==="password"?"password":"text"} disabled={!active} min={option.min} max={option.max} value={value} onChange={e=>update(e.target.value)}/>;
-            return <div className="setup-option" key={key}><label className="check-option"><input type="checkbox" checked={active} onChange={toggle}/><span>{option.label.de}</span></label>{control}</div>;
-          })}
-        </div>}
         {selectedVersion&&versions.length===1&&<p className="setting-note">Version: {selectedVersion.label}</p>}
         <PortList check={portCheck} defs={status?.template.ports}/>
         {exposure==="network"&&<p className="setting-note">Der Server ist aus dem lokalen Netzwerk erreichbar. Host-Firewall prüfen; keine Router-Portweiterleitung einrichten.</p>}
+        {creation.form}
         {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={locked||installing}/>
           :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
         <SetupReview version={selectedVersion?.label} exposure={exposure} ports={portSummary(portCheck,String(port))} resources={resources}/>
-        <SetupAction reason={(locked||installing?"Ein anderer Vorgang läuft.":"")||(!name.trim()?"Gib einen Namen für den Server ein.":"")||setupPortBlocker(portCheck)||(versions.length>0&&!versionId?"Wähle eine Version.":"")||(!validResourceChoice(resources)?"Prüfe CPU und RAM.":"")} onClick={()=>void prepare()}>{pending?"Entwurf aktualisieren":"Weiter zur Lizenz"}</SetupAction>
+        <SetupAction reason={creation.reason||(locked||installing?"Ein anderer Vorgang läuft.":"")||(!name.trim()?"Gib einen Namen für den Server ein.":"")||setupPortBlocker(portCheck)||(versions.length>0&&!versionId?"Wähle eine Version.":"")||(!validResourceChoice(resources)?"Prüfe CPU und RAM.":"")} onClick={()=>void prepare()}>{pending?"Entwurf aktualisieren":"Weiter zur Lizenz"}</SetupAction>
       </fieldset>
       {pending&&<div className="license-box">
         <h3>Lizenz und Installation</h3>
@@ -125,7 +112,7 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
             {terms.map(term=><p key={term.id}><a href={term.url} target="_blank" rel="noreferrer">{term.label} vollständig lesen ↗</a></p>)}
             <div className="form-actions">
               <button className="quiet" disabled={locked||installing} onClick={()=>void decline()}>Ablehnen</button>
-              <button disabled={locked||installing||pending.port!==port||portCheck.state!=="ok"} onClick={()=>void install()}>{installing?"Wird installiert und gestartet …":"Annehmen und installieren"}</button>
+              <button disabled={!!creation.reason||locked||installing||pending.port!==port||portCheck.state!=="ok"} onClick={()=>void install()}>{installing?"Wird installiert und gestartet …":"Annehmen und installieren"}</button>
             </div>
           </>}
       </div>}

@@ -48,3 +48,4 @@ configs:
       - {key: [sv_logecho], type: integer, min: 0, max: 1, label: {de: Protokoll in Konsole}}
       - {key: [tf_bot_quota], type: integer, min: 0, max: 100, label: {de: Anzahl Bots}}
       - {key: [tf_bot_difficulty], type: integer, min: 0, max: 3, label: {de: Bot-Schwierigkeit}}
+      - {key: [JoinPassword], type: password, maxLength: 32, label: {de: Beitrittspasswort}}
