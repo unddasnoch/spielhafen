@@ -1,4 +1,6 @@
-# Arbeitsstand 1.2.1 – 29.12.2026
+# Arbeitsstand 1.2.2 – 29.12.2026
+
+Website trennt Plattform und Installationsweg: TAR-Import, Compose und lokaler Build aus Git als spielhafen:latest. Kein öffentlicher Registry-Pull verfügbar.
 
 NAS-Klickwege auf der Website mit Unraid Compose Manager Plus und CasaOS-Import abgeglichen. Älteres Unraid-Plugin separat erklärt. Echte NAS-Oberflächen noch offen.
 

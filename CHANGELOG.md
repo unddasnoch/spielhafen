@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.2.2] - 2026-12-29
+
+### Added
+- Drei getrennte Installationswege pro Plattform mit Direktlinks.
+
+### Changed
+- Docker-Image aus TAR, Compose und Repository-Build mit lokalem Tag `spielhafen:latest` separat erklärt.
+
+### Fixed
+- Die Anleitung zeigt, wie ein geladenes Image direkt ohne Compose gestartet wird.
+
+### Known issues
+- Kein öffentlicher Registry-Download. GitHub-Zugang oder NAS-Paket erforderlich.
+
 ## [1.2.1] - 2026-12-29
 
 ### Added
