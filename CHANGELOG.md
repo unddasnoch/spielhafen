@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.61.2] - 2026-12-29
+
+### Added
+- Eigener Kopfbereich für Servername, Status und Start-/Stopp-Aktionen in den Serverdetails.
+
+### Changed
+- Die Überschrift „Meine Server“ und „Server anlegen“ erscheinen in der Serverliste. In den Details führt „Zurück zu Meine Server“ dorthin.
+
+### Fixed
+- Die Reiter haben mehr Abstand, eine klar erkennbare Auswahl und umbrechende Zeilen bei schmalen Fenstern.
+
+### Known issues
+- Vollständige Spielinstallationen und Clientbeitritte stehen für die UI-Etappe weiterhin aus.
+
 ## [0.61.1] - 2026-12-29
 
 ### Added

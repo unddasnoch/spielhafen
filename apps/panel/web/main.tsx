@@ -244,13 +244,14 @@ function App(){
       {page==="GTA V"&&<FiveMPanel locked={busy||!!s?.step} error={error} run={run} onNavigate={navigateAfterSetup}/>}
       {(page==="Enshrouded"||page==="Counter-Strike 2")&&<SteamGame key={page} title={page} locked={busy||!!s?.step} run={run} onNavigate={navigateAfterSetup}/>}
       {keyless&&<KeylessSteamGame key={page} plan={plan} id={keyless.id} title={plan?.plan.title??keyless.title} locked={busy||!!s?.step} run={run} onNavigate={navigateAfterSetup}/>}
-      {page==="Meine Server"&&s&&<><div className="server-page-heading"><div><small>SERVERVERWALTUNG</small><h2>Meine Server</h2>
+      {page==="Meine Server"&&s&&<MyServers key={serverListRoute.visit} initialDetail={serverListRoute.key} locked={busy||!!s.step} error={error} run={run} minecraft={s.servers} navigate={go}
+        listHeading={<div className="server-page-heading"><div><small>SERVERVERWALTUNG</small><h2>Meine Server</h2>
           <p>Status und Live-Auslastung deiner installierten Spielserver auf einen Blick.</p></div>
-        <button disabled={busy||!!s.step} onClick={()=>go("Katalog")}>+ Server anlegen</button></div>
-        <MyServers key={serverListRoute.visit} initialDetail={serverListRoute.key} locked={busy||!!s.step} error={error} run={run} minecraft={s.servers} navigate={go} minecraftDetails={server=><ServerPanel key={server.owner}
+          <button disabled={busy||!!s.step} onClick={()=>go("Katalog")}>+ Server anlegen</button></div>}
+        minecraftDetails={server=><ServerPanel key={server.owner}
           i={server} startPack={startPack} run={run} busy={busy||!!s.step}
           action={action=>void run(async()=>{await api("action",{action,id:server.owner});await load();})}
-          reload={load} contact={s.contact} terms={s.termsUrl}/>} /></>}
+          reload={load} contact={s.contact} terms={s.termsUrl}/>} />}
       {page==="Minecraft"&&<>
         {!d&&<>
           <div className="row"><h2>Minecraft · Java Edition</h2><fieldset disabled={busy||!!s?.step||!s}>

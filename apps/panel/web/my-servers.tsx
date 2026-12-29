@@ -32,10 +32,10 @@ type Item={owner:string;kind:string;game:string;brand?:string;name:string;port:n
   limits?:{cpuCores:number|null;memoryMiB:number|null;autoRestart:boolean};
   limitDefaults?:{cpuCores:number|null;memoryMiB:number|null}};
 type Inventory={list:Item[];updatesChecking?:boolean;lastCheck?:number};
-type Props={locked:boolean;error:string;run:(fn:()=>Promise<void>)=>Promise<void>;minecraft:Server[];
+type Props={locked:boolean;error:string;run:(fn:()=>Promise<void>)=>Promise<void>;minecraft:Server[];listHeading:ReactNode;
   minecraftDetails:(server:Server)=>ReactNode;navigate:(page:string)=>void;initialDetail?:string};
 
-export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate,initialDetail=""}:Props){
+export function MyServers({locked,error,run,minecraft,listHeading,minecraftDetails,navigate,initialDetail=""}:Props){
   const [inventory,setInventory]=useState<Inventory>(),[detailKey,setDetailKey]=useState(initialDetail);
   const [deleting,setDeleting]=useState<Item>(),[deleteName,setDeleteName]=useState("");
   const [logItem,setLogItem]=useState<Item>();
@@ -125,12 +125,13 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate,
   const selected=list.find(item=>`${item.kind}:${item.owner}`===detailKey);
   if(selected){
     const mc=selected.kind==="minecraft"?minecraft.find(server=>server.owner===selected.owner):undefined;
-    return <><button className="quiet" onClick={()=>setDetailKey("")}>← Zurück zu Meine Server</button>
+    return <div className="server-detail-view">
+      <button type="button" className="quiet server-detail-back" onClick={()=>setDetailKey("")}>← Zurück zu Meine Server</button>
       {mc?minecraftDetails(mc):selected.kind==="minecraft"?<p role="status">Minecraft-Details werden geladen …</p>:<ServerSettings item={selected} locked={locked} error={error} run={run} refresh={refresh}
         toggle={()=>control(selected,selected.state==="running"?"stop":"start")} onBack={()=>setDetailKey("")}/>}
-    </>;
+    </div>;
   }
-  return <>{error&&<p role="alert">{error}</p>}
+  return <>{listHeading}{error&&<p role="alert">{error}</p>}
     {!inventory?<p>Serverliste wird geladen …</p>:!list.length?<section><h2>Noch keine Server</h2><p>Lege im Katalog einen Server an. Installierte Server erscheinen hier gesammelt.</p></section>:<>
       <div className="updates-toolbar">
         <div className="updates-toolbar-text">
