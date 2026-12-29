@@ -8,6 +8,7 @@ import {toast} from "./toast.tsx";
 import {AccountSecurity} from "./account.tsx";
 import {MemberAdmin,type MemberIdentity} from "./members.tsx";
 import {PortsOverview} from "./ports.tsx";
+import {VpsTunnelBox} from "./vps-tunnel.tsx";
 
 export type AuthState={setup:boolean;authenticated:boolean;onboarded?:boolean;member?:MemberIdentity};
 type ProfileDetails={vpnProvider?:VpnProvider;vpnAddress?:string};
@@ -227,15 +228,15 @@ function VpsFields({path,publicHost,vpsHost,onPublicHost,onVpsHost,onCheck,check
   return <div className="wizard-box">
     <h3><SetupIcon name={server?"stack":"server"} size={20}/> {server?"Server (VPS oder Root-Server)":"VPS / Cloud-Server"}</h3>
     <p>{path==="cgnat"
-      ? "Du kannst keine Ports freigeben – dein VPS mit öffentlicher IPv4 übernimmt die öffentliche Adresse und leitet nur die Spielports verschlüsselt an deinen PC weiter. Trage die Adresse ein, wenn du schon einen VPS hast."
+      ? "Ein VPS mit öffentlicher IPv4 leitet ausgewählte Spielports verschlüsselt an den Heimserver weiter. Für das Panel kannst du zusätzlich HTTPS einrichten."
       : server
         ? "Panel und Spiele sollen auf einem Server laufen. Auf dem Server führst du ./install.sh aus (Befehl unten); hier planst du das Ziel und prüfst die Erreichbarkeit."
-        : "Das Panel läuft später auf dem VPS und ist von überall erreichbar. Deine Spielserver bleiben auf diesem PC und verbinden sich per Tunnel. Trage die VPS-Adresse ein, wenn du schon einen hast."}</p>
+        : "Der VPS veröffentlicht die Panel-Anmeldung unter deiner HTTPS-Domain. Das Panel und seine Spielserver bleiben auf dem Heimserver und verbinden sich ausgehend mit dem VPS."}</p>
     <div className="setup-fields">
       <label>{server?"Server-Adresse (IP oder Hostname)":"VPS-Adresse (IP oder Hostname)"}
         <input value={vpsHost} onChange={e=>onVpsHost(e.target.value)} placeholder={server?"z. B. 203.0.113.10 oder server.meinedomain.de":"z. B. 203.0.113.10 oder vps.meinedomain.de"} autoComplete="off" spellCheck={false} disabled={disabled}/>
       </label>
-      <label>Domain für HTTPS <em className="optional-tag">optional</em>
+      <label>Domain für HTTPS {path!=="vps-panel"&&<em className="optional-tag">optional</em>}
         <input value={publicHost} onChange={e=>onPublicHost(e.target.value)} placeholder="z. B. panel.meinedomain.de" autoComplete="off" spellCheck={false} disabled={disabled}/>
       </label>
     </div>
@@ -243,7 +244,7 @@ function VpsFields({path,publicHost,vpsHost,onPublicHost,onVpsHost,onCheck,check
       <button type="button" className="quiet" disabled={disabled||checking} onClick={onCheck}><SetupIcon name="refresh" size={16}/> {checking?"Prüfe …":"Adresse prüfen"}</button>
       <p className="setting-note">{server
         ? "Der Server braucht Linux x86_64 mit öffentlicher IPv4; ./install.sh installiert Docker bei Bedarf automatisch."
-        : "Die automatische VPS-Einrichtung (Panel + Tunnel) folgt in Etappe 2 – dein Profil wird gespeichert."}</p>
+        : "Speichere das Zugriffsprofil. Danach kannst du die zusammengehörigen Docker-Pakete für den VPS und den Heimserver erstellen."}</p>
     </div>
   </div>;
 }
@@ -470,7 +471,7 @@ function NextSteps({path,profile,check}:{path:SetupPath;profile?:Profile;check?:
   </div>;
   if(path==="vps-panel"||path==="cgnat") return <div className="wizard-next">
     <strong><SetupIcon name="arrow" size={17}/> So geht’s weiter</strong>
-    <p>Dein Weg ist gespeichert. Die automatische VPS-Einrichtung – {path==="cgnat"?"VPS als Türöffner für deine Spielports inklusive HTTPS":"Panel auf dem VPS plus Tunnel zu deinen Spielen"} – folgt in der nächsten Etappe. Halte dafür einen VPS mit öffentlicher IPv4{profile?.vpsHost?` (${profile.vpsHost})`:" und deine Domain"} bereit. Dein Panel und deine Spiele laufen bis dahin ganz normal lokal.</p>
+    <p>Dein Weg ist gespeichert. Unter „System → Weg & Zugriff“ erstellst du die Pakete für den VPS und deinen Heimserver. Für HTTPS benötigst du eine Domain mit A-Eintrag auf die öffentliche VPS-IPv4.</p>
   </div>;
   return null;
 }
@@ -891,6 +892,7 @@ export function SystemPage(){
         {external&&<VpsFields path={path as "vps-panel"|"cgnat"|"server"} publicHost={publicHost} vpsHost={vpsHost} onPublicHost={value=>{setPublicHost(value);setSaved("");}} onVpsHost={value=>{setVpsHost(value);setSaved("");}}
           onCheck={()=>void refresh()} checking={checking} disabled={busy}/>}
         {path==="server"&&<ServerCommandBox publicHost={publicHost}/>}
+        {(path==="vps-panel"||path==="cgnat")&&<VpsTunnelBox path={path} key={`${path}:${saved}`}/>}
         {path==="fleet"&&<FleetNote/>}
         {localPanel&&<>
           <p>Wie möchtest du das Panel öffnen?</p>

@@ -1348,3 +1348,10 @@ html[data-reduce-motion] *,html[data-reduce-motion] *::before,html[data-reduce-m
 .member-server-choices span,.member-server-list h3{color:inherit;overflow-wrap:anywhere}
 .member-server-list h2,.member-server-list p{margin:0}
 .member-server-list .setting-card>header{align-items:flex-start}
+.vps-tunnel-form{display:grid;gap:14px;min-width:0;margin:16px 0}
+.vps-tunnel-form>label,.vps-port-choices{margin:0}
+.vps-tunnel-form>button,.vps-port-choices>button{justify-self:start}
+.vps-port-choices{display:grid;gap:8px;min-width:0;padding:12px;border:1px solid #405968;border-radius:12px}
+.vps-port-choices label{display:flex;align-items:flex-start;gap:10px;margin:0;cursor:pointer}
+.vps-port-choices input{flex:none;width:auto;margin:5px 0 0;accent-color:#70edcd}
+.vps-port-choices span{color:inherit;overflow-wrap:anywhere}

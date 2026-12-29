@@ -176,9 +176,9 @@ Beim ersten Start führt ein Assistent in vier Schritten durch die Einrichtung:
 1. **Konto:** Einrichtungscode (aus dem Link `#setup=CODE`, aus dem Startfenster/Log oder aus `data/SETUP-CODE.txt`) und Admin-Passwort (mindestens 12 Zeichen) festlegen. Passwort ändern, Zwei-Faktor-Authentifizierung und aktive Sitzungen findest du später unter **System → Sicherheit & Anmeldung**.
 2. **Dein Weg:** Drei große auswählbare Boxen mit Icon und Kurzbeschreibung – die passende ist bei erkannter Anschlussart mit „Passt zu dir“ markiert:
    - **LOKAL** – Panel + Spiele auf diesem PC (Docker). Zugriff lokal oder im Heimnetz.
-   - **VPS-PANEL** – Panel im Internet (VPS + HTTPS), Spiele laufen zu Hause und verbinden sich per Tunnel.
-   - **LTE / 5G · CGNAT** – Du kannst keine Ports freigeben (LTE/5G oder Router hinter CGNAT)? Ein VPS/Cloud-Server mit öffentlicher IPv4 übernimmt die öffentliche Adresse und leitet nur die Spielports an deinen PC weiter.
-   Das Panel erkennt CGNAT automatisch (öffentliche IPv4 im Bereich `100.64.0.0/10`).
+   - **VPS-PANEL** – Ein VPS stellt HTTPS bereit. Panel und Spiele bleiben auf dem Heimserver.
+   - **LTE / 5G · CGNAT** – Der VPS leitet die ausgewählten Spielports an den Heimserver weiter. HTTPS für das Panel ist optional.
+   Eine von außen ermittelte IPv4 allein schließt CGNAT nicht aus. Wähle CGNAT, wenn dein Router keine eigene öffentliche IPv4 hat.
 
    Darunter: **„Weitere Optionen anzeigen“** mit fünf zusätzlichen Wegen:
    - **EIGENE IPv4** – Panel + Spiele bleiben hier; eigene öffentliche IPv4 nötig (CGNAT blockiert), Router-Portfreigabe-Anleitung mit LAN-/öffentlicher IP, DynDNS-Tipp.
@@ -189,7 +189,33 @@ Beim ersten Start führt ein Assistent in vier Schritten durch die Einrichtung:
 3. **Systemcheck & Zugriff:** Der Check sortiert live in **„Das fehlt“**, **„Das wird empfohlen“** und **„Das ist da“** – mit konkretem Hinweis, was zu tun ist (z. B. Docker starten, Speicher freigeben, Panel auf `0.0.0.0` binden). Je nach Weg werden Docker, x86_64, Datenordner, RAM, freier Speicher, LAN-Bindung, Domain/HTTPS, Server-/VPS-Adresse (DNS), öffentliche IPv4 (CGNAT-Blocker), VPN-Adresse sowie playit.gg-Secret/Agent geprüft. Beim lokalen Weg und bei eigener IPv4 wird der Zugriff gewählt (Nur dieser PC / Heimnetz LAN / Domain mit HTTPS); bei Server-/VPS-Wegen können Adresse und Domain hinterlegt und geprüft werden.
 4. **Fertig:** Zusammenfassung mit Weg, erreichbaren Adressen, offenen Punkten und den nächsten Schritten für den gewählten Weg.
 
-**Stand der VPS-/Server-Wege:** Weg und Zugriff werden gespeichert; Server-/VPS-Adresse und Domain werden live geprüft. Die automatische Einrichtung auf einem VPS (Panel auf dem VPS, Tunnel/Relay für Spielports inklusive HTTPS) folgt in Etappe 2 – der Server-Weg liefert bereits den fertigen Installationsbefehl für den Server. Die Node-Flotte folgt in Etappe 3. Das Panel weist im Assistenten und auf der Systemseite transparent darauf hin.
+### VPS-Tunnel einrichten
+
+Speichere unter **System → Weg & Zugriff** VPS-PANEL oder CGNAT und die öffentliche IPv4
+oder den Hostnamen des VPS. Für das Panel über HTTPS muss ein DNS-A-Eintrag deiner
+Domain auf die VPS-IPv4 zeigen. Prüfe alte AAAA-Einträge, da die Pakete IPv4 verwenden.
+Wähle die freizugebenden Spielports und erstelle nach Bestätigung mit dem
+Admin-Passwort beide Pakete. Verwaltungsports wie RCON werden ausgefiltert.
+
+Beide Hosts benötigen Linux und Docker Compose. Entpacke jedes Paket auf dem
+zugehörigen Host in einen privaten Ordner. Führe in beiden Ordnern
+`docker compose up -d --force-recreate --remove-orphans` aus. Am VPS müssen
+TCP 7000 und die ausgewählten Spielport-/Protokollpaare erreichbar sein. Für HTTPS
+öffnet der VPS zusätzlich TCP 80 und 443 für Caddy. Der Heimserver baut den
+TLS-Tunnel ausgehend auf. Du brauchst keine eingehende Freigabe am Heimrouter.
+
+FRP prüft ein eigenes Tunnel-Zertifikat und ein gemeinsames Geheimnis. Behandle
+beide Pakete als vertraulich und installiere sie nach Änderungen oder spätestens
+vor Ablauf des Tunnel-Zertifikats (ein Jahr) gemeinsam neu. Mit
+`docker compose ps` und `docker compose logs --tail 30` kannst du beide Seiten
+prüfen. `docker compose down` stoppt die jeweilige Seite. Das Panel selbst
+bleibt auf dem Heimserver und benötigt einen dort erreichbaren TCP-Port.
+Für die Paketerstellung im nativen Panel muss OpenSSL verfügbar sein. Im Panel-Image
+ist es enthalten. Andere Panel-Container benötigen `PANEL_PUBLIC_PORT` mit dem
+tatsächlich veröffentlichten Host-Port und bei abweichender Bindung `PANEL_PUBLIC_BIND`.
+
+Der Weg „Alles auf dem Server“ liefert den Installationsbefehl, wenn Panel und
+Spiele gemeinsam auf einem VPS laufen sollen. Die Node-Flotte folgt separat.
 
 Bestehende Installationen (Admin vorhanden, ohne gespeichertes Setup-Profil) gelten automatisch als eingerichtet und werden nicht durch den Assistenten unterbrochen.
 
@@ -271,7 +297,7 @@ Vor größeren Updates im Panel vollständige Server-Backups anlegen.
 
 ## Sicherheit und Grenzen
 
-- **Zugriffsschutz:** Anmeldung mit Argon2id-Passwort, optionaler Zwei-Faktor-Authentifizierung (Authenticator-App, zehn einmalige Wiederherstellungscodes) und widerrufbaren Sitzungen (12 Stunden). Fehlversuche werden dauerhaft je IP und Konto gebremst (ab 5 Fehlversuchen in 15 Minuten mit wachsender Wartezeit). Nativ und mit manueller `docker-compose.yml` lauscht das Panel standardmäßig nur auf `127.0.0.1`. Das Installationsskript veröffentlicht den Port auf `0.0.0.0`, damit der Setup-Link auch im Heimnetz funktioniert; der Host-Filter des Panels lässt nach der Einrichtung nur Loopback, die gewählte Zugriffsart (LAN/Domain) und ausdrücklich konfigurierte Hosts zu – fremde Host-Header werden mit `403` abgelehnt. Für öffentlichen Zugriff einen TLS-Reverse-Proxy (HTTPS) davorsetzen; die automatische HTTPS-Einrichtung auf einem VPS folgt in der nächsten Etappe.
+- **Zugriffsschutz:** Anmeldung mit Argon2id-Passwort, optionaler Zwei-Faktor-Authentifizierung (Authenticator-App, zehn einmalige Wiederherstellungscodes) und widerrufbaren Sitzungen (12 Stunden). Fehlversuche werden dauerhaft je IP und Konto gebremst (ab 5 Fehlversuchen in 15 Minuten mit wachsender Wartezeit). Nativ und mit manueller `docker-compose.yml` lauscht das Panel standardmäßig nur auf `127.0.0.1`. Das Installationsskript veröffentlicht den Port auf `0.0.0.0`, damit der Setup-Link auch im Heimnetz funktioniert; der Host-Filter des Panels lässt nach der Einrichtung nur Loopback, die gewählte Zugriffsart (LAN/Domain) und ausdrücklich konfigurierte Hosts zu – fremde Host-Header werden mit `403` abgelehnt. Das VPS-Paket enthält für den öffentlichen Panel-Zugriff einen HTTPS-Reverse-Proxy.
 - Der Docker-Socket wird in den Panel-Container eingebunden. Ein kompromittierter Panel-Prozess kann damit den Host übernehmen. Nur vertrauenswürdige Quellen, Templates und Mods verwenden.
 - Spielserver laufen als unprivilegierte Benutzer ohne Capabilities in eigenen Containern und Volumes.
 - Geheimnisse gehören in den **Tresor**, nicht in Chat, Logs, URLs oder Prozessargumente.

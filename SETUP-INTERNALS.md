@@ -56,8 +56,8 @@ Schlüssel `setup` (`SetupProfile`):
 | id | Gruppe | Lokales Docker nötig? | Externer Server geprüft? | Pflicht-/Empfehlungs-Checks | Zusatz-UI | Stand |
 |---|---|---|---|---|---|---|
 | `local` | main | ja | nein | Docker, x86_64, Datenordner, RAM, Speicher; LAN-Bindung bei `access=lan`; Domain/HTTPS bei `access=domain` | Zugriffswahl | voll nutzbar |
-| `vps-panel` | main | ja (Spiele zu Hause) | ja (`vpsHost`) | lokale Engine + VPS-Adresse (DNS); Domain/HTTPS empfohlen | VPS-Felder | Profil + Prüfung; VPS-Einrichtung = Etappe 2 |
-| `cgnat` | main | ja (Spiele zu Hause) | ja | wie vps-panel | VPS-Felder | wie vps-panel |
+| `vps-panel` | main | ja (Panel und Spiele zu Hause) | ja (`vpsHost`) | lokale Engine + VPS-Adresse (DNS); Domain für das HTTPS-Paket | VPS-Felder und Tunnelpakete | FRP-Tunnel und Caddy, öffentliche Abnahme offen |
+| `cgnat` | main | ja (Panel und Spiele zu Hause) | ja | wie vps-panel, HTTPS optional | VPS-Felder und Spielportauswahl | FRP-Tunnel für TCP/UDP, öffentliche Abnahme offen |
 | `ipv4` | more | ja | nein | lokale Engine + `publicIpv4` (Pflicht: öffentliche IPv4; CGNAT/private = Blocker) + Zugriff/Domain | Zugriffswahl, `PortForwardBox` (Router-Anleitung mit LAN-IP/Public-IP) | voll nutzbar als Anleitung/Prüfung; Router-Portfreigabe macht der Nutzer |
 | `server` | more | **nein** | ja (`vpsHost` als „Server-Adresse“) | Server-Adresse (DNS), Domain/HTTPS empfohlen; Texte mit „Server“ | VPS-Felder + `ServerCommandBox` (`git clone … && ./install.sh --public-host …`) | Anleitung + Prüfung; Installation führt Nutzer per SSH auf dem Server aus |
 | `vpn` | more | ja | nein | lokale Engine + `vpnAddress` (gültige IPv4, Pflicht); `tailscaleIp` nur als Hinweis | `VpnBox` (Tailscale-Container automatisch / ZeroTier-Anleitung), Adressfeld | Tailscale-Container real implementiert (Linux), ZeroTier manuell |
@@ -127,6 +127,13 @@ Ziel: **jede** Fehlermeldung nennt Ursache, was zu tun ist (`hint`) und wenn mö
 - Ausgabe: Links `http://<ip>:<port>/#setup=<code>` für 127.0.0.1 + `collect_ips` (filtert docker/br-/veth/virbr/tailscale-Schnittstellen), Code, Hinweis „./install.sh erneut ausführen“ bei Ablauf.
 - Fallstricke: Docker Desktop auf Windows nutzt Socket `root:root` (GID 0) – Compose-Tests mit `DOCKER_GID=0` fahren, nicht 999. `PANEL_PUBLIC_BIND` muss in compose auf `${PANEL_BIND}` zeigen, sonst meldet der Check fälschlich „Panel lauscht nur lokal“. `bash -n` + `--check` mit simuliertem Linux/Docker sind möglich (Git Bash + Fake-bin), echter Host-Test steht aus.
 - `--lan-firewall` nutzt `deploy/lan-firewall.sh`: Der Sprung in `SPIELHAFEN-LAN` steht vor dem abschließenden `RETURN` in der aktiven `DOCKER-USER`-Kette und beschränkt weitergeleitete IPv4-DNAT-Verbindungen. `--lan-firewall-persistent` installiert zusätzlich den Helfer und den systemd-Dienst `spielhafen-lan-firewall.service`. `PartOf=docker.service` und `After=docker.service` koppeln Neustart und Ausführungsreihenfolge. Der Test `bash tests/lan-firewall.test.sh` simuliert iptables; ein echter Start oder Neustart unter systemd steht aus.
+
+### VPS-Tunnelpakete
+
+- `GET /api/setup/vps-bundles` liefert Administratoren die gespeicherten VPS-Angaben, den lokalen Panel-Port und auswählbare Spielports. `POST` mit `{password,includePanel,ports}` validiert die aktuelle Zuordnung und erzeugt zwei TAR.GZ-Pakete als Base64. Token und TLS-Schlüssel werden bei jedem Export neu erzeugt und nicht in den Panel-Einstellungen gespeichert.
+- `packages/setup/vps-tunnel.ts` bindet ausgewählte Spielports am VPS und trennt sie vom FRP-Kontroll-Port (7000/TCP). Der Panel-Zielport 7400 wird nur im Compose-Netz von Caddy angesprochen und nicht auf dem VPS veröffentlicht. Der Heim-Agent spricht die lokalen Host-Ports über `network_mode: host` an. Bei VPS-PANEL ist HTTPS Pflicht, bei CGNAT optional.
+- Der Heim-Agent prüft das Tunnel-Zertifikat gegen die mitgelieferte Vertrauensdatei. Token und private Schlüsseldatei haben im TAR Modus 0600. Caddy verwaltet sein öffentliches HTTPS-Zertifikat getrennt davon. OpenSSL liegt im Panel-Image. Für den nativen Export kann ein alternativer OpenSSL-Pfad via `PANEL_OPENSSL` gesetzt werden.
+- `node scripts/vps-tunnel-live.ts` verwendet ein isoliertes Docker-Netz und Caddys interne CA. Öffentliche ACME-Ausstellung, VPS-Firewall und Betrieb hinter einem echten CGNAT-Anschluss stehen separat zur Abnahme.
 
 ## 9. API-Überblick (neu seit 0.31/0.32; Auth = Cookie `sid`, außer public)
 
@@ -203,7 +210,7 @@ Ziel: **jede** Fehlermeldung nennt Ursache, was zu tun ist (`hint`) und wenn mö
 
 ## 11. Bekannte Lücken / nächste Etappen
 
-1. **VPS-PANEL / CGNAT:** automatische VPS-Einrichtung (Panel auf VPS, Tunnel/Relay, Let's-Encrypt-HTTPS) – Etappe 2; aktuell Profil + DNS/HTTPS-Prüfung.
+1. **VPS-PANEL / CGNAT:** Docker-Pakete für Heimserver und öffentlichen Einstieg vorhanden. Abnahme mit eigenem VPS, DNS und CGNAT-Anschluss offen.
 2. **Node-Flotte (`fleet`):** Node-Agent, Pairing, Host-Zuordnung, Migration – Etappe 3; aktuell nur Profil/Info.
 3. **Server-Weg:** nur Anleitung + Prüfung; kein SSH-Automatismus.
 4. **IPv4-Weg:** Router-Portfreigabe/DynDNS nicht automatisiert (Router-Modelle zu verschieden); Anleitung + CGNAT-Blocker.

@@ -37,7 +37,7 @@ function header(name:string,prefix:string,size:number,mode:number,mtime:number){
   return block;
 }
 /** Erzeugt ein gzip-komprimiertes USTAR-Archiv aus regulären Dateien (nur Dateien, keine Symlinks). */
-export function buildTarGz(files:{path:string;data:Buffer}[],mtime=Math.floor(Date.now()/1000)){
+export function buildTarGz(files:{path:string;data:Buffer;private?:boolean}[],mtime=Math.floor(Date.now()/1000)){
   const chunks:Buffer[]=[],seen=new Set<string>();
   for(const file of files){
     const path=file.path.replace(/\\/g,"/");
@@ -46,7 +46,7 @@ export function buildTarGz(files:{path:string;data:Buffer}[],mtime=Math.floor(Da
     if(seen.has(path.toLowerCase()))throw Error("Doppelter Pfad im Archiv.");
     seen.add(path.toLowerCase());
     const {name,prefix}=splitPath(path);
-    chunks.push(header(name,prefix,file.data.length,0o644,mtime),file.data);
+    chunks.push(header(name,prefix,file.data.length,file.private?0o600:0o644,mtime),file.data);
     const rest=file.data.length%512;
     if(rest)chunks.push(Buffer.alloc(512-rest));
   }

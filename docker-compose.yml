@@ -13,6 +13,7 @@ services:
     environment:
       PANEL_HOST: 0.0.0.0
       PANEL_PORT: 3000
+      PANEL_PUBLIC_PORT: ${PANEL_PORT:-3000}
       PANEL_PUBLIC_HOST: ${PANEL_PUBLIC_HOST:-}
       PANEL_PUBLIC_BIND: ${PANEL_BIND:-127.0.0.1}
       PANEL_IN_CONTAINER: "1"

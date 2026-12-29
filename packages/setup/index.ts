@@ -42,8 +42,8 @@ export const SETUP_PATHS: SetupPathInfo[] = [
     title: "VPS-PANEL",
     subtitle: "Panel im Internet · Spiele zu Hause",
     forYou: "Für dich, wenn du das Panel von überall öffnen willst – die Spiele aber auf deinem PC laufen.",
-    description: "Das Panel läuft auf einem VPS mit HTTPS und ist auch vom Handy erreichbar. Deine Spielserver bleiben zu Hause und bauen selbst einen Tunnel zum VPS auf.",
-    facts: ["Panel auf VPS + HTTPS", "Spiele auf deinem PC", "kein Portforwarding"],
+    description: "Ein VPS stellt HTTPS bereit und leitet Anfragen durch einen ausgehenden Tunnel an dein Panel weiter. Panel und Spielserver bleiben auf dem Heimserver.",
+    facts: ["Panel über VPS + HTTPS", "Panel und Spiele bleiben hier", "keine Router-Portfreigabe"],
     icon: "server",
     accent: "sky",
   },
@@ -54,9 +54,9 @@ export const SETUP_PATHS: SetupPathInfo[] = [
     title: "LTE / 5G · CGNAT",
     subtitle: "Du kannst keine Ports freigeben – dein VPS/Cloud-Server schon",
     forYou: "Für dich, wenn dein Anschluss keine eigene IPv4 hat (LTE, 5G oder Router hinter CGNAT) und Spieler trotzdem von außen rein sollen.",
-    description: "Ein VPS mit öffentlicher IPv4 übernimmt die öffentliche Adresse. Er leitet nur die Spielports verschlüsselt an deinen PC weiter – dein Router zu Hause muss nichts können.",
-    highlight: "Kein Portforwarding möglich? Genau dafür ist der VPS als Türöffner da – HTTPS fürs Panel inklusive.",
-    facts: ["VPS als Türöffner", "leitet nur Spielports weiter", "HTTPS inklusive"],
+    description: "Ein VPS mit öffentlicher IPv4 leitet ausgewählte TCP- und UDP-Spielports verschlüsselt an deinen Heimserver weiter.",
+    highlight: "Der VPS als Türöffner nimmt Verbindungen entgegen. Der Heimserver baut den Tunnel nach außen auf.",
+    facts: ["VPS als Türöffner", "ausgewählte Spielports", "HTTPS fürs Panel optional"],
     icon: "signal",
     accent: "gold",
   },
@@ -155,7 +155,7 @@ export interface SetupProfile {
   migrated?: boolean;
 }
 
-/** Panel im Internet auf einem VPS, Spiele zu Hause (Spiele brauchen hier weiter Docker). */
+/** VPS als öffentlicher Einstieg für das Heimnetz. */
 export function isVpsPath(path: SetupPath | undefined | null): boolean {
   return path === "vps-panel" || path === "cgnat";
 }
@@ -557,10 +557,10 @@ export function evaluateChecks(input: CheckInput): CheckReport {
         detail: serverHost ? "Noch keine Adresse des Servers eingetragen." : "Noch keine VPS-Adresse eingetragen.",
         hint: serverHost
           ? "Auf dem Server ./install.sh ausführen und hier die Server-IP oder den Hostnamen eintragen – so wird geprüft, ob der Server erreichbar ist."
-          : "VPS mit öffentlicher IPv4 besorgen (z. B. Hetzner, Netcup, IONOS) und IP oder Hostname eintragen. Die automatische VPS-Einrichtung folgt in Etappe 2.",
+          : "VPS mit öffentlicher IPv4 eintragen und den Weg speichern. Danach kannst du die Tunnelpakete erstellen.",
       });
     } else if (input.vpsCheck?.resolved) {
-      list.push({ id: "vps", need: "required", status: "ok", title: `${label} erreichbar`, detail: `${input.vpsHost} → ${input.vpsCheck.address}` });
+      list.push({ id: "vps", need: "required", status: "ok", title: `${label}-Adresse aufgelöst`, detail: `${input.vpsHost} → ${input.vpsCheck.address}` });
     } else {
       list.push({
         id: "vps", need: "required", status: "missing", title: `${label}-Adresse nicht gefunden`, detail: `${input.vpsHost} konnte nicht aufgelöst werden.`,
@@ -571,7 +571,7 @@ export function evaluateChecks(input: CheckInput): CheckReport {
     if (!input.publicHost) {
       list.push({
         id: "domain", need: "recommended", status: "warn", title: "Domain für HTTPS", detail: "Noch keine Domain eingetragen – du kannst sie später ergänzen.",
-        hint: serverHost ? "Domain (z. B. panel.deinedomain.de) auf die Server-IP zeigen lassen und auf dem Server ./install.sh --public-host <Domain> nutzen." : "Domain (z. B. panel.deinedomain.de) auf die VPS-IP zeigen lassen. HTTPS übernimmt später der VPS.",
+        hint: serverHost ? "Domain (z. B. panel.deinedomain.de) auf die Server-IP zeigen lassen und auf dem Server ./install.sh --public-host <Domain> nutzen." : "Für HTTPS eine Domain auf die VPS-IP zeigen lassen und das VPS-Paket starten.",
       });
     } else if (input.domainCheck?.https) {
       list.push({ id: "https", need: "recommended", status: "ok", title: serverHost ? "HTTPS auf dem Server erreichbar" : "HTTPS auf dem VPS erreichbar", detail: `https://${input.publicHost}` });
@@ -585,7 +585,7 @@ export function evaluateChecks(input: CheckInput): CheckReport {
         id: "https", need: "recommended", status: "warn", title: serverHost ? "HTTPS auf dem Server noch nicht aktiv" : "HTTPS auf dem VPS noch nicht aktiv", detail: `https://${input.publicHost} antwortet noch nicht.`,
         hint: serverHost
           ? "Domain auf die Server-IP zeigen lassen und HTTPS (Caddy/Let's Encrypt) auf dem Server einrichten."
-          : "Domain auf die VPS-IP zeigen lassen und HTTPS (Caddy/Let's Encrypt) auf dem VPS einrichten – die automatische Einrichtung folgt in Etappe 2.",
+          : "A-Eintrag, TCP 80/443 und den Caddy-Dienst aus dem VPS-Paket prüfen.",
       });
     }
   }

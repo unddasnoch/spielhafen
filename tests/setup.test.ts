@@ -207,7 +207,7 @@ test("Setup: VPS-Wege verlangen VPS-Adresse und prüfen Domain/HTTPS", () => {
     const noVps = evaluateChecks({...base, path});
     assert.equal(noVps.missing.some(c => c.id === "vps"), true, path);
     assert.equal(noVps.recommended.some(c => c.id === "domain"), true, path);
-    assert.match(noVps.missing.find(c => c.id === "vps")?.hint ?? "", /Etappe 2/);
+    assert.match(noVps.missing.find(c => c.id === "vps")?.hint ?? "", /Tunnelpakete/);
 
     const unreachable = evaluateChecks({...base, path, vpsHost: "vps.example.de", vpsCheck: {host: "vps.example.de", resolved: false}});
     assert.equal(unreachable.missing.some(c => c.id === "vps"), true, path);
@@ -286,7 +286,7 @@ test("Setup: weitere Wege – eigene IPv4, Server, VPN, Relay-Host und Node-Flot
   assert.equal(server.missing.length, 0);
   assert.equal(server.recommended.length, 0);
   assert.equal(server.ready.some(c => c.id === "docker"), false);
-  assert.equal(server.ready.some(c => c.id === "vps" && c.title === "Server erreichbar"), true);
+  assert.equal(server.ready.some(c => c.id === "vps" && c.title === "Server-Adresse aufgelöst"), true);
   assert.equal(server.ready.some(c => c.id === "https" && /Server/.test(c.title)), true);
   const noServer = evaluateChecks({...base, path: "server"});
   assert.equal(noServer.missing.some(c => c.id === "vps" && c.title === "Server-Adresse fehlt"), true);

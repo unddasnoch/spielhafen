@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.65.0] - 2026-12-29
+
+### Added
+- VPS-PANEL und CGNAT erzeugen passende Docker-Compose-Pakete für den VPS und den Linux-Heimserver. Ein authentifizierter FRP-Tunnel leitet ausgewählte TCP-/UDP-Spielports weiter. Caddy übernimmt HTTPS für eine Domain des Nutzers.
+
+### Changed
+- VPS-PANEL veröffentlicht die Anmeldung über den VPS. Panel, Docker-Verwaltung und Spielserver bleiben auf dem Heimserver.
+
+### Fixed
+- Die VPS-Adressprüfung beschreibt eine erfolgreiche DNS-Auflösung als solche. Der interne Panel-Port wird im VPS-Paket nicht öffentlich veröffentlicht.
+
+### Known issues
+- Ein eigener Linux-VPS, DNS und passende VPS-Firewallfreigaben sind erforderlich. Die öffentliche Zertifikatsausstellung und der Betrieb über einen echten CGNAT-Anschluss stehen zur Abnahme aus.
+
 ## [0.64.0] - 2026-12-29
 
 ### Added

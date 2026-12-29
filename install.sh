@@ -352,7 +352,8 @@ if [ "$USE_PLAIN" = 1 ]; then
   step "Starte Panel-Container"
   RUN_ARGS=(run -d --name spielhafen-panel --restart unless-stopped --group-add "$SOCKET_GID"
     -p "$BIND:$PORT:3000"
-    -e PANEL_HOST=0.0.0.0 -e PANEL_PORT=3000 -e PANEL_DATA=/data -e PANEL_KEY_FILE=/keys/panel.key -e PANEL_IN_CONTAINER=1
+    -e PANEL_HOST=0.0.0.0 -e PANEL_PORT=3000 -e "PANEL_PUBLIC_PORT=$PORT" -e "PANEL_PUBLIC_BIND=$BIND"
+    -e PANEL_DATA=/data -e PANEL_KEY_FILE=/keys/panel.key -e PANEL_IN_CONTAINER=1
     -v "$DATA_DIR:/data" -v "$KEY_DIR:/keys" -v "$SOCKET_PATH:/var/run/docker.sock")
   if [ -n "$PUBLIC_HOST" ]; then RUN_ARGS+=(-e "PANEL_PUBLIC_HOST=$PUBLIC_HOST"); fi
   $DOCKER "${RUN_ARGS[@]}" spielhafen-panel:local >/dev/null || die "Container konnte nicht gestartet werden."

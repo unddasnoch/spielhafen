@@ -53,7 +53,8 @@ import {checkTerrariaUpdate,fetchSteamBuilds,formatSteamCheck,planMinecraftUpdat
 import type {StoredUpdateCheck,UpdateCheck} from "../../../packages/docker/versions.ts";
 import {parseChangelog} from "../../../packages/changelog.ts";
 import {parseResourceLimits,recommendedResources,reconcileMinecraftResourceSettings,recreateContainerWithLimits,setContainerRestartPolicy,type ResourceLimits,type ResourceSettings} from "../../../packages/docker/resources.ts";
-import {allowedHosts,classifyIpv4,evaluateChecks,isAllowedHost,normalizeHost,panelUrls,recommendPath,setupFileContent,type AccessMode,type CheckInput,type DomainCheck,type PublicIpInfo,type SetupPath,type SetupProfile,type SetupProfileDetails,type VpnProvider,type VpsCheck} from "../../../packages/setup/index.ts";
+import {allowedHosts,classifyIpv4,evaluateChecks,isAllowedHost,isVpsPath,normalizeHost,panelUrls,recommendPath,setupFileContent,type AccessMode,type CheckInput,type DomainCheck,type PublicIpInfo,type SetupPath,type SetupProfile,type SetupProfileDetails,type VpnProvider,type VpsCheck} from "../../../packages/setup/index.ts";
+import {buildTunnelBundles,checkTunnelPlan,makeTunnelIdentity,usableGamePort,VPS_CONTROL_PORT} from "../../../packages/setup/vps-tunnel.ts";
 import {HostMetrics} from "../../../packages/system/metrics.ts";
 import {hostResources} from "../../../packages/system/host.ts";
 import {ContainerNetworkTracker} from "../../../packages/system/network-usage.ts";
@@ -2898,6 +2899,53 @@ async function portsOverview(){
   return {at:Date.now(),panel:{port,bind:listenHost,exposure:panelExposure},summary:{servers:targets.length,ports:totalPorts,published,conflicts,warnings},servers:rows};
 }
 app.get("/api/ports",async()=>await portsOverview());
+function vpsHomePanel(){
+  const container=inContainer();
+  const localPort=container?Number(process.env.PANEL_PUBLIC_PORT):port;
+  const bind=(container?process.env.PANEL_PUBLIC_BIND:listenHost)??"0.0.0.0";
+  const address=["0.0.0.0","::","localhost"].includes(bind)?"127.0.0.1":bind;
+  return Number.isInteger(localPort)&&localPort>0&&localPort<=65535?{port:localPort,address}:null;
+}
+function vpsGamePorts(panelPort?:number){
+  return allManagedTargets().flatMap(target=>portCandidateDefs(target.kind).flatMap(def=>{
+    const port=target.server.port+(def.hostOffset??0);
+    if(/rcon|admin|dashboard|web/i.test(def.id??""))return [];
+    if(def.protocol!=="tcp"&&def.protocol!=="udp"||!usableGamePort(port,def.protocol,panelPort))return [];
+    return [{id:`${target.server.owner}:${port}/${def.protocol}`,name:portServerName(target),
+      game:portServerGameLabel(target),port,protocol:def.protocol as "tcp"|"udp",purpose:def.id}];
+  }));
+}
+app.get("/api/setup/vps-bundles",async()=>{
+  const profile=storedProfile(),panel=vpsHomePanel();
+  return {
+    profile:profile&&isVpsPath(profile.path)?{path:profile.path,vps:profile.vpsHost,domain:profile.publicHost}:null,
+    panelPort:panel?.port??null,controlPort:VPS_CONTROL_PORT,ports:vpsGamePorts(panel?.port)
+  };
+});
+app.post("/api/setup/vps-bundles",async req=>{
+  const body=z.strictObject({password:z.string().min(1).max(256),includePanel:z.boolean(),
+    ports:z.array(z.string().max(64)).max(48)}).parse(req.body);
+  checkAdminPassword(body.password);
+  const profile=storedProfile();
+  if(!profile||!isVpsPath(profile.path)||!profile.vpsHost)
+    throw userError("Eine VPS-Adresse im gespeicherten Zugriffsprofil fehlt.",{hint:"Unter System → Weg & Zugriff VPS-PANEL oder CGNAT wählen, die VPS-Adresse eintragen und speichern."});
+  if(profile.path==="vps-panel"&&!body.includePanel)throw Error("Für VPS-PANEL ist der HTTPS-Zugriff auf das Panel erforderlich.");
+  const panel=vpsHomePanel();
+  if(!panel)
+    throw userError("Der veröffentlichte Panel-Port ist unbekannt.",{hint:"In Docker PANEL_PUBLIC_PORT auf den veröffentlichten TCP-Port setzen. So wird dieser Port nie als Spielport freigegeben."});
+  if(body.includePanel&&!profile.publicHost)
+    throw userError("Domain für den HTTPS-Tunnel fehlt.",{hint:"Die Domain unter „System → Weg & Zugriff“ eintragen und das Profil speichern."});
+  const inventory=vpsGamePorts(panel.port);
+  const games=body.ports.map(id=>{
+    const match=inventory.find(entry=>entry.id===id);
+    if(!match)throw Error("Ein ausgewählter Spielport ist nicht mehr verfügbar. Auswahl aktualisieren.");
+    return {port:match.port,protocol:match.protocol};
+  });
+  const plan={vps:profile.vpsHost,panel:body.includePanel?{...panel,domain:profile.publicHost!}:undefined,games};
+  checkTunnelPlan(plan);
+  const bundle=buildTunnelBundles(plan,await makeTunnelIdentity());
+  return {vps:bundle.vps.toString("base64"),home:bundle.home.toString("base64")};
+});
 app.post("/api/my-servers",async req=>{
   const body=z.strictObject({action:z.enum(["port-check","port"]),kind:z.enum(MANAGED_KINDS),owner:z.uuid(),port:z.int().min(1024).max(65535)}).parse(req.body);
   if(step)throw Error("Ein Vorgang läuft bereits. Bitte warten.");

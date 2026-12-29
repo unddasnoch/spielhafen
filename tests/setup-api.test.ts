@@ -5,7 +5,7 @@ import {once} from "node:events";
 import {existsSync,mkdtempSync,readFileSync,rmSync} from "node:fs";
 import {createServer} from "node:net";
 import {request as httpRequest} from "node:http";
-import {argon2Sync,randomBytes} from "node:crypto";
+import {argon2Sync,randomBytes,randomUUID} from "node:crypto";
 import {DatabaseSync} from "node:sqlite";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
@@ -169,6 +169,32 @@ test("Setup-API: Konto, Wege, Systemcheck, Host-Filter und Persistenz",async t=>
   assert.equal(r.body.profile.publicHost,"panel.example.de");
   const badOrigin=await call(port,"/api/setup/profile",{method:"POST",cookie,host:"panel.example.de",origin:"https://evil.example",body:{path:"local",access:"local"}});
   assert.equal(badOrigin.status,403);
+
+  const bundlePath="/api/setup/vps-bundles";
+  assert.equal((await call(port,bundlePath)).status,401);
+  const gameOwner=randomUUID();
+  const gameFixture=new DatabaseSync(join(root,"panel.db"));
+  gameFixture.prepare("INSERT INTO settings VALUES(?,?)").run("venice-unleashed",
+    JSON.stringify([{owner:gameOwner,name:"VPS-Test",container:"fixture",port:25200}]));
+  gameFixture.close();
+  r=await call(port,bundlePath,{cookie});
+  assert.deepEqual(r.body.profile,{path:"cgnat",vps:"198.51.100.7",domain:"panel.example.de"});
+  const gamePorts=r.body.ports.map((entry:{id:string})=>entry.id);
+  assert.deepEqual(gamePorts,[`${gameOwner}:25200/udp`,`${gameOwner}:25201/udp`],"RCON bleibt aus der Spielportliste ausgeschlossen");
+  const exportBundle=(body:object)=>call(port,bundlePath,{method:"POST",cookie,body});
+  assert.equal((await exportBundle({password:"wrong-password",includePanel:true,ports:[]})).status,400);
+  r=await exportBundle({password,includePanel:false,ports:[]});
+  assert.match(r.body.error,/Mindestens einen Spielport/);
+  r=await exportBundle({password,includePanel:true,ports:["unknown-port"]});
+  assert.match(r.body.error,/Spielport ist nicht mehr verfügbar/);
+  r=await exportBundle({password,includePanel:true,ports:[`${gameOwner}:25202/tcp`]});
+  assert.match(r.body.error,/Spielport ist nicht mehr verfügbar/);
+  if(process.env.PANEL_OPENSSL){
+    r=await exportBundle({password,includePanel:true,ports:gamePorts});
+    assert.equal(r.status,200,r.body.error);
+    assert.equal(Buffer.from(r.body.vps,"base64")[0],0x1f);
+    assert.equal(Buffer.from(r.body.home,"base64")[0],0x1f);
+  }
 
   // Neustart: Profil bleibt erhalten, kein neuer Einrichtungscode, Onboarding abgeschlossen
   child.kill();
@@ -373,7 +399,7 @@ test("Setup-API: Code-Refresh, weitere Wege, VPN-/Relay-Geheimnisse und Fix-Hinw
   assert.equal(r.status,200);
   r=await call(port,"/api/setup/check",{cookie});
   assert.equal(r.body.path,"server");
-  assert.ok(r.body.ready.some((c:any)=>c.id==="vps"&&c.title==="Server erreichbar"));
+  assert.ok(r.body.ready.some((c:any)=>c.id==="vps"&&c.title==="Server-Adresse aufgelöst"));
   assert.ok(r.body.recommended.some((c:any)=>c.id==="domain"));
   assert.ok(!r.body.missing.some((c:any)=>c.id==="docker"),"Server-Weg verlangt kein lokales Docker");
   assert.ok(r.body.ready.every((c:any)=>c.id!=="docker"));
