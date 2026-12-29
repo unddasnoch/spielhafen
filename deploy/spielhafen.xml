@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Container version="2">
+  <Name>Spielhafen</Name>
+  <Repository>spielhafen:latest</Repository>
+  <Registry>https://github.com/unddasnoch/spielhafen/releases</Registry>
+  <Network>bridge</Network>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Project>https://github.com/unddasnoch/spielhafen</Project>
+  <Overview>Gameserver und Software verwalten. NAS-IP mit Port eintragen. Nur im vertrauenswürdigen LAN betreiben: Docker-Socket gewährt Hostzugriff.</Overview>
+  <Category>Tools:</Category>
+  <WebUI>http://[IP]:[PORT:3000]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/unddasnoch/spielhafen/main/deploy/spielhafen.xml</TemplateURL>
+  <Icon>https://unddasnoch.github.io/spielhafen-site/mark.svg</Icon>
+  <ExtraParams>--cap-drop=ALL --cap-add=CHOWN --cap-add=SETUID --cap-add=SETGID --cap-add=FOWNER --security-opt=no-new-privileges:true</ExtraParams>
+  <Config Name="WebUI" Target="3000" Default="3000" Mode="tcp" Type="Port" Display="always" Required="true" Mask="false">3000</Config>
+  <Config Name="NAS-IP mit Port" Target="PANEL_PUBLIC_HOST" Default="" Description="Beispiel: 192.168.1.50:3000 (ohne http://)" Type="Variable" Display="always" Required="true" Mask="false"></Config>
+  <Config Name="WebUI-Port auf dem NAS" Target="PANEL_PUBLIC_PORT" Default="3000" Type="Variable" Display="advanced" Required="true" Mask="false">3000</Config>
+  <Config Name="Panel-Daten" Target="/data" Default="/mnt/user/appdata/spielhafen/data" Mode="rw" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/spielhafen/data</Config>
+  <Config Name="Schlüssel" Target="/keys" Default="/mnt/user/appdata/spielhafen/keys" Mode="rw" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/spielhafen/keys</Config>
+  <Config Name="Docker-Socket" Target="/var/run/docker.sock" Default="/var/run/docker.sock" Mode="rw" Type="Path" Display="advanced" Required="true" Mask="false">/var/run/docker.sock</Config>
+</Container>

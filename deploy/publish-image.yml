@@ -1,0 +1,33 @@
+name: Spielhafen Docker image
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: spielhafen-image
+  cancel-in-progress: true
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build Linux amd64
+        run: |
+          docker build --platform linux/amd64 -f deploy/Dockerfile --target registry \
+            --label org.opencontainers.image.source=https://github.com/unddasnoch/spielhafen \
+            --label org.opencontainers.image.revision="$GITHUB_SHA" \
+            -t ghcr.io/unddasnoch/spielhafen:latest .
+      - name: Publish commit and latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          image=ghcr.io/unddasnoch/spielhafen
+          docker tag "$image:latest" "$image:sha-$GITHUB_SHA"
+          docker push "$image:sha-$GITHUB_SHA"
+          docker push "$image:latest"

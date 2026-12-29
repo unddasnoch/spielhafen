@@ -158,11 +158,32 @@ Einrichtungscode manuell anzeigen (falls das Panel bereits läuft):
 docker compose logs panel | grep Einrichtungscode
 ```
 
+### Unraid: Docker → Add Container
+
+Das Repository ist öffentlich. Das Image liegt als [GitHub-Release](https://github.com/unddasnoch/spielhafen/releases) vor. `spielhafen:latest` ist ein lokaler Tag. Vor dem Anlegen des Containers im Unraid-Terminal laden:
+
+```bash
+curl -fL https://github.com/unddasnoch/spielhafen/releases/download/v1.3.0/spielhafen-linux-amd64.tar.gz -o /tmp/spielhafen.tar.gz &&
+docker load -i /tmp/spielhafen.tar.gz && rm /tmp/spielhafen.tar.gz
+```
+
+In Unraid unter **Docker → Add Container** den Namen `Spielhafen`, Repository `spielhafen:latest`, Netzwerk `bridge` und die folgenden Werte setzen. Privileged bleibt aus. [XML-Vorlage](deploy/spielhafen.xml) für `/boot/config/plugins/dockerMan/templates-user/my-Spielhafen.xml` alternativ im Dropdown auswählen.
+
+| Typ | Container | Unraid |
+|---|---|---|
+| Port TCP | `3000` | `3000` |
+| Variable | `PANEL_PUBLIC_HOST` | `192.168.1.50:3000` (eigene IP einsetzen) |
+| Pfad | `/data` | `/mnt/user/appdata/spielhafen/data` |
+| Pfad | `/keys` | `/mnt/user/appdata/spielhafen/keys` |
+| Pfad | `/var/run/docker.sock` | `/var/run/docker.sock` |
+
+Der Docker-Socket gibt Hostzugriff. Nur im geschützten LAN verwenden. Nur eigene Spielhafen-Ordner einbinden. Nach **Apply** den Einrichtungscode in den Logs öffnen. Bei Updates neues Image laden und Container mit denselben Pfaden neu erstellen. Die automatische Registry-Veröffentlichung ist noch nicht aktiv.
+
 ### CasaOS und Unraid: Docker Compose ohne Installationsskript
 
 Für Linux x86-64 mit Docker. Die Vorlagen verwenden ein lokal geladenes Image. **Nur im vertrauenswürdigen LAN starten:** Port 3000 wird auf allen Schnittstellen veröffentlicht. Der Docker-Socket gibt dem Panel weitreichende Kontrolle über den Host. Keine direkte Internetfreigabe einrichten.
 
-1. Das NAS-Paket entpacken und im entpackten Verzeichnis auf dem NAS einmal `docker load -i spielhafen-panel-1.1.0.tar` ausführen. Alternativ aus dem ausgecheckten Projekt: `docker build -t spielhafen-panel:1.1.0 -f deploy/Dockerfile .`
+1. Das Image wie oben mit `docker load` importieren. Alternativ aus dem ausgecheckten Projekt (Tag `v1.3.0`): `docker build --target registry -t spielhafen:1.3.0 -f deploy/Dockerfile .`
 2. In der passenden YAML-Datei `192.168.1.50:3000` durch die LAN-IP des NAS mit Port ersetzen. Bei einem anderen Port zusätzlich die linke Seite von `3000:3000`, `PANEL_PUBLIC_PORT` und bei CasaOS `port_map` anpassen.
 3. **CasaOS:** App Store → Benutzerdefinierte Installation → Importieren → Docker Compose. [compose.casaos.yml](deploy/compose.casaos.yml) einfügen → Speichern → Installieren. Daten: `/DATA/AppData/spielhafen`.
    **Unraid:** Apps → [Compose Manager Plus](https://github.com/mstrhakr/compose_plugin) installieren → Docker → Compose → Add Stack → `spielhafen`. Im Reiter Compose den Inhalt von [compose.unraid.yml](deploy/compose.unraid.yml) einfügen, mit Strg+S speichern und „Compose Up“ wählen. Daten: `/mnt/user/appdata/spielhafen`.

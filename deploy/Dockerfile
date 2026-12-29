@@ -1,4 +1,4 @@
-FROM node:24-bookworm-slim
+FROM node:24-bookworm-slim AS base
 RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
 COPY --from=docker:27-cli /usr/local/bin/docker /usr/local/bin/docker
 WORKDIR /app
@@ -17,3 +17,10 @@ USER node
 EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=25s --retries=3 CMD node -e "fetch('http://127.0.0.1:3000/api/auth').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD ["node","apps/panel/api/server.ts"]
+
+FROM base AS registry
+USER root
+ENV PANEL_PUBLIC_PORT=3000 PANEL_PUBLIC_BIND=0.0.0.0
+CMD ["node","nas.mjs"]
+
+FROM base AS local

@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.3.0] - 2026-12-29
+
+### Added
+- Unraid-Vorlage für das vorab geladene Image `spielhafen:latest` und eigener Docker-Build für den direkten NAS-Start.
+
+### Changed
+- Öffentliches GitHub-Repository und Installation ohne GitHub-Anmeldung.
+
+### Fixed
+- Die NAS-Variante startet standardmäßig mit automatischer Socket-Gruppenerkennung.
+
+### Known issues
+- Kein öffentlicher Registry-Pull: Das Docker-Image muss zunächst aus dem Release geladen werden. Native Unraid-Oberfläche noch nicht live geprüft.
+
 ## [1.2.2] - 2026-12-29
 
 ### Added
