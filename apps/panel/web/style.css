@@ -1440,7 +1440,6 @@ label>input.panel-switch[type=checkbox]:checked{
   box-shadow:0 0 12px #70edcd24
 }
 label>input.panel-switch:checked::before{transform:translateX(20px);background:#103831}
-label>input.panel-switch[data-default=true]::before{transform:translateX(10px);background:#a6bfcd}
 label:hover>input.panel-switch[type=checkbox]:enabled{border-color:#a2e3dc}
 label>input.panel-switch:focus-visible{outline:2px solid #9af4e0;outline-offset:4px}
 label>input.panel-switch:disabled{opacity:.5;cursor:not-allowed}

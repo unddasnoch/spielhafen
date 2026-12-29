@@ -1,4 +1,6 @@
-# Arbeitsstand 1.12.0 – 30.12.2026
+# Arbeitsstand 1.12.1 – 30.12.2026
+
+Schalter ohne Mittelstellung. Spielstandard separat wählbar. Chrome mit Enshrouded: Start, Ein, Aus und Zurücksetzen (0/20/0/0 px), 360 und 1400 px geprüft. TypeScript, Bundle und sechs gezielte Tests bestanden.
 
 Panelweit gemeinsame Switch-Komponente in ui.tsx, Bewegung als Symbol, Spieleinstellungen nach Eingaben und Schaltern gruppiert. Chrome: Katalogformulare (ohne Java-Unterprofile) bei 360 und 1400 px auf Schaltergröße und Überlauf geprüft, Tastatur, Zurücksetzen und Bewegung getestet. TypeScript, Vorlagen, Bundle und npm test (236 bestanden, 1 übersprungen) bestanden. Einzelne Verwaltungsdialoge und Touch-Tooltips nicht separat live geprüft. Port 3000 liefert 1.12.0 mit neuem CSS aus.
 

@@ -42,11 +42,11 @@ export function useCreation(id:string,kit=false){
     </div>;
     const hint=t("Spielstandard","Game default");
     if(o.type==="boolean")return <div key={key} className="game-switch">
-      <label><span>{label}</span><Switch data-default={value===undefined?"true":undefined} help={["Mitte: Spielstandard. Rechts: ein. Links: aus.","Middle: game default. Right: on. Left: off."]} checked={value==="true"} onChange={e=>update(String(e.target.checked))}/></label>
+      <label><span>{label}</span><Switch help={["Rechts einschalten, links ausschalten.","Switch right for on, left for off."]} checked={value==="true"} onChange={e=>update(String(e.target.checked))}/></label>
       <div className="switch-state">
         <small aria-live="polite">{value===undefined?hint:value==="true"?t("Ein beim Start","On at startup"):t("Aus beim Start","Off at startup")}</small>
-        {value===undefined?<button type="button" className="quiet" aria-label={`${label}: ${t("Ausschalten","Turn off")}`} onClick={()=>update("false")}>{t("Ausschalten","Turn off")}</button>:
-          <button type="button" className="quiet" aria-label={`${label}: ${hint}`} onClick={()=>update()}>{t("Zurücksetzen","Reset")}</button>}
+        {value===undefined?<button type="button" className="quiet" aria-label={`${label}: ${t("Aus festlegen","Set to off")}`} onClick={()=>update("false")}>{t("Aus festlegen","Set to off")}</button>:
+          <button type="button" className="quiet" aria-label={`${label}: ${hint}`} onClick={()=>update()}>{hint}</button>}
       </div>
     </div>;
     const choices=o.type==="choice"?o.values:null;
@@ -67,7 +67,7 @@ export function useCreation(id:string,kit=false){
     {["fields","switches"].map(group=>{
       const options=list?.filter(o=>(o.type==="boolean")===(group==="switches")&&o.type!=="password"&&optionId(o)!=="ServerDescription_Persistent.IsPasswordProtected"&&!["HeapMiB","HeapGiB"].includes(optionId(o)));
       return options?.length?<div key={group} className="game-option-group">
-        {group==="switches"&&<p className="setting-note">{t("Mitte: Spielstandard. Rechts: ein. Links: aus. Mit „Zurücksetzen“ übernimmt das Spiel wieder die Vorgabe.","Middle: game default. Right: on. Left: off. Reset restores the game default.")}</p>}
+        {group==="switches"&&<p className="setting-note">{t("Ohne eigene Auswahl gilt der Spielstandard. Mit „Aus festlegen“ schaltest du auch Funktionen aus, die das Spiel standardmäßig aktiviert.","Game defaults apply until you choose a value. Use “Set to off” to disable features that are on by default.")}</p>}
         <div className="setup-fields game-options">{options.map(field)}</div>
       </div>:null;
     })}

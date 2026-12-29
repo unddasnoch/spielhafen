@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.12.1] - 2026-12-30
+
+### Added
+- „Aus festlegen“ deaktiviert auch standardmäßig aktive Funktionen.
+
+### Changed
+- Die Spielvorgabe lässt sich separat wiederherstellen.
+
+### Fixed
+- Schalter stehen ausschließlich links oder rechts.
+
+### Known issues
+- Den tatsächlichen Spielstandard kennt das Panel vor der Installation nicht bei jeder Option.
+
 ## [1.12.0] - 2026-12-30
 
 ### Added
