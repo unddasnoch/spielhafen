@@ -1,3 +1,4 @@
+import {isX86_64} from "./architecture.ts";
 import {execFile} from "node:child_process";
 import {promisify} from "node:util";
 import {readFileSync} from "node:fs";
@@ -116,7 +117,7 @@ export async function createGame(game: GameId, port: number, progress: (s: strin
   if (existing) throw Error("Zielvolume existiert bereits. Bitte vorherige Installation prüfen.");
   const [arch, ram] = (await docker("info", "--format", "{{.Architecture}} {{.MemTotal}}")).split(" ");
   const required=isKit(game)?Math.min(8,recommendedResources(game).memoryMiB!/1024):8;
-  if (arch !== "x86_64" || Number(ram) < required*1073741824) throw Error(`${t.name} benötigt hier x86-64 und mindestens ${required} GiB Docker-RAM.`);
+  if (!isX86_64(arch) || Number(ram) < required*1073741824) throw Error(`${t.name} benötigt hier x86-64 und mindestens ${required} GiB Docker-RAM.`);
   for (const p of t.ports) if (!await portFree(port + p.hostOffset, p.protocol)) throw Error(`${p.protocol.toUpperCase()}-Port auf einer Netzwerkschnittstelle belegt.`);
   const releaseCleanup = registerInstallCleanup(async () => {
     await removeOwnedContainer(volume + "-setup", owner, game);
@@ -208,8 +209,9 @@ export async function updateGame(w: GameWorld, progress: (s: string, t?: Transfe
   if (state !== "exited" && state !== "created") throw Error("Server zuerst stoppen.");
   const t = gameTemplate(w.game), volume = volumeOf(w), tag = gameLabel(w.game), image = `spielhafen-${w.game}:1`;
   if (await docker("volume", "inspect", "--format", `{{index .Labels "${tag}"}}`, volume) !== w.owner) throw Error("Volume-Zuordnung ungültig.");
-  try { await docker("image", "inspect", image); }
-  catch { await buildGameImage(w.game,image); }
+  // Rebuild instead of trusting a cached tag: the source Dockerfile may have
+  // changed while the persistent server volume stayed untouched.
+  await buildGameImage(w.game,image);
   progress(`${t.name} · SteamCMD-Update laden und prüfen`);
   const setup = await docker("create", "--name", `${volume}-update-${randomUUID().slice(0, 8)}`, "--label", `${tag}=${w.owner}`, ...guard, "-v", `${volume}:/data`, ...gameEnv(w.game),image, "install");
   try {

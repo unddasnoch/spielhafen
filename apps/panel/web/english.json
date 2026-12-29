@@ -272,6 +272,8 @@
   "Add-on hinzufügen (.mcpack, .mcaddon oder ZIP)": "Add-on (.mcpack,.mcaddon or Zip)",
   "Add-on nicht gefunden. Bitte Liste neu laden.": "Add-on not found. Please reload list.",
   "Admin-Passwort": "Admin password",
+  "Freundespasswort": "Friend password",
+  "Gastpasswort": "Guest password",
   "Admin-Passwort festlegen": "Set admin password",
   "Admin-Rechte entziehen": "Revoke admin rights",
   "Admins anzeigen": "Show admins",

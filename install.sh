@@ -111,7 +111,7 @@ say ""
 
 # ---------- Systemcheck ----------
 say "${C_B}Systemcheck${C_0}"
-if [ "$ARCH" = "x86_64" ]; then ok "Architektur x86_64"; else fail "Architektur ${ARCH}: Spielserver-Images brauchen x86_64."; exit 1; fi
+if [ "$ARCH" = "x86_64" ] || [ "$ARCH" = "amd64" ] || [ "$ARCH" = "x64" ]; then ok "Architektur x86_64/amd64"; else fail "Architektur ${ARCH}: Spielserver-Images brauchen x86_64."; exit 1; fi
 
 if [ -r /proc/meminfo ]; then
   MEM_KB="$(awk '/^MemTotal:/{print $2}' /proc/meminfo || true)"

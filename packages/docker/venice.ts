@@ -1,3 +1,4 @@
+import {isX86_64} from "./architecture.ts";
 import {execFile,spawn} from "node:child_process";
 import {promisify} from "node:util";
 import {readFileSync,readdirSync,statSync} from "node:fs";
@@ -177,7 +178,7 @@ export async function createVenice(name:string,port:number,bf3Folder:string,prog
   const existing=await docker("volume","ls","--filter",`name=^${volume}$`,"-q");
   if(existing)throw Error("Zielvolume existiert bereits. Bitte vorherige Installation prüfen.");
   const [arch,ram]=(await docker("info","--format","{{.Architecture}} {{.MemTotal}}")).split(" ");
-  if(arch!=="x86_64"||Number(ram)<4294967296)throw Error("Venice Unleashed benötigt hier x86-64 und mindestens 4 GiB Docker-RAM.");
+  if(!isX86_64(arch)||Number(ram)<4294967296)throw Error("Venice Unleashed benötigt hier x86-64 und mindestens 4 GiB Docker-RAM.");
   await checkPorts(port);
   const releaseCleanup=registerInstallCleanup(async()=>{
     await removeOwnedContainer(volume+"-init",owner);

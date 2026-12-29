@@ -1,3 +1,4 @@
+import {isX86_64} from "./architecture.ts";
 import {execFile} from "node:child_process";
 import {promisify} from "node:util";
 import {randomUUID} from "node:crypto";
@@ -257,7 +258,7 @@ async function createContainer(i:Omp,name=`omp-${i.owner}`){
 export type OmpStart={mode:"gungame"|"custom"|"package";bytes?:Buffer};
 export async function installOmp(name:string,port:number,exposure?:Exposure,start:OmpStart={mode:"gungame"},rconPassword?:string){
   const password=validateOmpRconPassword(rconPassword);
-  if(await docker("info","--format","{{.Architecture}}")!=="x86_64")throw Error("open.mp benötigt Docker auf x86-64.");
+  if(!isX86_64(await docker("info","--format","{{.Architecture}}")))throw Error("open.mp benötigt Docker auf x86-64.");
   if(!await portFree(port,"udp"))throw Error("UDP-Port auf einer Netzwerkschnittstelle belegt.");
   if(start.mode!=="gungame"&&!start.bytes)throw Error("Für diese Startoption fehlt die hochgeladene Datei.");
   if(start.mode==="custom")checkAmx(start.bytes!);

@@ -32,7 +32,14 @@ export function validateOptionValue(o: ConfigOption, value: string) {
 function getPath(obj: unknown, key: string[]): unknown {
   let cur: unknown = obj;
   for (const part of key) {
-    if (cur === null || typeof cur !== "object" || Array.isArray(cur) || !Object.hasOwn(cur, part)) return undefined;
+    if (Array.isArray(cur)) {
+      const [selector, expected] = part.split("=", 2);
+      if (!expected || !cur.every(item => item && typeof item === "object")) return undefined;
+      cur = cur.find(item => String((item as Record<string, unknown>)[selector]) === expected);
+      if (cur === undefined) return undefined;
+      continue;
+    }
+    if (cur === null || typeof cur !== "object" || !Object.hasOwn(cur, part)) return undefined;
     cur = (cur as Record<string, unknown>)[part];
   }
   return cur;
@@ -40,9 +47,26 @@ function getPath(obj: unknown, key: string[]): unknown {
 function setPath(obj: Record<string, unknown>, key: string[], value: unknown) {
   let cur = obj;
   for (const part of key.slice(0, -1)) {
-    if (!Object.hasOwn(cur, part) || cur[part] === null || typeof cur[part] !== "object" || Array.isArray(cur[part]))
+    if (Array.isArray(cur)) {
+      const [selector, expected] = part.split("=", 2);
+      const item = cur.find(entry => entry && typeof entry === "object" &&
+        String((entry as Record<string, unknown>)[selector]) === expected);
+      if (!item || typeof item !== "object" || Array.isArray(item)) throw Error(`Konfigurationsgruppe ${part} fehlt.`);
+      cur = item as Record<string, unknown>;
+      continue;
+    }
+    if (!Object.hasOwn(cur, part) || cur[part] === null || typeof cur[part] !== "object")
       cur[part] = {};
     cur = cur[part] as Record<string, unknown>;
+  }
+  if (Array.isArray(cur)) {
+    const [selector, expected] = key.at(-1)!.split("=", 2);
+    if (!expected) throw Error(`Konfigurationsgruppe ${key.at(-1)} fehlt.`);
+    const item = cur.find(entry => entry && typeof entry === "object" &&
+      String((entry as Record<string, unknown>)[selector]) === expected);
+    if (!item || typeof item !== "object" || Array.isArray(item)) throw Error(`Konfigurationsgruppe ${key.at(-1)} fehlt.`);
+    (item as Record<string, unknown>)[key.at(-1)!] = value;
+    return;
   }
   cur[key.at(-1)!] = value;
 }

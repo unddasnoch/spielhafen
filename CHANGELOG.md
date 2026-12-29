@@ -2,6 +2,23 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.4.0] - 2026-12-29
+
+### Added
+- Enshrouded-Gruppenpasswörter für Admin, Friend und Guest können in der JSON-Konfiguration sicher geändert werden.
+- Gemeinsame Architekturprüfung für `x86_64`, `amd64` und `x64`.
+
+### Changed
+- Docker-/Podman-Hosts mit dem Alias `amd64` werden nicht mehr fälschlich abgelehnt.
+- Spiel-Images werden bei einem Spielserver-Update neu gebaut, damit geänderte Dockerfiles bestehende Installationen erreichen.
+
+### Fixed
+- Valheim-Crossplay erhält `libpulse-mainloop-glib.so.0` über `libpulse-mainloop-glib0`.
+- Enshrouded-Gruppenpasswörter ändern nur die ausgewählte Gruppe und erhalten übrige JSON-Felder.
+
+### Known issues
+- Die vollständige Erstellungsmaske für alle 783 Vorlagenoptionen und zusätzliche Spieldatei-Logs folgen in den nächsten Etappen.
+
 ## [1.3.1] - 2026-12-29
 
 ### Added

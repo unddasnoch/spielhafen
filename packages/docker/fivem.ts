@@ -1,3 +1,4 @@
+import {isX86_64} from "./architecture.ts";
 import {execFile,spawn} from "node:child_process";
 import {promisify} from "node:util";
 import {randomUUID} from "node:crypto";
@@ -78,7 +79,7 @@ export async function fivemPreflight(port:number,edition:Edition){
   const engine=await docker("info","--format","{{.OSType}}|{{.Architecture}}|{{.DockerRootDir}}");
   const [os,arch,root]=engine.split("|");
   if(os!=="linux")throw Error("FiveM erfordert Docker Desktop im Linux-Container-Modus.");
-  if(arch!=="x86_64"&&arch!=="amd64")throw Error("FXServer benötigt Docker auf x86-64.");
+  if(!isX86_64(arch))throw Error("FXServer benötigt Docker auf x86-64.");
   if(!await portFree(port,"tcp"))throw Error(`FiveM-TCP-Port ${port} ist bereits belegt. Bitte freigeben oder einen anderen Port wählen.`);
   if(!await portFree(port,"udp"))throw Error(`FiveM-UDP-Port ${port} ist bereits belegt. Bitte freigeben oder einen anderen Port wählen.`);
   const release=releases[edition];
@@ -151,7 +152,7 @@ async function startWithKey(w:FiveM,key:string,sqlPassword?:string){
 export async function installFivem(name:string,port:number,edition:Edition,key:string,exposure:Exposure|undefined,progress:(step:string)=>void){
   if(!/^[\x21-\x7e]{8,4096}$/.test(key))throw Error("Cfx-Schlüssel fehlt oder enthält ungültige Zeichen.");
   const info=await docker("info","--format","{{.Architecture}} {{.MemTotal}}");
-  if(!info.startsWith("x86_64 "))throw Error("FXServer benötigt Docker auf x86-64.");
+  if(!isX86_64(info.split(/\s+/,1)[0]))throw Error("FXServer benötigt Docker auf x86-64.");
   if(!await portFree(port,"tcp")||!await portFree(port,"udp"))throw Error("TCP- oder UDP-Port ist bereits belegt.");
   const release=releases[edition],source=`spielhafen.source=cfx-${edition}-${release.build}-${dataCommit}`;
   if(await docker("image","inspect","--format",'{{index .Config.Labels "spielhafen.source"}}',image(edition)).catch(()=>"")!==source)

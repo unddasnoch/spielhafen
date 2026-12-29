@@ -31,3 +31,6 @@ configs:
       - {key: [enableTextChat], type: boolean, label: {de: Textchat}}
       - {key: [voiceChatMode], type: choice, values: [Proximity, Global], label: {de: Sprachchat-Modus}}
       - {key: [gameSettingsPreset], type: choice, values: [Default, Relaxed, Hard, Survival, Custom], label: {de: Schwierigkeitsvorlage}}
+      - {key: [userGroups, "name=Admin", password], type: password, maxLength: 64, label: {de: Admin-Passwort}}
+      - {key: [userGroups, "name=Friend", password], type: password, maxLength: 64, label: {de: Freundespasswort}}
+      - {key: [userGroups, "name=Guest", password], type: password, maxLength: 64, label: {de: Gastpasswort}}

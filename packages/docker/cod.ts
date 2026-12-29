@@ -1,3 +1,4 @@
+import {isX86_64} from "./architecture.ts";
 import {execFile} from "node:child_process";
 import {promisify} from "node:util";
 import {readFileSync} from "node:fs";
@@ -115,7 +116,7 @@ export function makeCodAdapter(id:CodProfileId):DirectAdapter{
       const existing=await docker(id,"volume","ls","--filter",`name=^${volume}$`,"-q");
       if(existing)throw Error("Zielvolume existiert bereits. Bitte vorherige Installation prüfen.");
       const [arch,ram]=(await docker(id,"info","--format","{{.Architecture}} {{.MemTotal}}")).split(" ");
-      if(arch!=="x86_64"||Number(ram)<2147483648)throw Error(`${profile.label} benötigt hier x86-64 und mindestens 2 GiB Docker-RAM.`);
+      if(!isX86_64(arch)||Number(ram)<2147483648)throw Error(`${profile.label} benötigt hier x86-64 und mindestens 2 GiB Docker-RAM.`);
       if(!await portFree(port,"udp"))throw Error("UDP-Port auf einer Netzwerkschnittstelle belegt.");
       const releaseCleanup=registerInstallCleanup(async()=>{
         await removeOwnedContainer(id,volume+"-setup",owner);

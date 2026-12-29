@@ -22,6 +22,22 @@ test("Enshrouded: JSON-Editor ändert nur freigegebene Felder und erhält Passwo
   assert.throws(()=>applyConfigChanges("json",raw,spec.options,{name:"a\nb"}),/Steuerzeichen/);
 });
 
+test("Enshrouded: Gruppenpasswörter werden über den Gruppennamen geändert",()=>{
+  const spec=enshrouded.configs[0];
+  const options=[{key:["userGroups","name=Admin","password"],type:"password",maxLength:64,label:{de:"Admin"}}] as any;
+  const raw=JSON.stringify({userGroups:[
+    {name:"Admin",password:"alt",reservedSlots:1},
+    {name:"Friend",password:"freund"},
+  ]});
+  assert.equal(configValues("json",raw,options)["userGroups.name=Admin.password"],"alt");
+  const next=applyConfigChanges("json",raw,options,{"userGroups.name=Admin.password":"neu"});
+  const doc=JSON.parse(next);
+  assert.equal(doc.userGroups[0].password,"neu");
+  assert.equal(doc.userGroups[0].reservedSlots,1);
+  assert.equal(doc.userGroups[1].password,"freund");
+  assert.throws(()=>applyConfigChanges("json",raw,options,{"userGroups.name=Missing.password":"neu"}));
+});
+
 test("CS2: Source-Cvar-Editor erhält Kommentare und unbekannte Zeilen",()=>{
   const spec=cs2.configs[0];
   const raw=['// Kopf','hostname "Mein Server"','sv_lan 0 // nur lokal','mp_maxrounds 24','bot_quota 0',''].join("\n");
