@@ -883,7 +883,12 @@ function nodeSummary(){
 app.get("/api/overview",async()=>{
   const host=(hostMetrics.isFresh()&&hostMetrics.latest())||await hostMetrics.sample();
   const servers=await serverCounts();
-  return {host,servers,nodes:nodeSummary(),updatedAt:Date.now()};
+  let disk:{freeBytes:number;totalBytes:number}|null=null;
+  try{
+    const {bavail,blocks,bsize}=statfsSync(data);
+    if(blocks>0&&bsize>0)disk={freeBytes:bavail*bsize,totalBytes:blocks*bsize};
+  }catch{}
+  return {host,servers,disk,nodes:nodeSummary(),updatedAt:Date.now()};
 });
 const containerNetwork=new ContainerNetworkTracker();
 function networkContainerInfo(name:string,target?:ManagedServer):{label:string;kind:"server"|"panel"|"vpn"|"relay"|"other"}{
@@ -1639,20 +1644,20 @@ app.get("/api/my-servers",async()=>{
       const brandKind=w.release.kind??"paper";
       return {owner:w.owner,kind:"minecraft",game:"Minecraft",brand:minecraftBrandKinds.has(brandKind)?brandKind:"minecraft-java",name:w.name,port:w.port,protocol:"TCP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
         state:running===null?"unknown":running?"running":"stopped",players,resources:await resourceUsage({kind:"minecraft",server:w},running===true),
-        details:[`${w.release.kind??"Paper"} ${w.release.version}`,`Java ${w.release.java}`,`${w.heap} MiB RAM` ]};
+        version:w.release.version,details:[`${w.release.kind??"Paper"} ${w.release.version}`,`Java ${w.release.java}`,`${w.heap} MiB RAM` ]};
     })),
     Promise.all(fiveMList().map(async w=>{
       const current=await fivemState(w).catch(()=>({state:"unknown",running:false,ready:false,authenticated:false,configReady:false,players:null}));
       return {owner:w.owner,kind:"fivem",game:"FiveM",brand:"gtav",name:w.name,port:w.port,protocol:"TCP/UDP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
         state:current.state==="unknown"?"unknown":current.running?"running":"stopped",players:current.players,resources:await resourceUsage({kind:"fivem",server:w},current.running),
-        details:[`${w.edition.toUpperCase()} · FXServer Build ${w.build}`,current.ready?"FXServer bereit":"FXServer nicht bereit",current.authenticated?"Cfx-Schlüssel authentifiziert":"Cfx-Anmeldung nicht bestätigt"]};
+        version:w.edition.toUpperCase()+" · Build "+w.build,readiness:current.ready?"Bereit":"Startet",details:[`${w.edition.toUpperCase()} · FXServer Build ${w.build}`,current.ready?"FXServer bereit":"FXServer nicht bereit",current.authenticated?"Cfx-Schlüssel authentifiziert":"Cfx-Anmeldung nicht bestätigt"]};
     })),
     Promise.all((get<Omp[]>("openmp")??[]).map(async w=>{
       const running=await ompRunning(w).catch(()=>null);
       const count=running?await ompPing(w.port).catch(()=>null):null;
       return {owner:w.owner,kind:"openmp",game:"open.mp",brand:"openmp-game",name:w.name,port:w.port,protocol:"UDP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
         state:running===null?"unknown":running?"running":"stopped",players:count===null?null:{online:count,max:32},resources:await resourceUsage({kind:"openmp",server:w},running===true),
-        details:[`Gamemode: ${w.mode}`,`open.mp ${ompVersion}`]};
+        version:ompVersion,readiness:count===null?undefined:"Bereit",details:[`Gamemode: ${w.mode}`,`open.mp ${ompVersion}`]};
     })),
     Promise.all(GAME_IDS.map(kind=>Promise.all((get<GameWorld[]>(kind)??[]).map(async w=>{
       const current=await gameDisplay(w).catch(()=>"unknown");
@@ -1667,13 +1672,13 @@ app.get("/api/my-servers",async()=>{
       const running=current==="running",tmod=w.edition==="tmodloader",tshock=w.edition==="tshock",label=terrariaEditionLabel(w.edition);
       return {owner:w.owner,kind:"terraria",edition:w.edition??"vanilla",game:label,brand:tmod?"terraria-tmodloader":tshock?"terraria-tshock":"terraria",name:w.name,port:w.port,protocol:"TCP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
         state:current==="unknown"?"unknown":running?"running":"stopped",players:null,resources:await resourceUsage({kind:"terraria",server:w},running),
-        details:[`${label} ${w.version}`,`Dockerstatus: ${current}`,`Port: ${w.port}/TCP`]};
+        version:w.version,details:[`${label} ${w.version}`,`Dockerstatus: ${current}`,`Port: ${w.port}/TCP`]};
     })),
     Promise.all((get<VeniceWorld[]>("venice-unleashed")??[]).map(async w=>{
       const current=await veniceState(w);
       return {owner:w.owner,kind:"venice-unleashed",game:"Battlefield 3 · Venice Unleashed",brand:"bf3",name:w.name,port:w.port,protocol:"UDP/TCP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
         state:current.state==="unknown"?"unknown":current.running?"running":"stopped",players:null,resources:await resourceUsage({kind:"venice-unleashed",server:w},current.running),
-        details:[`VU-Client: ${w.vuSource??"unbekannt"}`,current.authenticated?"VU/EA-Anmeldung bestätigt":"VU-Anmeldung nicht bestätigt",current.ready?"Server bereit":"Server nicht bereit",
+        version:w.vuSource,readiness:current.ready?"Bereit":undefined,details:[`VU-Client: ${w.vuSource??"unbekannt"}`,current.authenticated?"VU/EA-Anmeldung bestätigt":"VU-Anmeldung nicht bestätigt",current.ready?"Server bereit":"Server nicht bereit",
           `Ports: ${veniceTemplate.ports.map(p=>`${w.port+p.hostOffset}→${p.container}/${p.protocol.toUpperCase()}`).join(", ")}`]};
     })),
     Promise.all(DIRECT_GAMES.map(adapter=>Promise.all((get<DirectWorld[]>(adapter.id)??[]).map(async w=>{
@@ -1682,7 +1687,7 @@ app.get("/api/my-servers",async()=>{
       const protocols=[...new Set(adapter.template.ports.map(p=>p.protocol.toUpperCase()))].join("/");
       return {owner:w.owner,kind:adapter.id,game:adapter.label,brand:adapter.brand,name:w.name,port:w.port,protocol:protocols,addresses:addresses(w.exposure),exposure:w.exposure??"local",
         state:current==="unknown"?"unknown":running?"running":"stopped",players:null,resources:await resourceUsage({kind:adapter.id as DirectGameId,server:w},running),
-        details:[`${adapter.label} ${w.version}${w.versionId?` · ${w.versionId}`:""}`,`Dockerstatus: ${current}`,
+        version:w.version,details:[`${adapter.label} ${w.version}${w.versionId?` · ${w.versionId}`:""}`,`Dockerstatus: ${current}`,
           `Ports: ${adapter.template.ports.map(p=>`${w.port+p.hostOffset}→${p.container}/${p.protocol.toUpperCase()}`).join(", ")}`]};
     })))),
     Promise.all((["enshrouded","cs2"] as const).map(kind=>Promise.all((get<World[]>(kind)??[]).map(async w=>{
@@ -2658,7 +2663,7 @@ app.post("/api/port-check",async req=>{
   for(let base=body.port+1;base<=Math.min(body.port+128,65535);base++){
     const next=await inspectPorts({kind:body.kind,port:base},reserved);
     if(next.code==="range")break;
-    if(next.ok)return {...next,message:`Port ${first.conflict?.port??body.port} ist belegt. ${next.message}`};
+    if(next.ok)return {...next,replaced:{port:body.port,reason:first.message},message:`Port ${first.conflict?.port??body.port} ist belegt. ${next.message}`};
   }
   return {...first,message:`${first.message} Kein freier Port im Suchbereich. Bitte wähle einen anderen Grundport.`};
 });

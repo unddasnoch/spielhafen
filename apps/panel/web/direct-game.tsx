@@ -1,6 +1,7 @@
+import {SetupAction,SetupNameField,SetupReview,portSummary,setupPortBlocker} from "./setup-review.tsx";
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
-import {PortList,usePortCheck} from "./port-check.tsx";
+import {PortList,usePortCheck,SetupPortField} from "./port-check.tsx";
 import {NetworkChoice,type Exposure} from "./network.tsx";
 import {SetupGuide,type SetupStage} from "./setup-guide.tsx";
 import {ResourceFields,useResourceDefaults,validResourceChoice,type ResourceChoice} from "./resources.tsx";
@@ -74,7 +75,6 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
     {title:"Voraussetzungen und Version wählen",details:`Servername, Port und Version festlegen. ${typeof disk==="number"?`${disk/1024} GiB freier Docker-Speicher werden benötigt.`:"Speicherbedarf wird geprüft."}`,state:pending?"done":"current"},
     {title:"Lizenz bestätigen",details:"Die aktuelle Lizenzfassung wird vor dem Download geladen und muss ausdrücklich angenommen werden.",state:installing?"done":pending?"current":"waiting"},
     {title:"Server installieren und starten",details:"Nach Zustimmung lädt das Panel die offiziellen Serverdateien, richtet die Standardkonfiguration ein und startet den Server.",state:installing?"current":"waiting"},
-    {title:"Verbinden und testen",details:"Nach erfolgreicher Installation wirst du zu „Meine Server“ weitergeleitet. Einstellungen, Dateien, Logs und Backups verwaltest du dort.",state:"waiting"}
   ];
   return <>
     <small>{kicker}</small><h1>{title}</h1>
@@ -86,8 +86,8 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
       {notes.map(note=><p key={note} className="setting-note">{note}</p>)}
       <fieldset className="setup-form" disabled={locked||installing}>
         <div className="setup-fields">
-          <label>Servername<input value={name} maxLength={48} onChange={e=>rename(e.target.value)}/></label>
-          <label>Spielport<input type="number" inputMode="numeric" className={`port-input${portCheck.className?` ${portCheck.className}`:""}`} min={1024} max={65535} value={port||""} onChange={e=>{portCheck.manual();edit(+e.target.value);}} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
+          <SetupNameField value={name} onChange={rename}/>
+          <SetupPortField label="Spielport" check={portCheck} onChange={edit}/>
           {versions.length>1&&<label>Version<select value={versionId} onChange={e=>choose(e.target.value)}>
             {versions.map(version=><option key={version.id} value={version.id}>{version.label}</option>)}
           </select></label>}
@@ -98,13 +98,12 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
         {exposure==="network"&&<p className="setting-note">Der Server ist aus dem lokalen Netzwerk erreichbar. Host-Firewall prüfen; keine Router-Portweiterleitung einrichten.</p>}
         {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={locked||installing}/>
           :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
-        <div className="form-actions">
-          <button disabled={locked||installing||portCheck.state!=="ok"||!name.trim()||port<1024||port>65535||(versions.length>0&&!versionId)||!validResourceChoice(resources)} onClick={()=>void prepare()}>{pending?"Bedingungen und Einstellungen aktualisieren":"Lizenz prüfen und fortfahren"}</button>
-          {pending&&<button className="quiet" disabled={locked||installing} onClick={()=>void decline()}>Entwurf verwerfen</button>}
-        </div>
+        <SetupReview version={selectedVersion?.label} exposure={exposure} ports={portSummary(portCheck,String(port))} resources={resources}/>
+        <SetupAction reason={(locked||installing?"Ein anderer Vorgang läuft.":"")||(!name.trim()?"Gib einen Namen für den Server ein.":"")||setupPortBlocker(portCheck)||(versions.length>0&&!versionId?"Wähle eine Version.":"")||(!validResourceChoice(resources)?"Prüfe CPU und RAM.":"")} onClick={()=>void prepare()}>{pending?"Entwurf aktualisieren":"Weiter zur Lizenz"}</SetupAction>
       </fieldset>
       {pending&&<div className="license-box">
         <h3>Lizenz und Installation</h3>
+        <SetupReview version={versions.find(v=>v.id===pending.versionId)?.label} exposure={pending.exposure??"local"} ports={portSummary(portCheck,String(pending.port),pending.port)} resources={pending.cpuCores!==undefined&&pending.memoryMiB!==undefined?{cpuCores:pending.cpuCores,memoryMiB:pending.memoryMiB}:undefined}/>
         {!terms.length?<p>Die Lizenzbedingungen konnten nicht geladen werden. Bitte oben erneut versuchen.</p>:
           <><p>Mit der Installation bestätigst du die aktuelle Fassung der folgenden Bedingungen.</p>
             {terms.map(term=><p key={term.id}><a href={term.url} target="_blank" rel="noreferrer">{term.label} vollständig lesen ↗</a></p>)}

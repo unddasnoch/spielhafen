@@ -1,6 +1,7 @@
+import {SetupAction,SetupNameField,SetupReview,portSummary,setupPortBlocker} from "./setup-review.tsx";
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
-import {PortList,usePortCheck} from "./port-check.tsx";
+import {PortList,usePortCheck,SetupPortField} from "./port-check.tsx";
 import {NetworkChoice,type Exposure} from "./network.tsx";
 import {KeyFileField,SecretField,type Entry} from "./secrets.tsx";
 import {SetupGuide,type SetupStage} from "./setup-guide.tsx";
@@ -89,7 +90,6 @@ export function VenicePanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()=>
     {title:"BF3-Spielordner auf dem Host auswählen",details:"Nur ein vorhandener Battlefield-3-Installationsordner mit bf3.exe wird schreibgeschützt eingebunden. Kein Upload und keine Kopie der Spieldateien.",state:hostReady?"done":"current"},
     {title:"Server-Key und EA-Token hinterlegen",details:"Server-Key (server.key) und EA-Anmeldetoken werden verschlüsselt gespeichert und nur beim Start an den Container übergeben.",state:step2Done?"done":hostReady?"current":"waiting"},
     {title:"Lizenz bestätigen und installieren",details:"Nach Zustimmung zur EA-Nutzungsvereinbarung lädt das Panel den offiziellen VU-Client, baut das Wine-Image und startet den Server.",state:installing||step2Done?"current":"waiting"},
-    {title:"Verbinden und testen",details:"Der Server erscheint bei erfolgreicher Anmeldung in der VU-Serverliste. Ein echter Clientbeitritt und die EA-Aktivierung werden getrennt ausgewertet.",state:"waiting"}
   ];
   return <>
     <small>EXPERIMENTELL · WINE · HOST-ORDNER · VENICE UNLEASHED</small><h1>Battlefield 3 · Venice Unleashed</h1>
@@ -129,18 +129,16 @@ export function VenicePanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()=>
     <section><h2>Server und Zugangsdaten</h2>
       <fieldset className="setup-form" disabled={locked||installing}>
         <div className="setup-fields">
-          <label>Servername für das Panel<input value={name} maxLength={48} onChange={e=>rename(e.target.value)}/></label>
-          <label>UDP-Grundport<input type="number" inputMode="numeric" className={`port-input${portCheck.className?` ${portCheck.className}`:""}`} min={1024} max={65535} value={port||""} onChange={e=>{portCheck.manual();edit(+e.target.value);}} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
+          <SetupNameField value={name} onChange={rename}/>
+          <SetupPortField label="UDP-Grundport" check={portCheck} onChange={edit}/>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
         </div>
         <PortList check={portCheck} defs={status?.template.ports}/>
         {exposure==="network"&&<p className="setting-note">Der Server ist im lokalen Netzwerk erreichbar. Für die VU-Serverliste und Beitritte von außen müssen Ports und Join-Adresse passen; die echte Erreichbarkeit wird erst beim Clienttest bestätigt.</p>}
         {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={locked||installing}/>
           :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
-        <div className="form-actions">
-          <button disabled={locked||!hostReady||portCheck.state!=="ok"||!name.trim()||port<1024||port>65535||!validResourceChoice(resources)} onClick={()=>void prepare()}>{pending?"Einstellungen und Bedingungen aktualisieren":"Bedingungen laden und Entwurf anlegen"}</button>
-          {pending&&<button className="quiet" disabled={locked||installing} onClick={()=>void decline()}>Entwurf und Zugangsdaten verwerfen</button>}
-        </div>
+        <SetupReview version={undefined} exposure={exposure} ports={portSummary(portCheck,String(port))} resources={resources}/>
+        <SetupAction reason={(locked||installing?"Ein anderer Vorgang läuft.":"")||(!name.trim()?"Gib einen Namen für den Server ein.":"")||setupPortBlocker(portCheck)||(!hostReady?"Wähle zuerst den Battlefield-3-Spielordner.":"")||(!validResourceChoice(resources)?"Prüfe CPU und RAM.":"")} onClick={()=>void prepare()}>{pending?"Entwurf aktualisieren":"Weiter zu Schlüssel und Lizenz"}</SetupAction>
       </fieldset>
       {!hostReady&&<p className="setting-note">Zuerst den BF3-Spielordner auswählen. Bis dahin wird kein Download und kein Container gestartet.</p>}
       {pending&&<div className="venice-credentials">
@@ -151,7 +149,8 @@ export function VenicePanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()=>
       </div>}
       {pending&&<div className="license-box">
         <h3>Lizenz und Installation</h3>
-        {!terms.length?<p>Für die Installation muss die aktuelle EA-Nutzungsvereinbarung geladen und ausdrücklich bestätigt werden. Oben „Einstellungen und Bedingungen aktualisieren“ lädt den vollständigen Textlink und die aktuelle Fassung.</p>:
+        <SetupReview exposure={pending.exposure??"local"} ports={portSummary(portCheck,String(pending.port),pending.port)} resources={pending.cpuCores!==undefined&&pending.memoryMiB!==undefined?{cpuCores:pending.cpuCores,memoryMiB:pending.memoryMiB}:undefined}/>
+        {!terms.length?<p>Für die Installation muss die aktuelle EA-Nutzungsvereinbarung geladen und ausdrücklich bestätigt werden. Oben „Weiter zu Schlüssel und Lizenz“ lädt den vollständigen Textlink und die aktuelle Fassung.</p>:
           <><p>Mit der Installation bestätigst du die aktuelle Fassung der EA-Nutzungsvereinbarung. Außerdem müssen Server-Key und EA-Token gespeichert sein.</p>
             {terms.map(term=><p key={term.url}><a href={term.url} target="_blank" rel="noreferrer">{term.label} vollständig lesen ↗</a></p>)}
             {!keyReady&&<p className="setting-note">Server-Key-Datei fehlt noch.</p>}

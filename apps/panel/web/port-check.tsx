@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from "react";
+import {useEffect,useId,useRef,useState} from "react";
 import {api} from "./main.tsx";
 import {toast} from "./toast.tsx";
 import {conflictMessage,type PortConflict} from "../../../packages/system/port-check.ts";
@@ -14,11 +14,12 @@ const purposes:Record<string,string>={
 export type PortCheckResponse={
   ok:boolean;
   port:number;
-  code:"free"|"unchanged"|"server_conflict"|"host_conflict"|"range";
+  code:"free"|"unchanged"|"server_conflict"|"host_conflict"|"range"|"error";
   protocols:string[];
   ports:{port:number;protocol:"tcp"|"udp"}[];
   message:string;
   definitions?:PortDef[];
+  replaced?:{port:number;reason:string};
   conflicts?:PortConflict[];
   conflict?:{type:"server"|"panel"|"process";port:number;protocol:string;name?:string;kind?:string};
 };
@@ -83,7 +84,7 @@ export function usePortCheck({kind,owner,port,enabled=true,debounceMs=500,autoSe
       }catch(e){
         if(seq.current!==id) return;
         const message=e instanceof Error?e.message:"Portprüfung fehlgeschlagen.";
-        const failed:PortCheckResponse={ok:false,port,code:"host_conflict",protocols:[],ports:[],message};
+        const failed:PortCheckResponse={ok:false,port,code:"error",protocols:[],ports:[],message};
         setResult(failed);
         const key=`${port}|error|${message}`;
         if(lastToast.current!==key){ lastToast.current=key; toast(message,"error"); }
@@ -120,5 +121,24 @@ export function PortList({check,defs=check.definitions}:{check:ReturnType<typeof
       </div>;
     })}
     {result&&!result.ok&&!result.conflicts?.length&&<div className="port-error-text">{result.message}</div>}
+  </div>;
+}
+
+export function portFeedback(check:ReturnType<typeof usePortCheck>){
+  const {result,port,state}=check;
+  if(result?.replaced)return "Automatisch von "+result.replaced.port+" auf "+port+" gewechselt. "+result.replaced.reason;
+  if(result)return result.message;
+  if(!validPortNumber(port))return "Bitte einen ganzen Port von 1024 bis 65535 eingeben.";
+  if(state==="checking")return "Port wird geprüft …";
+  return "Port noch ungeprüft.";
+}
+
+export function SetupPortField({label,check,onChange}:{label:string;check:ReturnType<typeof usePortCheck>;onChange:(port:number)=>void}){
+  const hint=useId();
+  return <div className="setup-field"><label htmlFor={hint+"-input"}>{label} (Pflichtfeld)</label>
+    <input id={hint+"-input"} type="number" inputMode="numeric" className={["port-input",check.className].filter(Boolean).join(" ")}
+      min={1024} max={65535} value={check.port||""} required aria-invalid={check.state==="bad"||undefined} aria-describedby={hint}
+      onChange={event=>{check.manual();onChange(Number(event.target.value));}}/>
+    <span id={hint} className="port-feedback" data-state={check.state} role="status">{portFeedback(check)}</span>
   </div>;
 }

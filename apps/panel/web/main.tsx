@@ -1,3 +1,4 @@
+import {SetupAction,SetupNameField,SetupReview} from "./setup-review.tsx";
 import { useState,useEffect,useRef } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
@@ -14,7 +15,7 @@ import {ActivityBar} from "./activity.tsx";
 import {NetworkChoice,type Exposure} from "./network.tsx";
 import {SetupGuide} from "./setup-guide.tsx";
 import {FiveMPanel} from "./fivem.tsx";
-import {MyServers} from "./my-servers.tsx";
+import {MyServers,RecentServer} from "./my-servers.tsx";
 import {DatabaseManager,databaseTitle} from "./database.tsx";
 import {KeylessSteamGame,KEYLESS_GAMES} from "./steam-game.tsx";
 import {TerrariaPanel} from "./terraria.tsx";
@@ -76,6 +77,12 @@ function App(){
   const keyless=KEYLESS_GAMES.find(g=>plan?g.id===plan.integration:g.title===page);
   const inCatalog=page==="Battlefield 3"||page==="Terraria"||page==="Terraria tModLoader"||page==="Terraria TShock"||page==="Minecraft Bedrock"||page==="Factorio"||page==="Windrose"||page==="Call of Duty"||["Katalog","Minecraft","Modpacks","open.mp","GTA V","Enshrouded","Counter-Strike 2",...KEYLESS_GAMES.map(g=>g.title)].includes(page);
   const path=page==="Modpacks"?["Katalog","Minecraft","Modpacks"]:["Katalog",page];
+  const [serverListRoute,setServerListRoute]=useState({key:"",visit:0});
+  function showServers(key=""){
+    setServerListRoute(route=>({key,visit:route.visit+1}));
+    go("Meine Server");
+  }
+  const navigateAfterSetup=(page:string)=>page==="Meine Server"?showServers():go(page);
   const [loader,change]=useState("");
   const [uploaded,mark]=useState<string[]>([]);
   const [missing,need]=useState<{path:string;hash:string;manual:string;resume:()=>void}>();
@@ -106,6 +113,11 @@ function App(){
     const timer=setInterval(refresh,3000);
     return ()=>clearInterval(timer);
   },[auth]);
+  const [reduceMotion,setReduceMotion]=useState(()=>localStorage.getItem("panel.reduceMotion")==="true");
+  useEffect(()=>{
+    document.documentElement.toggleAttribute("data-reduce-motion",reduceMotion);
+    localStorage.setItem("panel.reduceMotion",String(reduceMotion));
+  },[reduceMotion]);
   async function run(fn:()=>Promise<void>){
     wait(true);warn("");
     try {await fn();}catch(e){warn(e instanceof Error?e.message:"Bitte erneut versuchen.");}
@@ -159,7 +171,7 @@ function App(){
         }
       }finally{
         const fresh=await load();
-        if(action==="install"&&!fresh.draft)go("Meine Server");
+        if(action==="install"&&!fresh.draft)showServers();
         if(action==="prepare"&&fresh.draft)go("Minecraft");
       }
     });
@@ -168,7 +180,7 @@ function App(){
   return <main>
     <ActivityBar busy={busy} authenticated={!!auth?.authenticated} onCancel={requestInstallCancel}/>
     <Toaster/>
-    {christmasActive&&<ChristmasDecor/>}
+    {christmasActive&&<ChristmasDecor reduced={reduceMotion}/>}
     <input ref={archiveInput} className="archiveInput" type="file" accept=".zip,.mrpack" onChange={e=>{
       const file=e.target.files?.[0];e.target.value="";
       if(file)run(async()=>{
@@ -189,15 +201,16 @@ function App(){
       {message}<button className="quiet" onClick={()=>uploadDialog.current?.close()}>Schließen</button>
     </dialog>
     <header><strong><span>◈</span> Spielhafen</strong>
-      {auth?.authenticated&&auth.onboarded&&<nav className="top">{["Start","Meine Server","Katalog",databaseTitle,"Tresor","System","Patch Notes"].map(v=>
-        <button key={v} disabled={busy} aria-current={(inCatalog?"Katalog":page)===v?"page":undefined} onClick={()=>go(v)}>{v}</button>)}</nav>}
-      {auth?.authenticated&&auth.onboarded&&<button className="quiet" onClick={()=>run(async()=>{await api("logout",{});location.reload();})}>Abmelden</button>}
+      {auth?.authenticated&&auth.onboarded&&<nav className="top" aria-label="Hauptnavigation">{["Start","Meine Server","Katalog",databaseTitle,"Tresor","System","Patch Notes"].map(v=>
+        <button key={v} disabled={busy} aria-current={(inCatalog?"Katalog":page)===v?"page":undefined} onClick={()=>v==="Meine Server"?showServers():go(v)}>{v}</button>)}</nav>}
+      {auth?.authenticated&&auth.onboarded&&<><label className="motion-preference"><input type="checkbox" checked={reduceMotion} onChange={e=>setReduceMotion(e.target.checked)}/>Bewegung reduzieren</label>
+        <button className="quiet" onClick={()=>run(async()=>{await api("logout",{});location.reload();})}>Abmelden</button></>}
     </header>
     {auth?.authenticated&&(inCatalog||plan)&&page!=="Katalog"&&<nav className="crumbs" aria-label="Katalogpfad">
       {path.map(v=>v===page?<span key={v} aria-current="page" translate={plan?"no":undefined}>{plan?.plan.title??v}</span>:<button key={v} disabled={busy} onClick={()=>go(v)}>{v}</button>)}
     </nav>}
     {auth&&!auth.onboarded ? <SetupWizard auth={auth} onAuth={setAuth} onDone={goCatalog=>{setAuth({setup:false,authenticated:true,onboarded:true});go(goCatalog?"Katalog":"Start");}}/> :
-     !auth?.authenticated ? <LoginCard onAuthenticated={setAuth}/>:page==="System"?<SystemPage/>:page==="Patch Notes"?<><div className="server-page-heading"><div><small>AKTUELLES</small><h2>Patch Notes</h2><p>Was ist neu im Panel? Alle Änderungen seit Version 0.1.0 – die neueste Version steht oben.</p></div><button className="quiet" onClick={()=>go("Start")}>Zur Startseite</button></div><StartInfo/></>:page==="Tresor"?<Secrets/>:page==="open.mp"?<>{message}<OpenMP busy={busy} step={s?.step} run={run} onNavigate={go}/></>:<>
+     !auth?.authenticated ? <LoginCard onAuthenticated={setAuth}/>:page==="System"?<SystemPage/>:page==="Patch Notes"?<><div className="server-page-heading"><div><small>AKTUELLES</small><h2>Patch Notes</h2><p>Was ist neu im Panel? Alle Änderungen seit Version 0.1.0 – die neueste Version steht oben.</p></div><button className="quiet" onClick={()=>go("Start")}>Zur Startseite</button></div><StartInfo/></>:page==="Tresor"?<Secrets/>:page==="open.mp"?<>{message}<OpenMP busy={busy} step={s?.step} run={run} onNavigate={navigateAfterSetup}/></>:<>
       {page==="Modpacks"?<>{importButton}<p>Lokales Serverpack oder Modrinth-Datei bis 128 MiB. Startskripte, Welt und Zugangsdaten vor dem Upload aus dem Archiv entfernen.</p>{message}<Packs loader={loader} change={change} locked={busy||!!d} start={startPack}/>
         {d&&<button onClick={()=>go("Minecraft")}>Installation fortsetzen</button>}</>:<>
       {page===databaseTitle&&<DatabaseManager locked={busy||!!s?.step}/>}
@@ -206,35 +219,35 @@ function App(){
         <div className="harbor-content"><small>SPIELHAFEN / ÜBERSICHT</small>
         <h1>Deine Spielwelten</h1>
         <p>Alle Server, Auslastung und Systemwerte auf einen Blick.</p>
-         <button onClick={()=>go("Meine Server")}>Serverübersicht →</button></div></div>
+         <button onClick={()=>showServers()}>Serverübersicht →</button></div></div>
          <HomeDashboard go={go}/>
-         <div className="shortcuts">{[["Katalog","Spiel auswählen und Server einrichten"],["Meine Server","Alle Spiele · Status und Verwaltung"]].map(([title,text])=>
-          <button key={title} onClick={()=>go(title)}>{title} ↗<em>{text}</em></button>)}</div></>}
+         {message}<div className="shortcuts"><button onClick={()=>go("Katalog")}>Katalog ↗<em>Spiel auswählen und Server einrichten</em></button>
+          <RecentServer locked={busy||!!s?.step} run={run} open={showServers}/></div></>}
       {page==="Katalog"&&<Games go={go} busy={busy} install={row=>{selectPlan(row);go(`plan:${row.id}`);}}/>}
-      {page==="Terraria"&&<TerrariaPanel locked={busy||!!s?.step} run={run} onNavigate={go}/>}
-      {page==="Terraria tModLoader"&&<TerrariaPanel edition="tmodloader" locked={busy||!!s?.step} run={run} onNavigate={go}/>}
-      {page==="Terraria TShock"&&<TerrariaPanel edition="tshock" locked={busy||!!s?.step} run={run} onNavigate={go}/>}
-      {page==="Call of Duty"&&<CallOfDutyPanel locked={busy||!!s?.step} run={run} onNavigate={go}/>}
-      {page==="Battlefield 3"&&<VenicePanel locked={busy||!!s?.step} run={run} onNavigate={go}/>}
+      {page==="Terraria"&&<TerrariaPanel locked={busy||!!s?.step} run={run} onNavigate={navigateAfterSetup}/>}
+      {page==="Terraria tModLoader"&&<TerrariaPanel edition="tmodloader" locked={busy||!!s?.step} run={run} onNavigate={navigateAfterSetup}/>}
+      {page==="Terraria TShock"&&<TerrariaPanel edition="tshock" locked={busy||!!s?.step} run={run} onNavigate={navigateAfterSetup}/>}
+      {page==="Call of Duty"&&<CallOfDutyPanel locked={busy||!!s?.step} run={run} onNavigate={navigateAfterSetup}/>}
+      {page==="Battlefield 3"&&<VenicePanel locked={busy||!!s?.step} run={run} onNavigate={navigateAfterSetup}/>}
       {page==="Minecraft Bedrock"&&<DirectGamePanel id="bedrock" title="Minecraft Bedrock" kicker="OFFIZIELLER BEDROCK DEDICATED SERVER · UBUNTU LINUX · RELEASE ODER PREVIEW"
         intro="Der offizielle Minecraft-Bedrock-Server von Mojang als eigenes Linux-Paket. Kein API-Key und kein Token nötig." defaultName="Mein Bedrock-Server"
         notes={["Benötigt mindestens 4 GiB Docker-RAM. Der Server nutzt UDP 19132; die Konsole wird über den Container gesteuert.","Die Welten, Allowlist und Permissions liegen im Server-Volume. Eigene Behavior-/Resource-Packs können im Dateimanager abgelegt werden."]}
-        locked={busy||!!s?.step} run={run} onNavigate={go}/>}
+        locked={busy||!!s?.step} run={run} onNavigate={navigateAfterSetup}/>}
       {page==="Factorio"&&<DirectGamePanel id="factorio" title="Factorio" kicker="OFFIZIELLER HEADLESS-SERVER · LINUX · STABLE ODER EXPERIMENTAL"
         intro="Der offizielle Factorio-Headless-Server von Wube. Für private, LAN- und Direktverbindungen ist kein Factorio-Konto und kein Token nötig." defaultName="Mein Factorio-Server"
         notes={["Benötigt mindestens 2 GiB Docker-RAM und etwas Geduld beim ersten Erzeugen der Welt.","Die öffentliche Serverliste ist standardmäßig deaktiviert, da sie Factorio-Konto und Token verlangt. Konfiguration, Karte und Autosaves liegen im Server-Volume."]}
-        locked={busy||!!s?.step} run={run} onNavigate={go}/>}
+        locked={busy||!!s?.step} run={run} onNavigate={navigateAfterSetup}/>}
       {page==="Windrose"&&<DirectGamePanel id="windrose" title="Windrose" kicker="OFFIZIELLES LINUX-IMAGE · DIREKTVERBINDUNG · OHNE API-KEY"
         intro="Der offizielle Windrose-Dedicated-Server läuft als Linux-Container mit TCP und UDP auf demselben Port. Kein API-Key und kein Token nötig." defaultName="Mein Windrose-Server"
         notes={["Benötigt mindestens 8 GiB Docker-RAM (12 GiB für 4 Spieler, 16 GiB für 10 Spieler) und 35 GiB freien Speicher.","Das Panel aktiviert die Direktverbindung auf Port 7777 im Container und bildet den gewählten Startport für TCP und UDP darauf ab. Serverbeschreibung und Saves liegen im Volume."]}
-        locked={busy||!!s?.step} run={run} onNavigate={go}/>}
-      {page==="GTA V"&&<FiveMPanel locked={busy||!!s?.step} error={error} run={run} onNavigate={go}/>}
-      {(page==="Enshrouded"||page==="Counter-Strike 2")&&<SteamGame key={page} title={page} locked={busy||!!s?.step} run={run} onNavigate={go}/>}
-      {keyless&&<KeylessSteamGame key={page} plan={plan} id={keyless.id} title={plan?.plan.title??keyless.title} locked={busy||!!s?.step} run={run} onNavigate={go}/>}
+        locked={busy||!!s?.step} run={run} onNavigate={navigateAfterSetup}/>}
+      {page==="GTA V"&&<FiveMPanel locked={busy||!!s?.step} error={error} run={run} onNavigate={navigateAfterSetup}/>}
+      {(page==="Enshrouded"||page==="Counter-Strike 2")&&<SteamGame key={page} title={page} locked={busy||!!s?.step} run={run} onNavigate={navigateAfterSetup}/>}
+      {keyless&&<KeylessSteamGame key={page} plan={plan} id={keyless.id} title={plan?.plan.title??keyless.title} locked={busy||!!s?.step} run={run} onNavigate={navigateAfterSetup}/>}
       {page==="Meine Server"&&s&&<><div className="server-page-heading"><div><small>SERVERVERWALTUNG</small><h2>Meine Server</h2>
           <p>Status und Live-Auslastung deiner installierten Spielserver auf einen Blick.</p></div>
         <button disabled={busy||!!s.step} onClick={()=>go("Katalog")}>+ Server anlegen</button></div>
-        <MyServers locked={busy||!!s.step} error={error} run={run} minecraft={s.servers} navigate={go} minecraftDetails={server=><ServerPanel key={server.owner}
+        <MyServers key={serverListRoute.visit} initialDetail={serverListRoute.key} locked={busy||!!s.step} error={error} run={run} minecraft={s.servers} navigate={go} minecraftDetails={server=><ServerPanel key={server.owner}
           i={server} startPack={startPack} run={run} busy={busy||!!s.step}
           action={action=>void run(async()=>{await api("action",{action,id:server.owner});await load();})}
           reload={load} contact={s.contact} terms={s.termsUrl}/>} /></>}
@@ -259,8 +272,7 @@ function App(){
           <SetupGuide steps={[
             {title:"Version und Laufzeit",details:`${profile(d.release.kind)?.label} ${d.release.version}, Java ${d.release.java}; Speicher und Heap vor dem Download prüfen.`,state:"done"},
             {title:"Lizenz und Zusatzanforderungen",details:d.secrets.length?"Lizenz lesen und benötigte API-Schlüssel im verschlüsselten Tresor speichern und prüfen.":"Minecraft-Lizenz lesen und ausdrücklich annehmen.",state:!d.accepted||!secretsReady?"current":"done"},
-            {title:"Serverdateien installieren und starten",details:"Der Download beginnt erst nach Lizenzzustimmung und erfüllten Schlüssel-/Dateianforderungen. Während des Vorgangs kannst du ihn stoppen.",state:d.accepted&&secretsReady&&busy?"current":"waiting"},
-            {title:"Verbinden und testen",details:"Nach erfolgreichem Start wirst du zu „Meine Server“ weitergeleitet. Ein echter Clientbeitritt wird separat bestätigt.",state:"waiting"}
+            {title:"Server einrichten und installieren",details:"Der Download beginnt erst nach Lizenzzustimmung und erfüllten Schlüssel-/Dateianforderungen. Während des Vorgangs kannst du ihn stoppen.",state:d.accepted&&secretsReady?"current":"waiting"},
           ]}/>
           {pack&&<section className="setup-summary-card">
             <h3>{pack.title} · {pack.version}</h3>
@@ -274,15 +286,15 @@ function App(){
             </div>)}
           </section>}
           {!d.accepted?<section className="minecraft-setup-card">
-            <small>SCHRITT 1 VON 2</small><h2>Minecraft-Lizenz</h2>
+            <h2>Minecraft-Lizenz</h2>
             <p>Für den Betrieb des Servers ist deine Zustimmung zur Minecraft-Lizenz erforderlich. Bei Ablehnung wird die Installation abgebrochen.</p>
             <p><a href={s.termsUrl} target="_blank" rel="noreferrer">Vollständige EULA lesen ↗</a></p>
             <div className="form-actions"><button className="quiet" disabled={busy} onClick={()=>action("decline")}>Ablehnen</button><button disabled={busy} onClick={()=>action("accept")}>Annehmen</button></div>
           </section>:<section className="minecraft-setup-card">
-            <small>SCHRITT 2 VON 2</small><h2>Server einrichten</h2>
+            <h2>Server einrichten</h2>
             {d.secrets.map(e=><SecretField key={e.kind+e.scope} entry={e} refresh={load}/>)}
             <div className="setup-fields">
-              <label>Servername<input disabled={!!d.update} value={name} onChange={e=>rename(e.target.value)} maxLength={48}/></label>
+              <SetupNameField disabled={!!d.update} value={name} onChange={rename}/>
               <label>Minecraft-Version<select disabled={busy||!!pack} value={version} onChange={e=>{
                 const next=e.target.value;
                 run(async()=>{await api("action",{action:"save",version:next});await load();choose(next);});

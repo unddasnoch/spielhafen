@@ -282,6 +282,8 @@ test("Setup-API: Code-Refresh, weitere Wege, VPN-/Relay-Geheimnisse und Fix-Hinw
   assert.ok(r.body.host.memory.totalBytes>0);
   assert.equal(r.body.host.network.available,false,"ohne Netzwerkzähler bleibt network nicht verfügbar");
   assert.equal(typeof r.body.servers.total,"number");
+  assert.ok(r.body.disk.totalBytes>0);
+  assert.ok(r.body.disk.freeBytes>=0&&r.body.disk.freeBytes<=r.body.disk.totalBytes);
   assert.equal(r.body.servers.total,0);
   assert.equal(r.body.nodes,null,"ohne Node-Flotte keine Node-Kachel");
   assert.equal((await call(port,"/api/overview")).status,401,"Übersicht erfordert Anmeldung");
@@ -448,6 +450,7 @@ test("Setup-API: Code-Refresh, weitere Wege, VPN-/Relay-Geheimnisse und Fix-Hinw
     const suggested=await check("satisfactory",7777,true);
     assert.equal(suggested.body.ok,true);
     assert.ok(suggested.body.port>=7779);
+    assert.deepEqual(suggested.body.replaced,{port:7777,reason:manual.body.message});
     assert.equal(suggested.body.ports[2].port,suggested.body.port+1);
     assert.equal((await check("satisfactory",suggested.body.port,true)).body.port,suggested.body.port);
     setGames.run("satisfactory",JSON.stringify([{owner:"test",name:"Welt 1",port:65534}]));

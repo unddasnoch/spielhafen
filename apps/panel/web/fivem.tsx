@@ -1,6 +1,7 @@
+import {SetupAction,SetupNameField,SetupReview,portSummary,setupPortBlocker} from "./setup-review.tsx";
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
-import {PortList,usePortCheck} from "./port-check.tsx";
+import {PortList,usePortCheck,SetupPortField} from "./port-check.tsx";
 import {SecretField,type Entry} from "./secrets.tsx";
 import {NetworkChoice,type Exposure} from "./network.tsx";
 import {SetupGuide} from "./setup-guide.tsx";
@@ -67,16 +68,15 @@ export function FiveMPanel({locked,error,run,onNavigate=()=>{}}:{locked:boolean;
       {title:"Legacy oder Enhanced wählen",details:"Die Auswahl muss zur GTA-V-Ausgabe deiner Mitspieler passen. Für den ersten Test ist Legacy vorausgewählt.",state:pending||installing?"done":"current"},
       {title:"Cfx-Schlüssel und Plattformlizenz",details:"Registrierungsschlüssel im Cfx Portal erstellen und im verschlüsselten Tresor speichern. Die Lizenz muss vor dem Download ausdrücklich angenommen werden.",state:installing?"done":pending?"current":"waiting"},
       {title:"FXServer installieren und starten",details:"Nur Cfx-Serverartefakte werden geladen. Containerstatus, FXServer-Bereitschaft und Schlüsselanmeldung werden getrennt angezeigt.",state:installing?"current":"waiting"},
-      {title:"Mit FiveM-Client beitreten",details:"Der echte Clientbeitritt ist erst bestätigt, wenn du dich selbst mit dem angezeigten Host und Port verbindest.",state:"waiting"}
     ]}/>
     <section><h2>Server einrichten</h2>
       <fieldset className="setup-form" disabled={busy||!status}>
         <div className="setup-fields">
-          <label>Servername<input value={name} maxLength={48} onChange={e=>setName(e.target.value)}/></label>
+          <SetupNameField value={name} onChange={setName}/>
           <label>GTA-V-Ausgabe<select value={edition} onChange={e=>setEdition(e.target.value as Edition)}>
             <option value="legacy">GTA V Legacy · empfohlen für diesen Test</option><option value="enhanced">GTA V Enhanced · Early Access</option>
           </select></label>
-          <label>TCP- und UDP-Port<input type="number" inputMode="numeric" className={`port-input${portCheck.className?` ${portCheck.className}`:""}`} min={1024} max={65535} value={port||""} onChange={e=>{portCheck.manual();setPort(+e.target.value);}} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
+          <SetupPortField label="TCP- und UDP-Port" check={portCheck} onChange={setPort}/>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
           <PortList check={portCheck} defs={[{protocol:"tcp"},{protocol:"udp"}]}/>
         </div>
@@ -84,13 +84,13 @@ export function FiveMPanel({locked,error,run,onNavigate=()=>{}}:{locked:boolean;
         {exposure==="network"&&<p>Der Server wird im lokalen Netzwerk erreichbar. Firewall prüfen; keine Router-Portweiterleitung einrichten.</p>}
         {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={busy||!status}/>
           :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
-        <div className="form-actions">
-          <button disabled={busy||!status||portCheck.state!=="ok"||!name.trim()||port<1024||port>65535||!validResourceChoice(resources)} onClick={()=>void prepare()}>{pending?"Einrichtung fortsetzen":"FiveM installieren →"}</button>
-        </div>
+        <SetupReview version={edition==="legacy"?"Legacy":"Enhanced"} exposure={exposure} ports={portSummary(portCheck,port+" TCP/UDP")} resources={resources}/>
+        <SetupAction reason={(busy||!status?"Ein anderer Vorgang läuft oder die Daten werden geladen.":"")||(!name.trim()?"Gib einen Namen für den Server ein.":"")||setupPortBlocker(portCheck)||(!validResourceChoice(resources)?"Prüfe CPU und RAM.":"")} onClick={()=>void prepare()}>{pending?"Einrichtung fortsetzen":"Weiter zu Schlüssel und Lizenz"}</SetupAction>
       </fieldset>
     </section>
     <dialog ref={dialog} onCancel={e=>{e.preventDefault();if(!busy)dialog.current?.close();}}>
-      <h2>FiveM vorbereiten</h2>
+      <h2>FiveM installieren</h2>
+      {pending&&<SetupReview version={pending.edition==="legacy"?"Legacy":"Enhanced"} exposure={pending.exposure??"local"} ports={pending.port+" TCP/UDP"} resources={pending.cpuCores!==undefined&&pending.memoryMiB!==undefined?{cpuCores:pending.cpuCores,memoryMiB:pending.memoryMiB}:resources}/>}
       {preflight&&<p role="status">Vorab geprüft: Docker {preflight.os}/{preflight.arch}; TCP und UDP {preflight.port} frei. Arbeitslaufwerk: {(preflight.availableBytes/1073741824).toFixed(1)} GiB frei, für Downloads und Image-Build vorläufig mindestens {(preflight.requiredBytes/1073741824).toFixed(1)} GiB eingeplant. Docker-interner Speicher wird zusätzlich beim Image-Build geprüft.</p>}
       <p><strong>Cfx-Registrierungsschlüssel</strong> (kein API-Key):</p>
       <ol><li>Im <a href="https://portal.cfx.re/servers/registration-keys" target="_blank" rel="noreferrer">Cfx Portal</a> anmelden.</li>
@@ -99,7 +99,8 @@ export function FiveMPanel({locked,error,run,onNavigate=()=>{}}:{locked:boolean;
       {status?.entry&&<SecretField key={status.entry.scope} entry={status.entry} refresh={async()=>{await Promise.all([refresh(),api("secrets")]);}}/>}
       <p>Vor dem Download bitte die Plattformlizenz lesen. Erst „Lizenz annehmen und installieren“ startet Downloads und Docker-Einrichtung.</p>
       {terms&&<p><a href={terms.url} target="_blank" rel="noreferrer">Cfx Creator Platform License Agreement (PDF) vollständig lesen ↗</a></p>}
-      <fieldset disabled={busy}><button className="quiet" onClick={()=>void cancelDraft()}>Ablehnen und Entwurf verwerfen</button>
+      <p className="setup-blocker" role="status">{!keySaved?"Speichere zuerst den Cfx-Registrierungsschlüssel.":!terms?"Die Lizenz muss geladen sein.":pending?.port!==port?"Bestätige die aktuellen Einstellungen erneut.":!busy?setupPortBlocker(portCheck):"Installation läuft …"}</p>
+      <fieldset disabled={busy}><button type="button" className="quiet" onClick={()=>dialog.current?.close()}>Schließen</button><button className="quiet" onClick={()=>void cancelDraft()}>Ablehnen und Entwurf verwerfen</button>
         <button disabled={!keySaved||!terms||pending?.port!==port||portCheck.state!=="ok"} onClick={()=>void install()}>Lizenz annehmen und installieren</button></fieldset>
       {error&&<p role="alert">{error}</p>}
     </dialog>

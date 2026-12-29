@@ -9,6 +9,7 @@ type Overview={
     uptimeSeconds:number;
     platform:string;
   };
+  disk:{freeBytes:number;totalBytes:number}|null;
   servers:{total:number;online:number;stopped:number;unknown:number};
   nodes:{count:number;online:number}|null;
   updatedAt:number;
@@ -55,6 +56,8 @@ export function HomeDashboard({go}:{go:(page:string)=>void}){
   const [data,setData]=useState<Overview>();
   const [error,setError]=useState("");
   const [networkOpen,setNetworkOpen]=useState(false);
+  const disk=data?.disk;
+  const diskLow=!!disk&&disk.freeBytes/disk.totalBytes<0.1;
   const hasData=useRef(false);
 
   useEffect(()=>{
@@ -129,6 +132,11 @@ export function HomeDashboard({go}:{go:(page:string)=>void}){
         <span>Stand {formatTime(data.updatedAt)}</span>
         <span>aktualisiert alle 4 s</span>
       </footer>
+      <div className="disk-strip">
+        <strong title="Dateisystem des Panel-Datenordners">Festplattenspeicher</strong>
+        {disk?<><span>{formatBytes(disk.freeBytes)} frei von {formatBytes(disk.totalBytes)}{diskLow?" · Wenig Speicherplatz":""}</span>
+          <progress className={"dash-progress"+(diskLow?" is-high":"")} value={Math.max(0,disk.totalBytes-disk.freeBytes)} max={disk.totalBytes} aria-label="Belegter Festplattenspeicher"/></>:<span>Nicht verfügbar</span>}
+      </div>
     </>}
   </section>
   {networkOpen&&<NetworkDialog onClose={()=>setNetworkOpen(false)}/>}

@@ -27,16 +27,16 @@ const kindPath=(kind:string)=>kind==="venice-unleashed"?"venice":STEAM_GAME_KIND
 type UpdateInfo={at:number;available:boolean|null;current:string;latest?:string;canUpdate?:boolean;detail?:string;error?:string};
 type Item={owner:string;kind:string;game:string;brand?:string;name:string;port:number;
   protocol:string;ports:{port:number;protocol:string}[];exposure?:"local"|"network";addresses?:string[];state:"running"|"stopped"|"unknown";players:{online:number;max:number}|null;
-  resources?:{cpuPercent:number;memoryUsage:string;memoryLimit:string;memoryPercent:number}|null;details?:string[];maxClients?:number;
+  resources?:{cpuPercent:number;memoryUsage:string;memoryLimit:string;memoryPercent:number}|null;details?:string[];version?:string;readiness?:string;maxClients?:number;
   update?:UpdateInfo|null;autoUpdate?:boolean;modsSupported?:boolean;edition?:string;
   limits?:{cpuCores:number|null;memoryMiB:number|null;autoRestart:boolean};
   limitDefaults?:{cpuCores:number|null;memoryMiB:number|null}};
 type Inventory={list:Item[];updatesChecking?:boolean;lastCheck?:number};
 type Props={locked:boolean;error:string;run:(fn:()=>Promise<void>)=>Promise<void>;minecraft:Server[];
-  minecraftDetails:(server:Server)=>ReactNode;navigate:(page:string)=>void};
+  minecraftDetails:(server:Server)=>ReactNode;navigate:(page:string)=>void;initialDetail?:string};
 
-export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}:Props){
-  const [inventory,setInventory]=useState<Inventory>(),[detailKey,setDetailKey]=useState("");
+export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate,initialDetail=""}:Props){
+  const [inventory,setInventory]=useState<Inventory>(),[detailKey,setDetailKey]=useState(initialDetail);
   const [deleting,setDeleting]=useState<Item>(),[deleteName,setDeleteName]=useState("");
   const [logItem,setLogItem]=useState<Item>();
   const [busyUpdate,setBusyUpdate]=useState("");
@@ -52,15 +52,15 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
     void read();const timer=setInterval(read,5000);
     return()=>{active=false;clearInterval(timer);};
   },[]);
-  const gamePath=(kind:string)=>kindPath(kind);
   async function control(item:Item,action:"start"|"stop"){
     await run(async()=>{
-      if(item.kind==="minecraft")await api("action",{action,id:item.owner});
-      else if(item.kind==="fivem")await api("fivem",{action,id:item.owner});
-      else if(item.kind==="openmp")await api("openmp",{action,id:item.owner});
-      else await api(gamePath(item.kind),{action,id:item.owner});
+      await controlServer(item,action);
       await refresh();
     });
+  }
+  function openDetails(item:Item){
+    rememberServer(item);
+    setDetailKey(serverKey(item));
   }
   const list=inventory?.list??[];
   const updatable=list.filter(item=>item.update?.available===true&&item.update.canUpdate);
@@ -111,7 +111,7 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
     if(item.kind==="minecraft")await api(`${item.owner}/manage`,{action:"delete",confirm:confirmValue});
     else if(item.kind==="fivem")await api("fivem",{action:"delete",id:item.owner,confirm:confirmValue});
     else if(item.kind==="openmp")await api("openmp",{action:"delete",id:item.owner,confirm:confirmValue});
-    else await api(gamePath(item.kind),{action:"delete",id:item.owner,confirm:confirmValue});
+    else await api(kindPath(item.kind),{action:"delete",id:item.owner,confirm:confirmValue});
   }
   function openDelete(item:Item){setDeleting(item);setDeleteName("");deleteDialog.current?.showModal();}
   function closeDelete(){deleteDialog.current?.close();setDeleting(undefined);setDeleteName("");}
@@ -147,17 +147,18 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
         const unknown=item.state==="unknown";
         const running=item.state==="running";
         const resourceState=unknown?"Status unklar":running?"Nicht verfügbar":"Server gestoppt";
-        const itemKey=`${item.kind}:${item.owner}`;
+        const itemKey=serverKey(item);
         return <article className={`server-card ${running?"is-running":unknown?"is-unknown":"is-stopped"}`} key={itemKey}>
           <div className="server-card-content">
             <div className="server-card-top">
               <div className="server-game-mark" aria-hidden="true">{item.brand?<img src={`/brands/${item.brand}`} alt="" loading="lazy" draggable={false}/>:item.game.split(/\s+/).map(part=>part[0]).join("").slice(0,2).toUpperCase()}</div>
               <div className="server-card-meta"><span className="server-game-name">{item.game}</span>
-                <span className={`server-state ${running?"online":unknown?"unknown":"offline"}`}><i/>{unknown?"Unbekannt":running?"Online":"Gestoppt"}</span>
+                <span className={`server-state ${running?"online":unknown?"unknown":"offline"}`}><i/>{serverStateLabel(item)}</span>
+                <span className="server-version">{item.version||item.update?.current||"Version unbekannt"}</span>
               </div>
               {item.update?.available===true&&item.update.canUpdate&&<button className={`update-pill${busyUpdate===itemKey?" is-busy":""}`} disabled={locked||busyUpdate!==undefined} title={item.update.detail??"Update verfügbar"} onClick={()=>void updateOne(item)}>{busyUpdate===itemKey?"Update läuft …":"Update verfügbar"}</button>}
-              <button type="button" className="quiet server-log-trigger" aria-label={`${item.name} · Serverlog öffnen`} title="Serverlog im Fenster öffnen" onClick={()=>setLogItem(item)}><span aria-hidden="true">▤</span> Log</button>
-              <button className="quiet server-gear" aria-label={`${item.name} · Servereinstellungen`} title="Serverdetails und Einstellungen" onClick={()=>setDetailKey(itemKey)}>⚙</button>
+              <button type="button" className="quiet server-log-trigger" aria-label={`${item.name} · Serverlog öffnen`} title="Serverlog im Fenster öffnen" onClick={()=>{rememberServer(item);setLogItem(item);}}><span aria-hidden="true">▤</span> Log</button>
+              <button className="quiet server-details-action" aria-label={`${item.name} · Details öffnen`} title="Serverdetails und Einstellungen" onClick={()=>openDetails(item)}>Details</button>
             </div>
             <div className="server-card-title-row"><h3 translate="no">{item.name}</h3>
               <div className="server-address-block"><span className="server-overline">ADRESSE</span>
@@ -173,8 +174,9 @@ export function MyServers({locked,error,run,minecraft,minecraftDetails,navigate}
             <footer className="server-card-actions">
               {running?<button className="server-stop" disabled={locked||unknown} onClick={()=>void control(item,"stop")}>Server stoppen</button>:
                 <button className="server-start" disabled={locked||unknown} onClick={()=>void control(item,"start")}>Server starten</button>}
-              <button className="danger server-delete" disabled={locked||unknown||running} onClick={()=>openDelete(item)}>Löschen</button>
+              <button className="danger server-delete" title={running?"Zum Löschen zuerst stoppen.":unknown?"Serverstatus ist unbekannt.":undefined} disabled={locked||unknown||running} onClick={()=>openDelete(item)}>Löschen</button>
             </footer>
+            {unknown&&<p className="setting-note">Serverstatus unbekannt. Prüfe Docker im Systemcheck.</p>}
           </div>
         </article>;
       })}</div></>}
@@ -396,4 +398,44 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
     {tab==="Backups"&&<BackupsTab kind={item.kind} owner={item.owner} state={item.state} locked={locked} run={run}/>}
     {tab==="Automation"&&<AutomationTab kind={item.kind} owner={item.owner} locked={locked} run={run}/>}
   </>;
+}
+
+function serverKey(item:Item){return item.kind+":"+item.owner;}
+function rememberServer(item:Item){localStorage.setItem("panel.recentServer",serverKey(item));}
+function serverStateLabel(item:Item){return item.state==="unknown"?"Unbekannt":item.state==="stopped"?"Gestoppt":item.readiness||"Läuft";}
+async function controlServer(item:Item,action:"start"|"stop"){
+  await api(item.kind==="minecraft"?"action":kindPath(item.kind),{action,id:item.owner});
+  rememberServer(item);
+}
+
+export function RecentServer({locked,run,open}:{locked:boolean;run:Props["run"];open:(key:string)=>void}){
+  const key=localStorage.getItem("panel.recentServer");
+  const [item,setItem]=useState<Item|null>();
+  useEffect(()=>{
+    if(!key)return;
+    let active=true;
+    const refresh=async()=>{
+      try{
+        const {list}:Inventory=await api("my-servers");
+        if(active)setItem(list.find(server=>serverKey(server)===key)??null);
+      }catch{if(active)setItem(null);}
+    };
+    void refresh();
+    const timer=setInterval(()=>void refresh(),5000);
+    return()=>{active=false;clearInterval(timer);};
+  },[key]);
+  return <section className="recent-server">
+    <h2>Zuletzt genutzter Server</h2>
+    {!item?<p>{key&&item===undefined?"Serverstatus wird geladen …":"Öffne einen Server in der Serverübersicht, damit er hier angezeigt wird."}</p>:<>
+      <p><strong translate="no">{item.name}</strong> · {serverStateLabel(item)}</p>
+      <div className="row">
+        <button className="quiet" onClick={()=>open(serverKey(item))}>Details öffnen</button>
+        {item.state==="stopped"&&<button disabled={locked} onClick={()=>void run(async()=>{
+          await controlServer(item,"start");
+          const {list}:Inventory=await api("my-servers");
+          setItem(list.find(server=>serverKey(server)===key)??null);
+        })}>Server starten</button>}
+      </div>
+    </>}
+  </section>;
 }

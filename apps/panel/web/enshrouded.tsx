@@ -1,6 +1,7 @@
+import {SetupReview,portSummary,setupPortBlocker} from "./setup-review.tsx";
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
-import {usePortCheck} from "./port-check.tsx";
+import {usePortCheck,SetupPortField} from "./port-check.tsx";
 import {SecretField,type Entry} from "./secrets.tsx";
 import {NetworkChoice,type Exposure} from "./network.tsx";
 import {SetupGuide} from "./setup-guide.tsx";
@@ -48,18 +49,19 @@ export function SteamGame({title,locked,run,onNavigate}:{title:string;locked:boo
       {title:"Voraussetzungen und Verbindung",details:"Freien Speicher, Docker-RAM und UDP-Port prüfen. Netzwerkzugriff bleibt standardmäßig lokal.",state:status?.pending||installing?"done":"current"},
       {title:cs?"Steam-Token und Verträge":"Verträge bestätigen",details:cs?"GSLT für App 730 im eigenen Steam-Konto erstellen, im verschlüsselten Tresor speichern und Steam-Nutzungsvertrag lesen.":"Keen-Games-Lizenz und Steam-Nutzungsvertrag vor dem Download lesen.",state:installing?"done":status?.pending?"current":"waiting"},
       {title:"Server installieren und starten",details:"Erst nach den Voraussetzungen und der ausdrücklichen Zustimmung startet SteamCMD. Während des Vorgangs kannst du die Installation stoppen.",state:installing?"current":"waiting"},
-      {title:"Verbinden und testen",details:"Nach dem Start die angezeigte Adresse im Spiel verwenden. Ein echter Beitritt ist noch nicht durch den Status allein bestätigt.",state:"waiting"}
     ]}/>
     <section><h2>Server einrichten</h2>
       <p>{cs?100:30} GiB freier Docker-Speicher und 8 GiB Docker-RAM erforderlich. Standardmäßig nur lokal erreichbar. Der Server kann sich bei Steam anmelden und in der Serverliste erscheinen.</p>
       {cs&&<p>Für jeden Server einen eigenen Steam-Token für App 730 erstellen. Bei Docker Desktop auch den freien Platz auf dem Windows-Laufwerk prüfen.</p>}
       <fieldset className="setup-form" disabled={locked||!status}>
         <div className="setup-fields">
-          <label>UDP-Port<input type="number" inputMode="numeric" className={`port-input${portCheck.className?` ${portCheck.className}`:""}`} min={1024} max={65535} value={port||""} onChange={e=>{portCheck.manual();edit(+e.target.value);}} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
+          <SetupPortField label="UDP-Port" check={portCheck} onChange={edit}/>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
         </div>
         {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={locked||!status}/>
           :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
+        <SetupReview exposure={exposure} ports={portSummary(portCheck,String(port))} resources={resources}/>
+        <p className="setup-blocker" role="status">{setupPortBlocker(portCheck)||(!validResourceChoice(resources)?"Prüfe CPU und RAM.":"")}</p>
         <div className="form-actions">
           <button disabled={portCheck.state!=="ok"||!validResourceChoice(resources)} onClick={()=>send({action:"prepare",port,exposure,
             ...(resources?{cpuCores:resources.cpuCores,memoryMiB:resources.memoryMiB}:{})})}>{status?.pending?"Installation fortsetzen":"Lizenzen prüfen"}</button>
@@ -73,7 +75,7 @@ export function SteamGame({title,locked,run,onNavigate}:{title:string;locked:boo
       {terms.map(t=><p key={t.url}><a href={t.url} target="_blank" rel="noreferrer">{t.label} ↗</a></p>)}
       <fieldset disabled={locked}>
         <button className="quiet" onClick={()=>{dialog.current?.close();send({action:"decline"});}}>Ablehnen</button>
-        <button disabled={!status?.pending||(cs&&(!entry||entry.status==="fehlt"))} onClick={()=>{dialog.current?.close();send({action:"install",port,owner:status?.pending?.owner,exposure:status?.pending?.exposure??"local",revisions:terms.map(t=>t.revision)});}}>{cs?"Annehmen":"Beide annehmen"}</button>
+        <button disabled={!status?.pending||portCheck.state!=="ok"||status.pending.port!==port||(cs&&(!entry||entry.status==="fehlt"))} onClick={()=>{dialog.current?.close();send({action:"install",port:status?.pending?.port,owner:status?.pending?.owner,exposure:status?.pending?.exposure??"local",revisions:terms.map(t=>t.revision)});}}>{cs?"Annehmen":"Beide annehmen"}</button>
       </fieldset>
     </dialog>
   </>;

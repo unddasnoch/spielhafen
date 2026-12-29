@@ -2,6 +2,23 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.61.0] - 2026-12-29
+
+### Added
+- Startseite mit zuletzt genutztem Server, Schnellstart und Festplattenspeicher des Panel-Datenordners.
+- Schalter für reduzierte Bewegung und Zusammenfassung von Version, Zugriff, Ports und Ressourcen bei der Einrichtung.
+
+### Changed
+- Größere kleine Schrift, kontrastreichere deaktivierte Aktionen und sichtbarer Tastaturfokus.
+- Serverkarten zeigen Version und Status als Text. Minecraft trennt die Infrastruktur unter „Einstellungen“ von den Spieloptionen unter „Konfiguration“.
+- Katalog bietet Details und Einrichten als eigene Aktionen. Installationsassistenten zeigen die tatsächlichen Schritte und platzieren die Hauptaktion nach den Ressourcen.
+
+### Fixed
+- Schneepartikel liegen hinter den Formularen. FiveM erklärt eine Portbelegung und einen automatischen Wechsel am Eingabefeld.
+
+### Known issues
+- Vollständige Spielinstallationen und Clientbeitritte sind für diese UI-Etappe offen. Konsole, Leerzustände, weitere Katalogfilter, System und Patch Notes folgen in der nächsten Etappe.
+
 ## [0.60.0] - 2026-12-28
 
 ### Added

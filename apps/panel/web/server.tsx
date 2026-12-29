@@ -63,7 +63,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
   const starting=i.status.startsWith("Startet");
   const online=ready||starting;
   const unknown=!stopped&&!online;
-  const statusLabel=stopped?(english?"Stopped":"Gestoppt"):online?"Online":(english?"Unknown":"Unbekannt");
+  const statusLabel=stopped?(english?"Stopped":"Gestoppt"):starting?"Startet":ready?"Online":(english?"Unknown":"Unbekannt");
   const statusClass=stopped?"offline":online?"online":"unknown";
   const downgradeBlocked=!!i.worldVersion&&i.worldVersion.localeCompare(i.release.version,"en",{numeric:true})>0;
   const kind=i.release.kind??"paper";
@@ -83,7 +83,10 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
   const containerMinimum=Math.round(i.heap)+1024;
   const limitChoice:ResourceChoice={cpuCores:cpuLimit,memoryMiB:containerMinimum};
   const limitsChanged=cpuLimit!==limits.cpuCores;
-  const portCheck=usePortCheck({kind:"minecraft",owner:i.owner,port:form.port,enabled:tab==="Einstellungen"&&stopped&&!busy&&!!data});
+  const dirty=form.name!==i.name||form.port!==i.port||form.heap!==i.heap||form.version!==i.release.version||form.exposure!==(i.exposure??"local")||updateBuild||Object.keys(changes).some(key=>changes[key]!==data?.values[key])||source!==null;
+  const editing=tab==="Einstellungen"||tab==="Konfiguration";
+  const needsFiles=editing||tab==="Spieler";
+  const portCheck=usePortCheck({kind:"minecraft",owner:i.owner,port:form.port,enabled:editing&&stopped&&!busy&&!!data});
   const manage=(body:object)=>api(i.owner+"/manage",body);
   const read=()=>api(i.owner+"/files");
   useEffect(()=>{setCpuLimit(limits.cpuCores);},[i.owner,limits.cpuCores]);
@@ -111,15 +114,17 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
     return ()=>{active=false;clearTimeout(timer);};
   },[i.container,stopped,tab]);
   useEffect(()=>{
-    if(tab!=="Spieler"&&tab!=="Einstellungen")return;
+    if(!needsFiles||unknown){config(undefined);return;}
     upgrade(false);
     let active=true;
     config(undefined);change({});notify("");write(null);
     set({name:i.name,heap:i.heap,port:i.port,version:i.release.version,exposure:i.exposure??"local"});
     read().then(f=>{if(active)config(f);}).catch(()=>{if(active)notify("Dateien konnten nicht gelesen werden. Server einmal vollständig starten.");});
-    if(tab==="Einstellungen"&&contact&&paper)api("versions").then(list).catch(()=>list([]));
     return ()=>{active=false;};
-  },[tab,stopped,i.container,contact]);
+  },[needsFiles,stopped,unknown,i.container]);
+  useEffect(()=>{
+    if(tab==="Einstellungen"&&contact&&paper)api("versions").then(list).catch(()=>list([]));
+  },[tab,contact,paper]);
   const save=(start:boolean,consent?:string,ticket?:string)=>run(async()=>{
     const result=await manage({action:"edit",...form,changes,hash:data!.hash,start,consent,updateBuild,ticket,choices:ticket?choices:undefined});
     if(result.consent){pending({start,revision:result.consent});eula.current?.showModal();return;}
@@ -231,7 +236,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
     {pack&&<><strong>{pack.title} · {pack.version}</strong>
       {!ready&&!stopped&&live?.running&&<><p>Große Packs benötigen beim ersten Start mehrere Minuten. Aktueller Stand im Serverlog:</p><progress/><pre>{live?.log.split("\n").slice(-3).join("\n")}</pre></>}
       {pack.skipped.length>0&&<details><summary>{pack.skipped.length} Client-Dateien und optionale Mods übersprungen</summary>{pack.skipped.map(f=><p key={f}>{f}</p>)}</details>}</>}
-    <nav className="server-tabs" aria-label="Serverdetails">{["Übersicht","Einstellungen","Spieler","Konsole",...kind!=="vanilla"?["Mods","Erweiterungen"]:[],"Datenbank","Backups","Automation"].map(t=><button key={t} aria-pressed={tab===t} className={tab===t?"current":"quiet"} onClick={()=>{
+    <nav className="server-tabs" aria-label="Serverdetails">{["Übersicht","Einstellungen","Konfiguration","Spieler","Konsole",...kind!=="vanilla"?["Mods","Erweiterungen"]:[],"Datenbank","Backups","Automation"].map(t=><button key={t} aria-pressed={tab===t} className={tab===t?"current":"quiet"} onClick={()=>{
       open(t);if(t==="Mods")run(async()=>{await readMods();});
     }}>{t==="Datenbank"&&english?"Database":t==="Erweiterungen"&&english?"Extensions":t}</button>)}</nav>
     {tab==="Erweiterungen"&&<Extensions kind="minecraft" owner={i.owner} disabled={busy||!stopped}/>}
@@ -333,8 +338,17 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
           <p className="setting-note">{limits.autoRestart?(english?"Enabled: after a crash Docker restarts the container automatically.":"Aktiv: Nach einem Absturz startet Docker den Container automatisch erneut."):(english?"Disabled: after a crash the server stays stopped until you start it manually.":"Aus: Nach einem Absturz bleibt der Server gestoppt, bis du ihn manuell startest.")}</p>
         </SettingCard>
       </div>
+
+      <p role="status">{!data?"":busy?"Vorgang läuft …":dirty?"Ungespeicherte Änderungen in Einstellungen oder Konfiguration":feedback||"Keine ungespeicherten Änderungen"}</p>
+      <fieldset disabled={!stopped||busy||!data||source!==null}>
+        <div className="save"><button className="quiet" disabled={portCheck.state!=="ok"} onClick={()=>save(false)}>Speichern</button> <button disabled={portCheck.state!=="ok"} onClick={()=>save(true)}>Speichern und starten</button></div>
+      </fieldset>
+    </section>}
+    {tab==="Konfiguration"&&<section className="server-tab-panel">
+      <TabHeader title="Konfiguration" description="Spieleinstellungen aus server.properties. Zum Speichern muss der Server gestoppt sein."/>
+      {unknown&&<p role="status">Serverstatus unbekannt. Die Konfiguration ist derzeit nicht verfügbar.</p>}
       <h3>server.properties</h3>
-      {data&&<details onToggle={e=>{if(!e.currentTarget.open)write(null);}}>
+      {data&&!unknown&&<details onToggle={e=>{if(!e.currentTarget.open)write(null);}}>
         <summary>Texteditor für freigegebene Schlüssel</summary>
         <p>Eine Zeile pro Schlüssel. Nicht aufgeführte Werte bleiben erhalten. Passwörter und interne Einstellungen sind ausgeblendet.</p>
         <textarea disabled={!stopped||busy} aria-label="Eigenschaften als Text" spellCheck={false}
@@ -344,7 +358,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
         {feedback&&<p>{feedback}</p>}
       </details>}
       <input type="search" aria-label="Einstellungen suchen" placeholder="Einstellungen suchen …" value={query} onChange={e=>search(e.target.value)}/>
-      {data&&<fieldset className="settings" disabled={!stopped||busy||source!==null}>
+      {data&&!unknown&&<fieldset className="settings" disabled={!stopped||busy||source!==null}>
         {groups.map(group=>{
           const options=Object.entries(data.fields).filter(([k,f])=>f.group===group&&k in data.values&&
             `${group} ${k} ${f.label} ${f.help}`.toLowerCase().includes(query.toLowerCase()));
@@ -358,8 +372,12 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
               <input type={f.type==="int"?"number":"text"} min={f.min} max={f.max} maxLength={256} value={value} onChange={e=>put(e.target.value)}/>}</label>;
           })}</div>;
         })}
-        <div className="save"><button className="quiet" disabled={portCheck.state!=="ok"} onClick={()=>save(false)}>Speichern</button> <button disabled={portCheck.state!=="ok"} onClick={()=>save(true)}>Speichern und starten</button></div>
       </fieldset>}
+
+      <p role="status">{busy?"Vorgang läuft …":feedback|| (dirty?"Ungespeicherte Änderungen":"Keine ungespeicherten Änderungen")}</p>
+      <fieldset disabled={!stopped||busy||!data||source!==null}>
+        <div className="save"><button className="quiet" disabled={portCheck.state!=="ok"} onClick={()=>save(false)}>Speichern</button> <button disabled={portCheck.state!=="ok"} onClick={()=>save(true)}>Speichern und starten</button></div>
+      </fieldset>
     </section>}
     {tab==="Spieler"&&<>
       {!i.console&&<p>Einmal „Neu starten“ wählen, um die Spielersteuerung für diesen bestehenden Server zu aktivieren.</p>}
@@ -399,7 +417,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
         })}</div>
       </fieldset>}
     </>}
-    {feedback&&tab!=="Konsole"&&<p role="status">{feedback}</p>}
+    {feedback&&tab!=="Konsole"&&!editing&&<p role="status">{feedback}</p>}
     <dialog className="review" ref={conflicts}><h2>Einstellungen vergleichen</h2>
       <p>server.properties · Entscheide für jede Option. Bis zur Freigabe bleibt die Datei unverändert.</p>
       {review?.conflicts.map(c=><section key={c.id}><strong>{c.key}</strong>

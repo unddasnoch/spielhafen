@@ -1,6 +1,7 @@
+import {SetupReview,portSummary,setupPortBlocker} from "./setup-review.tsx";
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
-import {PortList,usePortCheck} from "./port-check.tsx";
+import {PortList,usePortCheck,SetupPortField} from "./port-check.tsx";
 import {NetworkChoice,type Exposure} from "./network.tsx";
 import {SetupGuide} from "./setup-guide.tsx";
 import {SecretField,type Entry} from "./secrets.tsx";
@@ -90,7 +91,6 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
       {title:"Speicher und Ports",details:"Speicher und benötigte Ports prüfen. Der Server bleibt zunächst lokal erreichbar.",state:status?.pending||installing?"done":"current"},
       {title:requiresToken?"Token und Verträge":"Verträge bestätigen",details:requiresToken?"Benötigte Tokens im Lizenzdialog speichern und die Bedingungen lesen.":"Lies die Bedingungen vor der Installation.",state:installing?"done":status?.pending?"current":"waiting"},
       {title:"Installieren und starten",details:"Nach deiner Zustimmung wird der Server in Docker eingerichtet. Während des Vorgangs kannst du die Installation stoppen.",state:installing?"current":"waiting"},
-      {title:"Verbinden und testen",details:"Nach dem Start die angezeigte Adresse im Spiel verwenden. Ein echter Beitritt ist durch den Status allein nicht bestätigt.",state:"waiting"}
     ]}/>
     <section><h2>Server einrichten</h2>
       <p>{typeof disk!=="number"?"Speicherbedarf wird vom Anbieter ermittelt.":`${disk/1024} GiB freier Docker-Speicher. ${kit?`Empfohlen: ${kit.cpu} Kerne und ${kit.ram} GiB RAM.`:"Mindestens 8 GiB Docker-RAM erforderlich."}`} Standardmäßig nur lokal erreichbar.{csgo?" CS:GO Legacy benötigt einen Steam-GSLT.":wine?" "+wineNote:id==="palworld"?" Palworld empfiehlt Docker Desktop wegen möglicher Schreib-/Leseprobleme mit Spielständen nicht; vor dem Spielen Backups sichern.":""}</p>
@@ -98,7 +98,7 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
       {sourceInfo}
       <fieldset className="setup-form" disabled={locked||!status}>
         <div className="setup-fields">
-          <label>{(status?.template.ports.length??0)>1?"Grundport":"UDP-Port"}<input type="number" inputMode="numeric" className={`port-input${portCheck.className?` ${portCheck.className}`:""}`} min={1024} max={65535} value={port||""} onChange={e=>{portCheck.manual();edit(+e.target.value);}} aria-invalid={portCheck.state==="bad"||undefined} title={portCheck.result?.message}/></label>
+          <SetupPortField label={(status?.template.ports.length??0)>1?"Grundport":"UDP-Port"} check={portCheck} onChange={edit}/>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
           {status?.template.options.map(o=>{
             const key=o.key[0],value=values[key]??"",update=(v:string)=>change({...values,[key]:v});
@@ -109,6 +109,8 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
         </div>
         {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={locked||!status}/>
           :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
+        <SetupReview exposure={exposure} ports={portSummary(portCheck,String(port))} resources={resources}/>
+        <p className="setup-blocker" role="status">{setupPortBlocker(portCheck)||(!validResourceChoice(resources)?"Prüfe CPU und RAM.":"")}</p>
         <div className="form-actions">
           <button disabled={portCheck.state!=="ok"||!validResourceChoice(resources)} onClick={()=>send({action:"prepare",port,exposure,options:values,planId:plan?.id,
             ...(resources?{cpuCores:resources.cpuCores,memoryMiB:resources.memoryMiB}:{})})}>{status?.pending?"Installation fortsetzen":"Lizenz prüfen"}</button>
