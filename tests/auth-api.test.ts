@@ -291,7 +291,7 @@ test("Auth-API: Delegierte Konten sind pro Server, Aktion und Sitzung getrennt",
     }finally{rmSync(root,{recursive:true,force:true,maxRetries:3});}
   });
   const start=async()=>{
-    child=spawn(process.execPath,["apps/panel/api/server.ts"],{env:{...process.env,PANEL_DATA:root,PANEL_KEY_FILE:join(root,"key"),
+    child=spawn(process.execPath,["apps/panel/api/server.ts"],{env:{...process.env,PANEL_NODE_TEST_LOOPBACK:"1",PANEL_DATA:root,PANEL_KEY_FILE:join(root,"key"),
       PANEL_PORT:String(port),PANEL_HOST:"127.0.0.1",PANEL_SKIP_NET_CHECKS:"1",PANEL_SKIP_NETWORK_METRICS:"1"},stdio:["ignore","pipe","inherit"]});
     let output="";
     for await(const chunk of child.stdout!.iterator({destroyOnReturn:false})){
@@ -351,6 +351,52 @@ test("Auth-API: Delegierte Konten sind pro Server, Aktion und Sitzung getrennt",
     }
   }
 
+  const nodes=(path:string,body?:object,cookie=adminCookie)=>call(port,"/api/nodes"+path,{cookie,body});
+  assert.equal((await nodes("/link",undefined,operatorCookie)).status,403);
+  const centralRoot=mkdtempSync(join(tmpdir(),"spielhafen-controller-"));
+  const centralPort=await freePort(),centralOrigin=`http://127.0.0.1:${centralPort}`;
+  const central=spawn(process.execPath,["apps/panel/api/server.ts"],{env:{...process.env,PANEL_DATA:centralRoot,
+    PANEL_KEY_FILE:join(centralRoot,"key"),PANEL_PORT:String(centralPort),PANEL_HOST:"127.0.0.1",
+    PANEL_SKIP_NET_CHECKS:"1",PANEL_SKIP_NETWORK_METRICS:"1"},stdio:["ignore","pipe","inherit"]});
+  t.after(async()=>{
+    if(central.exitCode===null){const exited=once(central,"exit");central.kill();await exited;}
+    rmSync(centralRoot,{recursive:true,force:true,maxRetries:3});
+  });
+  let startup="";
+  for await(const chunk of central.stdout.iterator({destroyOnReturn:false})){
+    startup+=chunk;
+    if(startup.includes(centralOrigin))break;
+  }
+  const controller=await call(centralPort,"/api/setup/account",{body:{code:startup.match(/Minuten\): (\w+)/)?.[1],password:adminPassword}});
+  assert.equal(controller.status,200);
+  const remote=(path:string,body?:object)=>call(centralPort,"/api/nodes"+path,{cookie:controller.cookie,body});
+  const invite=await remote("",{action:"invite",name:"Loopback",password:adminPassword});
+  assert.equal(invite.status,200,invite.body.error);
+  const connect={action:"connect",password:adminPassword,origin:centralOrigin,code:invite.body.code,servers:[assigned]};
+  assert.equal((await nodes("/link",{...connect,origin:"http://example.org"})).status,400);
+  const linked=await nodes("/link",connect);
+  assert.equal(linked.status,200,linked.body.error);
+  const host=(await remote("")).body[0];
+  assert.deepEqual(host.servers.map((s:{id:string})=>s.id),[assigned]);
+  const command={id:host.id,server:assigned,action:"start"};
+  assert.equal((await nodes("/control",command,operatorCookie)).status,403);
+  assert.equal((await remote("/control",{...command,server:unassigned})).status,403);
+  assert.equal((await remote("/control",{...command,action:"delete"})).status,400);
+  if(live){
+    for(const action of ["start","restart","stop"]){
+      assert.equal((await remote("/control",{...command,action})).status,200);
+      let state;
+      for(let attempt=0;attempt<80;attempt++){
+        state=(await remote("")).body[0].job.status;
+        if(state==="done"||state==="failed")break;
+        await new Promise(resolve=>setTimeout(resolve,300));
+      }
+      assert.equal(state,"done",action);
+      assert.equal(await docker("inspect","--format","{{.State.Running}}",container),action==="stop"?"false":"true");
+    }
+  }
+  assert.equal((await nodes("/link",{action:"disconnect",password:adminPassword})).status,200);
+  assert.equal((await nodes("/link")).body.link,null);
   const account=(cookie:string)=>call(port,"/api/account",{cookie});
   const adminState=(await account(adminCookie)).body,viewerState=(await account(viewerCookie)).body;
   assert.equal(viewerState.sessions.length,1);

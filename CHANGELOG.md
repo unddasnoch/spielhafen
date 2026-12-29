@@ -2,6 +2,21 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.68.0] - 2026-12-29
+
+### Added
+- Unter System → Nodes kann ein lokales Spielhafen-Panel bis zu 32 vorhandene Spielserver für ein zentrales Panel freigeben. Dessen Hauptkonto sieht den Zustand und kann Start, Stopp und Neustart anfordern.
+
+### Changed
+- Das lokale Panel baut die HTTPS-Verbindung selbst auf. Der Schlüssel liegt verschlüsselt im Tresor. Der separate Agent für Monitoring bleibt optional.
+
+### Fixed
+- Die Node-Ansicht unterscheidet die lokale Freigabe von der Kopplung eines reinen Monitoring-Agents.
+
+### Known issues
+- Ein zentrales Panel pro lokalem Panel. Änderungen der Freigabeliste erfordern erneute Kopplung. Ausstehende Befehle verfallen nach 30 Sekunden, beim Neustart des zentralen Panels gehen Aufträge verloren. Bereits begonnene Aktionen können nach Widerruf weiterlaufen.
+- Installation auf entfernten Hosts, Konsole, Dateien und Migration sind noch offen.
+
 ## [0.67.0] - 2026-12-29
 
 ### Added

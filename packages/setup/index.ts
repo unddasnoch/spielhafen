@@ -112,12 +112,12 @@ export const SETUP_PATHS: SetupPathInfo[] = [
   {
     id: "fleet",
     group: "more",
-    badge: "MONITORING",
+    badge: "NODES",
     title: "NODE-FLOTTE",
     subtitle: "Mehrere Hosts überwachen",
     forYou: "Verfügbarkeit und freien Arbeitsspeicher prüfen.",
     description: "Hosts unter System → Nodes koppeln. Für entfernte Hosts den bisherigen HTTPS-Zugriff beibehalten.",
-    highlight: "Etappe 3: Status verfügbar. Spielserver bleiben lokal.",
+    highlight: "Etappe 3: Freigegebene Spielserver aus der Ferne starten und stoppen.",
     facts: ["mehrere Hosts", "Node-Agent", "Monitoring"],
     icon: "network",
     accent: "violet",
@@ -660,7 +660,7 @@ export function evaluateChecks(input: CheckInput): CheckReport {
   if (input.path === "fleet") {
     info.push({
       id: "fleet", tone: "warn", title: "Node-Flotte",
-      detail: "Etappe 3: Status verfügbar. Spielserver bleiben lokal.",
+      detail: "Etappe 3: Freigegebene Spielserver aus der Ferne starten und stoppen.",
     });
   }
 

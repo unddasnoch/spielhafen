@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import {agentInstaller} from "../../../packages/system/agent-install.ts";
 import { argon2Sync, createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from "node:fs";
-import {networkInterfaces, totalmem} from "node:os";
+import {networkInterfaces, totalmem, freemem, availableParallelism} from "node:os";
 import {execFile,spawn} from "node:child_process";
 import {promisify} from "node:util";
 import {lookup} from "node:dns/promises";
@@ -937,21 +937,33 @@ async function serverCounts():Promise<ServerCounts>{
   try{return await serverCountsInflight;}
   finally{serverCountsInflight=null;}
 }
+const nodeAction=z.enum(["start","stop","restart"]);
+const nodeCommand=z.strictObject({job:z.uuid(),server:z.uuid(),action:nodeAction,nonce:z.uuid()});
+type NodeJob=Omit<z.infer<typeof nodeCommand>,"nonce">&{created:number;status:"queued"|"sent"|"done"|"failed"|"expired"};
+const nodeJobs=new Map<string,NodeJob>();
+function currentJob(id:string){
+  const job=nodeJobs.get(id);
+  if(job&&Date.now()-job.created>(job.status==="queued"?30000:180000)&&["queued","sent"].includes(job.status))job.status="expired";
+  return job;
+}
 const reportSchema=z.strictObject({
   key:z.string().regex(/^[a-f0-9]{64}$/),
   code:z.string().regex(/^[a-f0-9]{32}$/).optional(),
   platform:z.enum(["linux","win32","darwin","freebsd"]),
   cores:z.int().min(1).max(65536),
   memory:z.int().positive(),
-  free:z.int().nonnegative()
+  free:z.int().nonnegative(),
+  servers:z.array(z.strictObject({id:z.uuid(),name:z.string().max(256),game:z.string().max(256),state:z.enum(["running","stopped","unknown"])})).max(32).optional(),
+  nonce:z.uuid().optional(),
+  result:z.strictObject({job:z.uuid(),ok:z.boolean()}).optional()
 });
-type FleetNode=Omit<z.infer<typeof reportSchema>,"key"|"code">&{id:string;digest:string;name:string;seen:number};
+type FleetNode=Omit<z.infer<typeof reportSchema>,"key"|"code"|"nonce"|"result">&{id:string;digest:string;name:string;seen:number};
 const fleet=()=>get<FleetNode[]>("nodes")??[];
 const digest=(key:string)=>createHash("sha256").update(key).digest("hex");
 let invitation:{digest:string;name:string;expires:number}|undefined;
 function nodeList(){
   const now=Date.now();
-  return fleet().map(({digest,...node})=>({...node,online:now>=node.seen&&now-node.seen<45000}));
+  return fleet().map(({digest,...node})=>({...node,job:currentJob(node.id),online:now>=node.seen&&now-node.seen<45000}));
 }
 app.get("/api/nodes",async()=>nodeList());
 app.get("/api/nodes/install",async(_,reply)=>reply.type("application/octet-stream")
@@ -968,6 +980,7 @@ app.post("/api/nodes",async req=>{
   checkAdminPassword(body.password);
   const nodes=fleet();
   if(body.action==="remove"){
+    nodeJobs.delete(body.id);
     set("nodes",nodes.filter(node=>node.id!==body.id));
     return {ok:true};
   }
@@ -977,10 +990,19 @@ app.post("/api/nodes",async req=>{
   invitation={digest:digest(code),expires:Date.now()+600000,name:body.name};
   return {code};
 });
-app.post("/api/agent/report",{bodyLimit:1024},async(req,reply)=>{
+app.post("/api/nodes/control",async(req,reply)=>{
+  const {id,server,action}=z.strictObject({id:z.uuid(),server:z.uuid(),action:nodeAction}).parse(req.body);
+  const host=nodeList().find(host=>host.id===id);
+  const target=host?.servers?.find(entry=>entry.id===server);
+  if(!host?.online||!target||target.state==="unknown")return forbidden(reply);
+  if(host.job?.status==="queued"||host.job?.status==="sent")throw Error("Ein Vorgang läuft bereits.");
+  nodeJobs.set(id,{server,action,job:randomUUID(),created:Date.now(),status:"queued"});
+  return {ok:true};
+});
+app.post("/api/agent/report",{bodyLimit:65536},async(req,reply)=>{
   const parsed=reportSchema.safeParse(req.body);
   if(!parsed.success||parsed.data.free>parsed.data.memory)return reply.code(400).send({ok:false});
-  const {code,key,...metrics}=parsed.data;
+  const {code,key,nonce,result,...metrics}=parsed.data;
   const nodes=fleet(),hash=digest(key),seen=Date.now();
   const node=nodes.find(n=>n.digest===hash);
   if(code){
@@ -989,8 +1011,15 @@ app.post("/api/agent/report",{bodyLimit:1024},async(req,reply)=>{
     invitation=undefined;
   }else{
     if(!node)return forbidden(reply);
-    if(seen-node.seen<5000&&seen>=node.seen)return {ok:true};
-    Object.assign(node,metrics,{seen});
+    if(seen-node.seen<5000&&seen>=node.seen&&!result)return {ok:true};
+    Object.assign(node,metrics,{seen,servers:metrics.servers});
+    const job=currentJob(node.id);
+    if(job&&job.status==="sent"&&result?.job===job.job)job.status=result.ok?"done":"failed";
+    if(nonce&&job?.status==="queued"&&metrics.servers?.some(s=>s.id===job.server&&s.state!=="unknown")){
+      set("nodes",nodes);
+      job.status="sent";
+      return {ok:true,command:{nonce,job:job.job,server:job.server,action:job.action}};
+    }
   }
   set("nodes",nodes);
   return {ok:true};
@@ -2223,6 +2252,99 @@ async function controlManaged(kind:ManagedKind,owner:string,action:"start"|"stop
 // Delegierte Konten erhalten ausschließlich diese reduzierte Serveransicht.
 function memberServer(target:ManagedServer){
   return {id:target.server.owner,name:portServerName(target),game:portServerGameLabel(target)};
+}
+type NodeLink={origin:string;servers:string[];id:string};
+const localLink=()=>get<NodeLink>("node-link");
+let linking=false,linkConnected=false;
+let receipt:{job:string;ok:boolean}|undefined;
+async function exchange(link:NodeLink,key:string,code?:string){
+  const targets=allManagedTargets().filter(t=>link.servers.includes(t.server.owner));
+  const servers=await Promise.all(targets.map(async target=>({...memberServer(target),state:await managedRunningState(target)})));
+  const nonce=randomUUID();
+  const response=await fetch(link.origin+"/api/agent/report",{
+    method:"POST",redirect:"error",signal:AbortSignal.timeout(10000),
+    headers:{origin:link.origin,"content-type":"application/json"},
+    body:JSON.stringify({key,code,nonce,servers,result:code?undefined:receipt,platform:process.platform,
+      cores:availableParallelism(),memory:totalmem(),free:freemem()})
+  });
+  if(!response.ok||!response.body)throw Error(`HTTP ${response.status}`);
+  let text="";
+  for await(const part of response.body){
+    text+=Buffer.from(part).toString();
+    if(text.length>4096)throw Error();
+  }
+  const result=z.strictObject({ok:z.literal(true),command:nodeCommand.optional()}).parse(JSON.parse(text));
+  if(!code&&localLink()?.id===link.id){
+    receipt=undefined;
+    const command=result.command;
+    if(!command||command.nonce!==nonce)return;
+    const target=targets.find(t=>t.server.owner===command.server);
+    let ok=false;
+    if(target&&!step){
+      step="Node: Spielserver steuern";
+      try{
+        const state=await managedRunningState(target);
+        if(state!=="unknown"&&localLink()?.id===link.id){
+          await controlManaged(target.kind,command.server,command.action);
+          ok=true;
+        }
+      }catch{ /* Only send a success flag to the controller. */ }
+      finally{step="";}
+    }
+    if(localLink()?.id===link.id)receipt={job:command.job,ok};
+  }
+}
+app.get("/api/nodes/link",async()=>({
+  link:localLink(),connected:linkConnected,servers:allManagedTargets().map(memberServer)
+}));
+app.post("/api/nodes/link",async req=>{
+  const password=z.string().min(1).max(256);
+  const body=z.discriminatedUnion("action",[
+    z.strictObject({action:z.literal("disconnect"),password}),
+    z.strictObject({action:z.literal("connect"),password,origin:z.string().max(300),
+      code:z.string().regex(/^[a-f0-9]{32}$/),servers:z.array(z.uuid()).min(1).max(32)})
+  ]).parse(req.body);
+  checkAdminPassword(body.password);
+  if(linking)throw Error("Ein Vorgang läuft bereits.");
+  if(body.action==="disconnect"){
+    const previous=localLink();
+    set("node-link",null);
+    if(previous)vault.remove("node-link",previous.id);
+    receipt=undefined;
+    linkConnected=false;
+    return {ok:true};
+  }
+  const available=new Set(allManagedTargets().map(t=>t.server.owner));
+  if(localLink()||body.servers.some(id=>!available.has(id)))throw Error("Freigabe nicht möglich.");
+  const origin=body.origin.trim().replace(/\/$/,"");
+  if(!(/^https:\/\/[a-z0-9.-]+(:\d+)?$/.test(origin)||
+      (process.env.PANEL_NODE_TEST_LOOPBACK==="1"&&/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)))||
+      new URL(origin).origin!==origin)throw Error("HTTPS-Adresse des zentralen Panels prüfen.");
+  const link={origin,id:randomUUID(),servers:body.servers};
+  const key=randomBytes(32).toString("hex");
+  linking=true;
+  try{
+    await exchange(link,key,body.code);
+    vault.save("node-link",link.id,key);
+    set("node-link",link);
+    linkConnected=true;
+    return {ok:true};
+  }catch{
+    throw Error("Kopplung fehlgeschlagen. Adresse und Einmalcode prüfen.");
+  }
+  finally{linking=false;}
+});
+async function reportLocalServers(){
+  const link=localLink();
+  if(link){
+    try{
+      const key=vault.read("node-link",link.id);
+      if(!key)throw Error();
+      await exchange(link,key);
+      if(localLink()?.id===link.id)linkConnected=true;
+    }catch{if(localLink()?.id===link.id)linkConnected=false;}
+  }
+  setTimeout(reportLocalServers,receipt&&linkConnected?300:6000).unref();
 }
 app.get("/api/member/servers",async(req,reply)=>{
   const member=currentSession(req)?.member;
@@ -3936,5 +4058,6 @@ app.post("/api/action",async req=>{
   } finally {step="";installAborting=false;}
 });
 await app.listen({host:listenHost,port});
+void reportLocalServers();
 void runDue();
 console.log(origin);

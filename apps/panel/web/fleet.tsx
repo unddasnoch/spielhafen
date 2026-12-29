@@ -3,12 +3,21 @@ import {english} from "./language.ts";
 import {api} from "./main.tsx";
 import {confirmDialog} from "./confirm.tsx";
 
-type Host={id:string;name:string;online:boolean;seen:number;platform:string;cores:number;memory:number;free:number};
+type Game={id:string;name:string;game:string};
+type LinkInfo={link:{origin:string;servers:string[]}|null;connected:boolean;servers:Game[]};
+type Host={id:string;name:string;online:boolean;seen:number;platform:string;cores:number;memory:number;free:number;
+  servers?:(Game&{state:"running"|"stopped"|"unknown"})[];
+  job?:{server:string;action:"start"|"stop"|"restart";status:"queued"|"sent"|"done"|"failed"|"expired"}};
 const t=(de:string,en:string)=>english?en:de;
+const actions={start:t("Starten","Start"),stop:t("Stoppen","Stop"),restart:t("Neu starten","Restart")};
+const outcomes={queued:t("Wartet","Queued"),sent:t("Gesendet","Sent"),done:t("Erledigt","Done"),failed:t("Fehlgeschlagen","Failed"),expired:t("Abgelaufen – Status prüfen","Expired – check status")};
 const gib=(bytes:number)=>(bytes/2**30).toFixed(1);
 
 export function Fleet(){
   const [hosts,setHosts]=useState<Host[]>([]);
+  const [info,setInfo]=useState<LinkInfo>();
+  const [selected,select]=useState<string[]>([]),[origin,setOrigin]=useState(""),[code,setCode]=useState("");
+  const [localPassword,setLocalPassword]=useState("");
   const [name,setName]=useState(""),[password,setPassword]=useState("");
   const [invite,setInvite]=useState<{name:string;code:string}>();
   const [error,setError]=useState(""),[busy,setBusy]=useState(false);
@@ -17,8 +26,9 @@ export function Fleet(){
     let active=true,timer:number;
     async function load(){
       try{
-        const data=await api("nodes") as unknown as Host[];
+        const [data,local]=await Promise.all([api("nodes"),api("nodes/link")]) as unknown as [Host[],LinkInfo];
         if(active){
+          setInfo(local);
           setHosts(data);
           setInvite(old=>data.some(h=>h.name===old?.name)?undefined:old);
         }
@@ -44,12 +54,38 @@ export function Fleet(){
     }catch(e){setError(String(e));}
     finally{setBusy(false);setPassword("");}
   }
+  async function send(path:string,body:object){
+    if(busy)return;
+    setBusy(true);setError("");
+    try{
+      await api("nodes/"+path,body);
+      if(path==="link"){select([]);setCode("");setLocalPassword("");}
+      refresh(n=>n+1);
+    }catch(e){setError(String(e));}
+    finally{setBusy(false);}
+  }
   return <section className="system-section" translate="no">
     <h2>Nodes</h2>
-    <p>{t("Der Agent meldet alle 15 Sekunden Systemdaten. Nach 45 Sekunden ohne Meldung gilt der Host als offline. Spielserver bleiben lokal.",
-      "The agent reports system metrics every 15 seconds. Hosts go offline after 45 seconds without reports. Game servers remain local.")}</p>
+    <p>{t("Für Fernsteuerung einen Einmalcode im zentralen Panel erstellen und im lokalen Spielhafen-Panel unter System → Nodes eingeben. Der separate Monitoring-Agent ist dafür nicht erforderlich.",
+      "For remote control, create a code on the central panel and enter it under System → Nodes on the local Spielhafen panel. The separate monitoring agent is optional.")}</p>
+    {info&&<details className="wizard-box" open={!!info.link}>
+      <summary>{t("Lokale Spielserver freigeben","Share local game servers")}</summary>
+      {info.link?<p>{info.link.origin} · {info.connected?"Online":"Offline"} · {info.servers.filter(s=>info.link?.servers.includes(s.id)).map(s=>s.name).join(", ")}</p>:<>
+        <p>{t("Nur einem vertrauenswürdigen zentralen Panel erlauben, die ausgewählten Server zu sehen, zu starten, zu stoppen und neu zu starten.",
+          "Only allow a trusted central panel to view, start, stop and restart the selected servers.")}</p>
+        <label>{t("Zentrales Panel","Central panel")}<input type="url" placeholder="https://panel.example.org" value={origin} onChange={e=>setOrigin(e.target.value)}/></label>
+        <label>{t("Einmalcode","Pairing code")}<input type="password" autoComplete="off" value={code} onChange={e=>setCode(e.target.value.trim())}/></label>
+        {!info.servers.length&&<p>{t("Keine lokalen Spielserver vorhanden.","No local game servers yet.")}</p>}
+        {info.servers.map(s=><label key={s.id}><input type="checkbox" checked={selected.includes(s.id)} onChange={e=>select(e.target.checked?[...selected,s.id]:selected.filter(id=>id!==s.id))}/>{s.name} · {s.game}</label>)}
+      </>}
+      <label>{t("Lokales Admin-Passwort","Local admin password")}<input type="password" value={localPassword} onChange={e=>setLocalPassword(e.target.value)}/></label>
+      <button disabled={busy||!localPassword||!info.link&&(!origin||!code||!selected.length||selected.length>32)}
+        onClick={()=>void send("link",info.link?{action:"disconnect",password:localPassword}:{action:"connect",origin,code,password:localPassword,servers:selected})}>
+        {info.link?t("Freigabe beenden","Stop sharing"):t("Freigabe bestätigen","Confirm sharing")}</button>
+    </details>}
     <div className="wizard-box">
-      <h3>{t("Automatischer Start mit Docker","Automatic startup with Docker")}</h3>
+      <h3>{t("Host koppeln","Pair host")}</h3>
+      <details><summary>{t("Nur Monitoring: eigenständiger Agent","Monitoring only: standalone agent")}</summary>
       <a href="/api/nodes/install" download>{t("Linux-Installer herunterladen","Download Linux installer")}</a>
       <p>{t("Datei auf den Zielhost mit Docker Compose ab 2.23.1 übertragen. Dort im Terminal starten, die HTTPS-Adresse des Panels und anschließend den Einmalcode eingeben.",
         "Transfer the file to the target host with Docker Compose 2.23.1 or later. Run in a terminal and enter the panel HTTPS address followed by the pairing code.")}</p>
@@ -63,6 +99,7 @@ export function Fleet(){
       <p>{t("Pro Benutzer eine Kopplung in ~/.spielhafen/agent.json. Für Folgestarts genügt node spielhafen-agent.mjs. Den Prozess laufen lassen.",
         "One pairing per user in ~/.spielhafen/agent.json. Restart with node spielhafen-agent.mjs. Keep the process running.")}</p>
       </details>
+      </details>
       <label>{t("Host-Name","Host name")}<input value={name} maxLength={48} onChange={e=>setName(e.target.value)}/></label>
       <label>{t("Admin-Passwort für Kopplung oder Widerruf","Admin password for pairing or revocation")}<input type="password" value={password} onChange={e=>setPassword(e.target.value)}/></label>
       <button disabled={busy||!name.trim()||!password} onClick={()=>void change()}>{t("Einmalcode erstellen","Create pairing code")}</button>
@@ -73,6 +110,17 @@ export function Fleet(){
     {hosts.map(h=><div className="wizard-box" key={h.id}>
       <h3>{h.name} · {h.online?"Online":"Offline"}</h3>
       <p>{h.platform} · {h.cores} CPU · {gib(h.free)} / {gib(h.memory)} GiB {t("frei","free")} · {new Date(h.seen).toLocaleString()}</p>
+      {h.servers?.map(s=><div key={s.id}>
+        <strong>{s.name} · {s.game}</strong>
+        <p>{!h.online?"Offline":s.state==="running"?t("Läuft","Running"):s.state==="stopped"?t("Gestoppt","Stopped"):t("Unbekannt","Unknown")}
+          {h.job?.server===s.id&&` · ${actions[h.job.action]}: ${outcomes[h.job.status]}`}</p>
+        {(["start","restart","stop"] as const).map(action=><button key={action}
+          disabled={busy||!h.online||s.state==="unknown"||h.job?.status==="sent"||h.job?.status==="queued"||(action==="start")!==(s.state==="stopped")}
+          onClick={async()=>{
+            if(action==="start"||await confirmDialog({title:actions[action],message:`${h.name} · ${s.name}`,tone:"warning"}))
+              await send("control",{id:h.id,server:s.id,action});
+          }}>{actions[action]}</button>)}
+      </div>)}
       <button disabled={busy||!password} onClick={()=>void change(h)}>{t("Zugriff widerrufen","Revoke access")}</button>
     </div>)}
   </section>;

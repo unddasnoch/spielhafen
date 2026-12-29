@@ -1,6 +1,10 @@
-# Arbeitsstand, Version 0.67.0, 29.12.2026
+# Arbeitsstand, Version 0.68.0, 29.12.2026
 
-**Node-Flotte:** System → Nodes bietet einen Linux-Installer für Docker Compose und den manuellen Node.js-Agent. Kopplung per Einmalcode, HTTPS, Status und Widerruf. Dienst ohne Docker-Socket mit eigenem Volume und `unless-stopped`. Nächster Schritt: sichere Spielserver-Zuweisung und Fernsteuerung, danach Migration per Backup. Das bestehende VPS-Tunnelpaket setzt das Panel auf dem Heimserver voraus; für ein Panel auf dem VPS ist die Integration offen.
+**Node-Flotte:** Über System → Nodes im zentralen Panel einen Einmalcode erstellen, im lokalen Panel die HTTPS-Adresse der Zentrale, Code und bis zu 32 vorhandene Spielserver auswählen. Das lokale Panel meldet sich ausgehend und prüft jeden Start-, Stopp- oder Neustartauftrag gegen seine Freigabeliste. Schlüssel verschlüsselt im Tresor. Der separate Agent aus 0.67 dient ausschließlich dem Monitoring.
+
+**Geprüft 0.68.0:** Typprüfung, Vorlagen, Web-Build, 213 Tests mit OpenSSL. `PANEL_MEMBER_DOCKER_TEST=1` mit `node --test --test-name-pattern=Delegierte tests/auth-api.test.ts`: Zwei lokale Panelprozesse über Test-Loopback, isolierter Docker-Testcontainer, Start/Neustart/Stopp und Rechteprüfung. Kein echtes Spiel, externer VPS oder Browser getestet.
+
+**Nächste Schritte:** Installation auf entfernten Hosts, Konsole, Dateiverwaltung, Backups, Migration. Das bestehende VPS-Tunnelpaket setzt das Panel auf dem Heimserver voraus; für ein Panel auf dem VPS ist die Integration offen.
 
 **Geprüft 0.67.0:** Typprüfung, Vorlagen, Web-Build, 213 Tests mit OpenSSL. Lokales Testpanel und separater Agent: Kopplung, Code-Wiederverwendung abgelehnt, Übersicht und Widerruf. `scripts/agent-live.ts`: Shell-Syntax, Docker Compose mit HTTPS-Testgegenstelle, Kopplung, Container-Neustart und Wiederverbindung nach Netztrennung. Interaktive Linux-Installation, Host-Neustart, Browser und externer VPS offen.
 
