@@ -2,6 +2,21 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.8.0] - 2026-12-29
+
+### Added
+- Unter System → Sicherheit gibt es „Panel aktualisieren“ für GHCR-Installationen.
+- Der Update-Ablauf übernimmt Volumes, Ports, Umgebungsvariablen, Labels und Restart-Policy und prüft den neuen Container.
+
+### Changed
+- Selbstupdate ist auf `ghcr.io/unddasnoch/spielhafen:latest` festgelegt und nicht frei durch Nutzer eingabbar.
+
+### Fixed
+- Bei einem fehlgeschlagenen Containerstart wird der alte Panel-Container wiederhergestellt.
+
+### Known issues
+- Selbstupdate wurde statisch und per Typprüfung geprüft, aber noch nicht auf einer produktiven GHCR-Installation ausgeführt.
+
 ## [1.7.0] - 2026-12-29
 
 ### Added

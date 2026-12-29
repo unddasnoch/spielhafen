@@ -745,6 +745,69 @@ function invalidateDockerStatus(){ dockerStatusCache=undefined; }
 async function dockerCli(args:string[],opts:{timeout?:number;env?:NodeJS.ProcessEnv}={}){
   return await execFileAsync("docker",args,{timeout:opts.timeout??30000,maxBuffer:4*1024*1024,windowsHide:true,env:opts.env??process.env});
 }
+const PANEL_UPDATE_IMAGE="ghcr.io/unddasnoch/spielhafen:latest";
+type PanelContainerInspect={
+  Name:string;Config:{Image:string;Env?:string[];Cmd?:string[]|null;Entrypoint?:string[]|null;Labels?:Record<string,string>;User?:string;WorkingDir?:string};
+  HostConfig:{Binds?:string[];GroupAdd?:string[];NetworkMode?:string;Privileged?:boolean;Init?:boolean;RestartPolicy?:{Name?:string;MaximumRetryCount?:number};PortBindings?:Record<string,{HostIp?:string;HostPort?:string}[]|null>};
+  Mounts?:{Type:string;Name?:string;Source?:string;Destination:string;RW:boolean}[];
+};
+async function panelContainer(){
+  if(!inContainer())return undefined;
+  const rows=JSON.parse((await dockerCli(["inspect",process.env.HOSTNAME!])).stdout) as PanelContainerInspect[];
+  return rows[0];
+}
+app.get("/api/panel-update",async()=>{
+  const current=await panelContainer().catch(()=>undefined);
+  const supported=!!current&&current.Config.Image.toLowerCase().startsWith("ghcr.io/unddasnoch/spielhafen");
+  return {supported,currentImage:current?.Config.Image??null,image:PANEL_UPDATE_IMAGE};
+});
+app.post("/api/panel-update",async()=>{
+  const current=await panelContainer();
+  if(!current||!current.Config.Image.toLowerCase().startsWith("ghcr.io/unddasnoch/spielhafen"))
+    throw userError("Panel-Selbstupdate ist nur mit dem öffentlichen GHCR-Image verfügbar.",{hint:"Bei einer lokalen Quellcode-Installation bitte git pull und das Panel manuell neu starten."});
+  const name=current.Name.replace(/^\/+/,"");
+  const oldName=`${name}-rollback-${randomUUID().slice(0,8)}`;
+  await dockerCli(["pull",PANEL_UPDATE_IMAGE],{timeout:1800000});
+  const args=["create","--name",name];
+  for(const [key,value] of Object.entries(current.Config.Labels??{}))args.push("--label",`${key}=${value}`);
+  for(const value of current.Config.Env??[])args.push("--env",value);
+  for(const mount of current.Mounts??[]){
+    if(!mount.Source&&!mount.Name)continue;
+    args.push("--volume",`${mount.Source??mount.Name}:${mount.Destination}${mount.RW?"":":ro"}`);
+  }
+  for(const group of current.HostConfig.GroupAdd??[])args.push("--group-add",group);
+  if(current.Config.User)args.push("--user",current.Config.User);
+  if(current.Config.WorkingDir)args.push("--workdir",current.Config.WorkingDir);
+  if(current.Config.Entrypoint?.length)args.push("--entrypoint",current.Config.Entrypoint[0]);
+  if(current.HostConfig.NetworkMode&&current.HostConfig.NetworkMode!=="default")args.push("--network",current.HostConfig.NetworkMode);
+  if(current.HostConfig.Privileged)args.push("--privileged");
+  if(current.HostConfig.Init)args.push("--init");
+  const policy=current.HostConfig.RestartPolicy;
+  if(policy?.Name)args.push("--restart",policy.MaximumRetryCount?`${policy.Name}:${policy.MaximumRetryCount}`:policy.Name);
+  for(const [containerPort,bindings] of Object.entries(current.HostConfig.PortBindings??{}))
+    for(const binding of bindings??[])args.push("--publish",`${binding.HostIp?`${binding.HostIp}:`:""}${binding.HostPort}:${containerPort}`);
+  args.push(PANEL_UPDATE_IMAGE,...(current.Config.Cmd??[]));
+  await dockerCli(["rename",name,oldName]);
+  let replacement="";
+  try{
+    replacement=(await dockerCli(args,{timeout:120000})).stdout.trim();
+    await dockerCli(["start",replacement],{timeout:30000});
+    for(let i=0;i<30;i++){
+      await new Promise(resolve=>setTimeout(resolve,2000));
+      const state=JSON.parse((await dockerCli(["inspect",replacement])).stdout)[0]?.State;
+      if(state?.Health?.Status==="healthy"||(!state?.Health&&state?.Running))break;
+      if(state?.Health?.Status==="unhealthy"||state?.Running===false)throw Error("Neuer Panel-Container wurde nicht gesund.");
+      if(i===29)throw Error("Neuer Panel-Container wurde nicht rechtzeitig gesund.");
+    }
+    await dockerCli(["stop","--time","10",oldName],{timeout:30000}).catch(()=>{});
+    await dockerCli(["rm",oldName],{timeout:30000}).catch(()=>{});
+    return {ok:true,reconnect:true};
+  }catch(error){
+    if(replacement)await dockerCli(["rm","-f",replacement],{timeout:30000}).catch(()=>{});
+    await dockerCli(["rename",oldName,name],{timeout:30000}).catch(()=>{});
+    throw Error(`Panel-Update fehlgeschlagen; die bisherige Installation bleibt aktiv. ${error instanceof Error?error.message:"Docker-Fehler"}`);
+  }
+});
 function redactSecrets(text:string,secrets:string[]=[]){
   let out=text;
   for(const secret of secrets){ if(secret&&secret.length>=4) out=out.split(secret).join("[ausgeblendet]"); }

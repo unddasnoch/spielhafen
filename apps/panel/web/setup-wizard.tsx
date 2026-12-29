@@ -876,7 +876,7 @@ export function SystemPage(){
     </nav>
     {tab==="language"&&<LanguageSettings/>}
     {tab==="ports"&&<PortsOverview/>}
-    {tab==="security"&&<><AccountSecurity/><section className="system-section">
+    {tab==="security"&&<><AccountSecurity/><PanelUpdateCard/><section className="system-section">
       <details><summary>{english?"Reset access or uninstall the panel":"Zugriff zurücksetzen oder Panel entfernen"}</summary>
         <p>{english?"Run locally in the project folder. Each command requires confirmation. Keep your panel key, server data and backups.":"Lokal im Projektordner ausführen. Jeder Befehl fragt nach einer Bestätigung. Panel-Schlüssel, Serverdaten und Sicherungen aufbewahren."}</p>
         <p>{english?"Reset accounts, sessions, two-factor authentication, contact and setup after backing up the database. Servers and the vault remain registered.":"Konten, Sitzungen, Zwei-Faktor-Anmeldung, Kontakt und Ersteinrichtung nach einer Datenbanksicherung zurücksetzen. Server und Tresor bleiben registriert."}</p>
@@ -931,4 +931,21 @@ export function SystemPage(){
     </div>)}
     <DockerFixDialog check={check} fix={dockerFix}/>
   </>;
+}
+function PanelUpdateCard(){
+  const [info,setInfo]=useState<{supported:boolean;currentImage?:string|null}>(),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
+  useEffect(()=>{api("panel-update").then(setInfo).catch(()=>setInfo({supported:false}));},[]);
+  async function update(){
+    setBusy(true);setMessage("Neues Panel wird geladen und geprüft …");
+    try{await api("panel-update",{});setMessage("Update läuft. Die Verbindung wird gleich wiederhergestellt.");setTimeout(()=>location.reload(),5000);}
+    catch(e){setMessage(errorText(e));setBusy(false);}
+  }
+  return <section className="system-section">
+    <h2>Panel aktualisieren</h2>
+    {!info?<p className="setting-note">Panel-Status wird geprüft …</p>:
+      !info.supported?<p className="setting-note">Selbstupdate ist nur verfügbar, wenn dieses Panel aus `ghcr.io/unddasnoch/spielhafen:latest` läuft. Bei einer Quellcode-Installation bitte Git und Docker Compose manuell aktualisieren.</p>:
+      <><p>Das Panel lädt das neue GHCR-Image, übernimmt Volumes, Ports und Einstellungen, prüft den neuen Container und entfernt erst danach die alte Version. Spielserver und Datenvolumes laufen weiter.</p>
+        <div className="form-actions"><button disabled={busy} onClick={()=>void update()}>{busy?"Wird aktualisiert …":"Panel-Update starten"}</button></div></>}
+    {message&&<p role="status" className="setting-note">{message}</p>}
+  </section>;
 }
