@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 215" width="920" height="430">
+  <defs>
+    <linearGradient id="sky" x2="1" y2=".6">
+      <stop stop-color="#092437"/><stop offset=".48" stop-color="#164269"/><stop offset="1" stop-color="#251b50"/>
+    </linearGradient>
+    <linearGradient id="edge" x2="1" y2="1">
+      <stop stop-color="#60fce0"/><stop offset=".5" stop-color="#59b4ff"/><stop offset="1" stop-color="#b285ff"/>
+    </linearGradient>
+    <pattern id="dots" width="15" height="15" patternUnits="userSpaceOnUse">
+      <circle cx="7" cy="7" r="1" fill="#a5dfff" opacity=".23"/>
+    </pattern>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="10"/></filter>
+    <path id="code" d="M207 86l-24 21 24 21m38-48-19 54m39-48 24 21-24 21"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h460v215H0z"/>
+  <path fill="url(#dots)" d="M0 0h460v215H0z"/>
+  <g stroke="url(#edge)" fill="none" stroke-width="2" opacity=".7">
+    <path d="M0 59h60l25 25h75M0 110h155M0 165h50l28-28h65M310 82h52l42-42h56M300 112h160M310 140h85l32 32h33"/>
+    <circle cx="60" cy="59" r="4"/><circle cx="78" cy="137" r="4"/><circle cx="404" cy="40" r="4"/><circle cx="395" cy="140" r="4"/>
+  </g>
+  <rect x="114" y="36" width="219" height="149" rx="14" fill="#030e23" opacity=".65" filter="url(#glow)"/>
+  <rect x="110" y="27" width="220" height="150" rx="13" fill="#0b1933" stroke="url(#edge)" stroke-width="2"/>
+  <path d="M111 53h218M156 53v123" stroke="#2b4967"/>
+  <circle cx="126" cy="40" r="3.5" fill="#ff8090"/><circle cx="138" cy="40" r="3.5" fill="#ffd47a"/><circle cx="150" cy="40" r="3.5" fill="#65f0bf"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#5279ac" stroke-width="4" d="M123 70h19m-14 11h10m-10 11h14m-19 15h18m-13 11h9m-9 11h14"/>
+    <use href="#code" stroke="#26ffd4" stroke-width="12" filter="url(#glow)"/>
+    <use href="#code" stroke="#7fffe2" stroke-width="8"/>
+    <rect x="274" y="132" width="90" height="59" rx="9" fill="#211e48" stroke="#b09bff" stroke-width="2"/>
+    <path stroke="#e8e1ff" stroke-width="5" d="M293 149l14 12-14 12m26 0h23"/>
+  </g>
+</svg>

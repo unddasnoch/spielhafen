@@ -51,7 +51,7 @@ export function SoftwareCard({list=false}:{list?:boolean}){
   </section>);
   return <>
     {!list&&<article><button type="button" className="game-card-main" onClick={()=>open()}>
-      <div className="cover brand"><strong className="software-symbol">&lt;/&gt;</strong></div>
+      <div className="cover brand"><img src="/brands/software" alt=""/></div>
       <h3>Software</h3><p>.NET · Node.js · Python · Java · Ruby on Rails</p></button>
       <footer><button onClick={()=>open()}>{t("Mit GitHub verbinden","Connect GitHub")}</button></footer></article>}
     {list&&rows}

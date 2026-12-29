@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.0.2] - 2026-12-29
+
+### Added
+- Software-Banner mit Codefenster und Terminal.
+
+### Changed
+- TShock-Logo auf blauem Hintergrund mit Abstand zum Rand.
+
+### Fixed
+- Die Bildroute liefert das offizielle TShock-Logo aus.
+
+### Known issues
+- Die Einschränkungen für Dune aus 1.0.0 bestehen weiter.
+
 ## [1.0.1] - 2026-12-29
 
 ### Added

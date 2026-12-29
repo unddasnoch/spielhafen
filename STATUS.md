@@ -1,4 +1,6 @@
-# Arbeitsstand 1.0.1 – 29.12.2026
+# Arbeitsstand 1.0.2 – 29.12.2026
+
+TShock-Logo mit der offiziellen README per SHA-256 abgeglichen und Bildroute ergänzt. Software hat ein eigenes SVG-Banner.
 
 Katalog alphabetisch inklusive Software, eigene Baupläne separat alphabetisch. Suche priorisiert weiterhin passende Treffer.
 

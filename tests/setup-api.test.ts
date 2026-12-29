@@ -484,6 +484,12 @@ test("Setup-API: Code-Refresh, weitere Wege, VPN-/Relay-Geheimnisse und Fix-Hinw
   assert.equal(checked.body[0].conflict.type,"panel");
   assert.deepEqual((await savePlan({action:"delete",id:planId})).body,[]);
   // Automatische Portprüfung: frei, belegt (Prozess), Panel-Port, Bereich, Validierung.
+  for(const [brand,mime] of [["terraria-tshock","image/png"],["software","image/svg+xml"]]){
+    const cover=await fetch(`http://127.0.0.1:${port}/brands/${brand}`,{headers:{cookie:cookie!}});
+    assert.equal(cover.status,200,brand);
+    assert.equal(cover.headers.get("content-type")?.split(";")[0],mime);
+    assert.ok((await cover.arrayBuffer()).byteLength>1000);
+  }
   const freeTestPort=await freePort();
   r=await call(port,"/api/port-check",{method:"POST",cookie,body:{kind:"terraria",port:freeTestPort}});
   assert.equal(r.status,200);

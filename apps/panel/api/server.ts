@@ -1395,10 +1395,10 @@ const gameBanners=["satisfactory","terraria","terraria-tmodloader","enshrouded",
 const codBrands=["call-of-duty","cod","cod-uo","cod2","cod4x","cod-waw","cod-bo3"];
 gameBanners.push("tf2","dune-awakening");
 const jpegBrands=new Set(["forge","modrinth",...codBrands,...gameBanners]);
-for(const name of [...profiles.map(p=>p.id),"minecraft-java","minecraft-bedrock","modrinth","curseforge","openmp",...codBrands,...gameBanners]){
-  const ext=jpegBrands.has(name)?"jpeg":"png";
+for(const name of [...profiles.map(p=>p.id),"minecraft-java","minecraft-bedrock","modrinth","curseforge","openmp","terraria-tshock","software",...codBrands,...gameBanners]){
+  const ext=name==="software"?"svg":jpegBrands.has(name)?"jpeg":"png";
   const image=readFileSync(`apps/panel/web/brands/${name}.${ext}`);
-  app.get(`/brands/${name}`,async(_,reply)=>reply.type(`image/${ext}`).send(image));
+  app.get(`/brands/${name}`,async(_,reply)=>reply.type(ext==="svg"?"image/svg+xml":`image/${ext}`).send(image));
 }
 app.get("/api/packs",async req=>{
   const {loader,source,q}=z.object({loader:z.enum(["forge","fabric","neoforge","quilt"]).optional(),
