@@ -3,7 +3,7 @@ import {api} from "./main.tsx";
 import {english} from "./language.ts";
 import {confirmDialog} from "./confirm.tsx";
 
-type Status={engine:"mysql"|"mariadb"|null;oxmysql?:boolean;running?:boolean;available?:boolean;unknown?:boolean;size?:number|null;users?:{login:string;role:string}[];copies?:{id:string;engine:string;at:number;manual?:boolean;imported?:boolean}[]};
+type Status={engine:"mysql"|"mariadb"|null;oxmysql?:boolean;running?:boolean;available?:boolean;unknown?:boolean;size?:number|null;eventScheduler?:string;users?:{login:string;role:string}[];copies?:{id:string;engine:string;at:number;manual?:boolean;imported?:boolean}[]};
 const t=(de:string,en:string)=>english?en:de;
 export const databaseTitle=t("Datenbanken","Databases");
 type Row=Status&{owner:string;name:string;server:string|null;kind:string;state:string};
@@ -134,6 +134,7 @@ export function DatabaseTab({kind,owner,disabled,changed}:{kind:string;owner:str
   const [status,setStatus]=useState<Status>(),[busy,setBusy]=useState(false),[error,setError]=useState("");
   const [engine,setEngine]=useState("mariadb"),[password,setPassword]=useState(""),[message,setMessage]=useState("");
   const [login,setLogin]=useState(""),[role,setRole]=useState("read"),[file,setFile]=useState<File>();
+  const [migration,setMigration]=useState("");
   const [section,setSection]=useState(0);
   const roles:Record<string,string>={read:t("Lesen","Read"),write:t("Lesen und Schreiben","Read and write"),schema:t("Daten und Tabellenstruktur","Data and schema")};
   async function run(action?:string,id?:string,mode="replace"){
@@ -143,9 +144,13 @@ export function DatabaseTab({kind,owner,disabled,changed}:{kind:string;owner:str
       action==="user"?t(`Rechte für sh_${login} speichern? Bei der ersten Einrichtung startet die Datenbank kurz neu.`,`Save permissions for sh_${login}? Initial setup briefly restarts the database.`):
       action==="rotate"?t("Neues Passwort erzeugen? Plugin anschließend aktualisieren.","Generate a new password? Update your plugin afterwards."):
       action==="drop-copy"?t("SQL-Sicherung dauerhaft löschen?","Permanently delete this SQL backup?"):
+      action==="event-scheduler"?(status?.eventScheduler==="ON"?
+        t("Event-Scheduler ausschalten? Die Datenbank startet neu. Geplante Events pausieren.","Turn off the event scheduler? The database restarts and scheduled events pause."):
+        t("Event-Scheduler einschalten? Die Datenbank startet neu. Aktivierte Events können danach nach ihrem Zeitplan laufen.","Turn on the event scheduler? The database restarts and enabled events may run on schedule.")):
+      action==="migrate-schema"?t("Diese Anweisung kann Daten dauerhaft ändern oder löschen. Schließe schreibende Datenbank-Clients. Spielhafen prüft die Anweisung an einer Kopie und behält die Sicherung vor der Änderung. Jetzt prüfen und anwenden?","This statement can permanently change or delete data. Close clients that write to the database. Spielhafen validates the statement on a copy and keeps the pre-change backup. Validate and apply now?"):
       action==="restore"&&mode==="append"?t("Nur neue Tabellen ergänzen? Vorhandene Tabellen bleiben unverändert; bei Überschneidung wird abgebrochen.","Add new tables only? Existing tables stay unchanged; conflicts abort the import."):
       action==="restore"&&mode==="merge"?t("Fehlende Zeilen einfügen und fehlende Spalten ergänzen? Bestehende Werte bleiben unverändert; vorhandene Tabellen brauchen einen Primärschlüssel. Typänderungen oder Löschungen von Spalten erfolgen nicht. Vorher wird gesichert.","Add missing rows and columns? Existing values stay unchanged; existing tables need a primary key. Column types are not changed and columns are not dropped. A safety backup is created first."):
-      action==="restore"?t("SQL-Sicherung wiederherstellen? Alle vorhandenen Tabellen werden ersetzt, der Spielstand bleibt unverändert.","Restore SQL backup? All existing tables are replaced; game files stay unchanged."):"";
+      action==="restore"?t("SQL-Sicherung wiederherstellen? Die Datenbankobjekte werden ersetzt. Aktivierte Events können bei laufendem Scheduler nach ihrem Zeitplan ausgeführt werden.","Restore the SQL backup? Database objects are replaced. Enabled events may run on schedule when the scheduler is on."):"";
     if(warning&&!await confirmDialog({tone:"danger",title:t("Datenbank","Database"),message:warning,confirmLabel:t("Bestätigen","Confirm"),cancelLabel:t("Abbrechen","Cancel")}))return;
     setBusy(true);setError("");setMessage("");
     let result:{imported?:{migratedColumns?:{table:string;column:string}[]}}|undefined;
@@ -160,7 +165,13 @@ export function DatabaseTab({kind,owner,disabled,changed}:{kind:string;owner:str
           const ticket=await api(path,{action,password});
           await api(`${path}/import`,file,{"x-sql-upload":ticket.token});
           setMessage(t("Import geprüft. Bei der importierten Sicherung „Tabellen ergänzen“, „Zeilen zusammenführen“ oder „Alles ersetzen“ wählen.","Import validated. On the imported backup select Add tables, Merge rows or Replace all."));
-        }else if(action==="oxmysql")await api(path,{action,password,enabled:!status?.oxmysql});
+        }else if(action==="migrate-schema"){
+          try{await api(path,{action,password,sql:migration});}
+          finally{await api(path).then(setStatus).catch(()=>{});}
+          setMigration("");
+          setMessage(t("Schemaänderung angewendet. Die Sicherung vor der Änderung steht unter SQL-Sicherungen bereit.","Schema change applied. The pre-change backup is available under SQL backups."));
+        }else if(action==="event-scheduler")await api(path,{action,password,enabled:status?.eventScheduler!=="ON"});
+        else if(action==="oxmysql")await api(path,{action,password,enabled:!status?.oxmysql});
         else if(action==="user"){await api(path,{action,password,login,role});setLogin("");}
         else if(action==="remove-user"){await api(path,{action,password,login:id});setLogin("");}
         else if(action)result=await api(path,action==="create"?{action,engine}:action==="delete"||action==="rotate"?{action,password}:action==="restore"?{action,id,password,mode}:action==="drop-copy"?{action,id,password}:{action});
@@ -169,7 +180,7 @@ export function DatabaseTab({kind,owner,disabled,changed}:{kind:string;owner:str
           const migrated=(result?.imported as {migratedColumns?:{table:string;column:string}[]}|undefined)?.migratedColumns;
           setMessage(mode==="append"?t("Neue Tabellen ergänzt. Vorhandene Tabellen blieben unverändert.","New tables added. Existing tables stayed unchanged."):
             mode==="merge"?(migrated?.length?t(`Neue Zeilen zusammengeführt; Spalten ergänzt: ${migrated.map(column=>`${column.table}.${column.column}`).join(", ")}. Vorhandene Werte blieben unverändert.`,`New rows merged; columns added: ${migrated.map(column=>`${column.table}.${column.column}`).join(", ")}. Existing values stayed unchanged.`):t("Neue Zeilen zusammengeführt. Vorhandene Werte blieben unverändert.","New rows merged. Existing values stayed unchanged.")):
-            t("SQL-Sicherung wiederhergestellt. Views, Routinen und Trigger werden dabei mit ersetzt.","SQL backup restored. Views, routines and triggers are replaced as well."));
+            t("SQL-Sicherung wiederhergestellt. Views, Routinen, Trigger und Events wurden dabei mit ersetzt.","SQL backup restored. Views, routines, triggers and events were replaced as well."));
         }
         if(action==="delete")setSection(0);
         if(action&&changed)await changed();
@@ -236,13 +247,27 @@ export function DatabaseTab({kind,owner,disabled,changed}:{kind:string;owner:str
       </div>}
       {section===3&&<>
       <h4>{t("SQL-Sicherungen","SQL backups")}</h4>
+      {status.eventScheduler&&<div className="row">
+        <p>{t("SQL-Event-Scheduler","SQL event scheduler")} · {status.eventScheduler}</p>
+        <button type="button" className="quiet" disabled={busy||disabled||!status.available||!password} onClick={()=>run("event-scheduler")}>
+          {status.eventScheduler==="ON"?t("Scheduler ausschalten","Turn scheduler off"):t("Scheduler einschalten","Turn scheduler on")}
+        </button>
+      </div>}
       <button disabled={busy||disabled||!status.available} onClick={()=>run("backup")}>{t("SQL-Sicherung erstellen","Create SQL backup")}</button>
       <fieldset disabled={busy||disabled||!status.available}>
         <legend>{t("SQL-Datei importieren","Import SQL file")}</legend>
-        <p>{t("Nur vertrauenswürdige SQL-Dateien bis 64 MiB mit Tabellen, Views, Routinen und Triggern für game; keine Events. Die Prüfung erstellt eine Sicherung. Danach neue Tabellen ergänzen, Zeilen ohne Überschreiben zusammenführen (fehlende Spalten werden additiv ergänzt) oder alles ersetzen.","Trusted SQL files up to 64 MiB with tables, views, routines and triggers for game; no events. Validation creates a backup. Then add new tables, merge rows without overwriting (missing columns are added additively) or replace everything.")}</p>
+        <p>{t("Nur vertrauenswürdige SQL-Dateien bis 64 MiB für game. Tabellen, Views, Routinen, Trigger und Events werden ohne aktiven Scheduler geprüft. Für Dateien mit SQL-Objekten außer Tabellen „Alles ersetzen“ wählen.","Use trusted SQL files up to 64 MiB for game. Tables, views, routines, triggers and events are checked with the scheduler disabled. For files with SQL objects beyond tables, select Replace all.")}</p>
         <input aria-label="SQL" type="file" accept=".sql" onChange={e=>setFile(e.target.files?.[0])}/>
         <button disabled={!file||!password} onClick={()=>run("import")}>{t("Datei prüfen und importieren","Validate and import")}</button>
       </fieldset>
+      <details>
+        <summary>{t("Schema gezielt ändern","Apply a schema change")}</summary>
+        <fieldset disabled={busy||disabled||!status.available}>
+          <p>{t("Eine ALTER-TABLE-Anweisung für eine InnoDB-Tabelle eingeben. Damit kannst du Spaltentypen sowie Spalten, Indizes und Fremdschlüssel ändern. Schreibende Clients vor der Änderung trennen.","Enter one ALTER TABLE statement for an InnoDB table. Use it to change column types, columns, indexes and foreign keys. Disconnect clients that write to the database before applying.")}</p>
+          <label>ALTER TABLE<textarea maxLength={16000} spellCheck={false} value={migration} onChange={event=>setMigration(event.target.value)} placeholder="ALTER TABLE players MODIFY COLUMN score BIGINT"/></label>
+          <button type="button" className="danger" disabled={!migration.trim()||!password} onClick={()=>run("migrate-schema")}>{t("Schemaänderung prüfen und anwenden","Validate and apply schema change")}</button>
+        </fieldset>
+      </details>
       <p>{kind==="independent"?t("Spiel-Backups sind nach der Zuweisung verfügbar.","Game backups become available after assignment."):t("Erstelle eine Sicherung unter „Backups“. Für den SQL-Import Datenbank starten, Spiel stoppen und Admin-Passwort eingeben.","Create a backup under Backups. To import SQL, start the database, stop the game and enter your admin password.")}</p>
       {status.copies?.map(copy=><div key={copy.id}>
         {new Date(copy.at).toLocaleString()} · {copy.engine} · {copy.imported?t("Importiert","Imported"):copy.manual?t("Manuell","Manual"):t("Spiel","Game")}{" "}

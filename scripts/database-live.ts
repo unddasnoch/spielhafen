@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import {mkdtemp,rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
+import {setTimeout as delay} from "node:timers/promises";
 import {database} from "../packages/docker/database.ts";
 
 const docker=async(...args:string[])=>(await promisify(execFile)("docker",args)).stdout.trim();
@@ -99,16 +100,51 @@ await Promise.allSettled(engineList.map(async engine=>{
       CREATE PROCEDURE obj_count() BEGIN SELECT COUNT(*) FROM obj; END//
       CREATE FUNCTION obj_value() RETURNS INT DETERMINISTIC RETURN 7//
       CREATE TRIGGER obj_before BEFORE INSERT ON obj FOR EACH ROW SET NEW.v=IFNULL(NEW.v,0)//
-      DELIMITER ;`));
+      DELIMITER ;
+      CREATE EVENT obj_daily ON SCHEDULE EVERY 1 DAY STARTS CURRENT_TIMESTAMP + INTERVAL 1 DAY DO UPDATE obj SET v=v+1;
+      CREATE EVENT obj_disabled ON SCHEDULE EVERY 1 DAY DISABLE DO UPDATE obj SET v=v-1;`));
     await assert.rejects(db.merge(dir,objects,"merge"),/nur Tabellen/);
     await db.restore(dir,objects,async()=>{});
-    const objectCounts=async()=> (await db.query(`SELECT (SELECT COUNT(*) FROM information_schema.views WHERE table_schema='game'),(SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema='game'),(SELECT COUNT(*) FROM information_schema.triggers WHERE trigger_schema='game');`)).trim();
-    assert.equal(await objectCounts(),"1\t2\t1");
+    const objectCounts=async()=> (await db.query(`SELECT (SELECT COUNT(*) FROM information_schema.views WHERE table_schema='game'),(SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema='game'),(SELECT COUNT(*) FROM information_schema.triggers WHERE trigger_schema='game'),(SELECT COUNT(*) FROM information_schema.events WHERE event_schema='game');`)).trim();
+    assert.equal(await objectCounts(),"1\t2\t1\t2");
     assert.equal((await db.query("SELECT obj_value();")).trim(),"7");
     assert.equal((await db.query("SELECT COUNT(*) FROM obj_view;")).trim(),"1");
     const objectsAgain=await db.backup(dir);
     await db.restore(dir,objectsAgain,async()=>{});
-    assert.equal(await objectCounts(),"1\t2\t1");
+    assert.equal(await objectCounts(),"1\t2\t1\t2");
+    assert.equal((await db.query("SELECT status FROM information_schema.events WHERE event_schema='game' ORDER BY event_name;")).trim().replace(/\r/g,""),"ENABLED\nDISABLED");
+    await db.setEventScheduler(false);
+    assert.equal((await db.status()).eventScheduler,"OFF");
+    const activeEvent=await db.importFile(dir,Buffer.from(`CREATE TABLE event_counter(value INT NOT NULL);
+      INSERT INTO event_counter VALUES(IF(@@GLOBAL.event_scheduler='OFF',0,NULL));
+      CREATE EVENT run_counter ON SCHEDULE EVERY 1 SECOND DO UPDATE event_counter SET value=value+1;`));
+    await db.restore(dir,activeEvent,async()=>{});
+    assert.equal((await db.query("SELECT value FROM event_counter;")).trim(),"0");
+    await db.setEventScheduler(true);
+    assert.equal((await db.status()).eventScheduler,"ON");
+    let executed=false;
+    for(let i=0;i<15&&!executed;i++){
+      executed=Number((await db.query("SELECT value FROM event_counter;")).trim())>0;
+      if(!executed)await delay(400);
+    }
+    assert.ok(executed,"Enabled restored event must execute with the live scheduler on");
+    await db.control("restart");
+    assert.equal((await db.status()).eventScheduler,"ON");
+    await db.restore(dir,objectsAgain,async()=>{});
+    await db.query(`CREATE TABLE parent(id INT PRIMARY KEY);
+      CREATE TABLE child(id INT PRIMARY KEY,parent_id INT NOT NULL,points INT NOT NULL,note VARCHAR(8),
+        INDEX parent_ix(parent_id),CONSTRAINT child_parent FOREIGN KEY(parent_id) REFERENCES parent(id));
+      INSERT INTO parent VALUES(1); INSERT INTO child VALUES(1,1,1000,'alt');`);
+    await assert.rejects(db.migrateSchema(dir,"ALTER TABLE child MODIFY COLUMN points TINYINT NOT NULL",()=>assert.fail("Ungültige Änderung gespeichert")),/Testkopie/);
+    assert.equal((await db.query("SELECT points FROM child;")).trim(),"1000");
+    const previous=await db.migrateSchema(dir,"ALTER TABLE child DROP FOREIGN KEY child_parent, DROP INDEX parent_ix, DROP COLUMN parent_id, MODIFY COLUMN points BIGINT NOT NULL, ADD INDEX points_ix(points);",copy=>assert.equal(copy.engine,engine));
+    assert.deepEqual((await db.browse("child")).columns,["id","points","note"]);
+    assert.deepEqual((await db.browse("child")).rows,[["1","1000","alt"]]);
+    assert.equal((await db.query("SELECT data_type FROM information_schema.columns WHERE table_schema='game' AND table_name='child' AND column_name='points';")).trim(),"bigint");
+    assert.equal((await db.query("SELECT index_name FROM information_schema.statistics WHERE table_schema='game' AND table_name='child' ORDER BY index_name;")).trim().replace(/\r/g,""),"points_ix\nPRIMARY");
+    await db.restore(dir,previous,async()=>{});
+    assert.deepEqual((await db.browse("child")).rows,[["1","1","1000","alt"]]);
+    assert.equal(await objectCounts(),"1\t2\t1\t2");
     const next=randomBytes(32).toString("hex");
     await db.rotate(next);
     await assert.rejects(db.query("SELECT 1;"));

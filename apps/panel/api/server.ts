@@ -1916,6 +1916,8 @@ app.post(databaseRoute,async(req,reply)=>{
     z.strictObject({action:z.enum(["user-password","remove-user"]),password,login:sqlUser}),
     z.strictObject({action:z.literal("create"),engine:z.enum(["mariadb","mysql"])}),
     z.strictObject({action:z.enum(["start","restart","stop","backup"])}),
+    z.strictObject({action:z.literal("migrate-schema"),password,sql:z.string().min(1).max(16000)}),
+    z.strictObject({action:z.literal("event-scheduler"),password,enabled:z.boolean()}),
     z.strictObject({action:z.literal("restore"),id:z.uuid(),password:z.string().min(1).max(256),mode:z.enum(["replace","append","merge"]).default("replace")}),
     z.strictObject({action:z.literal("drop-copy"),id:z.uuid(),password:z.string().min(1).max(256)}),
     z.strictObject({action:z.enum(["delete","credentials","rotate"]),password:z.string().min(1).max(256)})
@@ -1956,6 +1958,10 @@ app.post(databaseRoute,async(req,reply)=>{
       await sql.edit(body.table,body.column,body.id,body.old,body.value);
       return {ok:true};
     }
+    if(body.action==="event-scheduler"){
+      await sql.setEventScheduler(body.enabled);
+      return sql.status();
+    }
     if("login" in body){
       const users=sqlAccounts(resource),existing=users.find(u=>u.login===body.login);
       if(body.action!=="user"&&!existing)throw Error("Benutzer nicht gefunden.");
@@ -1979,6 +1985,11 @@ app.post(databaseRoute,async(req,reply)=>{
     }
     const manual=manualCopies(resource);
     const direct=database(resource,engine,vault.databasePassword(resource));
+    if(body.action==="migrate-schema"){
+      if(manual.length>=10)throw Error("Für die Sicherheitssicherung zuerst Platz unter den manuellen SQL-Sicherungen schaffen.");
+      const saved=await direct.migrateSchema(data,body.sql,copy=>set(`sql-copies:${resource}`,[copy,...manual]));
+      return {ok:true,id:saved.id};
+    }
     if(body.action==="backup"){
       if(manual.length>=10)throw Error("Maximal zehn manuelle SQL-Sicherungen.");
       const saved=await direct.backup(data);

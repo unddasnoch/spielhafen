@@ -145,7 +145,7 @@ try{
   const upload=()=>fetch(origin+`/api/${path}database/import`,{method:"POST",headers:{origin,cookie,"Content-Type":"application/octet-stream","x-sql-upload":token,
     "x-extension-hash":plan.hash,"x-sql-index":"0"},body:resourceZip()});
   const imported=await upload();
-  assert.ok(imported.ok);
+  assert.ok(imported.ok,imported.ok?undefined:`SQL-Import HTTP ${imported.status}: ${(await imported.json()).error}`);
   assert.equal((await upload()).status,400);
   const copy=(await imported.json()).id;
   assert.equal((await request(path+"database/tables?table=sample")).rows[0][0],"42");
@@ -175,12 +175,31 @@ try{
   assert.deepEqual(merged.imported,{mode:"merge",newTables:["fresh"],mergedTables:["extra"]});
   assert.equal((await sql.query("SELECT id,label FROM extra ORDER BY id;")).trim().split(/\r?\n/).join("|"),"5\tok|6\tnew");
   assert.equal((await sql.query("SELECT id FROM fresh;")).trim(),"9");
+  marker="event import";
+  const eventCopy=await importSql("CREATE EVENT daily_cleanup ON SCHEDULE EVERY 1 DAY DISABLE DO SELECT 1;");
+  await assert.rejects(action("restore",{password,id:eventCopy,mode:"merge"}),/nur Tabellen/);
+  await action("drop-copy",{password,id:eventCopy});
+  const schedulerCopy=await importSql("CREATE TABLE scheduler_check(value INT NOT NULL); INSERT INTO scheduler_check VALUES(IF(@@GLOBAL.event_scheduler='OFF',1,NULL));");
+  await action("drop-copy",{password,id:schedulerCopy});
+  await assert.rejects(action("event-scheduler",{password:"wrong",enabled:true}));
+  assert.equal((await action("event-scheduler",{password,enabled:true})).eventScheduler,"ON");
+  assert.equal((await action("event-scheduler",{password,enabled:false})).eventScheduler,"OFF");
+  marker="schema migration";
+  const alter="ALTER TABLE extra DROP COLUMN label;";
+  await assert.rejects(action("migrate-schema",{password:"wrong",sql:alter}));
+  const {id:safety}=await action("migrate-schema",{password,sql:alter});
+  assert.deepEqual((await request(path+"database/tables?table=extra")).columns,["id"]);
+  const savedBeforeMigration=await request(path+"database");
+  assert.ok(savedBeforeMigration.copies.some((entry:{id:string})=>entry.id===safety));
+  await action("restore",{password,id:safety});
+  assert.equal((await sql.query("SELECT id,label FROM extra ORDER BY id;")).trim().split(/\r?\n/).join("|"),"5\tok|6\tnew");
+  await action("drop-copy",{password,id:safety});
   await action("drop-copy",{password,id:mergeCopy});
   await action("drop-copy",{password,id:copy});
   await action("delete",{password});
   assert.ok((await action("create",{engine:"mariadb"})).available);
   await action("delete",{password});
-  console.log("API: create, auth, backup, restore, merge, rotate, delete OK");
+  console.log("API: create, auth, backup, restore, merge, events, schema migration, rotate, delete OK");
 }catch(error){
   console.error("API-Live Fehler nach:",marker,error);
   process.exitCode=1;

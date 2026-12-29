@@ -2,6 +2,21 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.63.0] - 2026-12-29
+
+### Added
+- SQL-Events werden beim Import, in SQL-Sicherungen und bei der Wiederherstellung übernommen.
+- Eine ausdrücklich bestätigte `ALTER TABLE`-Anweisung für eine InnoDB-Tabelle kann an einer Testkopie geprüft und anschließend angewendet werden. Die Sicherung vor der Änderung bleibt zum Wiederherstellen verfügbar.
+
+### Changed
+- Die Datenbankansicht zeigt den Event-Scheduler und kann ihn nach erneuter Anmeldung ein- oder ausschalten. „Alles ersetzen“ weist auf die mögliche Ausführung aktivierter Events hin.
+
+### Fixed
+- Die Testdatenbank für Import, Zusammenführen und Schemaänderungen lädt SQL mit deaktiviertem Event-Scheduler.
+
+### Known issues
+- Der Scheduler der Zieldatenbank entscheidet, ob aktivierte Events ausgeführt werden. Importierte SQL-Objekte mit fremdem `DEFINER` bleiben an die Rechte der Datenbank gebunden. Die Scheduler-Einstellung gilt für den vorhandenen Datenbankcontainer. Die Schemaaktion unterstützt eine Anweisung pro Vorgang.
+
 ## [0.62.0] - 2026-12-29
 
 ### Added

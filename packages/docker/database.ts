@@ -3,7 +3,8 @@ import {promisify} from "node:util";
 import {setTimeout as delay} from "node:timers/promises";
 import {z} from "zod";
 import {createReadStream,createWriteStream} from "node:fs";
-import {mkdir,rm,writeFile,rename} from "node:fs/promises";
+import {mkdir,mkdtemp,rm,rmdir,writeFile,rename} from "node:fs/promises";
+import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {createHash,randomUUID,randomBytes} from "node:crypto";
 import {pipeline} from "node:stream/promises";
@@ -26,6 +27,14 @@ async function checksum(file:string){
 }
 const exec=promisify(execFile);
 export type SqlImportMode="replace"|"append"|"merge";
+export function schemaMigration(sql:string){
+  const statement=sql.trim().replace(/;$/, "").trimEnd();
+  const table=/^ALTER\s+TABLE\s+(?:`([a-zA-Z0-9_$-]{1,64})`|([a-zA-Z0-9_$-]{1,64}))\s+\S/i.exec(statement);
+  if(sql.length>16000||!table||/[;\\\u0000-\u0008\u000b\u000c\u000e-\u001f]|--|#|\/\*|\*\//.test(statement)||
+    /(?:^|[\r\n])[\t ]*(?:delimiter|charset)\b/i.test(statement))
+    throw Error("Genau eine ALTER-TABLE-Anweisung für eine Tabelle in game eingeben. Kommentare, Backslashes und interne Semikolons sind nicht erlaubt.");
+  return {table:table[1]??table[2],statement};
+}
 async function docker(...args:string[]){
   return (await exec("docker",args,{windowsHide:true,timeout:180000})).stdout.trim();
 }
@@ -162,7 +171,7 @@ export function database(owner:string,engine:Engine,password:string,resource=own
       temp=await docker("run","-d","--network","none","--user","mysql","--log-driver","none","--memory","1g",
         "--mount",`type=volume,source=${name},target=/var/lib/mysql`,"--tmpfs","/tmp:rw,noexec,nosuid,mode=1777",
         "--entrypoint","sh",image,"-ec",`while [ ! -f /tmp/init.sql ]; do sleep 1; done
-          exec ${engine==="mysql"?"mysqld":"mariadbd"} --skip-networking --socket=/tmp/maintenance.sock --pid-file=/tmp/server.pid --init-file=/tmp/init.sql`);
+          exec ${engine==="mysql"?"mysqld":"mariadbd"} --skip-networking --event-scheduler=OFF --socket=/tmp/maintenance.sock --pid-file=/tmp/server.pid --init-file=/tmp/init.sql`);
       await input(["exec","-i",temp,"sh","-ec","umask 077; cat >/tmp/init.tmp && mv /tmp/init.tmp /tmp/init.sql"],init);
       let ok=false;
       for(let i=0;i<45;i++){
@@ -191,7 +200,7 @@ export function database(owner:string,engine:Engine,password:string,resource=own
   async function transfer(file:string,restore:boolean){
     await check("container");
     const command=restore?`${client} --binary-mode --local-infile=0 -u game -h 127.0.0.1`:
-      `${dump} -u game -h 127.0.0.1 --single-transaction --no-tablespaces --hex-blob --skip-lock-tables --routines --add-drop-database --databases game`;
+      `${dump} -u game -h 127.0.0.1 --single-transaction --no-tablespaces --hex-blob --skip-lock-tables --routines --events --add-drop-database --databases game`;
     const child=spawn("docker",["exec","-i",name,"sh","-ec",`read -r MYSQL_PWD; export MYSQL_PWD; exec ${command}`],
       {windowsHide:true,stdio:["pipe","pipe","ignore"],timeout:1800000});
     const done=once(child,"close");
@@ -284,12 +293,46 @@ export function database(owner:string,engine:Engine,password:string,resource=own
     if(engine!==saved.engine||await checksum(file)!==saved.hash)throw Error("SQL-Sicherung passt nicht oder ist beschädigt.");
     const stageId=randomUUID(),stagePassword=randomBytes(32).toString("hex");
     const stage=database(stageId,engine,stagePassword);
-    await stage.create();
+    await stage.create({staging:true});
     try{await stage.loadFile(file);}
     catch(error){await stage.destroy();throw error;}
     return {stage,stagePassword};
   }
-  /** Appends new tables or merges new rows using INSERT IGNORE. Existing values are never overwritten. */
+  async function migrateSchema(data:string,sql:string,keepBackup:(copy:SqlBackup)=>void){
+    const {table,statement}=schemaMigration(sql);
+    const requireInnoDb=async(run:QueryFn)=>{
+      const result=await run(`SELECT ENGINE FROM information_schema.tables
+        WHERE table_schema='game' AND BINARY table_name='${table}' AND table_type='BASE TABLE';`);
+      if(result.trim()!=="InnoDB")throw Error("Für die Migration ist eine vorhandene InnoDB-Tabelle erforderlich.");
+    };
+    const command=`SET SESSION sql_mode='STRICT_ALL_TABLES,NO_ENGINE_SUBSTITUTION';
+      SET SESSION foreign_key_checks=1;
+      ${statement};`;
+    await requireInnoDb(query);
+    const safety=await backup(data);
+    let retained=false;
+    try{
+      const {stage}=await stageCopy(data,safety);
+      try{
+        await requireInnoDb(stage.query);
+        await stage.query(command);
+      }catch{
+        throw Error("Die Anweisung ist in der Testkopie fehlgeschlagen. Datentypen, vorhandene Werte und Abhängigkeiten prüfen.");
+      }finally{await stage.destroy();}
+      keepBackup(safety);
+      retained=true;
+      try{
+        await requireInnoDb(query);
+        await query(command);
+      }catch{
+        throw Error("Migration konnte nicht bestätigt werden. Tabellenstruktur prüfen. Die Sicherung vor der Änderung ist verfügbar.");
+      }
+      return safety;
+    }finally{
+      if(!retained)await rm(sqlFile(data,owner,safety.id),{force:true});
+    }
+  }
+  /** Appends new tables or merges new rows with duplicate values left intact. */
   async function merge(data:string,saved:SqlBackup,mode:"append"|"merge"){
     const {stage,stagePassword}=await stageCopy(data,saved);
     let safety:SqlBackup|undefined,previous="";
@@ -297,7 +340,7 @@ export function database(owner:string,engine:Engine,password:string,resource=own
       await check("container");
       if((await query("SELECT 1;").catch(()=>"")).trim()!=="1")throw Error("Datenbank zuerst starten.");
       const extra=await stage.query(`SELECT (SELECT COUNT(*) FROM information_schema.views WHERE table_schema='game')+(SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema='game')+(SELECT COUNT(*) FROM information_schema.triggers WHERE trigger_schema='game')+(SELECT COUNT(*) FROM information_schema.events WHERE event_schema='game');`);
-      if(Number(extra.trim())>0)throw Error("Ergänzen und Zusammenführen unterstützen nur Tabellen. Views, Routinen oder Trigger zuerst separat sichern und mit „Alles ersetzen“ übernehmen.");
+      if(Number(extra.trim())>0)throw Error("Ergänzen und Zusammenführen unterstützen nur Tabellen. Views, Routinen, Trigger und Events werden mit „Alles ersetzen“ übernommen.");
       const incoming=await tableList(sql=>stage.query(sql)),existing=await tableList(sql=>query(sql));
       const conflicts=incoming.filter(name=>existing.includes(name));
       if(mode==="append"&&conflicts.length)
@@ -342,8 +385,8 @@ export function database(owner:string,engine:Engine,password:string,resource=own
     const state=await docker("inspect","--format","{{.State.Status}}",name);
     const running=state==="running";
     const available=running&&(await query("SELECT 1;").catch(()=>"")).trim()==="1";
-    const size=available?Number(await query("SELECT COALESCE(SUM(data_length+index_length),0) FROM information_schema.tables WHERE table_schema='game';")):null;
-    return {engine,running,available,size};
+    const details=available?(await query("SELECT COALESCE(SUM(data_length+index_length),0),@@GLOBAL.event_scheduler FROM information_schema.tables WHERE table_schema='game';")).trim().split("\t"):[];
+    return {engine,running,available,size:available?Number(details[0]):null,eventScheduler:details[1]};
   }
   async function connect(container:string,gameLabel:string){
     if(!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/.test(container))throw Error("Ungültiger Spielcontainer.");
@@ -363,6 +406,31 @@ export function database(owner:string,engine:Engine,password:string,resource=own
     if(action!=="stop"){
       await docker("start",name);
       await ready();
+    }
+  }
+  async function setEventScheduler(enabled:boolean){
+    const previous=(await status()).eventScheduler;
+    if(previous!=="ON"&&previous!=="OFF"&&previous!=="DISABLED")throw Error("Datenbank zuerst starten.");
+    const next=enabled?"ON":"OFF";
+    if(previous===next)return;
+    const dir=await mkdtemp(join(tmpdir(),"spielhafen-sql-events-"));
+    const file=join(dir,"zz-spielhafen-events.cnf");
+    const configure=async(value:string)=>{
+      await writeFile(file,`[mysqld]\nevent_scheduler=${value}\n`,{mode:0o644});
+      await check("container");
+      await docker("cp",file,`${name}:/etc/mysql/conf.d/zz-spielhafen-events.cnf`);
+      await control("restart");
+      if((await status()).eventScheduler!==value)throw Error("Scheduler-Einstellung konnte nicht bestätigt werden.");
+    };
+    try{
+      await configure(next);
+    }catch{
+      try{await configure(previous);}
+      catch{throw Error("Scheduler-Änderung und Rücksetzung konnten nicht bestätigt werden. Datenbankstatus prüfen.");}
+      throw Error("Scheduler-Änderung fehlgeschlagen. Die vorige Einstellung wurde wiederhergestellt.");
+    }finally{
+      await rm(file,{force:true});
+      await rmdir(dir);
     }
   }
   async function destroy(container?:string){
@@ -387,7 +455,7 @@ export function database(owner:string,engine:Engine,password:string,resource=own
     await mkdir(dir,{recursive:true,mode:0o700});
     try{
       await writeFile(file,bytes,{flag:"wx",mode:0o600});
-      await stage.create();
+      await stage.create({staging:true});
       try{
         await stage.loadFile(file);
         const counts=await stage.query(`SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='game' AND table_type='BASE TABLE';
@@ -395,9 +463,9 @@ export function database(owner:string,engine:Engine,password:string,resource=own
           SELECT COUNT(*) FROM information_schema.triggers WHERE trigger_schema='game';
           SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema='game';
           SELECT COUNT(*) FROM information_schema.events WHERE event_schema='game';`);
-        const [tables,views,triggers,routines,events]=counts.trim().split(/\r?\n/).map(Number);
-        if(!Number.isInteger(tables)||tables<1||!Number.isInteger(events)||events!==0)
-          throw Error("Nur Tabellen, Views, Routinen und Trigger der Datenbank game werden unterstützt; Events sind nicht erlaubt.");
+        const objects=counts.trim().split(/\r?\n/).map(Number);
+        if(objects.length!==5||objects.some(count=>!Number.isSafeInteger(count)||count<0)||objects.every(count=>count===0))
+          throw Error("Die SQL-Datei enthält keine Tabellen, Views, Routinen, Trigger oder Events für game.");
         const saved=await stage.backup(data);
         await mkdir(join(data,"sql",owner),{recursive:true,mode:0o700});
         await rename(sqlFile(data,stageId,saved.id),sqlFile(data,owner,saved.id));
@@ -436,7 +504,7 @@ export function database(owner:string,engine:Engine,password:string,resource=own
     if(result.trim()!=="1")throw Error("Wert unverändert, gekürzt oder inzwischen geändert. Tabelle neu laden.");
   }
   return {name,query,ready,remove,browse,edit,importFile,
-    status,connect,control,destroy,backup,restore,merge,user,
+    status,connect,control,setEventScheduler,destroy,backup,restore,merge,migrateSchema,user,
     async loadFile(file:string){
       await check("container");
       const child=spawn("docker",["exec","-i",name,"sh","-ec",`read -r MYSQL_PWD; export MYSQL_PWD; exec ${client} --binary-mode --local-infile=0 --default-character-set=utf8mb4 -u game -h 127.0.0.1 game`],
@@ -455,7 +523,7 @@ export function database(owner:string,engine:Engine,password:string,resource=own
       if(!/^[a-f0-9]{64}$/.test(next))throw Error("Ungültiger Datenbankschlüssel.");
       await query(engine==="mysql"?`ALTER USER USER() IDENTIFIED BY '${next}';`:`SET PASSWORD = PASSWORD('${next}');`);
     },
-    async create(){
+    async create({staging=false}:{staging?:boolean}={}){
       const created:("network"|"volume"|"container")[]=[];
       const tag=`${label}=${resource}`;
       try{
@@ -477,7 +545,7 @@ export function database(owner:string,engine:Engine,password:string,resource=own
             export MYSQL_PASSWORD="$(cat /run/credentials/key)"
             rm /run/credentials/key
           fi
-          exec docker-entrypoint.sh ${engine==="mysql"?"mysqld --log-bin-trust-function-creators=1":"mariadbd --log-bin-trust-function-creators=1"}`);
+          exec docker-entrypoint.sh ${engine==="mysql"?"mysqld":"mariadbd"} --log-bin-trust-function-creators=1${staging?" --event-scheduler=OFF":""}`);
         created.unshift("container");
         await docker("start",name);
         await input(["exec","-i",name,"sh","-ec","umask 077; cat >/run/credentials/tmp && mv /run/credentials/tmp /run/credentials/key"],password);

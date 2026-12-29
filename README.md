@@ -236,6 +236,22 @@ docker run --rm \
   alpine tar -czf /backup/spielhafen-panel-backup.tar.gz /data /keys
 ```
 
+### SQL-Import und Schemaänderungen
+
+Unter „Sicherungen & Import“ kannst du SQL-Dateien für `game` prüfen und als Sicherung ablegen.
+Tabellen, Views, Routinen, Trigger und Events werden gemeinsam mit „Alles ersetzen“ übernommen.
+Beim Prüfen laufen geplante Events nicht. Nach der Wiederherstellung entscheidet der
+Event-Status zusammen mit dem Scheduler der Zieldatenbank über die Ausführung.
+Den Scheduler kannst du im selben Reiter nach Eingabe des Admin-Passworts ein- oder
+ausschalten. Dazu startet die Datenbank kurz neu. Die Einstellung bleibt im vorhandenen
+Datenbankcontainer bei Neustarts erhalten.
+
+Mit „Schema gezielt ändern“ kannst du eine einzelne `ALTER TABLE`-Anweisung für eine
+InnoDB-Tabelle eingeben. Unterstützt sind beispielsweise neue Datentypen sowie Änderungen
+an Spalten, Indizes und Fremdschlüsseln. Trenne zuvor schreibende Datenbank-Clients.
+Spielhafen prüft die Anweisung an einer Kopie und legt vor der Anwendung eine
+wiederherstellbare SQL-Sicherung ab.
+
 ## Aktualisieren
 
 ```bash
