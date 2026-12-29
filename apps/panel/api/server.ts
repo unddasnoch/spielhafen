@@ -78,7 +78,9 @@ const data = process.env.PANEL_DATA || "data";
 mkdirSync(data,{recursive:true,mode:0o700});
 const db = new DatabaseSync(`${data}/panel.db`);
 db.exec("CREATE TABLE IF NOT EXISTS local_import(id INTEGER PRIMARY KEY,bytes BLOB NOT NULL)");
+import {HytaleAuth} from "../../../packages/secrets/hytale.ts";
 const vault=new Vault(db,keyPath(data));
+const hytale=new HytaleAuth(db,vault);
 db.exec(`CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS consents(user TEXT, url TEXT, revision TEXT, at TEXT)`);
 function get<T>(key:string): T | null {
@@ -1465,6 +1467,16 @@ app.post("/api/:id/overlay/remove",async req=>{
     return {ok:true};
   }finally{step="";}
 });
+app.post("/api/hytale-login",async(req,reply)=>{
+  reply.header("Cache-Control","no-store");
+  const {owner,action,uuid}=z.strictObject({owner:z.uuid(),action:z.enum(["begin","status","select","manual"]),uuid:z.uuid().optional()}).parse(req.body);
+  if(get<SteamDraft>("hytaleDraft")?.owner!==owner&&!get<GameWorld[]>("hytale")?.some(w=>w.owner===owner))throw Error("Hytale-Server fehlt.");
+  if(action!=="status"&&step)throw Error("Bitte laufenden Vorgang abwarten.");
+  if(action==="begin")await hytale.begin(owner);
+  if(action==="select")hytale.select(owner,uuid??"");
+  if(action==="manual")hytale.manual(owner);
+  return hytale.status(owner);
+});
 app.post("/api/secrets",async req=>{
   const {kind,scope,action,value}=z.strictObject({kind:kinds,scope:z.string(),action:z.enum(["save","delete","verify","save-file"]),value:z.string().optional()}).parse(req.body);
   if(!entries().some(r=>r.kind===kind&&r.scope===scope))throw Error("Zuordnung nicht gefunden.");
@@ -1479,6 +1491,7 @@ app.post("/api/secrets",async req=>{
     vault.save(kind,scope,value??"");
   }
   if(action==="delete")vault.remove(kind,scope);
+  if(kind.startsWith("hytale-")&&(action==="save"||action==="delete"))hytale.manual(scope);
   if(action==="verify")await vault.verify(kind,scope);
   return vault.status(kind,scope);
 });
@@ -2384,7 +2397,7 @@ async function controlManaged(kind:ManagedKind,owner:string,action:"start"|"stop
       default:
         if(isDirectGameId(target.kind)){await directAdapter(target.kind)!.control(target.server as DirectWorld,"start");return;}
         if(await gameStatus(target.server as GameWorld)==="running")return;
-        await gameControl(target.server as GameWorld,"start",gameCredentials((target.server as GameWorld).game,target.server.owner));return;
+        await gameControl(target.server as GameWorld,"start",await gameCredentials((target.server as GameWorld).game,target.server.owner));return;
     }
   };
   if(action==="stop"||action==="restart")await doStop();
@@ -2814,6 +2827,13 @@ async function runAutomationDue(){
 }
 setTimeout(()=>void runAutomationDue(),5000).unref();
 setInterval(()=>void runAutomationDue(),15000).unref();
+async function renewHytale(){
+  for(const w of get<GameWorld[]>("hytale")??[]){
+    if(hytale.connected(w.owner)&&await gameStatus(w).catch(()=>"unknown")==="running")
+      await hytale.session(w.owner,true).catch(()=>{});
+  }
+}
+setInterval(()=>void renewHytale().catch(()=>{}),15*60*1000).unref();
 app.get("/api/my-servers/:kind/:owner/automation",async req=>{
   const {kind,owner}=managedParams(req);
   return {tasks:tasksFor(kind,owner),console:consoleSupport(kind as ManagedKind),now:Date.now()};
@@ -3602,7 +3622,8 @@ function legacyHytaleHeap(options?:Record<string,string>){
   const gib=options.HeapGiB!==undefined?Number(options.HeapGiB):undefined;
   return typeof gib==="number"&&Number.isInteger(gib)&&gib>0?gib*1024:undefined;
 }
-function gameCredentials(id:GameId,owner:string){
+async function gameCredentials(id:GameId,owner:string){
+  if(id==="hytale"&&hytale.connected(owner))return hytale.session(owner);
   return vault.requirements(templateForGame(id),owner).map(e=>{
     if(e.status==="fehlt"||e.status==="abgelaufen")throw userError(`${e.title} ${e.status==="fehlt"?"fehlt":"ist abgelaufen"}.`,{hint:"Bitte im Lizenzdialog oder im Tresor einen aktuellen Token speichern."});
     const value=vault.read(e.kind,e.scope);
@@ -3703,7 +3724,7 @@ app.get("/api/game/:id",async req=>{
   if(!isGameId(id))throw Error("Dieses Spiel ist noch nicht integriert.");
   const t=templateForGame(id),pending=get<SteamDraft>(id+"Draft")??null;
   const credentials=pending?vault.requirements(t,pending.owner):[];
-  return {pending,credentials,token:credentials[0]??null,files:kitImport(id,data),
+  return {pending,credentials,connected:id==="hytale"&&!!pending&&hytale.connected(pending.owner),token:credentials[0]??null,files:kitImport(id,data),
     list:await Promise.all((get<GameWorld[]>(id)??[]).map(async w=>({owner:w.owner,name:w.name??t.name,port:w.port,exposure:w.exposure??"local",state:await gameDisplay(w).catch(()=>"unknown")}))),
     template:{id,name:t.name,diskMiB:t.diskMiB,ports:t.ports,requiresToken:t.requirements.some(r=>r.type==="secret"),options:isKit(id)?t.configs[0].options:[]}};
 });
@@ -3725,6 +3746,7 @@ app.post("/api/game/:id",async req=>{
   try{
     const list=()=>get<GameWorld[]>(id)??[], pending=get<SteamDraft>(id+"Draft");
     if(body.action==="decline"){
+      if(pending&&id==="hytale")hytale.cancel(pending.owner);
       if(pending)vault.forget(pending.owner);
       set(id+"Draft",null);return {ok:true};
     }
@@ -3742,13 +3764,14 @@ app.post("/api/game/:id",async req=>{
         return {terms};
       }
       if(!pending||pending.owner!==body.owner)throw Error("Entwurf fehlt oder wurde geändert. Bitte Lizenzdialog neu öffnen.");
-      const gslt=gameCredentials(id,pending.owner),java=isJavaGame(id);
+      const java=isJavaGame(id);
       const heap=java?parseJavaHeap(id,pending.heap??(id==="hytale"?legacyHytaleHeap(pending.options):undefined)):undefined;
       const source=kitImport(id,data,true);
       await requirePorts(id,pending.port);
       const terms=await cancellableInstall(()=>gameAgreements(id));
       if(terms.some((v,n)=>v.revision!==body.revisions[n]))throw Error("Lizenztext hat sich geändert. Bitte erneut lesen.");
       for(const term of terms)db.prepare("INSERT INTO consents VALUES(?,?,?,?)").run("admin",term.url,term.revision,new Date().toISOString());
+      const gslt=await gameCredentials(id,pending.owner);
       let created:GameWorld|undefined;
       try{
         await cancellableInstall(async()=>{
@@ -3774,10 +3797,11 @@ app.post("/api/game/:id",async req=>{
       const next=await changeGameExposure(w,body.exposure);
       set(id,list().map(v=>v.owner===w.owner?next:v));return {ok:true};
     }
-    const gslt=body.action==="start"?gameCredentials(id,w.owner):null;
+    const gslt=body.action==="start"?await gameCredentials(id,w.owner):null;
     await gameControl(w,body.action,gslt);
     if(body.action==="delete"){
       set(id,list().filter(v=>v.owner!==w.owner));
+      if(id==="hytale")hytale.cancel(w.owner);
       vault.forget(w.owner);
       removeAutomation(id,w.owner);await purgeManagedBackups(id,w.owner);
       await removeImageIfUnused(`spielhafen-${id}:1`);

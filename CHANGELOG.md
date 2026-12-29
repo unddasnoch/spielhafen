@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [0.76.0] - 2026-12-29
+
+### Added
+- Hytale per Gerätecode verbinden, Spielprofil auswählen und beim Start eine Sitzung erstellen. Das Panel speichert rotierende OAuth-Tokens verschlüsselt je Server.
+
+### Changed
+- Installationsdialog und Tresor bieten Browser-Anmeldung oder manuelle Token-Eingabe. Der Downloader benötigt eine separate Bestätigung.
+
+### Fixed
+- Keine weiteren Fehlerkorrekturen.
+
+### Known issues
+- Downloader und Dateiimport bleiben manuell. Anmeldung, Start und Beitritt mit echtem Hytale-Konto stehen aus.
+
 ## [0.75.1] - 2026-12-29
 
 ### Added

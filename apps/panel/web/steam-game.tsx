@@ -5,6 +5,7 @@ import {PortList,usePortCheck,SetupPortField} from "./port-check.tsx";
 import {NetworkChoice,type Exposure} from "./network.tsx";
 import {SetupGuide} from "./setup-guide.tsx";
 import {SecretField,type Entry} from "./secrets.tsx";
+import {HytaleLogin} from "./hytale.tsx";
 import {HeapField,ResourceFields,useResourceDefaults,validResourceChoice,type ResourceChoice} from "./resources.tsx";
 import {english} from "./language.ts";
 import {isJavaGame,javaHeapDefault} from "../../../packages/templates/java-games.ts";
@@ -13,7 +14,7 @@ import type {StoredPlan} from "../../../packages/templates/blueprint.ts";
 
 type Term={label:string;url:string;revision:string};
 type State={pending:{name?:string;port:number;owner:string;exposure?:Exposure;cpuCores?:number|null;memoryMiB?:number|null;heap?:number;options?:Record<string,string>;planId?:string}|null;credentials:Entry[];
-  files?:{folder:string;missing:string[];files:string[]};
+  connected?:boolean;files?:{folder:string;missing:string[];files:string[]};
   list:{owner:string;port:number;state:string;exposure?:Exposure}[];
   template:{id:string;name:string;diskMiB:number|"auto";ports:{id:string;container:number;protocol:string}[];requiresToken?:boolean;options:{key:string[];label:{de:string};type:string;values?:string[];min?:number;max?:number}[]}};
 export const KEYLESS_GAMES=[
@@ -91,11 +92,11 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
   const wine=["v-rising","sons-of-the-forest","space-engineers","ark-survival-ascended"].includes(id);
   const wineNote="Der Windows-Server läuft über Wine.";
   const requiresToken=!!status?.template.requiresToken;
-  const tokenMissing=requiresToken&&(!status?.credentials.length||status.credentials.some(e=>["fehlt","abgelaufen"].includes(e.status)));
+  const tokenMissing=requiresToken&&!status?.connected&&(!status?.credentials.length||status.credentials.some(e=>["fehlt","abgelaufen"].includes(e.status)));
   const missing=!!status?.files?.missing.length;
   const fileNote=id==="hytale"?"Mit dem offiziellen Hytale Downloader Server und Assets.zip laden. Die beiden kurzlebigen Server-Tokens über die Anbieteranmeldung beziehen.":id==="space-engineers"?"Eine vorbereitete Instanz mit Linux-Wine-Präfix (.NET 4.8, ohne Verknüpfungen) und Welt unter Instance bereitstellen. Pfade in der Konfiguration auf Z:\\data\\Instance anpassen.":<span>Die Linux-Serverdateien über SteamCMD mit deinem Steam-Konto und Steam Guard laden (App {kit?.app}). Nur den Serverordner kopieren, keine Steam-Anmeldedaten.</span>;
   const sourceInfo=status?.files&&<div className="kit-review"><b>Serverdateien auf dem Panel-Rechner</b>
-    <p>{fileNote}</p><code style={{overflowWrap:"anywhere"}}>{status.files.folder}</code>
+    <p>{id==="hytale"?<><a href="https://downloader.hytale.com/hytale-downloader.zip" target="_blank" rel="noreferrer">Hytale Downloader ↗</a> · {english?"Sign in separately in the downloader. Extract Server and Assets.zip here. Connect your server in the license dialog.":"Im Downloader separat anmelden. Server und Assets.zip hier ablegen. Danach im Lizenzdialog den Server verbinden."}</>:fileNote}</p><code style={{overflowWrap:"anywhere"}}>{status.files.folder}</code>
     <p>{missing?`Fehlt: ${status.files.missing.join(", ")}`:"Pflichtdateien gefunden."} Der Ordner wird bei der Installation kopiert. Nur vertrauenswürdige Dateien verwenden.</p>
     <button className="quiet" disabled={locked} onClick={()=>run(refresh)}>Dateien erneut prüfen</button></div>;
   return <><small>EXPERIMENTELL · {wine?"WINE":id==="hytale"?"JAVA 25":"LINUX"} · {requiresToken?"TOKEN ERFORDERLICH":status?.files?"DATEIIMPORT":"STEAMCMD"}</small><h1>{title}</h1>
@@ -135,7 +136,9 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
       </fieldset>
     </section>
     <dialog ref={dialog}><h2>{title} installieren</h2>
-      {status?.credentials.map(e=><SecretField key={e.kind+e.scope} entry={e} refresh={refresh}/>)}
+      {id==="hytale"&&status?.pending?<HytaleLogin key={status.pending.owner} owner={status.pending.owner} refresh={refresh}>
+        {status.credentials.map(e=><SecretField key={e.kind} entry={e} refresh={refresh}/>)}
+      </HytaleLogin>:status?.credentials.map(e=><SecretField key={e.kind+e.scope} entry={e} refresh={refresh}/>)}
       {sourceInfo}
       <p>Bitte lies die Bedingungen. Mit deiner Zustimmung beginnt die Installation.</p>
       {terms.map(t=><p key={t.url}><a href={t.url} target="_blank" rel="noreferrer">{t.label} ↗</a></p>)}

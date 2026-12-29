@@ -97,6 +97,7 @@ function entryGame(e:Entry){
   if(e.kind==="server-key"||e.kind==="ea-token")return "bf3";
   return "vanilla";
 }
+import {HytaleLogin} from "./hytale.tsx";
 export function Secrets(){
   const [entries,show]=useState<Entry[]>([]);
   const [query,search]=useState(""),[ready,loaded]=useState(false);
@@ -116,10 +117,12 @@ export function Secrets(){
     {ready&&rows.map(g=><details key={g.id}>
       <summary>{g.cover&&<img src={`/brands/${g.cover}`} alt="" loading="lazy"/>}
         <div><b>{g.title}</b><div>{g.launcher}</div></div>
-        <span>{g.keys.length?`${g.keys.filter(e=>e.status!=="fehlt").length}/${g.keys.length} gespeichert`:g.requirement}</span>
+        <span>{g.id==="hytale"?"Hytale / Tokens":g.keys.length?`${g.keys.filter(e=>e.status!=="fehlt").length}/${g.keys.length} gespeichert`:g.requirement}</span>
       </summary>
       {!g.keys.length&&<p>Starte die Einrichtung im Katalog. Die Eingabefelder erscheinen hier, sobald du den Server anlegst.</p>}
-      {g.keys.map(e=>e.kind==="server-key"?<KeyFileField key={e.kind+e.scope} entry={e} refresh={load}/>:<SecretField key={e.kind+e.scope} entry={e} refresh={load}/>)}
+      {g.id==="hytale"?g.keys.filter(e=>e.kind==="hytale-session").map(e=><div key={e.scope}><b>{e.server}</b>
+        <HytaleLogin owner={e.scope} refresh={load}>{g.keys.filter(k=>k.scope===e.scope).map(k=><SecretField key={k.kind} entry={k} refresh={load}/>)}</HytaleLogin>
+      </div>):g.keys.map(e=>e.kind==="server-key"?<KeyFileField key={e.kind+e.scope} entry={e} refresh={load}/>:<SecretField key={e.kind+e.scope} entry={e} refresh={load}/>)}
     </details>)}
   </section>;
 }

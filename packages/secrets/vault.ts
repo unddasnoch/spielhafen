@@ -8,7 +8,7 @@ import {z} from "zod";
 
 export const kinds=z.enum(["curseforge-api-key","steam-token","cfx-registration-key","server-key","game-key","ea-token","playit-agent-secret","tailscale-auth-key","klei-token","hytale-session","hytale-identity","panel-totp"]);
 type Kind=z.infer<typeof kinds>;
-type StoredKind=Kind|"database-password"|"database-pending"|"sql-manager"|"sql-user"|"panel-member-totp"|"node-link";
+type StoredKind=Kind|"database-password"|"database-pending"|"sql-manager"|"sql-user"|"panel-member-totp"|"node-link"|"hytale-oauth";
 export const catalog={
   "panel-totp":{title:"Zwei-Faktor-Schlüssel",description:"Interner TOTP-Schlüssel des Admin-Kontos.",purpose:"Wird nur von der Anmeldung verwendet und nicht im Tresor angezeigt.",url:""},
   "klei-token":{title:"Klei-Cluster-Token",description:"Inhalt der Datei cluster_token.txt.",purpose:"Ein Token je Cluster.",url:"https://accounts.klei.com/account/game/servers?game=DontStarveTogether"},
@@ -97,6 +97,9 @@ export class Vault{
     if(!next)throw Error("Kein Passwortwechsel vorbereitet.");
     this.store("database-password",owner,next);
     this.remove("database-pending",owner);
+  }
+  saveHytale(owner:string,state:object){
+    this.store("hytale-oauth",z.uuid().parse(owner),Buffer.from(JSON.stringify(state)));
   }
   private store(kind:StoredKind,scope:string,plain:Buffer){
     const panelwide=globalKinds.has(kind);
