@@ -1,4 +1,6 @@
-# Arbeitsstand 1.0.2 – 29.12.2026
+# Arbeitsstand 1.1.0 – 29.12.2026
+
+NAS: deploy/compose.casaos.yml und deploy/compose.unraid.yml verwenden das lokal geladene Image spielhafen-panel:1.1.0. Anleitung in README. Beide Compose-Konfigurationen mit Docker Desktop und isolierten Volumes geprüft: Healthcheck, UID 1000, Modus 0700 und API mit NAS-Hostheader erfolgreich. Echte NAS-Pfade und GUI-Import offen.
 
 TShock-Logo mit der offiziellen README per SHA-256 abgeglichen und Bildroute ergänzt. Software hat ein eigenes SVG-Banner.
 

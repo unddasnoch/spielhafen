@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.1.0] - 2026-12-29
+
+### Added
+- Eigenständige Compose-Dateien für CasaOS und Unraid mit lokalen Appdata-Verzeichnissen.
+
+### Changed
+- NAS-Start bereitet die Verzeichnisse vor und wechselt für das Panel auf UID 1000.
+
+### Fixed
+- Die NAS-Vorlagen ermitteln die Docker-Gruppe am Socket automatisch.
+
+### Known issues
+- Lokales Image vor dem Import laden und NAS-IP anpassen. Tests auf echten NAS-Systemen stehen aus.
+
 ## [1.0.2] - 2026-12-29
 
 ### Added

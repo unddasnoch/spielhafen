@@ -1,0 +1,48 @@
+name: spielhafen
+services:
+  panel:
+    image: spielhafen-panel:1.1.0
+    pull_policy: never
+    restart: unless-stopped
+    user: "0:0"
+    command: ["node", "nas.mjs"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "3000:3000"
+    environment:
+      # IP des CasaOS-Rechners mit Port eintragen
+      PANEL_PUBLIC_HOST: "192.168.1.50:3000"
+      PANEL_PUBLIC_PORT: "3000"
+      PANEL_PUBLIC_BIND: "0.0.0.0"
+      PANEL_HOST: "0.0.0.0"
+      PANEL_PORT: "3000"
+      PANEL_IN_CONTAINER: "1"
+      PANEL_DATA: /data
+      PANEL_KEY_FILE: /keys/panel.key
+    volumes:
+      - /DATA/AppData/spielhafen/data:/data
+      - /DATA/AppData/spielhafen/keys:/keys
+      - /var/run/docker.sock:/var/run/docker.sock
+    x-casaos:
+      envs:
+        - container: PANEL_PUBLIC_HOST
+          description:
+            de_de: "Lokale IP des NAS mit Port, zum Beispiel 192.168.1.50:3000"
+            en_us: "NAS LAN IP and port, e.g. 192.168.1.50:3000"
+      ports:
+        - container: "3000"
+          description:
+            en_us: Spielhafen Web UI
+x-casaos:
+  main: panel
+  category: Games
+  title:
+    en_us: Spielhafen
+  description:
+    de_de: Spielserver und Software mit Docker verwalten.
+    en_us: Manage game servers and software with Docker.
+  scheme: http
+  port_map: "3000"
+  index: /

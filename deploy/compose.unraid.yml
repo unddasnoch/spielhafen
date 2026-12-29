@@ -1,0 +1,30 @@
+name: spielhafen
+services:
+  panel:
+    image: spielhafen-panel:1.1.0
+    pull_policy: never
+    restart: unless-stopped
+    user: "0:0"
+    command: ["node", "nas.mjs"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "3000:3000"
+    environment:
+      # IP des Unraid-Rechners mit Port eintragen
+      PANEL_PUBLIC_HOST: "192.168.1.50:3000"
+      PANEL_PUBLIC_PORT: "3000"
+      PANEL_PUBLIC_BIND: "0.0.0.0"
+      PANEL_HOST: "0.0.0.0"
+      PANEL_PORT: "3000"
+      PANEL_IN_CONTAINER: "1"
+      PANEL_DATA: /data
+      PANEL_KEY_FILE: /keys/panel.key
+    volumes:
+      - /mnt/user/appdata/spielhafen/data:/data
+      - /mnt/user/appdata/spielhafen/keys:/keys
+      - /var/run/docker.sock:/var/run/docker.sock
+    labels:
+      net.unraid.docker.managed: "composeman"
+      net.unraid.docker.webui: "http://[IP]:[PORT:3000]/"

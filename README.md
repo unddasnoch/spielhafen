@@ -156,6 +156,19 @@ Einrichtungscode manuell anzeigen (falls das Panel bereits läuft):
 docker compose logs panel | grep Einrichtungscode
 ```
 
+### CasaOS und Unraid: Docker Compose ohne Installationsskript
+
+Für Linux x86-64 mit Docker. Die Vorlagen verwenden ein lokal geladenes Image. **Nur im vertrauenswürdigen LAN starten:** Port 3000 wird auf allen Schnittstellen veröffentlicht. Der Docker-Socket gibt dem Panel weitreichende Kontrolle über den Host. Keine direkte Internetfreigabe einrichten.
+
+1. Das NAS-Paket entpacken und im entpackten Verzeichnis auf dem NAS einmal `docker load -i spielhafen-panel-1.1.0.tar` ausführen. Alternativ aus dem ausgecheckten Projekt: `docker build -t spielhafen-panel:1.1.0 -f deploy/Dockerfile .`
+2. In der passenden YAML-Datei `192.168.1.50:3000` durch die LAN-IP des NAS mit Port ersetzen. Bei einem anderen Port zusätzlich die linke Seite von `3000:3000`, `PANEL_PUBLIC_PORT` und bei CasaOS `port_map` anpassen.
+3. **CasaOS:** [compose.casaos.yml](deploy/compose.casaos.yml) unter „Benutzerdefinierte Installation → Importieren“ einfügen. Daten: `/DATA/AppData/spielhafen`.
+   **Unraid:** Im Plugin „Docker Compose Manager“ einen Stack `spielhafen` anlegen, [compose.unraid.yml](deploy/compose.unraid.yml) einfügen und „Compose Up“ wählen. Daten: `/mnt/user/appdata/spielhafen`.
+   Alternativ direkt im Verzeichnis der YAML-Datei `docker compose -f compose.casaos.yml up -d --pull never` ausführen (Unraid: `compose.unraid.yml`). Diese Variante auch nutzen, wenn die Oberfläche ein lokales Image zwangsweise herunterladen will oder Compose-Optionen verwirft.
+4. `http://NAS-IP:3000` öffnen. Den Einrichtungscode im Containerprotokoll oder in `data/SETUP-CODE.txt` nachsehen.
+
+Nur **eine** Installation pro Datenverzeichnis betreiben. Vor einem Wechsel das bisherige Panel stoppen und `data` und `keys` zusammen sichern. Bestehende benannte Docker-Volumes werden nicht automatisch übernommen. Ausschließlich eigene Spielhafen-Verzeichnisse einbinden: der Start setzt deren Besitzer auf UID 1000 und die Rechte auf `0700`. Anschließend läuft das Panel als UID 1000 mit der Gruppe des Docker-Sockets. Für Updates das neue Image laden und den Stack mit der zugehörigen YAML-Datei und denselben Datenpfaden neu erstellen.
+
 ### 3. Alternative: manuell mit Docker Compose
 
 ```bash
