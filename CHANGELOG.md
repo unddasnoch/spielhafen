@@ -2,6 +2,21 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.6.0] - 2026-12-29
+
+### Added
+- SteamCMD-Erstellungsassistenten zeigen die freigegebenen Servereinstellungen aller Vorlagen.
+- Werte aus dem Erstellungsformular werden vor dem ersten Start in die jeweilige Konfiguration geschrieben.
+
+### Changed
+- Verschachtelte JSON-Optionen und Passwortfelder werden im Erstellungsformular mit ihrem vollständigen Pfad verarbeitet.
+
+### Fixed
+- Die Ersteinrichtung von Enshrouded erzeugt eine sichere Grundkonfiguration mit `userGroups`, bevor Passwörter geschrieben werden.
+
+### Known issues
+- Direct-Profile (Bedrock, Factorio, Windrose und CoD) erhalten die gemeinsame Erstellungsoptionen-UI in einer folgenden Etappe.
+
 ## [1.5.0] - 2026-12-29
 
 ### Added

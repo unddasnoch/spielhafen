@@ -437,7 +437,7 @@ export function evaluateChecks(input: CheckInput): CheckReport {
     });
   }
 
-  if (localEngine && input.arch === "x64") {
+  if (localEngine && ["x64", "amd64", "x86_64"].includes(input.arch.toLowerCase())) {
     list.push({ id: "arch", need: "required", status: "ok", title: "Prozessor x86_64", detail: "Spielserver-Images werden unterstützt." });
   } else if (localEngine) {
     list.push({

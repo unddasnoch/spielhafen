@@ -354,7 +354,7 @@ function configSpec(kind:ManagedKind,path:string){
   return spec;
 }
 export function managedConfigSpecs(kind:ManagedKind){
-  return (configTemplates[kind]?.configs??[]).map(c=>({path:c.path,format:c.format}));
+  return (configTemplates[kind]?.configs??[]).map(c=>({path:c.path,format:c.format,options:c.options}));
 }
 export async function readManagedConfig(target:ManagedServer,path:string){
   const spec:ConfigSpec=configSpec(target.kind,path);

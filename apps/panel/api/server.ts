@@ -3856,7 +3856,7 @@ app.get("/api/game/:id",async req=>{
   const credentials=pending?vault.requirements(t,pending.owner):[];
   return {pending,credentials,connected:id==="hytale"&&!!pending&&hytale.connected(pending.owner),token:credentials[0]??null,files:kitImport(id,data),
     list:await Promise.all((get<GameWorld[]>(id)??[]).map(async w=>({owner:w.owner,name:w.name??t.name,port:w.port,exposure:w.exposure??"local",state:await gameDisplay(w).catch(()=>"unknown")}))),
-    template:{id,name:t.name,diskMiB:t.diskMiB,ports:t.ports,requiresToken:t.requirements.some(r=>r.type==="secret"),options:isKit(id)?t.configs[0].options:[]}};
+     template:{id,name:t.name,diskMiB:t.diskMiB,ports:t.ports,requiresToken:t.requirements.some(r=>r.type==="secret"),options:t.configs.flatMap(c=>c.options)}};
 });
 app.post("/api/game/:id",async req=>{
   if(step)throw Error("Ein Vorgang läuft bereits.");

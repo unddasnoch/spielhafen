@@ -4,6 +4,23 @@ case "$1" in
 install)
   /home/game/steam/steamcmd.sh +@sSteamCmdForcePlatformType windows +force_install_dir /data +login anonymous +app_update 2278520 validate +quit
   test -s /data/enshrouded_server.exe
+  if ! test -s /data/enshrouded_server.json; then
+    cat > /data/enshrouded_server.json <<'JSON'
+{
+  "name": "Enshrouded Server",
+  "slotCount": 16,
+  "enableVoiceChat": true,
+  "enableTextChat": true,
+  "voiceChatMode": "Proximity",
+  "gameSettingsPreset": "Default",
+  "userGroups": [
+    {"name": "Admin", "password": ""},
+    {"name": "Friend", "password": ""},
+    {"name": "Guest", "password": ""}
+  ]
+}
+JSON
+  fi
   ;;
 start)
   test -s /data/enshrouded_server.exe

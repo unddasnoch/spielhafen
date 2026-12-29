@@ -121,12 +121,12 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
           <SetupPortField label={(status?.template.ports.length??0)>1?"Grundport":"UDP-Port"} check={portCheck} onChange={edit}/>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
           {id==="tf2"&&<button type="button" className="quiet" aria-expanded={advanced} onClick={()=>expand(!advanced)}>{english?"Advanced game settings":"Erweiterte Spieleinstellungen"} {advanced?"−":"+"}</button>}
-          {status?.template.options.filter((o,i)=>!(java&&(o.key[0]==="HeapGiB"||o.key[0]==="HeapMiB"))&&(id!=="tf2"||i<2||advanced)).map(o=>{
-            const key=o.key[0],value=values[key]??"",update=(v:string)=>change({...values,[key]:v});
-            if(id==="tf2"&&o.min===0&&o.max===1)return <label key={key}>{o.label.de}<select value={value} onChange={e=>update(e.target.value)}><option value="0">{english?"Off":"Aus"}</option><option value="1">{english?"On":"Ein"}</option></select></label>;
-            return <label key={key}>{o.label.de}{o.values?<select value={value} onChange={e=>update(e.target.value)}>{o.values.map(v=><option key={v}>{v}</option>)}</select>:
-              <input type={o.type==="integer"?"number":"text"} min={o.min} max={o.max} value={value} onChange={e=>update(e.target.value)}/>}</label>;
-          })}
+           {status?.template.options.filter((o,i)=>!(java&&(o.key[0]==="HeapGiB"||o.key[0]==="HeapMiB"))&&(id!=="tf2"||i<2||advanced)).map(o=>{
+             const key=o.key.join("."),value=values[key]??"",update=(v:string)=>change({...values,[key]:v});
+             if(id==="tf2"&&o.min===0&&o.max===1)return <label key={key}>{o.label.de}<select value={value} onChange={e=>update(e.target.value)}><option value="0">{english?"Off":"Aus"}</option><option value="1">{english?"On":"Ein"}</option></select></label>;
+             return <label key={key}>{o.label.de}{o.values?<select value={value} onChange={e=>update(e.target.value)}>{o.values.map(v=><option key={v}>{v}</option>)}</select>:
+               <input type={o.type==="integer"||o.type==="number"?"number":o.type==="password"?"password":"text"} min={o.min} max={o.max} value={value} onChange={e=>update(e.target.value)}/>}</label>;
+           })}
           <PortList check={portCheck} defs={status?.template.ports}/>
         </div>
         {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={locked||!status} cpuOnly={java}
