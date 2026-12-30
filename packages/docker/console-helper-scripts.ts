@@ -242,6 +242,7 @@ function patchPalworld(){
   const match=/OptionSettings=\(([^\n]*)\)/.exec(text);if(!match)return false;
   let inner=match[1];
   const current=optionValue(inner,'AdminPassword');
+  if(/^(false|0)$/i.test(optionValue(inner,'RCONEnabled')??''))return false;
   const password=current&&!/^changeme$/i.test(current)?current:newSecret();
   inner=setOption(inner,'AdminPassword','"'+password+'"');
   inner=setOption(inner,'RCONEnabled','True');

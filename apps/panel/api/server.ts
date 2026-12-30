@@ -24,7 +24,8 @@ import {revision, sha, termsUrl, type Release } from "../../../packages/sources/
 import {kindSchema,profiles,resolveRelease,versionList} from "../../../packages/sources/minecraft.ts";
 import { capacity,command,compare,control,createInstanceContainer,discardInstance,files,inspect,install,portFor,reconfigure,retire,state,statusPing,telemetry,playerList,restoreComments,updateInstance,type Instance } from "../../../packages/docker/paper.ts";
 import {fields} from "../../../packages/config/properties.ts";
-import {properties} from "../../../packages/config/properties.ts";
+import {initialProperties,properties} from "../../../packages/config/properties.ts";
+import {initializeProperties} from "../../../packages/docker/paper.ts";
 import {mergeConfig} from "../../../packages/config/merge.ts";
 import {cloneBackup,dropBackup,generateDefaults,rollback,snapshot as snapshotFiles,type Backup} from "../../../packages/docker/paper.ts";
 import {consoleLine,consoleOutput,sendConsole} from "../../../packages/docker/paper.ts";
@@ -1885,8 +1886,11 @@ app.post("/api/fivem",async req=>{
     let created:FiveM|undefined;
     try{
       await cancellableInstall(async()=>{
+        const limits=parseResourceLimits(pending.cpuCores,pending.memoryMiB,recommendedResources("fivem"));
         created=await installFivem(pending.name,pending.port,pending.edition,key,pending.exposure,reportStep,body.maxClients);
-        created=await applyCreateResources("fivem",pending.owner,created,parseResourceLimits(pending.cpuCores,pending.memoryMiB,recommendedResources("fivem")));
+        created=await applyCreateResources("fivem",created.owner,created,limits);
+        reportStep("FiveM: Konfiguration prüfen und FXServer starten");
+        await fivemControl(created,"start",key);
         set("fivem",[...fiveMList(),created]);set("fivemDraft",null);
       });
       return {ok:true};
@@ -4911,6 +4915,7 @@ app.post("/api/action",async req=>{
         return {ok:true};
       }
     }
+    initialProperties("",creation??{});
     const port=await portFor(allReservedPorts());
     let created:Instance|undefined;
     try{
@@ -4924,7 +4929,8 @@ app.post("/api/action",async req=>{
           await applyPack(created,prepared,uploads,s=>{step=s;});
           created.release.pack=prepared.pack;
         }
-        if(creation&&Object.keys(creation).length)created=await reconfigure(template,created,{...created},creation);
+        step="Minecraft-Einstellungen vor der Weltgenerierung prüfen";
+        await initializeProperties(created,creation??{});
         set("servers",[...servers(),created]);
         step="Server starten";
         await start(created);

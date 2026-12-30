@@ -1,4 +1,10 @@
-# Arbeitsstand 1.21.0 – 30.12.2026
+# Arbeitsstand 1.22.0 – 30.12.2026
+
+Etappe 10, Teilstand: Rücklesen nach dem Schreiben, Minecraft-Initialisierung, FiveM-Startreihenfolge, Palworld-RCON und Bedrock-Passcode. Chrome DE/EN: 52 Zugangsfelder. Docker: Enshrouded vor dem Start. Formatprüfungen mit Testdaten für 37 Spieltypen und Minecraft Java.
+
+Offen: Herstellerabgleich pro Version, fehlende Optionen und Abhängigkeiten, Live-Weltgenerierung und Clientbeitritt. Keine Lizenzannahme, keine Änderung der laufenden Installation.
+
+## Vorheriger Stand 1.21.0
 
 Etappe 9: Einstellungsentwürfe per ausdrücklicher Speicheraktion in SQLite, getrennt von laufenden Installationsentwürfen. Spielpasswörter und Token werden nicht in den Einstellungsentwurf übernommen. Optionale Felder ausblenden und löschen, Pflichtzugänge validieren, Rollenpasswörter geschützt anzeigen.
 

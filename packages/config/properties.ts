@@ -38,6 +38,13 @@ const decode=(s:string)=>s.replace(/\\(u[0-9a-f]{4}|.)/gi,(_,v:string)=>v.length
 function encode(s:string){
   return s.replace(/[\\\u007f-\uffff]|^ /g,c=>c==="\\"?"\\\\":"\\u"+c.charCodeAt(0).toString(16).padStart(4,"0"));
 }
+export function initialProperties(raw:string,changes:Record<string,string>){
+  const existing=properties(raw).values;
+  const add=Object.keys(changes).filter(key=>!Object.hasOwn(existing,key));
+  if(add.some(key=>!Object.hasOwn(fields,key)))throw Error("Unbekannte Minecraft-Einstellung.");
+  const base=add.length?raw+(raw&&!raw.endsWith("\n")?"\n":"")+add.map(k=>k+"=\n").join(""):raw;
+  return properties(base,changes).text;
+}
 export function properties(raw:string,changes:Record<string,string>={}){
   const values:Record<string,string>=Object.create(null);
   for(const [k,v] of Object.entries(changes)){

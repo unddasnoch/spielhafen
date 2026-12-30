@@ -1,6 +1,6 @@
 import {z} from "zod";
 import {optionId,validateOptionValue,type ConfigOption} from "./managed.ts";
-import {properties} from "./properties.ts";
+import {initialProperties} from "./properties.ts";
 
 const name=z.string().max(64).regex(/^[^\x00-\x1f]*$/);
 const values=z.record(z.string().max(180),z.string().max(4096));
@@ -17,7 +17,7 @@ export type CreationDraft=z.infer<typeof draftSchema>;
 export function parseDraft(kind:string,options:ConfigOption[],input:unknown){
   const data=draftSchema.parse(input);
   const byKey=new Map(options.map(o=>[optionId(o),o]));
-  if(kind==="minecraft")properties("",data.values);
+  if(kind==="minecraft")initialProperties("",data.values);
   else for(const [key,value] of Object.entries(data.values)){
     const option=byKey.get(key);
     if(!option||option.type==="password"||/password|token|secret|licensekey/i.test(key))throw Error("Ungültiges Entwurfsfeld.");

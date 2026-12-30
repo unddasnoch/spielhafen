@@ -232,7 +232,7 @@ function applyPropertyXml(raw: string, options: ConfigOption[], changes: Record<
     const encoded = xmlEncode(xmlValue(o, value));
     const pattern = new RegExp(`(<property\\s+name="${o.key[0]}"\\s+value=")[^"]*("\\s*\\/?\\s*>)`);
     if (!pattern.test(out)) throw Error(`Eigenschaft ${o.key[0]} fehlt in der XML-Datei und wird nicht automatisch erfunden.`);
-    out = out.replace(pattern, `$1${encoded}$2`);
+    out = out.replace(pattern, (_match,prefix,suffix)=>prefix+encoded+suffix);
   }
   return out;
 }
@@ -485,6 +485,16 @@ export function configValues(format: ConfigSpec["format"], raw: string, options:
   throw Error("Dieses Konfigurationsformat wird nicht bearbeitet.");
 }
 
+export function verifyConfig(spec:ConfigSpec,raw:string,changes:Record<string,string>){
+  const actual=configValues(spec.format,raw,spec.options);
+  for(const [key,expected] of Object.entries(changes)){
+    const option=spec.options.find(o=>optionId(o)===key);
+    if(!option||!Object.hasOwn(actual,key))throw Error("Einstellung fehlt nach dem Schreiben.");
+    const match=option.type==="number"||option.type==="integer"
+      ?actual[key]!==""&&Number(actual[key])===Number(expected):actual[key]===expected;
+    if(!match)throw Error(`Einstellung nicht bestätigt: ${option.label.de}`);
+  }
+}
 export function applyConfigChanges(format: ConfigSpec["format"], raw: string, options: ConfigOption[], changes: Record<string, string>) {
   const byId = new Map(options.map(o => [optionId(o), o]));
   for (const [id, value] of Object.entries(changes)) {

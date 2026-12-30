@@ -13,7 +13,7 @@ import {inspectArchive} from "../sources/local-pack.ts";
 import {mergeConfig} from "../config/merge.ts";
 import {mkdir,statfs,readFile,chmod} from "node:fs/promises";
 import {dirname} from "node:path";
-import { properties } from "../config/properties.ts";
+import { initialProperties,properties } from "../config/properties.ts";
 import { paperArgs } from "../templates/paper.ts";
 import type { Template } from "../templates/index.ts";
 import {portMapping,type Exposure} from "./network.ts";
@@ -187,8 +187,12 @@ export async function install(t: Template,r: Release,heap: number, step: (s:stri
           fs.copyFileSync("/game/"+jar,"/game/forge-launch.jar");`,id);
       }
     }
-    const instance={owner,container,release:r,heap,port,name,console:true};
-    if(archive){
+    const instance={owner,container,release:r,heap,port,name,exposure,console:true};
+    if(!defaults&&fullInit(r)){
+      // These loaders cannot generate defaults without also generating terrain.
+      const source=`const fs=require("fs");if(!fs.existsSync("/game/server.properties"))fs.writeFileSync("/game/server.properties","",{flag:"wx",mode:0o600});`;
+      if(await storageTask(volume,source,[],"")===undefined)await docker(...helper(instance,true),source);
+    }else if(archive){
       step("Standarddateien ohne öffentliche Ports erzeugen");
       const init=await create(t,instance,true,`${volume}-defaults`);
       try{
@@ -597,6 +601,15 @@ export async function rollback(t:Template,i:Instance,b:Backup,settings?:Resource
       for(const f of stage)fs.unlinkSync(f.tmp+".old");`,b.release.checksums.sha256,b.hash,sourceFile(b.release));
     return next;
   }catch(e){await docker("rm",next.container);throw e;}
+}
+export async function initializeProperties(i:Instance,changes:Record<string,string>){
+  if(await inspect(i))throw Error("Minecraft muss vor der Weltgenerierung gestoppt sein.");
+  const before=await files(i);
+  const text=fullInit(i.release)?initialProperties(before.raw,changes):properties(before.raw,changes).text;
+  if(text!==before.raw)await replace(i,"server.properties",Buffer.from(text));
+  const after=await files(i);
+  if(after.raw!==text||Object.entries(changes).some(([key,value])=>after.values[key]!==value))
+    throw Error("Minecraft-Einstellungen konnten nicht bestätigt werden. Weltstart abgebrochen.");
 }
 export async function reconfigure(t:Template,i:Instance,next:Instance,changes:Record<string,string>,hash?:string,merge?:{text:string;backup:Backup},settings?:ResourceSettings){
   if(await inspect(i))throw Error("Server zuerst stoppen.");

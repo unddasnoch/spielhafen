@@ -206,6 +206,11 @@ test("Einrichtungshelfer passt Palworld, V Rising, ARK, 7DTD und open.mp sicher 
   try{
     mkdirSync(join(dir,"Pal/Saved/Config/LinuxServer"),{recursive:true});
     writeFileSync(join(dir,"Pal/Saved/Config/LinuxServer/PalWorldSettings.ini"),'[/Script/Pal.PalGameWorldSettings]\nOptionSettings=(ServerName="Test",AdminPassword="",RCONEnabled=False,RCONPort=25575,ServerPlayerMaxNum=32)\n');
+    const ini=join(dir,"Pal/Saved/Config/LinuxServer/PalWorldSettings.ini");
+    const disabled=readFileSync(ini,"utf8");
+    await runScript(PROVISION_HELPER_SCRIPT,"palworld",dir,0);
+    assert.equal(readFileSync(ini,"utf8"),disabled);
+    writeFileSync(ini,disabled.replace("RCONEnabled=False","RCONEnabled=True"));
     let result=await runScript(PROVISION_HELPER_SCRIPT,"palworld",dir,0);
     assert.equal(result.code,0,result.stderr);
     let text=readFileSync(join(dir,"Pal/Saved/Config/LinuxServer/PalWorldSettings.ini"),"utf8");

@@ -45,7 +45,7 @@ const directory=flags.O_DIRECTORY|flags.O_NOFOLLOW|flags.O_RDONLY;
 const limit=262144;
 const hash=(text:string)=>createHash("sha256").update(text).digest("hex");
 const safe=(name:string)=>!name.startsWith(".")&&!/(?:^|[._-])(secret|token|password|license|credential|key)(?:[._-]|$)/i.test(name)&&name.toLowerCase()!=="server.cfg";
-const secret=/(?:password|token|secret|license[_ -]?key|sv_licensekey)\s*['"]?\s*[:=]\s*['"]?[^'"\s,}]+/i;
+const secret=/(?:password|passcode|token|secret|license[_ -]?key|sv_licensekey)\s*['"]?\s*[:=]\s*['"]?[^'"\s,}]+/i;
 const textType=/\.(json|cfg|ini|txt|properties|ya?ml|log|conf|toml|xml|md|csv)$/i;
 const fdPath=(handle:FileHandle)=>`/proc/self/fd/${handle.fd}`;
 const windows=process.platform==="win32";
@@ -148,6 +148,7 @@ async function accessFile(root:string,args:string[],input?:string){
       const current=await read(path,config);
       if(current?.stat.ino!==original?.stat.ino||current?.text!==original?.text)throw Error("Datei wurde inzwischen geändert.");
       await rename(tmp,path);
+      if(config&&(await read(path,true))?.text!==input)throw Error("Konfiguration konnte nicht bestätigt werden.");
     }catch(error){await unlink(tmp).catch(()=>{});throw error;}
     return "{}";
   }catch(error){

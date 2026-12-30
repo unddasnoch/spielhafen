@@ -119,6 +119,15 @@ export async function changeOmpRconPassword(i:Omp,password:string){
     await docker("cp",join(dir,"config.json"),`${i.container}:/srv/Server/config.json`);
   }finally{await rm(dir,{recursive:true,force:true});}
 }
+async function writeOmpConfig(i:Omp,dir:string,config:object){
+  const expected=JSON.stringify(config);
+  const file=join(dir,"config.json"),saved=join(dir,"config-verified.json");
+  // docker cp creates a root-owned file; the server runs as UID 1000.
+  await writeFile(file,expected,{mode:0o644});
+  await docker("cp",file,`${i.container}:/srv/Server/config.json`);
+  await docker("cp",`${i.container}:/srv/Server/config.json`,saved);
+  if(await readFile(saved,"utf8")!==expected)throw Error("open.mp-Konfiguration konnte nicht bestätigt werden.");
+}
 export async function configureOmp(i:Omp,mode:string,bytes?:Buffer,rconPassword?:string){
   if(await ompRunning(i))throw Error("Server zuerst stoppen.");
   if(bytes)checkAmx(bytes);
@@ -133,8 +142,7 @@ export async function configureOmp(i:Omp,mode:string,bytes?:Buffer,rconPassword?
     const existing=await existingRcon(i.container,dir);
     const config={name:i.name,announce:false,enable_query:true,max_players:32,network:{port:7777},
       rcon:rconConfig(existing,rconPassword),pawn:{main_scripts:[`${name} 1`],legacy_plugins:[],side_scripts:[]}};
-    await writeFile(join(dir,"config.json"),JSON.stringify(config));
-    await docker("cp",join(dir,"config.json"),`${i.container}:/srv/Server/config.json`);
+    await writeOmpConfig(i,dir,config);
     return {...i,mode:name};
   }finally{await rm(dir,{recursive:true,force:true});}
 }
@@ -243,8 +251,7 @@ async function applyOmpPackage(i:Omp,pkg:OmpPackage,rconPassword?:string){
     const existing=await existingRcon(i.container,dir);
     const config={name:i.name,announce:false,enable_query:true,max_players:32,network:{port:7777},
       rcon:rconConfig(existing,rconPassword),pawn:{main_scripts:pkg.mainScripts,legacy_plugins:pkg.legacyPlugins,side_scripts:pkg.sideScripts}};
-    await writeFile(join(dir,"config.json"),JSON.stringify(config));
-    await docker("cp",join(dir,"config.json"),`${i.container}:/srv/Server/config.json`);
+    await writeOmpConfig(i,dir,config);
     await docker("run","--rm","--network","none","--read-only","--pids-limit","64","--memory","256m","--user","0:0","-v",`omp-${i.owner}:/target`,"node:24-alpine","chown","-R","1000:1000","/target");
     return {...i,mode:pkg.mode};
   }finally{await rm(dir,{recursive:true,force:true});}

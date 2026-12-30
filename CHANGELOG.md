@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.22.0] - 2026-12-30
+
+### Added
+- Schreib- und Rücklesetests für 37 verwaltete Spieltypen sowie Minecraft Java.
+
+### Changed
+- FiveM erhält Ressourcenlimits vor dem Start. Bei Palworld bleibt deaktiviertes RCON aus, auch bei einer unveränderten Spielvorgabe.
+
+### Fixed
+- Neue Java-8- und NeoForge-Server starten zur Ermittlung von Vorgaben nicht mehr vorzeitig. Minecraft-Entwürfe unterstützen eigene Einstellungen.
+- Bedrock behandelt den Debugger-Passcode als Zugangsdaten. Konfigurationsdateien werden nach dem Schreiben kontrolliert.
+
+### Known issues
+- Die Dateiprüfung belegt keine Übernahme durch jede Spielversion. Live-Abnahme und Abgleich mit den Herstelleroptionen stehen aus.
+
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
 ## [1.21.0] - 2026-12-30

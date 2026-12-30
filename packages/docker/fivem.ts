@@ -1,7 +1,7 @@
 import {isX86_64} from "./architecture.ts";
 import {execFile,spawn} from "node:child_process";
 import {promisify} from "node:util";
-import {randomUUID} from "node:crypto";
+import {createHash,randomUUID} from "node:crypto";
 import {mkdtemp,readFile,rm,writeFile,copyFile} from "node:fs/promises";
 import {statfs} from "node:fs/promises";
 import {tmpdir} from "node:os";
@@ -142,7 +142,11 @@ async function createContainer(w:FiveM,name=w.container){
 async function provideConfig(w:FiveM,key:string,sqlPassword?:string){
   const {fivemResources}=await import("./mods.ts");
   const {enabled,items}=await fivemResources({kind:"fivem",server:w});
-  await dockerInput(["exec","-i",w.container,"sh","-c","umask 077; cat > /run/fivem/server.cfg.tmp && mv /run/fivem/server.cfg.tmp /run/fivem/server.cfg"],fivemConfig(w,key,enabled.filter(n=>items.includes(n)),sqlPassword));
+  const config=fivemConfig(w,key,enabled.filter(n=>items.includes(n)),sqlPassword);
+  const digest=createHash("sha256").update(config).digest("hex");
+  await dockerInput(["exec","-i",w.container,"sh","-ec",
+    'umask 077; cd /run/fivem; cat > server.cfg.tmp; actual=$(sha256sum server.cfg.tmp); test "${actual%% *}" = "$1"; mv server.cfg.tmp server.cfg',
+    "verify",digest],config);
 }
 async function startWithKey(w:FiveM,key:string,sqlPassword?:string){
   await docker("start",w.container);
@@ -169,8 +173,6 @@ export async function installFivem(name:string,port:number,edition:Edition,key:s
     progress("FiveM: persistentes Server-Volume vorbereiten");
     await docker("volume","create","--label",`${label}=${owner}`,volume);
     await createContainer(w);created=true;
-    progress("FiveM: FXServer mit Cfx-Registrierungsschlüssel starten");
-    await startWithKey(w,key);
     remove();
     return w;
   }catch(error){

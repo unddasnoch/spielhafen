@@ -15,7 +15,7 @@ import {VENICE_LABEL,veniceStatus,type VeniceWorld} from "./venice.ts";
 import {DIRECT_IDS,directAdapter,directLabel,isDirectGameId,type DirectGameId} from "./direct-games.ts";
 import type {DirectWorld} from "./direct.ts";
 import {parseTemplate,type Template} from "../templates/index.ts";
-import {applyConfigChanges,configValues,type ConfigSpec} from "../config/managed.ts";
+import {applyConfigChanges,configValues,verifyConfig,type ConfigSpec} from "../config/managed.ts";
 
 const exec=promisify(execFile);
 export const MANAGED_KINDS=["minecraft","fivem","openmp","enshrouded","cs2","terraria","venice-unleashed",...DIRECT_IDS,...GAME_IDS] as const;
@@ -123,7 +123,7 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const root='/data';
 const textExtensions=/\\.(json|cfg|ini|txt|properties|ya?ml|log|conf|toml|xml|md|csv)$/i;
 const editableExtensions=/\\.(json|cfg|ini|txt|properties|ya?ml|conf|toml|xml|md|csv)$/i;
-const secretPattern=/(?:password|token|secret|license[_ -]?key|sv_licensekey|rcon[_ -]?password)\\s*['"]?\\s*[:=]\\s*['"]?[^'"\\s,}]{4,}/i;
+const secretPattern=/(?:password|passcode|token|secret|license[_ -]?key|sv_licensekey|rcon[_ -]?password)\\s*['"]?\\s*[:=]\\s*['"]?[^'"\\s,}]+/i;
 const hashOf=value=>crypto.createHash('sha256').update(value).digest('hex');
 function safeName(name){return !name.startsWith('.')&&!/(?:^|[._-])(secret|token|password|license|credential|key)(?:[._-]|$)/i.test(name)&&name!=='server.cfg'}
 function locate(rel){
@@ -204,6 +204,7 @@ if(process.argv[1]==='list'){
   const tmp=path.join(dir,'.panel-'+require('node:crypto').randomUUID());
   fs.writeFileSync(tmp,text,{flag:'wx',mode:0o600});
   try{fs.renameSync(tmp,file);}catch(e){fs.rmSync(tmp,{force:true});throw e;}
+  if(regularText(file)!==text)throw Error('Konfiguration konnte nicht bestätigt werden.');
   console.log(JSON.stringify({ok:true}));
 }else throw Error('Unbekannte Dateiansicht.');
 `;
@@ -409,6 +410,7 @@ export async function writeManagedConfig(target:ManagedServer,path:string,change
   if(!result.exists&&hash)throw Error("Datei wurde inzwischen geändert. Bitte neu laden.");
   if(!result.exists&&spec.format==="json")throw Error("Konfigurationsdatei fehlt noch. Server einmal starten, damit das Spiel sie anlegt.");
   const text=applyConfigChanges(spec.format,raw,spec.options,changes);
+  verifyConfig(spec,text,changes);
   if(Buffer.byteLength(text)>262144)throw Error("Konfigurationsdatei wäre zu groß.");
   await helperInput(target,["config-write",spec.path,hash],text);
   return {ok:true,hash:sha256(text)};

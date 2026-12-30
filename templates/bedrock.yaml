@@ -58,7 +58,7 @@ configs:
       - {key: [script-debugger-auto-attach], type: choice, values: [disabled, connect, listen], label: {de: "Script-Debugger automatisch verbinden"}}
       - {key: [script-debugger-auto-attach-connect-address], type: text, maxLength: 128, label: {de: "Debugger-Verbindungsadresse"}}
       - {key: [script-debugger-auto-attach-timeout], type: integer, min: 0, max: 3600, label: {de: "Debugger-Verbindungs-Timeout in Sekunden"}}
-      - {key: [script-debugger-passcode], type: text, maxLength: 128, label: {de: "Debugger-Passcode"}}
+      - {key: [script-debugger-passcode], type: password, maxLength: 128, label: {de: "Debugger-Passcode"}}
       - {key: [script-watchdog-enable], type: boolean, label: {de: "Script-Watchdog aktivieren"}}
       - {key: [script-watchdog-enable-exception-handling], type: boolean, label: {de: "Watchdog-Ausnahmebehandlung"}}
       - {key: [script-watchdog-enable-shutdown], type: boolean, label: {de: "Herunterfahren bei Watchdog-Fehler"}}
