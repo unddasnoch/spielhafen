@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.23.4] - 2026-12-30
+
+### Added
+- Terraria: Die Serverübersicht zeigt den von der Weltgenerierung gemeldeten Gesamtfortschritt, sofern verfügbar.
+- Optionaler Chrome-Livetest mit `node scripts/check-first-run.mjs --terraria-live` für einen isolierten Docker-Testbestand.
+
+### Changed
+- CPU- und RAM-Grenzen werden vor dem Erstellen der Spielcontainer geprüft. Beim Löschen entfallen auch die zugehörigen Ressourcenwerte.
+
+### Fixed
+- Fehler beim Einrichten von Ressourcen lösen die Bereinigung der neuen Instanz aus. Der Terraria-Netzwerkhinweis setzt keine Erreichbarkeit voraus.
+
+### Known issues
+- Die Fortschrittsanzeige setzt passende aktuelle Servermeldungen voraus. Spielclient und externe Erreichbarkeit bleiben separat zu prüfen.
+
 ## [1.23.3] - 2026-12-30
 
 ### Added

@@ -233,13 +233,23 @@ export const terrariaDisplay=terrariaStatus;
 export function terrariaListening(table:string){
   return table.split(/\r?\n/).some(line=>/^\s*\d+:\s+(?:0{8}|0{32}):1E61\s+\S+\s+0A\b/i.test(line));
 }
+export function worldProgress(raw:string){
+  // The first percentage describes the world, the second the current task.
+  const lines=raw.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g,"").split(/[\r\n]/).filter(s=>s.trim());
+  const match=/^\s*(\d{1,3}(?:[.,]\d+)?)%\s*-\s*.+\s*-\s*\d{1,3}(?:[.,]\d+)?%\s*$/.exec(lines.at(-1)??"");
+  if(!match)return;
+  const value=Number(match[1].replace(",","."));
+  return value<=100?value:undefined;
+}
 export async function terrariaOverview(w:TerrariaWorld){
   const state=await terrariaStatus(w);
-  if(state!=="running")return {state,listening:undefined};
+  if(state!=="running")return {state,listening:undefined,generation:undefined};
   // Only inspect the verified game container. An open socket does not prove a client can join.
   const listening=await exec("docker",["exec",w.container,"cat","/proc/net/tcp","/proc/net/tcp6"],
     {timeout:3000,windowsHide:true,maxBuffer:524288}).then(({stdout})=>terrariaListening(stdout)).catch(()=>undefined);
-  return {state,listening};
+  const generation=listening===false?await exec("docker",["logs","--since","10s","--tail","4",w.container],
+    {timeout:2000,windowsHide:true,maxBuffer:65536}).then(({stdout})=>worldProgress(stdout)).catch(()=>undefined):undefined;
+  return {state,listening,generation};
 }
 export async function terrariaControl(w:TerrariaWorld,action:"start"|"stop"|"delete"){
   const state=await terrariaStatus(w);

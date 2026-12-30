@@ -2047,10 +2047,14 @@ function persistContainerId(kind:string,owner:string,container:string){
 async function applyCreateResources<T extends {container:string}>(kind:string,owner:string,world:T,limits:ResourceLimits){
   const heap=isJavaGame(kind)?((world as unknown as {heap?:number}).heap??javaHeapDefault(kind)):undefined;
   const defaults=recommendedResources(kind,heap);
-  saveResourceSettings(kind,owner,{cpuCores:limits.cpuCores,memoryMiB:limits.memoryMiB,autoRestart:false});
-  if(world.container&&(limits.cpuCores!==defaults.cpuCores||limits.memoryMiB!==defaults.memoryMiB)){
-    const env=isJavaGame(kind)&&kind!=="minecraft"?{SPIELHAFEN_JAVA_HEAP_MIB:String(heap)}:undefined;
-    world.container=await recreateContainerWithLimits(world.container,limits,false,env);
+  try{
+    if(world.container&&(limits.cpuCores!==defaults.cpuCores||limits.memoryMiB!==defaults.memoryMiB)){
+      const env=isJavaGame(kind)&&kind!=="minecraft"?{SPIELHAFEN_JAVA_HEAP_MIB:String(heap)}:undefined;
+      world.container=await recreateContainerWithLimits(world.container,limits,false,env);
+    }
+    saveResourceSettings(kind,owner,{cpuCores:limits.cpuCores,memoryMiB:limits.memoryMiB,autoRestart:false});
+  }catch{
+    throw new CreationWriteError("Ressourcen konnten nicht eingerichtet werden. CPU- und RAM-Limit sowie Docker prüfen.");
   }
   return world;
 }
@@ -2270,11 +2274,11 @@ app.get("/api/my-servers",async()=>{
         details:[`Dockerstatus: ${current}`,`Ports: ${t.ports.map(p=>`${p.container}/${p.protocol.toUpperCase()}`).join(", ")}`]};
     })))),
     Promise.all((get<TerrariaWorld[]>("terraria")??[]).map(async w=>{
-      const {state:current,listening}=await terrariaOverview(w).catch(()=>({state:"unknown",listening:undefined}));
+      const {state:current,listening,generation}=await terrariaOverview(w).catch(()=>({state:"unknown",listening:undefined,generation:undefined}));
       const running=current==="running",tmod=w.edition==="tmodloader",tshock=w.edition==="tshock",label=terrariaEditionLabel(w.edition);
       return {owner:w.owner,kind:"terraria",edition:w.edition??"vanilla",game:label,brand:tmod?"terraria-tmodloader":tshock?"terraria-tshock":"terraria",name:w.name,port:w.port,protocol:"TCP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
         state:current==="unknown"?"unknown":running?"running":"stopped",players:null,resources:await resourceUsage({kind:"terraria",server:w},running),
-        version:w.version,readiness:listening===undefined?undefined:listening?"Spielport offen":"Spielport noch geschlossen",
+        version:w.version,generation,readiness:listening===undefined?undefined:listening?"Spielport offen":"Spielport noch geschlossen",
         details:[`${label} ${w.version}`,`Dockerstatus: ${current}`,`Port: ${w.port}/TCP`]};
     })),
     Promise.all((get<VeniceWorld[]>("venice-unleashed")??[]).map(async w=>{
@@ -3067,6 +3071,7 @@ const allTasks=()=>get<ScheduledTask[]>(TASKS_KEY)??[];
 const saveTasks=(list:ScheduledTask[])=>set(TASKS_KEY,list);
 function tasksFor(kind:string,owner:string){return allTasks().filter(task=>task.kind===kind&&task.owner===owner);}
 function removeAutomation(kind:string,owner:string){
+  db.prepare("DELETE FROM settings WHERE k=?").run(resourceKey(kind,owner));
   const all=allTasks(),next=all.filter(task=>!(task.kind===kind&&task.owner===owner));
   if(next.length!==all.length)saveTasks(next);
 }
@@ -4104,9 +4109,10 @@ app.post("/api/"+key,async req=>{
       try{
         await cancellableInstall(async()=>{
           const initial=creationChanges(key,managedConfigSpecs(key),body.creation??{});
+          const limits=parseResourceLimits(pending.cpuCores,pending.memoryMiB,recommendedResources(key));
           created=await createWorld(body.port,reportStep,game,pending.owner,pending.exposure,pending.name??fallbackWorldName());
           await applyManagedCreationOptions(key,created,initial);
-          created=await applyCreateResources(key,pending.owner,created,parseResourceLimits(pending.cpuCores,pending.memoryMiB,recommendedResources(key)));
+          created=await applyCreateResources(key,pending.owner,created,limits);
           db.exec("BEGIN");
           try{set(key,[...list,created]);set(key+"Draft",null);db.exec("COMMIT");}catch(e){db.exec("ROLLBACK");throw e;}
           reportStep((game?"Counter-Strike 2":"Enshrouded")+" · Server starten");
@@ -4198,9 +4204,10 @@ app.post("/api/game/:id",async req=>{
       try{
         await cancellableInstall(async()=>{
           const initial=creationChanges(id,managedConfigSpecs(id),body.creation??{});
+          const limits=parseResourceLimits(pending.cpuCores,java?undefined:pending.memoryMiB,recommendedResources(id,heap));
           created=await createGame(id,pending.port,reportStep,pending.owner,pending.exposure,pending.options,source?.folder,pending.name??name,heap);
           await applyManagedCreationOptions(id,created,initial);
-          created=await applyCreateResources(id,pending.owner,created,parseResourceLimits(pending.cpuCores,java?undefined:pending.memoryMiB,recommendedResources(id,heap)));
+          created=await applyCreateResources(id,pending.owner,created,limits);
           set(id,[...list(),created]);set(id+"Draft",null);
           reportStep(name+" · Server starten");
           await gameControl(created,"start",gslt);
@@ -4259,9 +4266,10 @@ async function terrariaAction(input:unknown){
       try{
         await cancellableInstall(async()=>{
           const initial=creationChanges("terraria",managedConfigSpecs("terraria"),body.creation??{});
+          const limits=parseResourceLimits(body.cpuCores,body.memoryMiB,recommendedResources("terraria"));
           created=await createTerraria(body.name,body.port,reportStep,undefined,body.exposure,edition);
           await applyManagedCreationOptions("terraria",created,initial);
-          created=await applyCreateResources("terraria",created.owner,created,parseResourceLimits(body.cpuCores,body.memoryMiB,recommendedResources("terraria")));
+          created=await applyCreateResources("terraria",created.owner,created,limits);
           set("terraria",[...list(),created]);
           reportStep(`${terrariaEditionLabel(created.edition)} · Server starten`);
           await terrariaControl(created,"start");
@@ -4357,9 +4365,10 @@ app.post("/api/venice",async req=>{
       try{
         await cancellableInstall(async()=>{
           const initial=creationChanges("venice-unleashed",managedConfigSpecs("venice-unleashed"),body.creation??{});
+          const limits=parseResourceLimits(pending.cpuCores,pending.memoryMiB,recommendedResources("venice-unleashed"));
           created=await createVenice(pending.name,pending.port,bf3Path,reportStep,pending.owner,pending.exposure);
           await applyManagedCreationOptions("venice-unleashed",created,initial);
-          created=await applyCreateResources("venice-unleashed",pending.owner,created,parseResourceLimits(pending.cpuCores,pending.memoryMiB,recommendedResources("venice-unleashed")));
+          created=await applyCreateResources("venice-unleashed",pending.owner,created,limits);
           set("venice-unleashed",[...list(),created]);set("veniceDraft",null);
           reportStep("Battlefield 3 · Server starten");
           await veniceControl(created,"start",{key:key!,token:token!});
@@ -4451,9 +4460,10 @@ for(const adapter of DIRECT_GAMES){
         try{
           await cancellableInstall(async()=>{
              const initial=creationChanges(adapter.id as ManagedKind,managedConfigSpecs(adapter.id as ManagedKind),body.creation??{});
+             const limits=parseResourceLimits(pending.cpuCores,pending.memoryMiB,recommendedResources(adapter.id));
              created=await adapter.create({name:pending.name,port:pending.port,versionId:pending.versionId},reportStep,pending.owner,pending.exposure);
              await applyManagedCreationOptions(adapter.id as ManagedKind,created,initial);
-            created=await applyCreateResources(adapter.id,pending.owner,created,parseResourceLimits(pending.cpuCores,pending.memoryMiB,recommendedResources(adapter.id)));
+            created=await applyCreateResources(adapter.id,pending.owner,created,limits);
             set(listKey,[...list(),created]);set(draftKey,null);
             reportStep(adapter.label+" · Server starten");
             await adapter.control(created,"start");
@@ -4513,13 +4523,14 @@ app.post("/api/openmp",{bodyLimit:134217728},async req=>{
       let created:Omp|undefined,packageInfo:{imported:number;skipped:number;mode:string}|undefined;
       try{
         await cancellableInstall(async()=>{
+          const limits=parseResourceLimits(resources?.cpuCores,resources?.memoryMiB,recommendedResources("openmp"));
           const result=await installOmp(name,port,exposure,start,password);
           created=result.server;
           if(changes){
             await applyManagedCreationOptions("openmp",created,changes);
           }
           packageInfo=result.packageInfo;
-          created=await applyCreateResources("openmp",result.server.owner,result.server,parseResourceLimits(resources?.cpuCores,resources?.memoryMiB,recommendedResources("openmp")));
+          created=await applyCreateResources("openmp",result.server.owner,result.server,limits);
           set("openmp",[...ompList(),created]);
           await ompControl(created,"start");
         });
@@ -4925,6 +4936,7 @@ app.post("/api/action",async req=>{
       }
     }
     initialProperties("",creation??{});
+    const creationLimits=parseResourceLimits(d.cpuCores,undefined,recommendedResources("minecraft",d.heap));
     const port=await portFor(allReservedPorts());
     let created:Instance|undefined;
     try{
@@ -4933,7 +4945,7 @@ app.post("/api/action",async req=>{
           const key=standardKey(d.release);
           if(!get(key))set(key,{raw,hash:sha(raw)});
         },d.exposure);
-        created=await applyCreateResources("minecraft",created.owner,created,parseResourceLimits(d.cpuCores,undefined,recommendedResources("minecraft",d.heap)));
+        created=await applyCreateResources("minecraft",created.owner,created,creationLimits);
         if(prepared){
           await applyPack(created,prepared,uploads,s=>{step=s;});
           created.release.pack=prepared.pack;

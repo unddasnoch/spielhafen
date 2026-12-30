@@ -31,6 +31,7 @@ const kindPath=(kind:string)=>kind==="venice-unleashed"?"venice":STEAM_GAME_KIND
 
 type UpdateInfo={at:number;available:boolean|null;current:string;latest?:string;canUpdate?:boolean;detail?:string;error?:string};
 type Item={owner:string;kind:string;game:string;brand?:string;name:string;port:number;
+  generation?:number;
   protocol:string;ports:{port:number;protocol:string}[];exposure?:"local"|"network";addresses?:string[];state:"running"|"stopped"|"unknown";players:{online:number;max:number}|null;
   resources?:{cpuPercent:number;memoryUsage:string;memoryLimit:string;memoryPercent:number}|null;details?:string[];version?:string;readiness?:string;maxClients?:number;
   update?:UpdateInfo|null;autoUpdate?:boolean;modsSupported?:boolean;edition?:string;heap?:number;
@@ -325,7 +326,7 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
       {unknown&&<p role="status">Serverstatus ist unbekannt. Änderungen sind vorsorglich gesperrt.</p>}
       <div className="info-grid">
         <InfoTile label="Container" value={unknown?"Unbekannt":isRunning?"Läuft":"Gestoppt"} hint={item.details?.[0]} tone={isRunning?"ok":unknown?"warn":"muted"}/>
-        <InfoTile label={english?"Game readiness":"Spielbereitschaft"} value={unknown?"Unbekannt":!isRunning?"Gestoppt":item.readiness??(item.players?"Spielabfrage beantwortet":"Ungeprüft")} hint={item.version||"Version unbekannt"}/>
+        <InfoTile label={english?"Game readiness":"Spielbereitschaft"} value={unknown?"Unbekannt":!isRunning?"Gestoppt":item.generation!==undefined?serverStateLabel(item):item.readiness??(item.players?"Spielabfrage beantwortet":"Ungeprüft")} hint={item.version||"Version unbekannt"}/>
         <InfoTile label="Spieler" value={item.players?`${item.players.online} / ${item.players.max}`:"Nicht verfügbar"} hint={item.players?"Aktuell verbunden":"Keine Live-Spielerzahl"}/>
         <InfoTile label="Spielport" value={`${item.port}`} hint={groupedPorts(item.ports).join(" · ")}/>
         <InfoTile label="Netzwerk" value={exposedLabel} hint={item.exposure==="network"?"Alle IPv4-Schnittstellen":"Lokale Bindung"}/>
@@ -419,7 +420,12 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
 
 function serverKey(item:Item){return item.kind+":"+item.owner;}
 function rememberServer(item:Item){localStorage.setItem("panel.recentServer",serverKey(item));}
-function serverStateLabel(item:Item){return item.state==="unknown"?"Unbekannt":item.state==="stopped"?"Gestoppt":item.readiness||"Läuft";}
+function serverStateLabel(item:Item){
+  if(item.state==="unknown")return "Unbekannt";
+  if(item.state==="stopped")return "Gestoppt";
+  if(item.generation!==undefined)return `${english?"Generating world":"Weltgenerierung"} · ${item.generation.toLocaleString(locale)} %`;
+  return item.readiness||"Läuft";
+}
 async function controlServer(item:Item,action:"start"|"stop"){
   await api(item.kind==="minecraft"?"action":kindPath(item.kind),{action,id:item.owner});
   rememberServer(item);

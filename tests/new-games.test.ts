@@ -7,7 +7,12 @@ import {randomBytes} from "node:crypto";
 import {DatabaseSync} from "node:sqlite";
 import {parseTemplate} from "../packages/templates/index.ts";
 import {configValues,applyConfigChanges} from "../packages/config/managed.ts";
-import {parseTerrariaPackage,terrariaListening} from "../packages/docker/terraria.ts";
+import {parseTerrariaPackage,terrariaListening,worldProgress} from "../packages/docker/terraria.ts";
+test("Terraria: Nur aktuellen Gesamtfortschritt übernehmen",()=>{
+  assert.equal(worldProgress("0.1% - Generating world terrain - 21.8%\r\n"),0.1);
+  assert.equal(worldProgress("1% - x - 5%\r2,3% - y - 10%"),2.3);
+  for(const text of ["101% - x - 2%","3% - x - 10%\nStarted","Download 80%",""])assert.equal(worldProgress(text),undefined);
+});
 test("Terraria: Nur der lauschende Spielport zählt",()=>{
   for(const ip of ["00000000","0".repeat(32)])assert(terrariaListening(`  1: ${ip}:1E61 00000000:0000 0A 00`));
   for(const line of ["","1: 00000000:1E61 00000000:0000 01","1: 00000000:1E62 00000000:0000 0A","1: 0100007F:1E61 00000000:0000 0A"])

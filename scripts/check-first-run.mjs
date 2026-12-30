@@ -1,6 +1,8 @@
 import {build} from "esbuild";
 import {createRequire} from "node:module";
-import {spawn} from "node:child_process";
+import {execFileSync,spawn} from "node:child_process";
+import {discardTerraria,terrariaOverview,terrariaControl} from "../packages/docker/terraria.ts";
+import {setTimeout as delay} from "node:timers/promises";
 import {mkdtemp,readFile,rm} from "node:fs/promises";
 import {createServer} from "node:net";
 import {once} from "node:events";
@@ -10,6 +12,15 @@ import {randomUUID} from "node:crypto";
 import assert from "node:assert/strict";
 
 const {chromium}=createRequire(import.meta.url)("playwright-core");
+const live=process.argv.includes("--terraria-live");
+function docker(...args){
+  try{return execFileSync("docker",args,{encoding:"utf8",timeout:20000,maxBuffer:16*1024*1024,stdio:"pipe"}).trim();}
+  catch{throw Error(`Docker test operation failed: ${args[0]}`);}
+}
+if(live){
+  assert(!process.env.PANEL_STORAGE_ROOT);
+  assert(!docker("image","ls","-q","spielhafen-terraria:1"),"Use a test engine without an existing Terraria image");
+}
 const {outputFiles}=await build({entryPoints:["apps/panel/web/main.tsx"],bundle:true,minify:true,write:false,outfile:"app.js"});
 const browser=await chromium.launch({channel:"chrome"});
 try{for(const lang of ["de","en"]){
@@ -176,6 +187,73 @@ try{for(const lang of ["de","en"]){
     assert.equal(await secret.inputValue(),"");
     await draftButtons.last().click();
     await draftButtons.nth(1).waitFor({state:"detached"});
+    if(live&&lang==="de"){
+      const localPort=34845;
+      const form=page.locator("fieldset.setup-form");
+      await form.locator(".port-input").fill(String(localPort));
+      await secret.fill(generated);
+      await form.locator(".game-extras>summary").click();
+      await form.locator('.game-extras input[type="text"]').first().fill("824633");
+      await form.locator(".game-extras select").first().selectOption("1");
+      await form.locator(".game-extras>summary").click();
+      const install=form.locator(":scope > .form-actions button").last();
+      const volumes=()=>docker("volume","ls","-q","--filter","label=local.gameserverpanel.terraria");
+      const initialVolumes=volumes();
+      const invalid=await page.request.post(base+"/api/terraria",{headers:{origin:base},data:{
+        action:"install",name:"Validation",port:localPort,exposure:"local",memoryMiB:1
+      }});
+      assert(!invalid.ok()&&(await invalid.text()).includes("MiB"));
+      assert.equal(volumes(),initialVolumes);
+      assert(!docker("image","ls","-q","spielhafen-terraria:1"));
+      const cancelled=page.waitForResponse(r=>r.url()===base+"/api/terraria"&&r.request().method()==="POST",{timeout:90000});
+      await install.click({timeout:15000});
+      await page.locator(".activity button.danger").first().click({timeout:30000});
+      assert(!(await cancelled).ok());
+      assert.equal(volumes(),initialVolumes);
+      assert(await secret.inputValue()===generated);
+      console.log("OK Chrome: cancellation, volume cleanup and form retention");
+      const result=page.waitForResponse(r=>r.url()===base+"/api/terraria"&&r.request().method()==="POST",{timeout:300000});
+      await install.click({timeout:15000});
+      const response=await result;
+      assert(response.ok(),`Terraria install HTTP ${response.status()}`);
+      const {id}=await response.json();
+      const container=docker("ps","-aq","--no-trunc","--filter",`label=local.gameserverpanel.terraria=${id}`);
+      assert.match(container,/^[0-9a-f]{64}$/);
+      const server={owner:id,container,name:"Testwelt",port:localPort};
+      try{
+        const sent=response.request().postDataJSON();
+        assert(sent.creation.password===generated&&sent.creation.seed==="824633"&&sent.creation.autocreate==="1");
+        assert(sent.port===localPort&&sent.exposure==="local");
+        assert(!response.url().includes(generated));
+        const card=page.locator(".server-card").filter({hasText:"Testwelt"});
+        await card.waitFor({timeout:30000});
+        const deadline=Date.now()+240000;
+        let progress=false;
+        for(;;){
+          const current=await terrariaOverview(server);
+          if(current.listening)break;
+          if(current.generation!==undefined)progress=true;
+          if(Date.now()>deadline)throw Error("Game port timeout");
+          await delay(2000);
+        }
+        assert(progress,"Missing world generation percentage");
+        assert(docker("exec",container,"cat","/data/serverconfig.txt").split(/\r?\n/).includes("password="+generated));
+        assert(!docker("logs",container).includes(generated));
+        await card.locator(".server-stop").click();
+        await card.locator(".server-delete").click({timeout:120000});
+        const dialog=page.locator("dialog.confirm-dialog[open]");
+        await dialog.locator("input").fill("testwelt");
+        await dialog.locator("button.danger").click();
+        await card.waitFor({state:"detached",timeout:60000});
+        assert(!docker("volume","ls","-q","--filter",`name=^terraria-${id}$`));
+        console.log("OK Chrome → API → Terraria: local start, password, world options, stop and delete");
+      }finally{
+        if(docker("ps","-aq","--filter",`id=${container}`)){
+          await terrariaControl(server,"stop");
+          await discardTerraria(server);
+        }
+      }
+    }
     assert(!output.includes(generated));
     await page.route("**/api/overview",async route=>{
       const response=await route.fetch(),json=await response.json();

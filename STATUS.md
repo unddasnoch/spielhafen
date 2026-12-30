@@ -1,4 +1,8 @@
-# Arbeitsstand 1.23.3 – 30.12.2026
+# Arbeitsstand 1.23.4 – 30.12.2026
+
+Etappe 12: Terraria Vanilla über Chrome und isolierte Panel-API live geprüft. Ungültiges RAM-Limit vor Image-Build abgewiesen, Installation abgebrochen, Formular erhalten und erneut installiert. Seed, Größe, lokaler Port und Passwort im Auftrag geprüft, Passwort in der Serverdatei bestätigt. Weltfortschritt, TCP-Listener, Stopp und Löschen geprüft. Keine Spielclient-Anmeldung. Test: `node scripts/check-first-run.mjs --terraria-live`.
+
+## Vorheriger Stand 1.23.3
 
 Etappe 12: open.mp 1.6.7.3218 lokal mit 17 Plätzen gestartet. UDP meldet Passwortschutz bei GunGame, nach Wechsel auf Derby und anschließend offene Anmeldung nach Abschalten. Test: `node scripts/check-openmp-access.mjs`. Kein Clientbeitritt. Weitere Varianten und externe Netzwerkwege offen.
 

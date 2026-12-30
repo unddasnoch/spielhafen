@@ -66,7 +66,7 @@ export function TerrariaPanel({locked,run,onNavigate,edition="vanilla"}:{locked:
           <SetupPortField label="TCP-Port" check={portCheck} onChange={edit}/>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
         </div>
-        {exposure==="network"&&<p className="setting-note">Der Spielport ist aus dem lokalen Netzwerk erreichbar. Host-Firewall prüfen; keine Router-Portweiterleitung einrichten.</p>}
+        {exposure==="network"&&<p className="setting-note">Der Spielport wird an alle IPv4-Schnittstellen gebunden. Firewall prüfen. Erreichbarkeit ungeprüft.</p>}
         {creation.form}
         {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={locked||installing}/>
           :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
