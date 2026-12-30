@@ -1,6 +1,6 @@
 const guides:Record<string,[string,string]>={
   minecraft:["Mehrspieler → Direktverbindung. Verwende dieselbe Java-Spielversion und passende Mods.","Multiplayer → Direct Connection. Match the Java game version and mods."],
-  bedrock:["Spielen → Server → Server hinzufügen. Host und Port getrennt eingeben.","Play → Servers → Add Server. Enter the host and port separately."],
+  bedrock:["Spielen → Server → Server hinzufügen. Host und Port getrennt eingeben. Aktuelle Versionen benötigen TCP und UDP. Bei aktiver Zulassungsliste Spieler zuerst mit „allowlist add Name“ in der Konsole freischalten.","Play → Servers → Add Server. Enter host and port separately. Current versions need TCP and UDP. If the allowlist is enabled, run “allowlist add Name” in the console first."],
   terraria:["Mehrspieler → Über IP beitreten. Gleiche Edition und Mods verwenden, dann Host und Port getrennt eingeben.","Multiplayer → Join via IP. Match the edition and mods, then enter host and port separately."],
   fivem:["F8 öffnen und connect HOST:PORT eingeben.","Press F8 and enter connect HOST:PORT."],
   openmp:["Im open.mp-Launcher die Adresse als Favorit hinzufügen.","Add the address to Favorites in the open.mp launcher."],

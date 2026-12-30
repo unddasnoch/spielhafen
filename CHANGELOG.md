@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.23.8] - 2026-12-30
+
+### Added
+- Der Minecraft-Livetest prüft sieben Java-Varianten und beide Bedrock-Kanäle einzeln. Seed und Schwierigkeit werden aus der erzeugten Welt gelesen.
+
+### Changed
+- Die Bedrock-Einrichtung erklärt die Zulassungsliste und die Verwendung von TCP und UDP. Die vollständige Startmeldung mit den Servereinstellungen wird bei neuen Containern ausgefiltert.
+
+### Fixed
+- Neue Bedrock-Container binden auch den TCP-Port für die Verbindungsaufnahme und übernehmen bei aktuellen Paketen die UDP-Portzuordnung. Der Download verwendet HTTPS mit HTTP/1.1 nach beobachteten HTTP/2-Abbrüchen.
+
+### Known issues
+- Bestehende Container behalten ihre bisherigen Portbindungen und Startskripte. Der Clientbeitritt und die Adressweitergabe hinter NAT sind offen.
+
 ## [1.23.7] - 2026-12-30
 
 ### Added

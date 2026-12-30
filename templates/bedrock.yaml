@@ -7,6 +7,7 @@ start: bedrock
 diskMiB: 4096
 ports:
   - {id: game, container: 19132, protocol: udp}
+  - {id: signaling, container: 19132, protocol: tcp}
 requirements:
   - type: eula
     id: minecraft

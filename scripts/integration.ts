@@ -6,10 +6,13 @@ import { join } from "node:path";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
 import assert from "node:assert/strict";
-import { ping,discardInstance,type Instance } from "../packages/docker/paper.ts";
+import { ping,statusPing,files,discardInstance,type Instance } from "../packages/docker/paper.ts";
+import {gunzipSync} from "node:zlib";
 import {revision} from "../packages/sources/paper.ts";
 
 const consent=process.env.TEST_EULA_REVISION;
+const kind=process.argv[2]??"paper";
+assert(["paper","vanilla","fabric","quilt","purpur","forge","neoforge","bedrock","bedrock-preview"].includes(kind));
 if (!consent) throw Error("Persönliche EULA-Zustimmung für Testserver und Revisionshash erforderlich");
 assert(!process.env.PANEL_STORAGE_ROOT);
 assert.equal(await revision(),consent);
@@ -38,12 +41,54 @@ async function api(path:string,body?:object,status=200){
   if(res.headers.has("set-cookie")) cookie=res.headers.get("set-cookie")!.split(";")[0];
   return json;
 }
-const docker=(...args:string[])=>execFileSync("docker",args,{encoding:"utf8"}).trim();
+const docker=(...args:string[])=>execFileSync("docker",args,{encoding:"utf8",stdio:"pipe"}).trim();
 let container="",instance:Instance|undefined;
+async function bedrock(){
+  const versionId=kind==="bedrock"?"release":"preview",port=34847;
+  assert(!docker("image","ls","-q","spielhafen-bedrock:1"));
+  const {terms}=await api("bedrock",{action:"prepare",name:"Testwelt",versionId,port,exposure:"local"});
+  assert.deepEqual(terms.map((t:{revision:string})=>t.revision),[consent]);
+  const {pending}=await api("bedrock"),id=pending.owner;
+  const creation={"level-name":"HarborTest","level-seed":"824633","max-players":"17",difficulty:"hard"};
+  try{
+    await api("bedrock",{action:"install",owner:id,revisions:[consent],creation});
+    const c=docker("ps","-aq","--filter",`label=local.gameserverpanel.bedrock=${id}`);
+    assert.match(c,/^[a-f0-9]{12}$/);
+    assert.equal(docker("port",c,"19132/udp"),`127.0.0.1:${port}`);
+    assert.equal(docker("port",c,"19132/tcp"),`127.0.0.1:${port}`);
+    for(let n=0;n<2;n++){
+      if(n)await api("bedrock",{action:"start",id});
+      let response;
+      for(let j=0;j<25&&!response;j++){
+        await delay(1000);
+        response=await fetch(`http://127.0.0.1:${port}/`,{signal:AbortSignal.timeout(2000),redirect:"error"}).catch(()=>undefined);
+      }
+      assert(response,"Bedrock HTTP signaling unavailable");
+      await response.body?.cancel();
+      const settings=docker("exec",c,"cat","/data/server.properties").split(/\r?\n/);
+      assert(settings.includes(`server-udp-ports=${port}:19132`)&&settings.includes("max-players=17"));
+      assert(!docker("logs",c).includes("Contents of server.properties"));
+      await api("bedrock",{action:"stop",id});
+      const path=join(dir,`bedrock-${n}.dat`);
+      docker("cp",`${c}:/data/worlds/HarborTest/level.dat`,path);
+      const raw=readFileSync(path),seed=Buffer.alloc(8);
+      seed.writeBigInt64LE(824633n);
+      assert(raw.includes(Buffer.concat([Buffer.from("\x04\x0a\x00RandomSeed"),seed])),"Bedrock seed missing");
+      assert(raw.includes(Buffer.from("\x03\x0a\x00Difficulty\x03\x00\x00\x00")),"Bedrock difficulty missing");
+      console.log(kind,n?"restart":"first start","HTTP",response.status,"UDP mapping, configured slots, seed and difficulty OK");
+    }
+  }finally{
+    if(docker("ps","-aq","--filter",`label=local.gameserverpanel.bedrock=${id}`)){
+      await api("bedrock",{action:"stop",id});
+      await api("bedrock",{action:"delete",id,confirm:String(port)});
+    }
+  }
+}
 async function online(){
   for(let n=0;n<100;n++){
     const result=await ping().catch(()=>null);
     if(result && (await api("status")).status.startsWith("Online")){
+      assert.equal((await statusPing(25565)).max,17);
       console.log("Minecraft Status 127.0.0.1:25565",result);
       console.log(docker("logs","--tail","50",container).split("\n").filter(l=>/Done \(|Starting Minecraft server on|Starting minecraft server version/.test(l)).slice(-3).join("\n"));
       return;
@@ -62,18 +107,28 @@ try{
   await api("login",{password:"wrong-password"},400);
   await api("login",{password});
   console.log("Login, Logout und Zugriffsschutz OK");
-  await api("action",{action:"prepare"});
+  if(kind.startsWith("bedrock"))await bedrock();
+  else await javaTest();
+}finally{
+  server.kill();
+  if(instance)await discardInstance(instance);
+  if(server.exitCode===null && !server.signalCode) await once(server,"exit");
+  rmSync(dir,{recursive:true,force:true,maxRetries:3});
+}
+async function javaTest(){
+  await api("action",{action:"prepare",kind,exposure:"local"});
   const d=(await api("status")).draft;
   assert.equal(d.revision,consent);
   await api("action",{action:"decline"});
   assert.equal((await api("status")).draft,null);
-  await api("action",{action:"prepare"});
+  await api("action",{action:"prepare",kind,exposure:"local"});
   await api("action",{action:"save",heap:2304});
   server.kill(); await once(server,"exit");
   server=start();await ready();
   const resumed=(await api("status")).draft;
   assert.equal(resumed.heap,2304);
   assert.equal(resumed.revision,consent);
+  assert.equal(resumed.release.kind??"paper",kind);
   await api("action",{action:"install",revision:consent},400);
   await api("action",{action:"accept",revision:"stale"},400);
   await api("action",{action:"accept",revision:consent});
@@ -81,9 +136,28 @@ try{
   await api("action",{action:"install",revision:consent,creation:{"level-seed":"824633","max-players":"17",difficulty:"hard"}});
   const i=(await api("status")).instance;
   instance=i;container=i.container;
+  assert.equal(docker("port",container,"25565/tcp"),"127.0.0.1:25565");
   console.log("Docker",container);
   await online();
   await api("action",{action:"stop",id:i.owner});
+  const {values}=await files(i);
+  assert.equal(values["level-seed"],"824633");
+  assert.equal(values.difficulty,"hard");
+  const level=join(dir,"level.dat");
+  docker("cp",`${container}:/game/world/level.dat`,level);
+  const nbt=gunzipSync(readFileSync(level));
+  const seed=Buffer.alloc(8);
+  seed.writeBigInt64BE(824633n);
+  const tag=Buffer.concat([Buffer.from("\x04\x00\x04seed"),seed]);
+  if(!nbt.includes(tag)){
+    const settings=join(dir,"world_gen_settings.dat");
+    const root=["paper","purpur"].includes(kind)?"dimensions/minecraft/overworld/":"";
+    docker("cp",`${container}:/game/world/${root}data/minecraft/world_gen_settings.dat`,settings);
+    assert(gunzipSync(readFileSync(settings)).includes(tag),"World seed missing");
+  }
+  assert(nbt.includes(Buffer.from("\x01\x00\x0aDifficulty\x03"))||
+    nbt.includes(Buffer.from("\x08\x00\x0adifficulty\x00\x04hard")),"World difficulty missing");
+  console.log(kind,"world seed, difficulty, slots and local binding OK");
   assert.equal((await api("status")).status,"Gestoppt");
   await assert.rejects(ping());
   console.log("Stopp bestätigt, keine Statusantwort");
@@ -92,9 +166,4 @@ try{
   await api("action",{action:"restart",id:i.owner});
   await online();
   await api("action",{action:"stop",id:i.owner});
-}finally{
-  server.kill();
-  if(instance)await discardInstance(instance);
-  if(server.exitCode===null && !server.signalCode) await once(server,"exit");
-  rmSync(dir,{recursive:true,force:true,maxRetries:3});
 }

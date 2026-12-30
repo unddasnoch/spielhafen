@@ -1,6 +1,6 @@
 {
   "name": "gameserver-panel",
-  "version": "1.23.7",
+  "version": "1.23.8",
   "imports": {
     "#panel/jsx-runtime": "./apps/panel/web/jsx-runtime.ts"
   },

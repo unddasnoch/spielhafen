@@ -596,7 +596,7 @@
   "benötigt hier x86-64 und mindestens 8 GiB Docker-RAM.": "needs x86-64 and at least 8 GiB Docker-RAM.",
   "benötigt mindestens": "Needed at least",
   "Benötigt mindestens 2 GiB Docker-RAM und etwas Geduld beim ersten Erzeugen der Welt.": "Needs at least 2 GiB Docker-RAM and some patience on the first creation of the world.",
-  "Benötigt mindestens 4 GiB Docker-RAM. Der Server nutzt UDP 19132; die Konsole wird über den Container gesteuert.": "Requires at least 4 GiB Docker-RAM. The server uses UDP 19132; the console is controlled via the container.",
+  "Benötigt mindestens 4 GiB Docker-RAM. Der gewählte Port wird für TCP und UDP verwendet. Bei aktiver Zulassungsliste Spieler über die Konsole mit „allowlist add Name“ hinzufügen.": "Requires at least 4 GiB of Docker RAM. The selected port is used for TCP and UDP. If the allowlist is enabled, add players in the console with “allowlist add Name”.",
   "Benötigt mindestens 8 GiB Docker-RAM (12 GiB für 4 Spieler, 16 GiB für 10 Spieler) und 35 GiB freien Speicher.": "Requires at least 8 GiB Docker-RAM (12 GiB for 4 players, 16 GiB for 10 players) and 35 GiB free memory.",
   "Benötigte Abhängigkeit fehlt:": "Necessary dependency is missing:",
   "Benötigte Tokens im Lizenzdialog speichern": "Save the required tokens in the license dialog",

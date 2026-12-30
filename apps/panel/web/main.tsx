@@ -243,7 +243,7 @@ function App(){
       {page==="Battlefield 3"&&<VenicePanel locked={busy||!!s?.step} run={run} onNavigate={navigateAfterSetup}/>}
       {page==="Minecraft Bedrock"&&<DirectGamePanel id="bedrock" title="Minecraft Bedrock" kicker="OFFIZIELLER BEDROCK DEDICATED SERVER · UBUNTU LINUX · RELEASE ODER PREVIEW"
         intro="Der offizielle Minecraft-Bedrock-Server von Mojang als eigenes Linux-Paket. Kein API-Key und kein Token nötig." defaultName="Mein Bedrock-Server"
-        notes={["Benötigt mindestens 4 GiB Docker-RAM. Der Server nutzt UDP 19132; die Konsole wird über den Container gesteuert.","Die Welten, Allowlist und Permissions liegen im Server-Volume. Eigene Behavior-/Resource-Packs können im Dateimanager abgelegt werden."]}
+        notes={["Benötigt mindestens 4 GiB Docker-RAM. Der gewählte Port wird für TCP und UDP verwendet. Bei aktiver Zulassungsliste Spieler über die Konsole mit „allowlist add Name“ hinzufügen.","Die Welten, Allowlist und Permissions liegen im Server-Volume. Eigene Behavior-/Resource-Packs können im Dateimanager abgelegt werden."]}
         locked={busy||!!s?.step} run={run} onNavigate={navigateAfterSetup}/>}
       {page==="Factorio"&&<DirectGamePanel id="factorio" title="Factorio" kicker="OFFIZIELLER HEADLESS-SERVER · LINUX · STABLE ODER EXPERIMENTAL"
         intro="Der offizielle Factorio-Headless-Server von Wube. Für private, LAN- und Direktverbindungen ist kein Factorio-Konto und kein Token nötig." defaultName="Mein Factorio-Server"

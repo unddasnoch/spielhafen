@@ -1,4 +1,10 @@
-# Arbeitsstand 1.23.7 – 30.12.2026
+# Arbeitsstand 1.23.8 – 30.12.2026
+
+Etappe 12 offen. Isolierte Minecraft-Tests mit einmaliger Zustimmung: Vanilla, Fabric, Quilt und Forge 26.4.1 sowie Paper, Purpur und NeoForge 26.3. Seed 824633 und Schwierigkeit „hard“ aus Weltdaten, 17 Plätze per Statusabfrage, lokaler Port, Stopp, Start und Neustart bestätigt.
+
+Bedrock Release 1.26.71.1 und Preview 1.27.0.22: Erststart und Neustart, Seed und Schwierigkeit aus level.dat, Spielerlimit in server.properties, TCP/UDP-Bindung an Loopback geprüft. HTTP 404 auf / bestätigt nur einen antwortenden HTTP-Dienst. Keine UDP-Spielsitzung und kein Clientbeitritt belegt. Keine Änderung an alten Spielcontainern. Weitere Spiele benötigen eigene Lizenzfreigaben.
+
+## Vorheriger Stand 1.23.7
 
 Minecraft Paper 26.3 Build 278: isolierter, ausdrücklich freigegebener Testserver mit `node scripts/integration.ts` lokal gestartet. Entwurf nach Prozessneustart, EULA-Revisionsprüfung, Statusabfrage, Stopp, Start und Neustart bestanden. Container und Volume entfernt. Seed, Schwierigkeit und Spielerlimit im Auftrag übergeben, Wirkung in der Welt nicht ausgelesen. Kein Clientbeitritt. Keine dauerhafte Lizenzfreigabe.
 

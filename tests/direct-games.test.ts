@@ -23,6 +23,7 @@ test("Neue Spiele sind als direkte oder SteamCMD-Titel registriert",()=>{
 test("Minecraft Bedrock: vollständige Properties mit echten true/false-Werten",()=>{
   const t=template("bedrock");
   assert.equal(t.source.kind,"bedrock");assert.equal(t.ports[0].container,19132);
+  assert.deepEqual(t.ports.map(p=>[p.container,p.protocol,p.hostOffset]),[[19132,"udp",0],[19132,"tcp",0]]);
   const spec=t.configs[0],keys=spec.options.map(o=>o.key[0]);
   for(const key of ["server-name","gamemode","force-gamemode","difficulty","allow-cheats","max-players","online-mode","allow-list",
     "view-distance","tick-distance","player-idle-timeout","max-threads","level-name","level-seed","default-player-permission-level",

@@ -52,7 +52,9 @@ const volumeOf=(w:Pick<DirectWorld,"owner">)=>activeVolume(`bedrock-${w.owner}`)
 async function createContainer(w:DirectWorld,name=volumeOf(w)){
   return docker("create","--label",`${LABEL}=${w.owner}`,"--name",name,...guard,
     "-v",`${volumeOf(w)}:/data`,"--log-opt","max-size=5m","--log-opt","max-file=2",
-    "-p",portMapping(w.port,19132,"udp",w.exposure),BEDROCK_IMAGE,"start");
+    "-p",portMapping(w.port,19132,"udp",w.exposure),
+    "-p",portMapping(w.port,19132,"tcp",w.exposure),
+    "-e",`BEDROCK_HOST_PORT=${w.port}`,BEDROCK_IMAGE,"start");
 }
 export async function bedrockVersions():Promise<DirectVersion[]>{
   const response=await fetch("https://net-secondary.web.minecraft-services.net/api/v1.0/download/links?platform=serverBedrockLinux",{redirect:"error",signal:timeoutSignal(20000),headers:{"User-Agent":"Spielhafen/0.23 (Bedrock setup)"}});
@@ -98,6 +100,7 @@ async function runBedrockSetup(owner:string,volume:string,url:string,version:str
     if(code!=="0"){
       const logs=await cleanup("logs","--tail","40",setup).catch(()=>"");
       const reason=/no space left|disk full/i.test(logs)?"Speicherplatz fehlt"
+        :code==="43"?"Download des Bedrock-Pakets fehlgeschlagen. Verbindung zu www.minecraft.net und freien Speicher prüfen"
         :code==="42"?"Serverdatei oder Archiv ungültig"
         :/Could not resolve|timed out|Failed to connect/i.test(logs)?"Verbindung zum Download unterbrochen"
         :"Installation fehlgeschlagen";
@@ -120,6 +123,7 @@ export const bedrockAdapter:DirectAdapter={
     const [arch,ram]=(await docker("info","--format","{{.Architecture}} {{.MemTotal}}")).split(" ");
     if(!isX86_64(arch)||Number(ram)<2147483648)throw Error("Minecraft Bedrock benötigt hier x86-64 und mindestens 2 GiB Docker-RAM.");
     if(!await portFree(port,"udp"))throw Error("UDP-Port auf einer Netzwerkschnittstelle belegt.");
+    if(!await portFree(port,"tcp"))throw Error("TCP-Port auf einer Netzwerkschnittstelle belegt.");
     const releaseCleanup=registerInstallCleanup(async()=>{
       await removeOwnedContainer(volume+"-setup",owner);
       await removeOwnedContainer(volume,owner);
@@ -166,6 +170,7 @@ export const bedrockAdapter:DirectAdapter={
     if(state!=="exited"&&state!=="created")throw Error("Server zuerst stoppen.");
     if((w.exposure??"local")===exposure)return w;
     if(!await portFree(w.port,"udp"))throw Error("UDP-Port wird inzwischen verwendet.");
+    if(!await portFree(w.port,"tcp"))throw Error("TCP-Port wird inzwischen verwendet.");
     const next={...w,exposure,container:""};
     const replacement=await createContainer(next,`${volumeOf(w)}-network`);
     let oldRenamed=false;
@@ -185,6 +190,7 @@ export const bedrockAdapter:DirectAdapter={
     if(state!=="exited"&&state!=="created")throw Error("Server zuerst vollständig stoppen, bevor der Port geändert wird.");
     if(port===w.port)return w;
     if(!await portFree(port,"udp"))throw Error(`Minecraft-Bedrock-UDP-Port ${port} ist belegt.`);
+    if(!await portFree(port,"tcp"))throw Error(`Minecraft-Bedrock-TCP-Port ${port} ist belegt.`);
     const next={...w,port,container:""};
     const replacement=await createContainer(next,`${volumeOf(w)}-port-${randomUUID().slice(0,8)}`);
     try{await docker("rm",w.container);}
