@@ -27,7 +27,10 @@ export function isGameId(value: string): value is GameId {
 }
 const exec = promisify(execFile);
 export type GameWorld = {owner: string; container: string; port: number; game: GameId; exposure?: Exposure; name?: string; heap?: number};
+import {poolCommand} from "./storage-pool.ts";
 async function docker(...args: string[]) {
+  const handled=await poolCommand(args);
+  if(handled!==undefined)return handled;
   if (args[0] === "run") {
     const name = nextInstallContainerName();
     if (name) { args.splice(1, 0, "--name", name); registerInstallCleanup(() => removeContainer(name)); }

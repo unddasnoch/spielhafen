@@ -1,8 +1,9 @@
 import {createHash,randomUUID} from "node:crypto";
 import {constants as flags} from "node:fs";
-import {lstat,open,opendir,rename,unlink,type FileHandle} from "node:fs/promises";
+import {lstat,open,opendir,rename,unlink,realpath,type FileHandle} from "node:fs/promises";
 import {hostname} from "node:os";
-import {posix} from "node:path";
+import {isAbsolute,join,normalize,posix} from "node:path";
+import {poolPath} from "./storage-pool.ts";
 
 type Mount={Type:string;Name?:string;Destination:string;RW:boolean};
 type ConfiguredMount={Target:string;VolumeOptions?:{Subpath?:string}};
@@ -12,23 +13,30 @@ type Inspect=(...args:string[])=>Promise<string>;
 // Explicit opt-in for a Linux panel container. Mount whole named volumes at
 // /srv/spielhafen-volumes/<volume>, never the Docker daemon's data directory.
 export async function directMount(s:Storage,id:string,inspect:Inspect,write:boolean){
-  if(process.env.PANEL_DIRECT_VOLUMES!=="1"||process.platform!=="linux")return;
+  const pooled=await poolPath(s.volume);
+  if(!pooled&&(process.env.PANEL_DIRECT_VOLUMES!=="1"||process.platform!=="linux"))return;
   const self=hostname();
-  if(!/^[a-f0-9]{12,64}$/.test(self)||!/^[a-z0-9-]+$/.test(s.volume)||!/^[a-f0-9]{64}$/.test(id))throw Error("Panel- oder Volume-ID ungültig.");
-  const base=`/srv/spielhafen-volumes/${s.volume}`;
-  const panel=JSON.parse(await inspect("inspect","--type","container","--format",
-    '{"mounts":{{json .Mounts}},"configured":{{json (index .HostConfig "Mounts")}}}',self));
-  const mounts:Mount[]=panel.mounts;
-  const mount=mounts.find(m=>m.Destination===base);
-  if(!mount)return;
+  if(!pooled&&!/^[a-f0-9]{12,64}$/.test(self)||!/^[a-z0-9-]+$/.test(s.volume)||!/^[a-f0-9]{64}$/.test(id))throw Error("Panel- oder Volume-ID ungültig.");
+  const base=pooled??`/srv/spielhafen-volumes/${s.volume}`;
+  if(!pooled){
+    const panel=JSON.parse(await inspect("inspect","--type","container","--format",
+      '{"mounts":{{json .Mounts}},"configured":{{json (index .HostConfig "Mounts")}}}',self));
+    const mounts:Mount[]=panel.mounts;
+    const mount=mounts.find(m=>m.Destination===base);
+    if(!mount)return;
+    if(mount.Type!=="volume"||mount.Name!==s.volume||write&&!mount.RW||mounts.some(m=>m.Destination.startsWith(base+"/"))
+      ||panel.configured?.some((m:ConfiguredMount)=>m.Target===base&&m.VolumeOptions?.Subpath))
+      throw Error("Speicherzuordnung oder Schreibrechte ungültig.");
+  }
   const info=JSON.parse(await inspect("inspect","--type","container","--format",
     `{"id":{{json .Id}},"owner":{{json (index .Config.Labels "${s.label}")}},"state":{{json .State.Status}},"mounts":{{json .Mounts}},"configured":{{json (index .HostConfig "Mounts")}}}`,id));
   if(info.id!==id||info.owner!==s.owner||!info.mounts.some((m:Mount)=>m.Type==="volume"&&m.Name===s.volume&&m.Destination===s.root)
-    ||mount.Type!=="volume"||mount.Name!==s.volume||mounts.some(m=>m.Destination.startsWith(base+"/"))
-    ||panel.configured?.some((m:ConfiguredMount)=>m.Target===base&&m.VolumeOptions?.Subpath)
     ||info.configured?.some((m:ConfiguredMount)=>m.Target===s.root&&m.VolumeOptions?.Subpath)
-    ||!["created","exited","running"].includes(info.state)||write&&(!mount.RW||info.state==="running"))
+    ||!["created","exited","running"].includes(info.state)||write&&info.state==="running")
     throw Error("Speicherzuordnung, Schreibrechte oder Serverzustand ungültig.");
+  // Windows lacks Linux's pinned parent handles. For a live writer keep
+  // reads inside the original isolated read-only volume namespace.
+  if(windows&&info.state==="running")return;
   return base;
 }
 
@@ -39,8 +47,14 @@ const safe=(name:string)=>!name.startsWith(".")&&!/(?:^|[._-])(secret|token|pass
 const secret=/(?:password|token|secret|license[_ -]?key|sv_licensekey)\s*['"]?\s*[:=]\s*['"]?[^'"\s,}]+/i;
 const textType=/\.(json|cfg|ini|txt|properties|ya?ml|log|conf|toml|xml|md|csv)$/i;
 const fdPath=(handle:FileHandle)=>`/proc/self/fd/${handle.fd}`;
+const windows=process.platform==="win32";
+async function windowsPath(path:string,missing=false){
+  const stat=await lstat(path).catch(e=>{if(missing&&e.code==="ENOENT")return;throw e;});
+  if(stat&&(stat.isSymbolicLink()||normalize(await realpath(path))!==normalize(path)))throw Error("Umleitung im Speicherpfad.");
+}
 
 async function read(path:string,missing:boolean){
+  if(windows)await windowsPath(path,missing);
   const file=await open(path,flags.O_RDONLY|flags.O_NOFOLLOW|flags.O_NONBLOCK).catch(error=>{
     if(missing&&error.code==="ENOENT")return;
     throw error;
@@ -75,19 +89,30 @@ export async function directFile(root:string,args:string[],input?:string){
 async function accessFile(root:string,args:string[],input?:string){
   const [action,rel="",expected]=args,config=action==="config-read"||action==="config-write";
   const parts=rel?rel.split("/"):[];
-  if(process.platform!=="linux"||!posix.isAbsolute(root)||!["list","read","write","config-read","config-write"].includes(action)
-    ||(!rel&&action!=="list")||rel.length>240||parts.length>12||parts.some(p=>!p||p.startsWith(".")||/[\\\0]/.test(p)||!config&&!safe(p)))
+  if(!windows&&process.platform!=="linux"||!isAbsolute(root)||!["list","read","write","config-read","config-write"].includes(action)
+    ||(!rel&&action!=="list")||rel.length>240||parts.length>12||parts.some(p=>!p||p.startsWith(".")||/[\\:\0]/.test(p)||!config&&!safe(p)
+    ||windows&&(/[. ]$/.test(p)||/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(p))))
     throw Error("Ungültiger oder geschützter Dateipfad.");
   const name=action==="list"?"":parts.pop()!;
   const handles:FileHandle[]=[];
   try{
-    let dir=await open(root,directory);
-    handles.push(dir);
-    for(const part of parts){
-      dir=await open(`${fdPath(dir)}/${part}`,directory);
+    let parent=root;
+    if(windows){
+      await windowsPath(root);
+      for(const part of parts){
+        parent=join(parent,part);
+        await windowsPath(parent);
+      }
+    }else{
+      let dir=await open(root,directory);
       handles.push(dir);
+      for(const part of parts){
+        dir=await open(`${fdPath(dir)}/${part}`,directory);
+        handles.push(dir);
+      }
+      parent=fdPath(dir);
     }
-    const parent=fdPath(dir),path=`${parent}/${name}`;
+    const path=join(parent,name);
     if(action==="list"){
       const items=[];
       let count=0;
@@ -114,7 +139,7 @@ async function accessFile(root:string,args:string[],input?:string){
     try{
       try{
         const uid=process.getuid?.(),gid=process.getgid?.();
-        if(!uid||!gid||original&&(original.stat.uid!==uid||original.stat.gid!==gid))
+        if(!windows&&(!uid||!gid||original&&(original.stat.uid!==uid||original.stat.gid!==gid)))
           throw Error("Dateieigentümer prüfen. Direktes Speichern erfordert die Benutzer- und Gruppenkennung des Spielservers.");
         await out.writeFile(input);
         await out.sync();

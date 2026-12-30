@@ -17,7 +17,10 @@ export const FACTORIO_IMAGE="spielhafen-factorio:1";
 const template=parseTemplate(readFileSync("templates/factorio.yaml","utf8"));
 const guard=["--cap-drop","ALL","--security-opt","no-new-privileges","--pids-limit","256","--memory","4g","--cpus","2"];
 const exec2=(...args:string[])=>exec("docker",args,{timeout:3600000,maxBuffer:16777216,windowsHide:true,signal:installSignal()});
+import {poolCommand} from "./storage-pool.ts";
 async function docker(...args:string[]){
+  const handled=await poolCommand(args);
+  if(handled!==undefined)return handled;
   try{return (await exec2(...args)).stdout.trim();}
   catch(error){
     if(args[0]==="build")throw Error("Factorio-Docker-Image konnte nicht gebaut werden. Docker-Speicherplatz und Netzwerkverbindung prüfen.");

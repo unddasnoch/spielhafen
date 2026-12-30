@@ -2,6 +2,21 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.14.0] - 2026-12-30
+
+### Added
+- Optionaler gemeinsamer Speicher für neue Spielserver mit geprüftem Hostpfad, separaten Serverordnern und frei wählbarem Sicherungsort.
+- Docker-Tests für Windows-Node und Linux-Panel mit echten Volumes, Dateiänderungen, Mod-Dateien und Wiederherstellung.
+
+### Changed
+- Bei eingerichtetem Speicher können gestoppte Server Konfiguration, Dateiverwaltung, Mod-Aktionen und Sicherungen ohne zusätzliche Docker-Container abwickeln.
+
+### Fixed
+- Die Konfigurationsansicht sperrt Zugriffe bei unbekanntem Serverstatus. Speicherzuordnungen und Kopien werden vor der Verwendung geprüft.
+
+### Known issues
+- Bestehende Volumes werden nicht migriert. Erstprüfung, einzelne Zugriffe bei laufenden Servern und Sonderwege benötigen weiterhin Hilfscontainer. NAS und Podman sind nicht live abgenommen.
+
 ## [1.13.0] - 2026-12-30
 
 ### Added

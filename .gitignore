@@ -7,3 +7,4 @@ backups/
 /secrets/
 *.log
 appdata/
+.storage-test-*/

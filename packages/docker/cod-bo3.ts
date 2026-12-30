@@ -18,7 +18,10 @@ const STEAM_AGREEMENT={url:"https://store.steampowered.com/subscriber_agreement/
 export const COD_BO3_VERSION_ID="steam";
 export const codBo3Template=parseTemplate(readFileSync(`templates/${ID}.yaml`,"utf8"));
 
+import {poolCommand} from "./storage-pool.ts";
 async function docker(...args:string[]){
+  const handled=await poolCommand(args);
+  if(handled!==undefined)return handled;
   try{return (await exec2(...args)).stdout.trim();}
   catch(error){
     if(args[0]==="build")throw Error(`${LABEL}-Docker-Image konnte nicht gebaut werden. Docker-Speicherplatz und Netzwerkverbindung prüfen.`);

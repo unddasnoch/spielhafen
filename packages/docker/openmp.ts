@@ -19,7 +19,10 @@ export const ompVersion="1.6.7.3218";
 const image=`spielhafen-openmp:${ompVersion}`;
 const checksum="0f7bfe70bb68ea780fe24a910b69412046e53d10feb65a9d4a9de8ff1f7f1329";
 const label="local.gameserverpanel.openmp";
+import {poolCommand} from "./storage-pool.ts";
 async function docker(...args:string[]){
+  const handled=await poolCommand(args);
+  if(handled!==undefined)return handled;
   const {stdout}=await exec("docker",args,{timeout:480000,maxBuffer:8388608,windowsHide:true,signal:installSignal()});
   return stdout.trim();
 }

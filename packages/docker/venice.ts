@@ -22,7 +22,10 @@ export type VeniceWorld={owner:string;container:string;name:string;port:number;b
 export type VeniceSecrets={key:Buffer;token:string};
 export type VeniceHostFolder={path:string;parent:string|null;bf3:boolean;entries:{name:string;path:string;bf3:boolean}[]};
 
+import {poolCommand} from "./storage-pool.ts";
 async function docker(...args:string[]){
+  const handled=await poolCommand(args);
+  if(handled!==undefined)return handled;
   try{
     const {stdout}=await exec("docker",args,{timeout:3600000,maxBuffer:16777216,windowsHide:true,signal:installSignal()});
     return stdout.trim();

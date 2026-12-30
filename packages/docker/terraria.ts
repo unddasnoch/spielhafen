@@ -107,7 +107,10 @@ export async function terrariaRelease():Promise<TerrariaRelease>{
     throw Error("Terraria-Serverpaket konnte nicht sicher ermittelt werden.");
   return {edition:"vanilla",...release,url,size};
 }
+import {poolCommand} from "./storage-pool.ts";
 async function docker(...args:string[]){
+  const handled=await poolCommand(args);
+  if(handled!==undefined)return handled;
   try{
     const {stdout}=await exec2(...args);
     return stdout.trim();

@@ -20,7 +20,11 @@ import {portMapping,type Exposure} from "./network.ts";
 import {installSignal,nextInstallContainerName,registerInstallCleanup,withoutInstallCancellation} from "./cancellation.ts";
 
 const exec = promisify(execFile);
+import {poolCommand,copyPool} from "./storage-pool.ts";
+import {storageTask} from "./storage-task.ts";
 async function docker(...args: string[]) {
+  const handled=await poolCommand(args);
+  if(handled!==undefined)return handled;
   if(args[0]==="run"){
     const name=nextInstallContainerName();
     if(name){args.splice(1,0,"--name",name);registerInstallCleanup(()=>removeContainer(name));}
@@ -324,24 +328,30 @@ function validModName(name:string){
 export async function mods(i:Instance,name?:string,data?:Buffer):Promise<ModEntry[]>{
   const {folder}=minecraftModContext(i);
   const running=await inspect(i);
-  if(!name)return JSON.parse(await docker(...helper(i),modScript,folder,"list")) as ModEntry[];
+  const list=async()=>JSON.parse((running?undefined:await storageTask(`panel-${i.owner}`,modScript,[folder,"list"]))??
+    await docker(...helper(i),modScript,folder,"list")) as ModEntry[];
+  if(!name)return list();
   if(running)throw Error("Server zuerst stoppen.");
   if(data&&folder==="mods"&&await clientJar(data))throw Error("Diese Mod ist nur für Clients vorgesehen.");
   if(!validModName(name)||data&&(data.length<4||data.readUInt32LE(0)!==0x04034b50))throw Error("Ungültige Mod-Datei.");
-  await dockerInputDetailed([...helper(i,true),modScript,folder,"add",name,data?sha(data):""],data??"");
-  return JSON.parse(await docker(...helper(i),modScript,folder,"list")) as ModEntry[];
+  const args=[folder,"add",name,data?sha(data):""];
+  if(await storageTask(`panel-${i.owner}`,modScript,args,data??"")===undefined)
+    await dockerInputDetailed([...helper(i,true),modScript,...args],data??"");
+  return list();
 }
 export async function removeMod(i:Instance,name:string){
   const {folder}=minecraftModContext(i);
   if(await inspect(i))throw Error("Server zuerst stoppen.");
   if(!validModName(name))throw Error("Ungültiger Mod-Dateiname.");
-  await dockerInputDetailed([...helper(i,true),modScript,folder,"remove",name],"");
+  if(await storageTask(`panel-${i.owner}`,modScript,[folder,"remove",name],"")===undefined)
+    await dockerInputDetailed([...helper(i,true),modScript,folder,"remove",name],"");
 }
 export async function toggleMod(i:Instance,name:string,enabled:boolean){
   const {folder}=minecraftModContext(i);
   if(await inspect(i))throw Error("Server zuerst stoppen.");
   if(!validModName(name))throw Error("Ungültiger Mod-Dateiname.");
-  await dockerInputDetailed([...helper(i,true),modScript,folder,"toggle",name,enabled?"true":"false"],"");
+  if(await storageTask(`panel-${i.owner}`,modScript,[folder,"toggle",name,enabled?"true":"false"],"")===undefined)
+    await dockerInputDetailed([...helper(i,true),modScript,folder,"toggle",name,enabled?"true":"false"],"");
 }
 export function mergePackText(path:string,old:string,mine:string,next:string){
   if(mine===old)return next;
@@ -505,19 +515,23 @@ function read(name){
  return new TextDecoder("utf-8",{fatal:true}).decode(fs.readFileSync(fd));
 }`;
 export async function files(i:Instance){
-  await inspect(i);
-  const result=await docker(...helper(i),readSource+`
+  const running=await inspect(i);
+  const source=readSource+`
     function names(file){return fs.existsSync("/game/"+file)?JSON.parse(read(file)).map(p=>p.name):[]}
-    console.log(JSON.stringify({raw:read("server.properties"),ops:names("ops.json"),whitelist:names("whitelist.json"),bans:names("banned-players.json")}));`);
+    console.log(JSON.stringify({raw:read("server.properties"),ops:names("ops.json"),whitelist:names("whitelist.json"),bans:names("banned-players.json")}));`;
+  const result=(running?undefined:await storageTask(`panel-${i.owner}`,source,[]))??await docker(...helper(i),source);
   const data=JSON.parse(result) as {raw:string;ops:string[];whitelist:string[];bans:string[]};
   return {...data,hash:sha(data.raw),values:properties(data.raw).values};
 }
 async function replace(i:Instance,file:"server.properties"|"server.jar",bytes:Buffer){
-  await input([...helper(i,true),`
+  const source=`
     const fs=require("fs"),tmp="/game/.panel-"+require("crypto").randomUUID();
     const data=fs.readFileSync(0);
     if(require("crypto").createHash("sha256").update(data).digest("hex")!==process.argv[2])throw Error();
-    fs.writeFileSync(tmp,data,{flag:"wx"});fs.renameSync(tmp,"/game/"+process.argv[1]);`,file,sha(bytes)],bytes);
+    fs.writeFileSync(tmp,data,{flag:"wx"});fs.renameSync(tmp,"/game/"+process.argv[1]);`;
+  if(process.env.PANEL_STORAGE_ROOT&&await inspect(i))throw Error("Server zuerst stoppen.");
+  if(await storageTask(`panel-${i.owner}`,source,[file,sha(bytes)],bytes)===undefined)
+    await input([...helper(i,true),source,file,sha(bytes)],bytes);
 }
 export type Backup={name:string;at:number;reason:"manual"|"scheduled"|"upgrade";release:Release;hash:string;worldVersion?:string;sql?:import("./database.ts").SqlBackup};
 async function checkBackup(i:Instance,b:Backup){
@@ -530,6 +544,7 @@ export async function dropBackup(i:Instance,b:Backup){
   await docker("volume","rm",b.name);
 }
 async function copyVolume(from:string,to:string){
+  if(await copyPool(from,to))return;
   await docker("run","--rm","--network","none","-v",`${from}:/src:ro`,"-v",`${to}:/dst`,
     "node:24-alpine","sh","-ec","cp -a /src/. /dst/ && diff -qr /src /dst");
 }

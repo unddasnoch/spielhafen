@@ -15,7 +15,10 @@ const label="local.gameserverpanel.enshrouded";
 const csLabel="local.gameserverpanel.cs2";
 const exec=promisify(execFile);
 export type World={owner:string;container:string;port:number;game?:"cs2";exposure?:Exposure;name?:string};
+import {poolCommand} from "./storage-pool.ts";
 async function docker(...args:string[]){
+  const handled=await poolCommand(args);
+  if(handled!==undefined)return handled;
   if(args[0]==="run"){
     const name=nextInstallContainerName();
     if(name){args.splice(1,0,"--name",name);registerInstallCleanup(()=>removeContainer(name));}

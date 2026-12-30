@@ -36,8 +36,13 @@ function helperError(stderr:string){
   const line=clean.split(/\r?\n/).map(value=>value.trim()).filter(Boolean).at(-1);
   return line?.slice(0,300)??"Änderung im Servervolume fehlgeschlagen.";
 }
+import {storageTask} from "./storage-task.ts";
 async function runHelper(target:ManagedServer,script:string,args:string[]=[],options:{write?:boolean;input?:Buffer|string}={}):Promise<string>{
   const s=await verifiedVolume(target);
+  if(process.env.PANEL_STORAGE_ROOT&&await managedRunningState(target)==="stopped"){
+    const result=await storageTask(s.volume,script,args,options.write?options.input??"":undefined);
+    if(result!==undefined)return result;
+  }
   const dockerArgs=["run","--rm",...(options.input!==undefined?["-i"]:[]),"--network","none","--read-only","--cap-drop","ALL","--security-opt","no-new-privileges",
     "--pids-limit","128","--memory","512m","--cpus","1","--user","1000:1000","-v",`${s.volume}:/data${options.write?"":":ro"}`,"node:24-alpine","node","-e",script,...args];
   if(options.input===undefined){
@@ -328,6 +333,24 @@ export async function saveFivemExtensionMeta(target:ManagedServer,meta:FivemLibr
 export async function writeVolumeTree(target:ManagedServer,dest:string,files:{path:string;data:Buffer}[]){
   if(!/^\/data\/[A-Za-z0-9_./-]+$/.test(dest)||dest.split("/").some(part=>part===".."))throw Error("Ungültiger Zielordner.");
   const archive=buildTarGz(files),s=await verifiedVolume(target);
+  if(process.env.PANEL_STORAGE_ROOT&&await managedRunningState(target)==="stopped"){
+    const result=await storageTask(s.volume,`
+      const fs=require("node:fs"),path=require("node:path"),dest=process.argv[1];
+      const tmp=dest+".panel-"+require("node:crypto").randomUUID();
+      fs.mkdirSync(tmp,{recursive:true});
+      try{
+        for(const [rel,base64] of JSON.parse(fs.readFileSync(0,"utf8"))){
+          if(!rel||rel.split("/").some(part=>!part||part==="."||part===".."))throw Error();
+          const file=tmp+"/"+rel;
+          fs.mkdirSync(path.dirname(file),{recursive:true});
+          fs.writeFileSync(file,Buffer.from(base64,"base64"),{flag:"wx"});
+        }
+        if(fs.existsSync(dest))throw Error();
+        fs.renameSync(tmp,dest);
+      }finally{fs.rmSync(tmp,{recursive:true,force:true});}
+    `,[dest],JSON.stringify(files.map(file=>[file.path,file.data.toString("base64")])));
+    if(result!==undefined)return;
+  }
   const script='set -e; DEST="$1"; PARENT="$(dirname "$DEST")"; mkdir -p "$PARENT"; TMP="$DEST.panel-tmp-$$"; rm -rf "$TMP"; mkdir -p "$TMP"; tar -xzf - -C "$TMP"; rm -rf "$DEST"; mv "$TMP" "$DEST"';
   await new Promise<void>((resolve,reject)=>{
     const child=spawn("docker",["run","--rm","-i","--network","none","--cap-drop","ALL","--security-opt","no-new-privileges","--pids-limit","128","--memory","512m","--cpus","1",

@@ -289,6 +289,37 @@ zurückgesetzten Passwörtern beenden die Sitzungen des betroffenen Kontos.
 
 ## Daten und Sicherung
 
+### Optional: gemeinsamer Speicher für neue Spielserver
+
+Ab 1.14 kann das Panel neue Spielvolumes als benannte Docker-Volumes mit je einem eigenen Bind-Mount anlegen. Neue Server erhalten automatisch ein eigenes Verzeichnis. Ein zusätzlicher Mount des Panels pro Server entfällt. Alte Volumes bleiben unverändert. Ohne `PANEL_STORAGE_ROOT` bleibt die klassische Einrichtung aktiv.
+
+Für **lokales Node unter Windows** mit Docker Desktop und Linux-Containern vor dem Start in PowerShell setzen (einen eigenen lokalen Ordner außerhalb des Projekts verwenden):
+
+```powershell
+$env:PANEL_STORAGE_ROOT = 'D:\Spielhafen-Daten'
+npm start
+```
+
+Diese Variable dauerhaft in der Startumgebung beibehalten. Das Panel übersetzt lokale Laufwerksbuchstaben für Docker Desktop und überprüft die Zuordnung vor der ersten Anlage. Windows-Bind-Mounts können bei vielen kleinen Dateien langsamer sein als native Linux-Volumes. Für **Linux-Node** einen absoluten Pfad wie `/srv/spielhafen` verwenden. Bei abweichendem Pfad aus Sicht des Docker-Daemons zusätzlich `PANEL_STORAGE_ENGINE_ROOT` angeben.
+
+Für ein **Linux-Panel in Docker** folgendes Beispiel in die vorhandenen `environment`- und `volumes`-Abschnitte des Paneldienstes integrieren. Bestehende Einträge erhalten. Der Hostpfad muss der tatsächliche Pfad auf dem Docker-Host sein. Das Beispiel lässt sich an NAS-Pfade anpassen.
+
+```yaml
+environment:
+  PANEL_STORAGE_ROOT: /storage
+  PANEL_STORAGE_ENGINE_ROOT: /srv/spielhafen
+volumes:
+  - /srv/spielhafen:/storage
+```
+
+- Die Ordner `servers/` und `backups/` gehören ausschließlich Spielhafen. Nur das Panel und vertrauenswürdige Administratoren dürfen auf das gemeinsame Stammverzeichnis zugreifen. Niemals Schlüssel, Datenbank oder andere Server darin für einen Spielcontainer freigeben. Den Hostpfad für UID/GID 1000 vorbereiten; keine pauschalen Vollrechte vergeben.
+- Für getrennte Sicherungsmedien optional `PANEL_BACKUP_ROOT` und bei abweichendem Hostpfad `PANEL_BACKUP_ENGINE_ROOT` setzen und den zweiten Ordner ins Panel einbinden. Spielvolumes und Sicherungen einschließlich der versteckten Zuordnungsdateien separat vom Panel sichern. Speicherpfade nach der Anlage beibehalten; eine Pfadänderung migriert keine Daten.
+- Beim erstmaligen Anlegen pro Speicherort und Prozess prüft ein kurzlebiger Container mit `node:24-alpine` die Zuordnung und Zugriffsrechte. Die Spielverwaltung greift danach bei unterstützten Aktionen direkt zu. Für den lokalen Sicherungsexport muss `tar` verfügbar sein. Links, Spezialdateien und unter Linux fremde Eigentümer können eine direkte Sicherung verhindern. Wiederherstellung benötigt zusätzlichen Platz für eine Sicherheitskopie und die geprüfte Kopie der Zieldaten.
+- Bestehende Volumes, gemischte Speicherwege, einzelne Installations- und Spezialfunktionen sowie isolierte Zugriffe bei laufenden Spielen können weiterhin Hilfscontainer benötigen. Nicht auf einem fremden Docker-Host ohne gemeinsam zugänglichen Speicher aktivieren. Podman und NAS vor Einsatz separat prüfen.
+- `npm run audit:storage -- --pool` prüft den Speicherweg mit temporären Daten im Projektordner. `--linux-pool` verwendet zusätzlich ein **vertrauenswürdiges lokales** Panel-Image aus `AUDIT_PANEL_IMAGE` mit Docker-Socket. Beide Tests verwenden künstliche Daten und starten kein Spiel.
+
+### Paneldaten
+
 Docker Compose legt zwei persistente Volumes an:
 
 - `spielhafen_panel-data` → `/data`: SQLite-Datenbank mit Servern, Einstellungen, Backups und Metadaten

@@ -19,7 +19,10 @@ const releases={
 export type Edition=keyof typeof releases;
 export type FiveM={owner:string;container:string;name:string;port:number;edition:Edition;build:string;exposure?:Exposure;maxClients?:number};
 const image=(edition:Edition)=>`spielhafen-fivem:${edition}-${releases[edition].build}`;
+import {poolCommand} from "./storage-pool.ts";
 async function docker(...args:string[]){
+  const handled=await poolCommand(args);
+  if(handled!==undefined)return handled;
   try{
     const {stdout}=await exec("docker",args,{timeout:900000,maxBuffer:8388608,windowsHide:true,signal:installSignal()});
     return stdout.trim();

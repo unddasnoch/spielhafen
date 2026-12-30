@@ -1,5 +1,6 @@
 import {execFile,spawn} from "node:child_process";
 import {directMount,directFile} from "./direct-storage.ts";
+import {poolCommand,copyPool,poolPath} from "./storage-pool.ts";
 import {promisify} from "node:util";
 import {randomUUID,createHash} from "node:crypto";
 import {readFileSync} from "node:fs";
@@ -47,6 +48,8 @@ export function managedVolume(kind:ManagedKind,owner:string){
 }
 const storage=(target:ManagedServer)=>managedVolume(target.kind,target.server.owner);
 async function docker(...args:string[]){
+  const handled=await poolCommand(args);
+  if(handled!==undefined)return handled;
   const {stdout}=await exec("docker",args,{timeout:1800000,maxBuffer:2097152,windowsHide:true});
   return stdout.trim();
 }
@@ -289,6 +292,7 @@ export async function managedLogFile(target:ManagedServer,path:string){
   return {path:result.path,text:result.text.slice(-65536),size:result.size};
 }
 async function copyVolume(source:string,destination:string){
+  if(await copyPool(source,destination))return;
   await docker("run","--rm","--network","none","--read-only","--security-opt","no-new-privileges","--pids-limit","128","--memory","512m","--cpus","2",
     "-v",`${source}:/source:ro`,"-v",`${destination}:/destination`,"node:24-alpine","sh","-ec",
     "need=$(du -sk /source | cut -f1); free=$(df -Pk /destination | awk 'NR==2{print $4}'); [ \"$free\" -gt \"$need\" ] || { echo 'not enough free space'; exit 41; }; cp -a /source/. /destination/ && diff -qr /source /destination");
@@ -321,6 +325,7 @@ export async function deleteManagedBackup(target:ManagedServer,backup:ManagedBac
   await docker("volume","rm",backup.volume);
 }
 export async function replaceVolume(source:string,destination:string){
+  if(await copyPool(source,destination,true))return;
   await docker("run","--rm","--network","none","--read-only","--security-opt","no-new-privileges","--pids-limit","128","--memory","512m","--cpus","2",
     "-v",`${source}:/source:ro`,"-v",`${destination}:/destination`,"node:24-alpine","sh","-ec",
     "need=$(du -sk /source | cut -f1); used=$(du -sk /destination | cut -f1); free=$(df -Pk /destination | awk 'NR==2{print $4}'); [ $((free+used)) -gt \"$need\" ] || { echo 'not enough free space'; exit 41; }; rm -rf /destination/* /destination/.[!.]* /destination/..?*; cp -a /source/. /destination/ && diff -qr /source /destination");
@@ -341,6 +346,8 @@ export async function restoreManagedBackup(target:ManagedServer,backup:ManagedBa
 }
 export async function exportManagedBackup(target:ManagedServer,backup:ManagedBackup){
   await checkedBackup(target,backup);
+  const root=await poolPath(backup.volume);
+  if(root)return spawn("tar",["-czf","-","-C",root,"."],{windowsHide:true,stdio:["ignore","pipe","pipe"]});
   return spawn("docker",["run","--rm","--network","none","--read-only","--security-opt","no-new-privileges","--pids-limit","64","--memory","256m","--cpus","1",
     "-v",`${backup.volume}:/source:ro`,"node:24-alpine","tar","-czf","-","-C","/source","."],{windowsHide:true,stdio:["ignore","pipe","pipe"]});
 }
@@ -364,6 +371,7 @@ export function managedConfigSpecs(kind:ManagedKind){
 }
 export async function readManagedConfig(target:ManagedServer,path:string){
   const spec:ConfigSpec=configSpec(target.kind,path);
+  if(await managedRunningState(target)==="unknown")throw Error("Serverstatus unbekannt. Konfiguration bleibt gesperrt.");
   const result=JSON.parse(await helper(target,["config-read",spec.path])) as {exists:boolean;text?:string};
   if(!result.exists)return {path:spec.path,format:spec.format,options:spec.options,values:{},hash:"",exists:false};
   const raw=result.text!;

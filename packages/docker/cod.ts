@@ -36,7 +36,10 @@ export const codImages:Record<CodProfileId,string>={
 export const COD_CONSOLE_FIFO="/tmp/cod-console";
 
 function label(id:CodProfileId){return `local.gameserverpanel.${id}`;}
+import {poolCommand} from "./storage-pool.ts";
 async function docker(id:CodProfileId,...args:string[]){
+  const handled=await poolCommand(args);
+  if(handled!==undefined)return handled;
   const name=COD_PROFILES[id].label;
   try{return (await exec2(...args)).stdout.trim();}
   catch(error){
