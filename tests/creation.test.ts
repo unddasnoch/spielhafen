@@ -2,6 +2,29 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {MANAGED_KINDS,managedConfigSpecs} from "../packages/docker/management.ts";
 import {creationChanges} from "../packages/config/creation.ts";
+import {parseDraft} from "../packages/config/creation-draft.ts";
+
+test("Entwürfe: alle Zugänge speichern nur den Schalter, nie das Geheimnis",()=>{
+  for(const kind of MANAGED_KINDS){
+    const options=managedConfigSpecs(kind).flatMap(s=>s.options);
+    for(const option of options.filter(o=>o.type==="password")){
+      const key=optionId(option),draft={name:"Test",enabled:[key]};
+      assert.deepEqual(parseDraft(kind,options,draft).enabled,[key]);
+      assert.throws(()=>parseDraft(kind,options,{...draft,values:{[key]:"DontStore123"}}));
+      assert.throws(()=>creationChanges(kind,managedConfigSpecs(kind),{[key]:"change-me"}));
+    }
+    assert.throws(()=>parseDraft(kind,options,{name:"Test",token:"test"}));
+    assert.throws(()=>parseDraft(kind,options,{name:"Test",values:{unknown:"test"}}));
+  }
+});
+test("Kit-Zugang unterscheidet ausgeschalteten Schutz und eigenes Passwort",()=>{
+  for(const kind of ["tf2","garrys-mod","dayz","arma-3","ark-survival-ascended","dont-starve-together"] as const){
+    const specs=managedConfigSpecs(kind);
+    const file=specs.find(s=>s.options.some(o=>optionId(o)==="JoinPassword"))!;
+    assert.equal(creationChanges(kind,specs,{}).get(file.path)?.JoinPassword,"");
+    assert.equal(creationChanges(kind,specs,{JoinPassword:"Demo123"}).get(file.path)?.JoinPassword,"Demo123");
+  }
+});
 import {optionId,applyConfigChanges,configValues} from "../packages/config/managed.ts";
 
 test("Erstellung: jede Vorlagenoption wird genau ihrer Datei zugeordnet",()=>{

@@ -1,4 +1,6 @@
 import {BooleanSetting,Switch} from "./ui.tsx";
+import {GamePassword} from "./creation-tools.tsx";
+import {privileged} from "../../../packages/config/access.ts";
 import {StorageMove} from "./storage-move.tsx";
 import {useEffect,useState} from "react";
 import {api} from "./main.tsx";
@@ -235,9 +237,49 @@ export function BackupsTab({kind,owner,state,locked,run}:Props&{run:(fn:()=>Prom
 }
 
 type ConfigOption={key:string[];label:{de:string;[language:string]:string};type:"boolean"|"integer"|"number"|"choice"|"text"|"password";min?:number;max?:number;values?:string[];maxLength?:number};
-type ConfigFile={path:string;format:string;options:ConfigOption[];values:Record<string,string>;hash:string;exists:boolean};
+type ConfigFile={path:string;format:string;options:ConfigOption[];values:Record<string,string>;protectedKeys?:string[];hash:string;exists:boolean};
 const optionId=(o:ConfigOption)=>o.key.join(".");
 const fallbackValue=(o:ConfigOption)=>o.type==="boolean"?"false":o.type==="integer"||o.type==="number"?String(o.min??0):o.type==="choice"?o.values?.[0]??"":"";
+function GameCredential({url,path,option}:{url:string;path:string;option:ConfigOption}){
+  const [value,reveal]=useState(""),[error,fail]=useState(false),[busy,wait]=useState(false);
+  useEffect(()=>{
+    if(!value)return;
+    const hide=()=>reveal("");
+    const timer=setTimeout(hide,20000);
+    document.addEventListener("visibilitychange",hide);
+    return ()=>{clearTimeout(timer);document.removeEventListener("visibilitychange",hide);};
+  },[value]);
+  return <details onToggle={e=>{if(!e.currentTarget.open){reveal("");e.currentTarget.querySelector("form")?.reset();}}}>
+    <summary>{option.label.de} · {english?"Reveal for 20 seconds":"20 Sekunden anzeigen"}</summary>
+    {value?<div translate="no"><code>{value}</code> <button type="button" className="quiet" onClick={()=>reveal("")}>{english?"Hide":"Verbergen"}</button></div>:
+      <form onSubmit={async e=>{
+        e.preventDefault();
+        const password=new FormData(e.currentTarget).get("admin"),details=e.currentTarget.closest("details");
+        e.currentTarget.reset();fail(false);wait(true);
+        try{const result=await api(url,{password,path,key:optionId(option)});if(details?.open&&!document.hidden)reveal(result.value);}
+        catch{fail(true);}finally{wait(false);}
+      }}>
+        <label>{english?"Panel admin password":"Panel-Admin-Passwort"}<input name="admin" required type="password" autoComplete="current-password"/></label>
+        <button disabled={busy}>{english?"Reveal":"Anzeigen"}</button>
+        {error&&<p role="alert">{english?"Check password and configuration.":"Passwort und Konfiguration prüfen."}</p>}
+      </form>}
+  </details>;
+}
+function EditAccess({kind,file,option,change}:{kind:string;file:ConfigFile;option:ConfigOption;change:(value:string|undefined)=>void}){
+  const key=optionId(option),stored=!!file.protectedKeys?.includes(key);
+  const mandatory=privileged(key)||kind==="valheim";
+  const [enabled,toggle]=useState(stored),[text,edit]=useState("");
+  const label=option.label.de;
+  return <div className="setup-option">
+    <label className="check-option">{!mandatory&&<Switch checked={enabled} onChange={event=>{
+      toggle(event.target.checked);edit("");change(event.target.checked||!stored?undefined:"");
+    }} help={["Ausschalten und speichern entfernt das Passwort.","Turn off and save to remove this password."]}/>}{label}</label>
+    {(enabled||mandatory)&&<>
+      <small>{stored?(english?"Leave empty to retain the current password.":"Leer lassen, um das bestehende Passwort zu behalten."):(english?"Enter a new value to activate.":"Zum Aktivieren einen neuen Wert eingeben.")}</small>
+      <GamePassword label={label} maxLength={option.maxLength??64} token={/token/i.test(key)} value={text} update={v=>{edit(v);change(v||undefined);}}/>
+    </>}
+  </div>;
+}
 export function ConfigEditor({kind,owner,state,locked,run}:{kind:Kind;owner:string;state:"running"|"stopped"|"unknown";locked:boolean;run:(fn:()=>Promise<void>)=>Promise<void>}){
   const [configs,setConfigs]=useState<ConfigFile[]>([]),[drafts,setDrafts]=useState<Record<string,Record<string,string>>>({});
   const [loading,setLoading]=useState(false),[error,setError]=useState(""),[note,setNote]=useState("");
@@ -250,11 +292,11 @@ export function ConfigEditor({kind,owner,state,locked,run}:{kind:Kind;owner:stri
   }
   useEffect(()=>{if(state!=="unknown")void refresh();},[kind,owner,state]);
   function value(file:ConfigFile,o:ConfigOption){return drafts[file.path]?.[optionId(o)]??file.values[optionId(o)]??fallbackValue(o);}
-  function change(file:ConfigFile,o:ConfigOption,next:string){
+  function change(file:ConfigFile,o:ConfigOption,next:string|undefined){
     const current=file.values[optionId(o)];
     setDrafts(prev=>{
       const fileDraft={...(prev[file.path]??{})};
-      if(current===next)delete fileDraft[optionId(o)];else fileDraft[optionId(o)]=next;
+      if(next===undefined||current===next)delete fileDraft[optionId(o)];else fileDraft[optionId(o)]=next;
       return {...prev,[file.path]:fileDraft};
     });
   }
@@ -275,15 +317,18 @@ export function ConfigEditor({kind,owner,state,locked,run}:{kind:Kind;owner:stri
     {state!=="unknown"&&(loading&&!configs.length?<p role="status">Konfiguration wird geladen …</p>:
       <>{error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
         <div className="config-list">{configs.map(file=><SettingCard key={file.path} title={file.path} description={!file.exists?"Die Datei entsteht beim ersten Serverstart. Bitte den Server einmal starten und wieder stoppen.":"Freigegebene Felder; unbekannte Schlüssel bleiben erhalten."} disabled={state==="running"}>
+          {file.exists&&file.options.filter(o=>o.type==="password"&&/admin|rcon|name=friend/i.test(optionId(o))).map(o=>
+            <GameCredential key={`${owner}:${optionId(o)}`} option={o} path={file.path} url={route(kind,owner,"credential")}/>)}
           {file.exists&&<fieldset className={`settings config-editor${state==="running"?" is-locked":""}`} disabled={locked||loading||state!=="stopped"}>
             {file.options.map(o=>{
+              if(optionId(o)==="ServerDescription_Persistent.IsPasswordProtected")return null;
+              if(o.type==="password")return <EditAccess key={`${owner}:${file.hash}:${optionId(o)}`} kind={kind} file={file} option={o} change={next=>change(file,o,next)}/>;
               const v=value(file,o);
               return <label className="option" key={optionId(o)}><div>{o.label.de}<p>{optionId(o)}</p></div>
                 {o.type==="boolean"?<BooleanSetting value={v} onChange={next=>change(file,o,next)}/>:
                   o.type==="choice"?<select value={v} onChange={e=>change(file,o,e.target.value)}>{(o.values??[]).map(x=><option key={x} value={x}>{x}</option>)}</select>:
                   o.type==="integer"?<input type="number" min={o.min} max={o.max} value={v} onChange={e=>change(file,o,e.target.value)}/>:
                   o.type==="number"?<input type="number" step="any" min={o.min} max={o.max} value={v} onChange={e=>change(file,o,e.target.value)}/>:
-                  o.type==="password"?<input type="password" maxLength={o.maxLength} value={v} onChange={e=>change(file,o,e.target.value)}/>:
                   <input type="text" maxLength={o.maxLength} value={v} onChange={e=>change(file,o,e.target.value)}/>}
               </label>;
             })}

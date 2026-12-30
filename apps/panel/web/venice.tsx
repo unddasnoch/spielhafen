@@ -21,7 +21,9 @@ export function VenicePanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()=>
   const [installing,setInstalling]=useState(false),[error,warn]=useState("");
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults("venice-unleashed");
   const [resources,setResources]=useState<ResourceChoice>();
-  const creation=useCreation("venice-unleashed");
+  const creation=useCreation("venice-unleashed",false,{input:{name,port,exposure,resources},restore:d=>{
+    rename(d.name);edit(d.port??25200);setExposure(d.exposure??"local");setResources(d.resources??resourceDefaults);
+  }});
   const portCheck=usePortCheck({kind:"venice-unleashed",port,enabled:!locked&&!installing&&!!status,autoSelect:status?.pending?undefined:edit});
   useEffect(()=>{
     if(resourceDefaults&&!resources){
@@ -67,7 +69,7 @@ export function VenicePanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()=>
   }
   async function decline(){
     await run(async()=>{
-      try{await api("venice",{action:"decline"});showTerms([]);await refresh();}
+      try{await api("venice",{action:"decline"});await creation.clear();showTerms([]);await refresh();}
       catch(e){warn(e instanceof Error?e.message:"Entwurf konnte nicht verworfen werden.");throw e;}
     });
   }
@@ -78,6 +80,7 @@ export function VenicePanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()=>
     await run(async()=>{
       try{
         await api("venice",{action:"install",creation:creation.values,owner:status.pending!.owner,revisions:terms.map(t=>t.revision)});
+        await creation.clear();
         onNavigate?.("Meine Server");
       }catch(e){warn(e instanceof Error?e.message:"Battlefield 3 konnte nicht installiert werden.");throw e;}
       finally{setInstalling(false);}

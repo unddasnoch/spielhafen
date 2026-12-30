@@ -157,6 +157,17 @@ test("Setup-API: Konto, Wege, Systemcheck, Host-Filter und Persistenz",async t=>
   assert.equal(r.status,200);
   assert.deepEqual(r.body.profile,{...r.body.profile,path:"local",access:"domain",publicHost:"panel.example.de",completed:true});
   assert.equal((await call(port,"/api/setup/draft",{cookie})).body.draft,null);
+  const gameDraft={kind:"terraria",variant:"tshock"};
+  const postDraft=(body:object)=>call(port,"/api/creation-draft",{method:"POST",cookie,body});
+  assert.equal((await call(port,"/api/creation-draft",{method:"POST",body:gameDraft})).status,401);
+  const badDraft=await postDraft({...gameDraft,draft:{name:"Test",values:{password}}});
+  assert.equal(badDraft.status,400);
+  assert(!JSON.stringify(badDraft.body).includes(password));
+  assert.equal((await postDraft({...gameDraft,draft:{name:"Test",enabled:["password"]}})).status,200);
+  assert.equal((await postDraft({...gameDraft,variant:"vanilla"})).body.draft,null);
+  assert.deepEqual((await postDraft(gameDraft)).body.draft.enabled,["password"]);
+  assert.equal((await postDraft({...gameDraft,draft:null})).status,200);
+  assert.equal((await postDraft(gameDraft)).body.draft,null);
 
   r=await call(port,"/api/auth",{cookie});
   assert.deepEqual(r.body,{setup:false,authenticated:true,onboarded:true});

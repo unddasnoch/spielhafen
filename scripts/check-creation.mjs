@@ -1,6 +1,6 @@
 import {execFileSync} from "node:child_process";
 import {readFileSync} from "node:fs";
-import {managedVolume,readManagedConfig,writeManagedConfig} from "../packages/docker/management.ts";
+import {managedVolume,readGameCredential,readManagedConfig,writeManagedConfig} from "../packages/docker/management.ts";
 import assert from "node:assert/strict";
 const docker=(...args)=>execFileSync("docker",args,{encoding:"utf8"}).trim();
 const owner=crypto.randomUUID(),kind="enshrouded",s=managedVolume(kind,owner),path="enshrouded_server.json",label=s.label+"="+owner;
@@ -15,6 +15,8 @@ try{
  await writeManagedConfig(target,path,{[key]:"Example123",slotCount:"7",enableTextChat:"false"},before.hash);
  const after=await readManagedConfig(target,path);
  assert(!Object.hasOwn(after.values,key));
+ assert.equal(await readGameCredential(target,path,key),"Example123");
+ await assert.rejects(readGameCredential(target,path,"slotCount"));
  const doc=JSON.parse(docker("run","--rm","--network","none","-v",s.volume+":/data:ro","node:24-alpine","cat","/data/"+path));
  assert(doc.slotCount===7&&doc.enableTextChat===false&&doc.userGroups[1].password==="Example123");
  console.log("OK Docker: password, slots, chat before first start");

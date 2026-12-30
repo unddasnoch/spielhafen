@@ -20,7 +20,10 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
   const [installing,setInstalling]=useState(false),[error,warn]=useState("");
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults(id);
   const [resources,setResources]=useState<ResourceChoice>();
-  const creation=useCreation(id);
+  const creation=useCreation(id,false,{input:{name,port,exposure,resources,version:versionId},restore:d=>{
+    rename(d.name);edit(d.port??port);setExposure(d.exposure??"local");setResources(d.resources??resourceDefaults);
+    choose(status?.versions.some(v=>v.id===d.version)?d.version!:"");
+  }});
   const portCheck=usePortCheck({kind:id,port,enabled:!locked&&!installing&&!!status,autoSelect:status?.pending?undefined:edit});
   const initialized=useRef(false);
   useEffect(()=>{
@@ -54,7 +57,7 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
   }
   async function decline(){
     await run(async()=>{
-      try{await api(id,{action:"decline"});await refresh();}
+      try{await api(id,{action:"decline"});await creation.clear();await refresh();}
       catch(e){warn(e instanceof Error?e.message:"Entwurf konnte nicht verworfen werden.");throw e;}
     });
   }
@@ -65,6 +68,7 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
     await run(async()=>{
       try{
         await api(id,{action:"install",creation:creation.values,owner:pending.owner,revisions:terms.map(t=>t.revision)});
+        await creation.clear();
         onNavigate?.("Meine Server");
       }catch(e){warn(e instanceof Error?e.message:`${title} konnte nicht installiert werden.`);throw e;}
       finally{setInstalling(false);}

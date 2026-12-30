@@ -17,7 +17,9 @@ export function TerrariaPanel({locked,run,onNavigate,edition="vanilla"}:{locked:
   const [exposure,setExposure]=useState<Exposure>("local"),[installing,setInstalling]=useState(false),[error,warn]=useState("");
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults("terraria");
   const [resources,setResources]=useState<ResourceChoice>();
-  const creation=useCreation("terraria");
+  const creation=useCreation("terraria",false,{variant:edition,input:{name,port,exposure,resources},restore:d=>{
+    rename(d.name);edit(d.port??7777);setExposure(d.exposure??"local");setResources(d.resources??resourceDefaults);
+  }});
   const portCheck=usePortCheck({kind:"terraria",port,enabled:!locked&&!installing&&!!status,autoSelect:edit});
   useEffect(()=>{if(resourceDefaults&&!resources)setResources(resourceDefaults);},[resourceDefaults]);
   useEffect(()=>{
@@ -31,7 +33,7 @@ export function TerrariaPanel({locked,run,onNavigate,edition="vanilla"}:{locked:
         await api("terraria",{action:"install",creation:creation.values,name:name.trim(),port,exposure,
           ...(edition!=="vanilla"?{edition}:{}),
           ...(resources?{cpuCores:resources.cpuCores,memoryMiB:resources.memoryMiB}:{})});
-        onNavigate?.("Meine Server");
+        await creation.clear();onNavigate?.("Meine Server");
       }catch(e){
         warn(e instanceof Error?e.message:`${label} konnte nicht installiert werden.`);
         throw e;

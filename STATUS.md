@@ -1,4 +1,10 @@
-# Arbeitsstand 1.20.0 – 30.12.2026
+# Arbeitsstand 1.21.0 – 30.12.2026
+
+Etappe 9: Einstellungsentwürfe per ausdrücklicher Speicheraktion in SQLite, getrennt von laufenden Installationsentwürfen. Spielpasswörter und Token werden nicht in den Einstellungsentwurf übernommen. Optionale Felder ausblenden und löschen, Pflichtzugänge validieren, Rollenpasswörter geschützt anzeigen.
+
+Prüfungen: Chrome DE/EN für 51 Vorlagen-Zugangsfelder mit Testdaten. Terraria-Entwurf im isolierten Panel mit Neustart und Löschen. Isoliertes Docker-Volume mit Enshrouded-Konfiguration. Echte Beitritte, kostenpflichtige Installationen und die Wirksamkeit jeder Spieloption bleiben separat zu prüfen.
+
+## Vorheriger Stand 1.20.0
 
 Etappe 8: Willkommensseite ohne lokale Server, Live-Übersicht ab dem ersten lokalen Server. System → Netzwerk mit gemessenen Zuständen, separaten Dienstaktionen, Portübersicht und Schutz gegen Aussperren beim Profilwechsel. Die lokale Instanz auf Port 3000 lieferte bei der Kontrolle weiterhin 1.12.1. Kein Neustart.
 
@@ -17,4 +23,4 @@ Etappe 6: Konto → Modus → Einrichtung → Systemprüfung → Abschluss. `fir
 API: `setupPending` trennt neue Konten von Altinstallationen. `setupDraft` enthält nur den aktuellen Schritt, Modus, Panelzugriff, Adressfelder und VPN-Anbieter. Geheimnisse sind von Entwürfen ausgeschlossen. Bei Abschluss speichert das Panel Profil und `networkChoices` und entfernt den Entwurf. Die bisherigen Wege unter System bleiben kompatibel.
 
 Abnahme: `npm run check`, `npm run templates`, `npm test` (242 bestanden, 3 übersprungen), Git Bash `bash -n install.sh`. `node scripts/check-first-run.mjs` mit externem playwright-core über NODE_PATH und installiertem Chrome: zwei isolierte Panel-Instanzen nacheinander, DE/EN, Link und manuelle Eingabe, Passwortvergleich, fünf Karten und Konto bei sieben Breiten, VPS-Adressentwurf nach Neuladen und Prozessneustart, Rückkehr und Abschluss in Standard. Web-Build mit bestehender CommonJS-Warnung aus `snowflakes-comic.js`. Keine Installationsausführung auf Fremdgeräten, keine externen Netzwerkdienste aktiviert, produktives Panel nicht neu gestartet.
-Nächster Schritt: Etappe 9 – Spielservererstellung, Zugang, Passwörter und Entwürfe.
+Nächster Schritt: Etappe 10 – vollständige Konfiguration je Spiel vor Weltgenerierung.

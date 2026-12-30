@@ -1,4 +1,7 @@
 import {Switch,OptionField} from "./ui.tsx";
+import {GamePassword,useGameDraft} from "./creation-tools.tsx";
+import {validateGameAccess} from "../../../packages/config/access.ts";
+import type {CreationDraft} from "../../../packages/config/creation-draft.ts";
 import {useEffect,useState} from "react";
 import {api} from "./main.tsx";
 import {english,translate} from "./language.ts";
@@ -7,7 +10,7 @@ import {optionId,validateOptionValue,type ConfigOption} from "../../../packages/
 
 const mc=Object.entries(fields).map(([key,f])=>({...f,key:[key],label:{de:f.label},type:f.type==="int"?"integer":f.type,values:f.choices&&Object.keys(f.choices),maxLength:128} as ConfigOption));
 const t=(de:string,en:string)=>english?en:de;
-export function useCreation(id:string,kit=false){
+export function useCreation(id:string,kit=false,draft?:{variant?:string;input:Omit<CreationDraft,"values"|"enabled">;restore:(d:CreationDraft)=>void;kitValues?:Record<string,string>}){
   const [options,set]=useState<ConfigOption[]>(),[values,edit]=useState<Record<string,string>>({}),[error,fail]=useState(false);
   useEffect(()=>{
     let active=true;
@@ -17,14 +20,20 @@ export function useCreation(id:string,kit=false){
   },[id]);
   const list=id==="minecraft"?mc:kit?options?.filter(o=>o.type==="password"):options;
   const passwords=list?.filter(o=>o.type==="password")??[];
+  const enabled=passwords.map(optionId).filter(key=>Object.hasOwn(values,key));
+  const ordinary=Object.fromEntries((list??[]).filter(o=>o.type!=="password"&&Object.hasOwn(values,optionId(o))).map(o=>[optionId(o),values[optionId(o)]]));
+  const kitValues=draft?.kitValues&&Object.fromEntries(Object.entries(draft.kitValues).filter(([key])=>options?.some(o=>o.type!=="password"&&optionId(o)===key)));
+  const settings=useGameDraft(draft&&list?id:"",draft?.variant??"",{name:"",...draft?.input,enabled,values:kitValues??ordinary},data=>{
+    edit({...kit?{}:data.values,...Object.fromEntries(data.enabled.map(key=>[key,""]))});
+    draft?.restore(data);
+  });
   let reason=!id||list?"":error?t("Einstellungen fehlen. Seite neu laden.","Settings unavailable. Reload the page."):t("Lade Einstellungen …","Loading settings …");
   for(const o of list??[]){
     const key=optionId(o),value=values[key];
     if(value===undefined&&!(id==="valheim"&&key==="password"))continue;
     try{
       validateOptionValue(o,value);
-      if(key==="JoinPassword"&&!/^[a-zA-Z0-9_.@!-]+$/.test(value))throw Error();
-      if(o.type==="password"&&(!value.trim()||id==="valheim"&&(value.length<5||value==="change-me")))throw Error();
+      if(o.type==="password")validateGameAccess(id,key,value);
     }catch{reason=translate(o.label.de)+t(": Bitte gültigen Wert eingeben.",": Enter a valid value.");break;}
   }
   function field(o:ConfigOption){
@@ -35,10 +44,14 @@ export function useCreation(id:string,kit=false){
       edit(next);
     }
     if(o.type==="password")return <div className="setup-option" key={key}>
-      <label className="check-option">{required?null:<Switch help={["Aktiviert ein eigenes Passwort für diesen Zugang.","Sets a custom password for this access level."]} checked={value!==undefined} onChange={e=>update(e.target.checked?"":undefined)}/>}
+      <label className="check-option">{required?null:<Switch help={/token/i.test(key)?["Anbieter-Token eingeben. Kein Beitrittspasswort.","Enter a provider token. This is separate from the join password."]:
+        /admin|rcon|name=friend/i.test(key)?["Eigenes Rollenpasswort setzen. Automatisch erzeugte Rollenpasswörter findest du unter Konfiguration.","Set a role password. Generated role passwords are available under Configuration."]:
+        /privatepassword/i.test(key)?["Passwort für reservierte Plätze.","Password for reserved slots."]:
+        ["Spieler benötigen dieses Passwort zum Beitritt.","Players need this password to join."]} checked={value!==undefined} onChange={e=>update(e.target.checked?"":undefined)}/>}
         {label}{required?t(" · Pflicht"," · Required"):null}</label>
       {key==="JoinPassword"&&<small>{t("Erlaubt: Buchstaben, Zahlen und _.@!-","Allowed: letters, numbers and _.@!-")}</small>}
-      <input aria-label={label} type="password" autoComplete="new-password" maxLength={o.maxLength} disabled={!required&&value===undefined} value={value??""} onChange={e=>update(e.target.value)}/>
+      {required&&<small>{t("Mindestens fünf Zeichen, kein change-me.","At least five characters, not change-me.")}</small>}
+      {(required||value!==undefined)&&<GamePassword label={label} required maxLength={o.maxLength} value={value??""} update={update} token={/token/i.test(key)}/>}
     </div>;
     return <OptionField key={key} label={label} type={o.type} value={value} onChange={update}
       choices={o.type==="choice"?o.values:undefined} maxLength={o.type==="text"?o.maxLength:undefined}
@@ -46,7 +59,7 @@ export function useCreation(id:string,kit=false){
   }
   const form=!id||kit&&list?.length===0?null:<div className="setup-block">
     <h3>{t("Zugang & Spieleinstellungen","Access & game settings")}</h3>
-    <p className="setting-note">{t("Diese Einstellungen gelten für die Installation. Nach einem Neuladen bitte erneut auswählen.","These settings apply to installation. Select them again after reloading.")}</p>
+    <p className="setting-note">{t("Spielzugänge gelten nur für diesen Server. Verwende ein eigenes Passwort je Rolle. Ausschalten löscht den eingegebenen Wert.","Game access applies to this server only. Use separate passwords for each role. Switching off clears the entry.")}</p>
     {!!passwords.length&&<><p className="setting-note">{id==="enshrouded"
       ?t("Ohne Gastpasswort ist der Beitritt offen. Für Admin und Freunde erzeugt das Panel zufällige Passwörter, wenn du keine eigenen setzt.","Guests can join freely without a guest password. Admin and friend passwords are randomized unless you set your own.")
       :t("Schalte den gewünschten Zugang ein, um ein eigenes Passwort zu vergeben. Admin- und RCON-Platzhalter werden durch Zufallswerte ersetzt.","Turn on a switch to set a custom password. Admin and RCON placeholders are replaced with random values.")}</p>
@@ -61,5 +74,5 @@ export function useCreation(id:string,kit=false){
       </div>:null;
     })}
   </div>;
-  return {form,reason,values};
+  return {form:<>{form}{settings.form}</>,reason,values,clear:async()=>{edit({});await settings.clear();}};
 }

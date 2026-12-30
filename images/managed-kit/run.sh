@@ -48,10 +48,11 @@ fi
 # No evaluation or sourcing of user-controlled configuration.
 tfargs=()
 JoinPassword=""
+joinConfigured=false
 while IFS='=' read -r key value || [[ -n $key ]]; do
   value=${value%$'\r'}
   case "$key" in
-    JoinPassword) [[ $value =~ ^[a-zA-Z0-9_.@!-]{0,32}$ ]] || exit 44 ;;
+    JoinPassword) [[ $value =~ ^[a-zA-Z0-9_.@!-]{0,32}$ ]] || exit 44 ; joinConfigured=true ;;
     sv_pure|mp_timelimit|mp_maxrounds|mp_winlimit|mp_autoteambalance|mp_teams_unbalance_limit|mp_friendlyfire|mp_forcecamera|mp_allowspectators|mp_disable_respawn_times|mp_waitingforplayers_time|sv_alltalk|sv_voiceenable|sv_pausable|sv_lan|sv_region|sv_stats|sv_allowdownload|sv_allowupload|sv_minrate|sv_maxrate|sv_minupdaterate|sv_maxupdaterate|fps_max|sv_log_onefile|sv_logfile|sv_logbans|sv_logecho|tf_bot_quota|tf_bot_difficulty)
       [[ $value =~ ^[0-9]{1,7}$ ]] || exit 44
       tfargs+=("+$key" "$value")
@@ -119,8 +120,8 @@ case "$GAME" in
     exec ./arma3server_x64 -port=2302 -config=panel/arma.cfg -profiles=profiles -name=Spielhafen "${extra[@]}" ;;
   dayz)
     sed -E "s/^[[:space:]]*maxPlayers[[:space:]]*=.*/maxPlayers = $Spieler;/;s/^[[:space:]]*template[[:space:]]*=.*/template = \"$Mission\";/;/^[[:space:]]*steamQueryPort[[:space:]]*=/d" serverDZ.cfg > panel/dayz.cfg
-    if [[ -n $JoinPassword ]]; then
-      sed -i -E '/^[[:space:]]*password[[:space:]]*=/d' panel/dayz.cfg
+    if $joinConfigured; then
+      sed -i -E '/^[[:space:]]*password[[:space:]]*=/Id' panel/dayz.cfg
       printf '\npassword = "%s";\n' "$JoinPassword" >> panel/dayz.cfg
     fi
     printf '\nsteamQueryPort = 27016;\n' >> panel/dayz.cfg
@@ -135,13 +136,17 @@ case "$GAME" in
       exit 44
     fi
     [[ -z ${Mods:-} ]] || extra+=("-mods=$Mods")
-    if [[ -n $JoinPassword ]]; then
+    if $joinConfigured; then
       mkdir -p ShooterGame/Saved/Config/WindowsServer
       ini=ShooterGame/Saved/Config/WindowsServer/GameUserSettings.ini
+      original=ShooterGame/Saved/Config/WindowsServer/.panel-original.ini
+      if [[ -s $ini && ! -e $original ]]; then
+        (umask 077; set -C; cat "$ini" > "$original")
+      fi
       touch "$ini"
-      sed -i -E '/^[[:space:]]*ServerPassword[[:space:]]*=/d' "$ini"
-      grep -qxF '[ServerSettings]' "$ini" || printf '\n[ServerSettings]\n' >> "$ini"
-      sed -i "/^\[ServerSettings\]$/a ServerPassword=$JoinPassword" "$ini"
+      sed -i -E '/^[[:space:]]*ServerPassword[[:space:]]*=/Id' "$ini"
+      grep -qiE '^\[ServerSettings\][[:space:]]*$' "$ini" || printf '\n[ServerSettings]\n' >> "$ini"
+      sed -i "/^\[ServerSettings\][[:space:]]*$/Ia ServerPassword=$JoinPassword" "$ini"
     fi
     cd ShooterGame/Binaries/Win64
     exec xvfb-run -a wine ArkAscendedServer.exe "${Karte}?listen?SessionName=$Sitzung" -Port=7777 -QueryPort=27015 "-WinLiveMaxPlayers=$Spieler" -RconEnabled=True -RconPort=27020 "-ServerAdminPassword=$RCON_PASS" -server -log "${extra[@]}" ;;

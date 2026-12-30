@@ -2,6 +2,21 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.21.0] - 2026-12-30
+
+### Added
+- Einstellungsentwürfe je Spiel und Variante speichern, laden und löschen. Zugangsschalter bleiben erhalten, Geheimnisse werden erneut eingegeben.
+- Spielpasswörter anzeigen, erzeugen und kopieren. Unterstützte Rollenpasswörter sind nach erneuter Admin-Bestätigung 20 Sekunden sichtbar.
+
+### Changed
+- Optionale Passwortfelder erscheinen erst beim Einschalten. Die Passwortregeln gelten auch beim Bearbeiten der Konfiguration.
+
+### Fixed
+- Die open.mp-Zugänge werden vor der Installation geprüft. DayZ und ARK: Survival Ascended berücksichtigen ausdrücklich deaktivierten Beitrittsschutz bei neu konfigurierten Kits.
+
+### Known issues
+- Die Zwischenablage kann im LAN ohne HTTPS gesperrt sein. Dateien und Lizenzen müssen erneut ausgewählt bzw. bestätigt werden. Die spielinterne Wirkung erfordert je Variante einen Beitrittstest.
+
 ## [1.20.0] - 2026-12-30
 
 ### Added

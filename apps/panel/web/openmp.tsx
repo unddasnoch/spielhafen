@@ -1,4 +1,5 @@
 import {Switch} from "./ui.tsx";
+import {GamePassword,useGameDraft} from "./creation-tools.tsx";
 import {SetupAction,SetupNameField,SetupReview,portSummary,setupPortBlocker} from "./setup-review.tsx";
 import {useEffect,useState} from "react";
 import {api} from "./main.tsx";
@@ -21,6 +22,10 @@ export function OpenMP({busy,step,run,onNavigate}:{busy:boolean;step?:string;run
   const [startMode,setStartMode]=useState<StartMode>("gungame"),[upload,selectUpload]=useState<File>(),[error,warn]=useState("");
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults("openmp");
   const [resources,setResources]=useState<ResourceChoice>();
+  const draft=useGameDraft("openmp","",{name,port,exposure,resources,mode:startMode,enabled:join===undefined?[]:["password"]},d=>{
+    rename(d.name);edit(d.port??7777);setExposure(d.exposure??"local");setResources(d.resources??resourceDefaults);
+    chooseMode(d.mode==="package"||d.mode==="amx"?d.mode:"gungame");setJoin(d.enabled.includes("password")?"":undefined);setRconPassword("");
+  });
   const portCheck=usePortCheck({kind:"openmp",port,enabled:!busy&&!installing&&!step,autoSelect:edit});
   useEffect(()=>{if(resourceDefaults&&!resources)setResources(resourceDefaults);},[resourceDefaults]);
   const refresh=async()=>{set(await api("openmp"));warn("");};
@@ -56,7 +61,7 @@ export function OpenMP({busy,step,run,onNavigate}:{busy:boolean;step?:string;run
         if(result.packageInfo){
           toast(`open.mp-Paket integriert: ${result.packageInfo.imported} Dateien übernommen, ${result.packageInfo.skipped} übersprungen.`);
         }else if(startMode==="amx")toast("AMX-Gamemode integriert und Server gestartet.");
-        onNavigate?.("Meine Server");
+        await draft.clear();setRconPassword("");setJoin(undefined);onNavigate?.("Meine Server");
       }finally{setInstalling(false);}
     });
   }
@@ -78,9 +83,10 @@ export function OpenMP({busy,step,run,onNavigate}:{busy:boolean;step?:string;run
           <SetupPortField label="UDP-Port" check={portCheck} onChange={edit}/>
           <div className="setup-option">
             <label className="check-option"><Switch help={["Spieler benötigen dieses Passwort zum Beitreten.","Players need this password to join."]} checked={join!==undefined} onChange={e=>setJoin(e.target.checked?"":undefined)}/>Beitrittspasswort</label>
-            <input aria-label="Beitrittspasswort" type="password" autoComplete="new-password" maxLength={32} disabled={join===undefined} value={join??""} onChange={e=>setJoin(e.target.value)}/>
+            {join!==undefined&&<GamePassword label="Beitrittspasswort" required maxLength={32} value={join} update={setJoin}/>}
           </div>
-          <label>RCON-Passwort (Pflichtfeld)<input aria-describedby="omp-rcon-hint" type="password" name="rconPassword" value={rconPassword} minLength={8} maxLength={32} autoComplete="new-password" spellCheck={false} placeholder="8–32 Zeichen, Buchstaben und Zahlen" onChange={e=>{setRconPassword(e.target.value);warn("");}} aria-invalid={rconPassword.length>0&&!rconValid||undefined} required/></label>
+          <div>RCON-Passwort (Pflichtfeld)<GamePassword label="RCON-Passwort" name="rconPassword" value={rconPassword} maxLength={32} required update={v=>{setRconPassword(v);warn("");}}/></div>
+          {draft.form}
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
         </div>
         <p id="omp-rcon-hint" className="setting-note">Pflicht: 8–32 Zeichen, nur Buchstaben und Zahlen (kein „changeme“). Wird lokal in der Server-Konfiguration gespeichert und von der Panel-Konsole verwendet.</p>

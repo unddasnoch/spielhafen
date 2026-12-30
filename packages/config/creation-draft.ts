@@ -1,0 +1,29 @@
+import {z} from "zod";
+import {optionId,validateOptionValue,type ConfigOption} from "./managed.ts";
+import {properties} from "./properties.ts";
+
+const name=z.string().max(64).regex(/^[^\x00-\x1f]*$/);
+const values=z.record(z.string().max(180),z.string().max(4096));
+export const draftSchema=z.strictObject({
+  name,port:z.int().min(0).max(65535).optional(),exposure:z.enum(["local","network"]).optional(),
+  resources:z.strictObject({cpuCores:z.number().nonnegative().nullable(),memoryMiB:z.int().nonnegative().nullable()}).optional(),
+  heap:z.int().nonnegative().optional(),version:z.string().max(180).regex(/^[a-z0-9._+ -]*$/i).optional(),
+  mode:z.enum(["gungame","package","amx","legacy","enhanced"]).optional(),slots:z.int().positive().optional(),
+  dune:z.strictObject({region:z.enum(["Europe","Asia","North America","South America","Oceania"]),
+    address:z.string().regex(/^[0-9.]{0,15}$/),hours:z.int(),keep:z.int(),ram:z.int(),cpus:z.int()}).optional(),
+  values:values.default({}),enabled:z.array(z.string().max(180)).max(32).default([])
+});
+export type CreationDraft=z.infer<typeof draftSchema>;
+export function parseDraft(kind:string,options:ConfigOption[],input:unknown){
+  const data=draftSchema.parse(input);
+  const byKey=new Map(options.map(o=>[optionId(o),o]));
+  if(kind==="minecraft")properties("",data.values);
+  else for(const [key,value] of Object.entries(data.values)){
+    const option=byKey.get(key);
+    if(!option||option.type==="password"||/password|token|secret|licensekey/i.test(key))throw Error("Ungültiges Entwurfsfeld.");
+    validateOptionValue(option,value);
+  }
+  if(data.enabled.some(key=>byKey.get(key)?.type!=="password"))throw Error("Ungültiger Zugang.");
+  if(data.dune&&kind!=="dune")throw Error("Ungültiges Spiel.");
+  return data;
+}

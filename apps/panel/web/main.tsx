@@ -49,7 +49,7 @@ type Status={profiles:Profile[];servers:Server[];contact:string;draft:null|{upda
   instance:null|{release:Release;heap:number};step:string;status:string;termsUrl:string;
   heap:{label:string;min:number;max:number;default?:number}};
 export async function api(path:string,body?:object,extraHeaders?:Record<string,string>){
-  const task=path==="setup/draft"||path==="setup/code/check"?undefined:body instanceof File?"Datei hochladen und prüfen":body?"Anfrage wird bearbeitet":
+  const task=path==="setup/draft"||path==="setup/code/check"||path==="creation-draft"?undefined:body instanceof File?"Datei hochladen und prüfen":body?"Anfrage wird bearbeitet":
     ({packs:"Modpacks suchen","pack-versions":"Pack-Versionen laden",versions:"Serverversionen laden",secrets:"Schlüsselstatus laden"} as Record<string,string>)[path.split("?")[0]];
   const id=Symbol(),method=body?"POST":"GET",target=`/api/${path}`;
   const headers=(contentType?:string)=>({...(contentType?{"Content-Type":contentType}:{}),...(extraHeaders??{})});
@@ -133,7 +133,10 @@ function App(){
     if(!res.ok)throw Error(result.error);
   }
   const d=s?.draft;
-  const mc=useCreation(d&&!d.update?"minecraft":"");
+  const mc=useCreation(d&&!d.update?"minecraft":"",false,{variant:d?.release.pack?.digest.slice(0,64)??d?.release.kind??"paper",input:{name,heap:ram,resources:mcCpu,exposure,version},restore:saved=>{
+    rename(saved.name);edit(saved.heap??ram);setMcCpu(saved.resources??resourceDefaults);setExposure(saved.exposure??"local");
+    if(saved.version)choose(saved.version);
+  }});
   useEffect(()=>{
     if(resourceDefaults&&!mcCpu&&d)setMcCpu({cpuCores:d.cpuCores===undefined?resourceDefaults.cpuCores:d.cpuCores,memoryMiB:resourceDefaults.memoryMiB});
   },[resourceDefaults,d]);
@@ -176,6 +179,7 @@ function App(){
         }
       }finally{
         const fresh=await load();
+        if((action==="install"||action==="decline")&&!fresh.draft&&!d?.update)await mc.clear();
         if(action==="install"&&!fresh.draft)showServers();
         if(action==="prepare"&&fresh.draft)go("Minecraft");
       }

@@ -1,5 +1,6 @@
 import {Switch} from "./ui.tsx";
 import {useEffect,useState} from "react";
+import {useGameDraft} from "./creation-tools.tsx";
 import {api} from "./main.tsx";
 import {english} from "./language.ts";
 import {ActionBar,CheckList,SetupFlow,StatusBox} from "./ui.tsx";
@@ -9,12 +10,17 @@ type State={busy:boolean;world?:{name:string;region:string;address:string;state:
 const t=(de:string,en:string)=>english?en:de;
 export function DuneSetup({compact=false}:{compact?:boolean}){
   const [host,setHost]=useState<Host>(),[status,set]=useState<State>();
-  const [config,edit]=useState({name:"Arrakis",region:"Europe",address:"",hours:24,keep:7,ram:20,cpus:4});
+  const [config,edit]=useState({name:"Arrakis",region:"Europe" as "Europe"|"Asia"|"North America"|"South America"|"Oceania",address:"",hours:24,keep:7,ram:20,cpus:4});
   const [terms,show]=useState<{url:string;revision:string}>(),[consent,agree]=useState(false);
   const [token,save]=useState(""),[busy,lock]=useState(false),[error,warn]=useState(""),[note,notify]=useState("");
   const world=status?.world,stopped=["created","exited"].includes(world?.state??"");
   const refresh=async()=>set(await api("dune"));
   const [checking,checkingNow]=useState(false);
+  const {name,...dune}=config;
+  const draft=useGameDraft("dune","",{name,dune},d=>{
+    if(d.dune)edit({name:d.name,...d.dune});
+    save("");agree(false);show(undefined);
+  });
   const check=async()=>{checkingNow(true);warn("");try{setHost(await api("dune-host"));}catch{setHost(undefined);warn(t("Docker-Verbindung prüfen.","Check Docker connectivity."));}finally{checkingNow(false);}};
   useEffect(()=>{
     const load=()=>refresh().catch(()=>warn(t("Status nicht verfügbar.","Status unavailable.")));
@@ -28,6 +34,7 @@ export function DuneSetup({compact=false}:{compact?:boolean}){
     try{
       if(action==="terms"){show(await api("dune/terms"));return;}
       await api("dune",action==="install"?{action,config,token,revision:terms?.revision,accepted:consent}:action==="token"?{action,token}:{action});
+      if(action==="install")await draft.clear();
       save("");notify(t("Auftrag ausgeführt. Status wird aktualisiert.","Command completed. Refreshing status."));
     }catch(e){warn((e as Error).message);}
     finally{lock(false);await refresh().catch(()=>{});}
@@ -69,7 +76,7 @@ export function DuneSetup({compact=false}:{compact?:boolean}){
         <div className="setup-block"><h3>{t("Server einrichten","Server setup")}</h3>
         <div className="setup-fields">
           <label>{t("Servername","Server name")}<input value={config.name} maxLength={48} onChange={e=>edit({...config,name:e.target.value})}/></label>
-          <label>Region<select value={config.region} onChange={e=>edit({...config,region:e.target.value})}>{["Europe","Asia","North America","South America","Oceania"].map(r=><option key={r}>{r}</option>)}</select></label>
+          <label>Region<select value={config.region} onChange={e=>edit({...config,region:e.target.value as typeof config.region})}>{["Europe","Asia","North America","South America","Oceania"].map(r=><option key={r}>{r}</option>)}</select></label>
           <label className="full-field">{t("IPv4-Adresse für Spieler","Player-facing IPv4 address")}<input placeholder="192.168.1.10" value={config.address} onChange={e=>edit({...config,address:e.target.value})}/></label>
         </div>
         <p>{t("Spieler erhalten diese IPv4-Adresse. Prüfe vor dem Start die Firewall für alle Netzwerkschnittstellen.","Players receive this IPv4 address. Check the firewall on all interfaces before starting.")} UDP 7777–7801 · TCP 31982</p></div>
@@ -81,6 +88,7 @@ export function DuneSetup({compact=false}:{compact?:boolean}){
           <label>{t("Intervall in Stunden","Hours between backups")}<input type="number" min={1} max={168} value={config.hours} onChange={e=>edit({...config,hours:+e.target.value})}/></label>
           <label>{t("Automatische Backups behalten","Automatic backups to keep")}<input type="number" min={1} max={100} value={config.keep} onChange={e=>edit({...config,keep:+e.target.value})}/></label>
         </div></div>
+        {draft.form}
         {host?.ready&&<div className="setup-block">{secret}</div>}
         {terms&&<>
           <a target="_blank" rel="noreferrer" href={terms.url}>Steam Subscriber Agreement ↗</a>

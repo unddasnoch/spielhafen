@@ -5,6 +5,7 @@ import {PortList,usePortCheck,SetupPortField} from "./port-check.tsx";
 import {SecretField,type Entry} from "./secrets.tsx";
 import {NetworkChoice,type Exposure} from "./network.tsx";
 import {SetupGuide} from "./setup-guide.tsx";
+import {useGameDraft} from "./creation-tools.tsx";
 import {ResourceFields,useResourceDefaults,validResourceChoice,type ResourceChoice} from "./resources.tsx";
 type Edition="legacy"|"enhanced";
 type Terms={url:string;revision:string};
@@ -18,6 +19,10 @@ export function FiveMPanel({locked,error,run,onNavigate=()=>{}}:{locked:boolean;
   const [installing,setInstalling]=useState(false),dialog=useRef<HTMLDialogElement>(null),reopened=useRef(false);
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults("fivem");
   const [resources,setResources]=useState<ResourceChoice>();
+  const draft=useGameDraft("fivem","",{name,port,exposure,resources,slots,mode:edition},d=>{
+    setName(d.name);setPort(d.port??30120);setEdition(d.mode==="enhanced"?"enhanced":"legacy");setSlots(d.slots??8);
+    setExposure(d.exposure??"local");setResources(d.resources??resourceDefaults);
+  });
   const portCheck=usePortCheck({kind:"fivem",port,enabled:!locked&&!installing&&!!status,autoSelect:status?.pending?undefined:setPort});
   useEffect(()=>{
     if(resourceDefaults&&!resources){
@@ -49,7 +54,7 @@ export function FiveMPanel({locked,error,run,onNavigate=()=>{}}:{locked:boolean;
     });
   }
   async function cancelDraft(){
-    await run(async()=>{await api("fivem",{action:"decline"});setStatus(await api("fivem"));setTerms(undefined);setPreflight(undefined);dialog.current?.close();reopened.current=false;});
+    await run(async()=>{await api("fivem",{action:"decline"});await draft.clear();setStatus(await api("fivem"));setTerms(undefined);setPreflight(undefined);dialog.current?.close();reopened.current=false;});
   }
   async function install(){
     if(!pending||!terms)return;
@@ -57,7 +62,7 @@ export function FiveMPanel({locked,error,run,onNavigate=()=>{}}:{locked:boolean;
     await run(async()=>{
       try{
         await api("fivem",{action:"install",owner:pending.owner,revision:terms.revision,maxClients:slots});
-        setStatus(await api("fivem"));setTerms(undefined);setPreflight(undefined);dialog.current?.close();reopened.current=false;onNavigate("Meine Server");
+        await draft.clear();setStatus(await api("fivem"));setTerms(undefined);setPreflight(undefined);dialog.current?.close();reopened.current=false;onNavigate("Meine Server");
       }finally{setInstalling(false);}
     });
   }
@@ -86,6 +91,7 @@ export function FiveMPanel({locked,error,run,onNavigate=()=>{}}:{locked:boolean;
         {exposure==="network"&&<p>Der Server wird im lokalen Netzwerk erreichbar. Firewall prüfen; keine Router-Portweiterleitung einrichten.</p>}
         {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={busy||!status}/>
           :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
+        {draft.form}
         <SetupReview version={edition==="legacy"?"Legacy":"Enhanced"} exposure={exposure} ports={portSummary(portCheck,port+" TCP/UDP")} resources={resources}/>
         <SetupAction reason={(busy||!status?"Ein anderer Vorgang läuft oder die Daten werden geladen.":"")||(!name.trim()?"Gib einen Namen für den Server ein.":"")||setupPortBlocker(portCheck)||(!validResourceChoice(resources)?"Prüfe CPU und RAM.":"")} onClick={()=>void prepare()}>{pending?"Einrichtung fortsetzen":"Weiter zu Schlüssel und Lizenz"}</SetupAction>
       </fieldset>

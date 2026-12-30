@@ -277,6 +277,14 @@ zurückgesetzten Passwörtern beenden die Sitzungen des betroffenen Kontos.
 5. **Patch Notes:** Alle Versionen und Änderungen am Panel im eigenen Reiter; die Startseite zeigt stattdessen die Live-Auslastung (CPU, RAM, Netzwerk, Server, ggf. Nodes).
 6. **Backups:** Vor Updates und vor Experimenten eine vollständige Sicherung erstellen. Exportiere wichtige Backups zusätzlich außerhalb des Hosts.
 
+### Einstellungen und Spielzugang
+
+Mit **Entwurf speichern** sicherst du die aktuellen Einstellungen im Panel. Öffne später dasselbe Spiel und dieselbe Variante und wähle **Entwurf laden**. Das ersetzt die aktuellen Formularwerte. Aktualisiere den Entwurf nach Änderungen. Lizenzdialoge und ihre Installationsstände sind davon getrennt. Der Einstellungsentwurf kann separat gelöscht werden.
+
+Ein gespeicherter Passwortschalter merkt sich nur, dass ein Zugang eingerichtet werden soll. Gib das Passwort nach dem Laden erneut ein. Wähle Dateien neu aus und prüfe die Lizenzen. Ein ausgeschalteter Beitrittsschutz erlaubt grundsätzlich den Zugang ohne Spielpasswort; Netzwerk und spielinterne Zugriffsbeschränkungen gelten weiter.
+
+Verwende für jede Rolle ein separates Passwort. Unter **Meine Server → Konfiguration** lassen sich unterstützte Admin-, Freundes- und RCON-Passwörter nach erneuter Bestätigung des Panel-Admin-Passworts für 20 Sekunden anzeigen. Die Anzeige liest die jeweilige Spielkonfiguration. Interne Steuerungsschlüssel bleiben verborgen. Auf gemeinsam genutzten Geräten die Zwischenablage anschließend leeren.
+
 ### Verbindungen prüfen
 
 Bei einer leeren Installation zeigt **Start** die nächsten Aufgaben, die lokalen Voraussetzungen und aktuelle Ressourcen. Mit **Spielserver erstellen** öffnest du den Katalog. Sobald ein lokaler Spielserver angelegt ist, erscheint die Live-Übersicht. Eine Fleet-Zentrale führt stattdessen zur Standortverwaltung.

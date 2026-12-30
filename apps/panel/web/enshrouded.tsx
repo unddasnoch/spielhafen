@@ -18,7 +18,9 @@ export function SteamGame({title,locked,run,onNavigate}:{title:string;locked:boo
   const [installing,setInstalling]=useState(false);
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults(path);
   const [resources,setResources]=useState<ResourceChoice>();
-  const creation=useCreation(path);
+  const creation=useCreation(path,false,{input:{name,port,exposure,resources},restore:d=>{
+    rename(d.name);edit(d.port??initialPort);setExposure(d.exposure??"local");setResources(d.resources??resourceDefaults);
+  }});
   const portCheck=usePortCheck({kind:path,port,enabled:!locked&&!!status,autoSelect:status?.pending?undefined:edit});
   useEffect(()=>{
     if(resourceDefaults&&!resources){
@@ -41,6 +43,7 @@ export function SteamGame({title,locked,run,onNavigate}:{title:string;locked:boo
       let installed=false;
       try{
         const result=await api(path,body);
+        if(isInstall||(body as {action:string}).action==="decline")await creation.clear();
         if(result.terms){await refresh();show(result.terms);dialog.current?.showModal();}
         if(isInstall){installed=true;onNavigate?.("Meine Server");}
       }finally{

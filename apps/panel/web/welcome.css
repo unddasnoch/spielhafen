@@ -12,3 +12,8 @@
 .network-summary dd{margin:0}
 .network-summary dt{color:#acd1dc}
 @media(max-width:740px){.welcome-panel,.network-summary dl{grid-template-columns:minmax(0,1fr)}.network-summary dd{margin-bottom:10px}.welcome-actions button{width:100%}}
+.game-password,.game-draft{min-width:0;overflow-wrap:anywhere}
+.game-password .section-actions,.game-draft .section-actions{display:flex;flex-wrap:wrap;gap:8px;margin-block:8px}
+.game-password .section-actions button,.game-draft .section-actions button{margin:0;min-height:44px;white-space:normal;max-width:100%}
+.game-password input{max-width:100%;margin-bottom:0}
+.game-draft{grid-column:1/-1}

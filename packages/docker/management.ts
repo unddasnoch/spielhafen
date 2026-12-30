@@ -374,6 +374,16 @@ function configSpec(kind:ManagedKind,path:string){
 export function managedConfigSpecs(kind:ManagedKind){
   return (configTemplates[kind]?.configs??[]).map(c=>({path:c.path,format:c.format,options:c.options}));
 }
+export async function readGameCredential(target:ManagedServer,path:string,key:string){
+  const spec=configSpec(target.kind,path);
+  const option=spec.options.find(o=>o.key.join(".")===key&&o.type==="password");
+  if(!option||!/admin|rcon|name=friend/i.test(key))throw Error("Zugang nicht verfügbar.");
+  const result=JSON.parse(await helper(target,["config-read",spec.path])) as {exists:boolean;text?:string};
+  if(!result.exists||!result.text)throw Error("Konfiguration fehlt.");
+  const value=configValues(spec.format,result.text,spec.options)[key];
+  if(!value||/^change-me/i.test(value))throw Error("Kein Passwort verfügbar.");
+  return value;
+}
 export async function readManagedConfig(target:ManagedServer,path:string){
   const spec:ConfigSpec=configSpec(target.kind,path);
   if(await managedRunningState(target)==="unknown")throw Error("Serverstatus unbekannt. Konfiguration bleibt gesperrt.");
@@ -381,8 +391,13 @@ export async function readManagedConfig(target:ManagedServer,path:string){
   if(!result.exists)return {path:spec.path,format:spec.format,options:spec.options,values:{},hash:"",exists:false};
   const raw=result.text!;
   const values=configValues(spec.format,raw,spec.options);
-  for(const option of spec.options)if(option.type==="password")delete values[option.key.join(".")];
-  return {path:spec.path,format:spec.format,options:spec.options,values,hash:sha256(raw),exists:true};
+  const protectedKeys:string[]=[];
+  for(const option of spec.options)if(option.type==="password"){
+    const key=option.key.join(".");
+    if(values[key])protectedKeys.push(key);
+    delete values[key];
+  }
+  return {path:spec.path,format:spec.format,options:spec.options,values,protectedKeys,hash:sha256(raw),exists:true};
 }
 export async function writeManagedConfig(target:ManagedServer,path:string,changes:Record<string,string>,hash:string){
   const spec=configSpec(target.kind,path);

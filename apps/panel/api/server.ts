@@ -1,4 +1,6 @@
 import {creationChanges} from "../../../packages/config/creation.ts";
+import {parseDraft} from "../../../packages/config/creation-draft.ts";
+import {privileged,validateGameAccess} from "../../../packages/config/access.ts";
 import Fastify,{type FastifyReply,type FastifyRequest} from "fastify";
 import type {Transfer} from "../../../packages/docker/progress.ts";
 import {agreements,changeWorldExposure,changeWorldPort,createWorld,discardWorld,updateWorld,worldControl,worldDisplay,worldStatus,type World} from "../../../packages/docker/enshrouded.ts";
@@ -95,7 +97,7 @@ function set(key:string,value:unknown) {
 }
 const token = () => randomBytes(24).toString("hex");
 import {migrationPlan,moveStorage,revertStorage,type Move} from "../../../packages/docker/migration.ts";
-import {originalVolume} from "../../../packages/docker/management.ts";
+import {originalVolume,readGameCredential} from "../../../packages/docker/management.ts";
 import {selectVolume} from "../../../packages/docker/volume-names.ts";
 const moveKey=(kind:string,owner:string)=>`storageMove:${kind}:${owner}`;
 for(const row of db.prepare("SELECT k,v FROM settings WHERE k LIKE 'storageMove:%'").all()){
@@ -3628,6 +3630,17 @@ async function runNodeBackup(target:ManagedServer,id?:string){
   }finally{step="";}
 }
 const isJavaHeapOption=(kind:string,path:string,key:string)=>isJavaGame(kind)&&path==="panel/server.properties"&&(key==="HeapGiB"||key==="HeapMiB");
+app.post("/api/my-servers/:kind/:owner/credential",async(req,reply)=>{
+  reply.header("Cache-Control","no-store");
+  const {kind,owner}=managedParams(req);
+  const body=z.strictObject({password:z.string().min(1).max(256),path:z.string().max(512),key:z.string().max(180)}).parse(req.body);
+  const keys=throttleKeys(req,"game-credential");
+  if(throttleWait(keys))throw userError("Zu viele Versuche. Bitte später erneut versuchen.");
+  try{checkAdminPassword(body.password);}catch(e){throttleFail(keys);throw e;}
+  if(step)throw userError("Ein anderer Vorgang läuft.");
+  try{return {value:await readGameCredential(managedServer(kind as ManagedKind,owner),body.path,body.key)};}
+  catch{throw userError("Kein Spielpasswort verfügbar. Server und Konfiguration prüfen.");}
+});
 app.get("/api/my-servers/:kind/:owner/config",async req=>{
   const {kind,owner}=managedParams(req);
   if(step)throw Error("Ein anderer Vorgang läuft. Bitte kurz warten.");
@@ -3651,6 +3664,18 @@ app.post("/api/my-servers/:kind/:owner/config",async req=>{
     changes:z.record(z.string().max(256),z.string().max(256)).refine(value=>Object.keys(value).length<=32&&Object.keys(value).length>0)}).parse(req.body);
   if(Object.keys(body.changes).some(key=>isJavaHeapOption(kind,body.path,key)))
     throw userError("Der Arbeitsspeicher wird über die Auswahl in den Einstellungen verwaltet.",{hint:"Dort Regler oder eigenen Wert wählen; Docker ergänzt automatisch 1024 MiB JVM-Puffer."});
+  const spec=managedConfigSpecs(kind as ManagedKind).find(s=>s.path===body.path);
+  for(const option of spec?.options??[]){
+    const key=option.key.join(".");
+    if(option.type!=="password"||!Object.hasOwn(body.changes,key))continue;
+    const value=body.changes[key];
+    if(value||privileged(key)||kind==="valheim")validateGameAccess(kind,key,value);
+  }
+  if(kind==="windrose"){
+    const key="ServerDescription_Persistent.Password",flag="ServerDescription_Persistent.IsPasswordProtected";
+    if(Object.hasOwn(body.changes,key))body.changes[flag]=String(!!body.changes[key]);
+    else if(Object.hasOwn(body.changes,flag))throw userError("Passwortschutz über das Beitrittspasswort ändern.");
+  }
   if(kind==="ark-survival-ascended"&&body.changes.Mods!==undefined){
     const mods=body.changes.Mods.trim();
     if(mods&&!/^[1-9]\d{0,11}(,[1-9]\d{0,11})*$/.test(mods))
@@ -3984,6 +4009,20 @@ app.post("/api/my-servers",async req=>{
   }finally{step="";}
 });
 const creationSchema=z.record(z.string(),z.string().max(4096)).optional();
+app.post("/api/creation-draft",async req=>{
+  const {kind,variant,draft}=z.strictObject({kind:z.union([z.enum(MANAGED_KINDS),z.literal("dune")]),
+    variant:z.string().regex(/^[a-zA-Z0-9_.-]{0,100}$/),draft:z.unknown().optional()}).parse(req.body);
+  const key=`creationDraft:${kind}:${variant}`;
+  if(draft===null){db.prepare("DELETE FROM settings WHERE k=?").run(key);return {draft:null};}
+  const value=draft===undefined?get(key):draft;
+  if(value==null)return {draft:null};
+  const options=kind==="dune"?[]:managedConfigSpecs(kind).flatMap(s=>s.options);
+  try{
+    const clean=parseDraft(kind,options,value);
+    if(draft!==undefined)set(key,clean);
+    return {draft:clean};
+  }catch{throw userError("Entwurf ungültig. Eingaben und Spielversion prüfen.");}
+});
 app.get("/api/creation/:kind",async req=>{
   const {kind}=z.object({kind:z.enum(MANAGED_KINDS)}).parse(req.params);
   return {options:managedConfigSpecs(kind).flatMap(spec=>spec.options)};
@@ -4454,6 +4493,8 @@ app.post("/api/openmp",{bodyLimit:134217728},async req=>{
     const upload=Buffer.isBuffer(req.body);
     const install=async(name:string,port:number,exposure:Exposure|undefined,start:OmpStart,rconPassword:unknown,resources?:{cpuCores?:number|null;memoryMiB?:number|null})=>{
       const password=validateOmpRconPassword(rconPassword);
+      const join=req.headers["x-openmp-join-password"];
+      const changes=join===undefined?undefined:creationChanges("openmp",managedConfigSpecs("openmp"),{password:z.string().regex(/^[A-Za-z0-9_.@!-]{1,32}$/).parse(join)});
       await requirePorts("openmp",port);
       step="Open.mp und Linux-Laufzeit installieren";
       let created:Omp|undefined,packageInfo:{imported:number;skipped:number;mode:string}|undefined;
@@ -4461,9 +4502,7 @@ app.post("/api/openmp",{bodyLimit:134217728},async req=>{
         await cancellableInstall(async()=>{
           const result=await installOmp(name,port,exposure,start,password);
           created=result.server;
-          const join=req.headers["x-openmp-join-password"];
-          if(join!==undefined){
-            const changes=creationChanges("openmp",managedConfigSpecs("openmp"),{password:z.string().regex(/^[A-Za-z0-9_.@!-]{1,32}$/).parse(join)});
+          if(changes){
             await applyManagedCreationOptions("openmp",created,changes);
           }
           packageInfo=result.packageInfo;
