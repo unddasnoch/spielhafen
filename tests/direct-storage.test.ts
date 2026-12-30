@@ -6,7 +6,7 @@ import {join} from "node:path";
 import {directFile,directMount} from "../packages/docker/direct-storage.ts";
 
 test("Direktzugriff: ungültige Pfade werden vor dem Öffnen abgewiesen",async()=>{
-  for(const path of ["../secret","/etc/passwd","a\\b","a//b",".hidden","token.txt","debug-passcode.txt","server.cfg","SERVER.CFG"])
+  for(const path of ["../secret","/etc/passwd","a\\b","a//b",".hidden","token.txt","debug-passcode.txt","server.cfg","SERVER.CFG","server/tshock/setup-code.txt"])
     await assert.rejects(directFile("/missing",["read",path]),/geschützter/);
 });
 

@@ -1,6 +1,11 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {parseManagedResourceUsage,safeRelativePath,validManagedBackup} from "../packages/docker/management.ts";
+import {cleanGameLog,parseManagedResourceUsage,safeRelativePath,validManagedBackup} from "../packages/docker/management.ts";
+test("TShock: Einrichtungscode vor Kürzung aus Logzeilen entfernen",()=>{
+  const result=cleanGameLog("ready\nTo setup the server, join the game and type /setup \x1b[32m1234567\nok\n/setup 123456");
+  assert(!result.includes("123456"));
+  assert(result.includes("ready")&&result.includes("ok"));
+});
 
 test("Dateibrowser: nur relative, begrenzte Pfade unterhalb des Servervolumes",()=>{
   assert.equal(safeRelativePath(""),"");

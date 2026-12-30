@@ -2,8 +2,8 @@ import {execFileSync} from "node:child_process";
 import {randomUUID} from "node:crypto";
 import {setTimeout as delay} from "node:timers/promises";
 import assert from "node:assert/strict";
-import {createTerraria,discardTerraria,terrariaControl,terrariaStatus,terrariaOverview} from "../packages/docker/terraria.ts";
-import {readManagedConfig,writeManagedConfig} from "../packages/docker/management.ts";
+import {createTerraria,discardTerraria,terrariaControl,terrariaStatus,terrariaOverview,terrariaUpdate} from "../packages/docker/terraria.ts";
+import {readManagedConfig,writeManagedConfig,managedFile,managedFiles,readGameCredential,managedLogs} from "../packages/docker/management.ts";
 
 const docker=(...args)=>execFileSync("docker",args,{timeout:15000,stdio:["ignore","pipe","pipe"]});
 const edition=process.argv[2]??"vanilla";
@@ -22,6 +22,7 @@ try{
   for(const [key,value] of Object.entries(changes))assert.equal(saved.values[key],value);
   docker("run","--rm","--network","none","-v",`terraria-${owner}:/data:ro`,"node:24-alpine","test","!","-e",world);
   let identity;
+  let firstCode;
   for(let n=0;n<2;n++){
     await terrariaControl(server,"start");
     const deadline=Date.now()+240000;
@@ -47,8 +48,36 @@ try{
     assert.equal(data.readInt32LE(pos),1200);
     assert.equal(data.readInt32LE(pos+4),4200);
     assert.equal(data.readInt32LE(pos+8),1);
+    if(edition==="tshock"){
+      const code=await readGameCredential(target,"server/tshock/setup-code.txt","setup-code");
+      assert(/^\d{6,7}$/.test(code));
+      firstCode??=code;
+      assert(firstCode===code);
+      assert(!(await managedLogs(target)).log.includes(code));
+      await assert.rejects(readGameCredential({...target,server:{...server,edition:"vanilla"}},"server/tshock/setup-code.txt","setup-code"));
+    }
     await terrariaControl(server,"stop");
+    if(edition==="tshock"){
+      assert(!(await managedFiles(target,"server/tshock")).entries.some(e=>e.name==="setup-code.txt"));
+      await assert.rejects(managedFile(target,"server/tshock/setup-code.txt"));
+    }
     console.log(edition,server.version,n?"Restart OK":"First world OK");
+    if(n===0&&edition!=="vanilla"){
+      const marker=edition==="tshock"?"server/ServerPlugins/HarborTest.dll":"Mods/HarborTest.tmod";
+      const inspect=(action)=>docker("run","--rm","--network","none","--user","1000:1000","-v",`terraria-${owner}:/data`,"node:24-alpine","node","-e",`
+        const fs=require("fs"),crypto=require("crypto");
+        process.chdir("/data");
+        const [marker,action,edition]=process.argv.slice(1);
+        if(action==="add")fs.writeFileSync(marker,"test",{flag:"wx"});
+        const files=["serverconfig.txt",marker,...(edition==="tshock"?["server/tshock/tshock.sqlite","server/tshock/config.json"]:[])];
+        for(const file of files)console.log(crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"));
+        if(action==="remove")fs.unlinkSync(marker);
+      `,marker,action,edition);
+      const snapshot=inspect("add");
+      await terrariaUpdate(server,console.log);
+      assert(snapshot.equals(inspect("remove")),"Update changed saved settings or plugin files");
+      console.log(edition,"Update preserved state");
+    }
   }
 }finally{
   await terrariaControl(server,"stop").catch(()=>{});

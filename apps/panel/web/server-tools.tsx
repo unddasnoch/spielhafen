@@ -240,6 +240,14 @@ type ConfigOption={key:string[];label:{de:string;[language:string]:string};type:
 type ConfigFile={path:string;format:string;options:ConfigOption[];values:Record<string,string>;protectedKeys?:string[];hash:string;exists:boolean};
 const optionId=(o:ConfigOption)=>o.key.join(".");
 const fallbackValue=(o:ConfigOption)=>o.type==="boolean"?"false":o.type==="integer"||o.type==="number"?String(o.min??0):o.type==="choice"?o.values?.[0]??"":"";
+export function TShockSetup({owner}:{owner:string}){
+  return <div className="setup-block">
+    <h3>{english?"First TShock administrator":"Erster TShock-Administrator"}</h3>
+    <p>{english?"After first start, join the server and enter /setup followed by the code in game. It grants temporary administrator rights. Keep it private. After setup the code may no longer be available.":"Nach dem ersten Start im Spiel beitreten und /setup gefolgt vom Code eingeben. Er verleiht vorübergehend Administratorrechte. Halte ihn geheim. Nach der Einrichtung ist der Code eventuell nicht mehr verfügbar."}</p>
+    <GameCredential url={route("terraria",owner,"credential")} path="server/tshock/setup-code.txt"
+      option={{type:"password",key:["setup-code"],label:{de:english?"TShock setup code":"TShock-Einrichtungscode"}}}/>
+  </div>;
+}
 function GameCredential({url,path,option}:{url:string;path:string;option:ConfigOption}){
   const [value,reveal]=useState(""),[error,fail]=useState(false),[busy,wait]=useState(false);
   useEffect(()=>{

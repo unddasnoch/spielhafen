@@ -13,13 +13,16 @@ import assert from "node:assert/strict";
 
 const {chromium}=createRequire(import.meta.url)("playwright-core");
 const live=process.argv.includes("--terraria-live");
+const edition=process.argv.find(a=>a.startsWith("--edition="))?.slice(10)??"vanilla";
+assert(["vanilla","tmodloader","tshock"].includes(edition));
+const game=edition==="vanilla"?"terraria":`terraria-${edition}`;
 function docker(...args){
   try{return execFileSync("docker",args,{encoding:"utf8",timeout:20000,maxBuffer:16*1024*1024,stdio:"pipe"}).trim();}
   catch{throw Error(`Docker test operation failed: ${args[0]}`);}
 }
 if(live){
   assert(!process.env.PANEL_STORAGE_ROOT);
-  assert(!docker("image","ls","-q","spielhafen-terraria:1"),"Use a test engine without an existing Terraria image");
+  assert(!docker("image","ls","-q",`spielhafen-${game}:1`),"Use a test engine without an existing Terraria image");
 }
 const {outputFiles}=await build({entryPoints:["apps/panel/web/main.tsx"],bundle:true,minify:true,write:false,outfile:"app.js"});
 const browser=await chromium.launch({channel:"chrome"});
@@ -150,7 +153,7 @@ try{for(const lang of ["de","en"]){
     await welcome.locator(".welcome-actions button").nth(1).waitFor();
     await welcome.locator(".welcome-actions button").first().click();
     await welcome.waitFor({state:"detached"});
-    const openTerraria=()=>page.locator(".games article").filter({has:page.locator(".cover.terraria")}).locator("footer button").click();
+    const openTerraria=()=>page.locator(".games article").filter({has:page.locator(`.cover.${game}`)}).locator("footer button").click();
     await openTerraria();
     const draftButtons=page.locator(".game-draft button");
     const name=page.locator('.setup-form input[maxlength="48"]').first();
@@ -204,7 +207,7 @@ try{for(const lang of ["de","en"]){
       }});
       assert(!invalid.ok()&&(await invalid.text()).includes("MiB"));
       assert.equal(volumes(),initialVolumes);
-      assert(!docker("image","ls","-q","spielhafen-terraria:1"));
+      assert(!docker("image","ls","-q",`spielhafen-${game}:1`));
       const cancelled=page.waitForResponse(r=>r.url()===base+"/api/terraria"&&r.request().method()==="POST",{timeout:90000});
       await install.click({timeout:15000});
       await page.locator(".activity button.danger").first().click({timeout:30000});
@@ -219,9 +222,10 @@ try{for(const lang of ["de","en"]){
       const {id}=await response.json();
       const container=docker("ps","-aq","--no-trunc","--filter",`label=local.gameserverpanel.terraria=${id}`);
       assert.match(container,/^[0-9a-f]{64}$/);
-      const server={owner:id,container,name:"Testwelt",port:localPort};
+      const server={owner:id,container,name:"Testwelt",port:localPort,edition};
       try{
         const sent=response.request().postDataJSON();
+        assert.equal(sent.edition??"vanilla",edition);
         assert(sent.creation.password===generated&&sent.creation.seed==="824633"&&sent.creation.autocreate==="1");
         assert(sent.port===localPort&&sent.exposure==="local");
         assert(!response.url().includes(generated));
@@ -236,9 +240,29 @@ try{for(const lang of ["de","en"]){
           if(Date.now()>deadline)throw Error("Game port timeout");
           await delay(2000);
         }
-        assert(progress,"Missing world generation percentage");
+        if(edition==="vanilla")assert(progress,"Missing world generation percentage");
+        console.log(game,"generation percentage detected:",progress);
         assert(docker("exec",container,"cat","/data/serverconfig.txt").split(/\r?\n/).includes("password="+generated));
         assert(!docker("logs",container).includes(generated));
+        if(edition==="tshock"){
+          await card.locator(".server-details-action").click();
+          const access=page.locator("details").filter({has:page.locator('input[name="admin"]')}).last();
+          await access.locator("summary").click();
+          await access.locator("input").fill(randomUUID());
+          await access.locator("button").click();
+          await access.locator('[role="alert"]').waitFor();
+          await access.locator("input").fill(password);
+          const reply=page.waitForResponse(r=>r.url().endsWith("/credential"));
+          await access.locator("button").click();
+          const response=await reply;
+          assert(response.ok()&&response.headers()["cache-control"]==="no-store");
+          const code=await page.locator("details[open] [translate=no] code").last().innerText();
+          assert(/^\d{6,7}$/.test(code));
+          assert(!output.includes(code)&&!docker("logs",container).includes("/setup "+code));
+          await page.locator("details[open] [translate=no] code").last().waitFor({state:"detached",timeout:24000});
+          await page.locator(".server-detail-back").click();
+          console.log("OK TShock: wrong password denied, admin reveal, no-store, timeout");
+        }
         await card.locator(".server-stop").click();
         await card.locator(".server-delete").click({timeout:120000});
         const dialog=page.locator("dialog.confirm-dialog[open]");

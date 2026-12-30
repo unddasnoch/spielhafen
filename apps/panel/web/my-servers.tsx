@@ -3,7 +3,7 @@ import {Switch} from "./ui.tsx";
 import {api} from "./main.tsx";
 import {PortList,usePortCheck} from "./port-check.tsx";
 import type {Server} from "./server.tsx";
-import {BackupsTab,ConfigEditor,FilesTab,LogsTab} from "./server-tools.tsx";
+import {BackupsTab,ConfigEditor,FilesTab,LogsTab,TShockSetup} from "./server-tools.tsx";
 import {AddressBox,NetworkChoice,type Exposure} from "./network.tsx";
 import {ActionBar,deleteConfirmName,EmptyState,InfoTile,SettingCard,TabHeader} from "./ui.tsx";
 import {AutomationTab} from "./automation.tsx";
@@ -335,6 +335,7 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
         <p>{english?"Local client join: unverified · External client join: unverified":"Lokaler Beitritt: ungeprüft · Externer Beitritt: ungeprüft"}</p>
         {addressList.length?<div className="address-list">{addressList.map(address=><AddressBox key={address} address={address}/>)}</div>:<p role="status">LAN-IP nicht gefunden. Prüfe die Netzwerkkonfiguration des Hosts.</p>}
       </SettingCard>
+      {item.kind==="terraria"&&item.edition==="tshock"&&<TShockSetup key={item.owner} owner={item.owner}/>}
       {(item.details??[]).length>0&&<SettingCard title="Serverdetails" description="Version, Laufzeit und technische Zusatzinformationen.">
         <ul className="detail-list">{item.details!.map(value=><li key={value}>{value}</li>)}</ul>
       </SettingCard>}

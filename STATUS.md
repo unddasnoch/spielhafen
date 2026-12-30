@@ -1,4 +1,8 @@
-# Arbeitsstand 1.23.4 – 30.12.2026
+# Arbeitsstand 1.23.5 – 30.12.2026
+
+Etappe 12: TShock 6.2.1 und tModLoader 2026.10.3.1 mit erneutem Einspielen derselben Version und Neustart getestet. Welt-ID, Konfiguration, Plugin-/Mod-Testdatei und bei TShock SQLite-Datenbank erhalten. TShock über Chrome installiert, falsches Admin-Passwort abgewiesen, Code mit no-store und Zeitlimit geprüft. Keine verwertbare Prozentmeldung bei TShock. Kein Clientbeitritt, kein Versionssprung.
+
+## Vorheriger Stand 1.23.4
 
 Etappe 12: Terraria Vanilla über Chrome und isolierte Panel-API live geprüft. Ungültiges RAM-Limit vor Image-Build abgewiesen, Installation abgebrochen, Formular erhalten und erneut installiert. Seed, Größe, lokaler Port und Passwort im Auftrag geprüft, Passwort in der Serverdatei bestätigt. Weltfortschritt, TCP-Listener, Stopp und Löschen geprüft. Keine Spielclient-Anmeldung. Test: `node scripts/check-first-run.mjs --terraria-live`.
 

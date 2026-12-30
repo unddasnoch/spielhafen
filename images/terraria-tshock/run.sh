@@ -26,13 +26,57 @@ install)
   tar -xf "$TAR" -C "$TMP/server" || exit 42
   test -s "$TMP/server/TShock.Server" || exit 42
   test -s "$TMP/server/ServerPlugins/TShockAPI.dll" || exit 42
-  rm -rf /data/server.new /data/server.old
-  mv "$TMP/server" /data/server.new
-  if [ -d /data/server ]; then mv /data/server /data/server.old; fi
-  mv /data/server.new /data/server
-  rm -rf /data/server.old
-  chmod -R u+rwX,go+rX /data/server
-  chmod +x /data/server/TShock.Server
+  # Never discard the only copy after an interrupted directory swap.
+  for path in "$SERVER" "$SERVER.old" "$SERVER.new"; do
+    test ! -L "$path" || exit 42
+  done
+  if [ ! -e "$SERVER" ] && [ -d "$SERVER.old" ]; then mv -T "$SERVER.old" "$SERVER"; fi
+  if [ -e "$SERVER.old" ] || [ -e "$SERVER.new" ]; then
+    echo 'Unvollständiges Update. Vorhandene Serverordner prüfen.' >&2
+    exit 42
+  fi
+  stage="$(mktemp -d /data/.tshock-update-XXXXXX)"
+  trap 'rm -rf "$TMP" "$stage"' EXIT
+  mv "$TMP/server" "$stage/next"
+  chmod -R u+rwX,go+rX "$stage/next"
+  chmod +x "$stage/next/TShock.Server"
+  if [ -d "$SERVER" ]; then
+    for sub in tshock ServerPlugins; do
+      src="$SERVER/$sub"
+      test ! -L "$src" || exit 42
+      if [ -e "$src" ]; then
+        test -d "$src" || exit 42
+        unsafe="$(find "$src" ! -type d ! -type f -print -quit)"
+        test -z "$unsafe" || exit 42
+      fi
+    done
+    if [ -d "$SERVER/tshock" ]; then
+      rm -rf "$stage/next/tshock"
+      cp -a "$SERVER/tshock" "$stage/next/tshock"
+      diff -qr "$SERVER/tshock" "$stage/next/tshock" >/dev/null
+    fi
+    if [ -d "$SERVER/ServerPlugins" ]; then
+      # The release supplies its own core. Retain all other plugins and their data.
+      shopt -s dotglob nullglob
+      for plugin in "$SERVER"/ServerPlugins/*; do
+        name="${plugin##*/}"
+        if [ "$name" = TShockAPI.dll ]; then continue; fi
+        dest="$stage/next/ServerPlugins/$name"
+        if [ -e "$dest" ]; then
+          diff -qr "$plugin" "$dest" >/dev/null || { echo 'Plugin-Konflikt. Update abgebrochen.' >&2; exit 42; }
+        else
+          cp -a "$plugin" "$dest"
+          diff -qr "$plugin" "$dest" >/dev/null
+        fi
+      done
+    fi
+    mv -T "$SERVER" "$SERVER.old"
+  fi
+  if ! mv -T "$stage/next" "$SERVER"; then
+    if [ -d "$SERVER.old" ]; then mv -T "$SERVER.old" "$SERVER"; fi
+    exit 42
+  fi
+  rm -rf "$SERVER.old"
   if ! test -s /data/serverconfig.txt; then
     printf 'world=/data/worlds/World.wld\nautocreate=2\nmaxplayers=8\npassword=\n' > /data/serverconfig.txt
   fi
@@ -46,7 +90,7 @@ start)
   mkfifo "$FIFO"
   exec 3<>"$FIFO"
   cd "$SERVER"
-  ./TShock.Server -config /data/serverconfig.txt -port 7777 <&3 &
+  ./TShock.Server -config /data/serverconfig.txt -port 7777 <&3 > >(sed -u -E '/setup[[:space:]]+[0-9]{6,7}/Id') 2>&1 &
   CHILD=$!
   stop_server() {
     printf 'exit\n' >&3 2>/dev/null || true

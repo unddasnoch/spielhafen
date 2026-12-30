@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.23.5] - 2026-12-30
+
+### Added
+- TShock-Einrichtungscode in den Serverdetails nach erneuter Admin-Anmeldung für 20 Sekunden anzeigen.
+
+### Changed
+- Browser-Livetest unterstützt `--terraria-live --edition=tshock` und `--terraria-live --edition=tmodloader`.
+
+### Fixed
+- TShock-Updates übernehmen das Verzeichnis `tshock` mit Datenbank und Einstellungen sowie eigene Plugins. Konflikte mit neuen Paketdateien brechen das Update ab.
+- TShock und tModLoader schützen bei unterbrochenen Updates verbliebene Serverordner. Einrichtungscodes aus Dateibrowser und Panel-Logs entfernen.
+
+### Known issues
+- Alte Container behalten ihr bisheriges Startskript und vorhandene Docker-Logs. Die neue Filterung im Startskript gilt für neu erstellte TShock-Container. Versionsübergreifende Plugin-Kompatibilität und Clientbeitritt sind ungeprüft.
+
 ## [1.23.4] - 2026-12-30
 
 ### Added

@@ -26,12 +26,22 @@ install)
   test -s "$TMP/server/tModLoader.dll" || exit 42
   test -s "$TMP/server/tModLoader.runtimeconfig.json" || exit 42
   test -s "$TMP/server/Libraries/Native/Linux/libSDL2-2.0.so.0" || exit 42
-  rm -rf /data/server.new /data/server.old
-  mv "$TMP/server" /data/server.new
-  if [ -d /data/server ]; then mv /data/server /data/server.old; fi
-  mv /data/server.new /data/server
-  rm -rf /data/server.old
-  chmod -R u+rwX,go+rX /data/server
+  for path in "$SERVER" "$SERVER.old" "$SERVER.new"; do test ! -L "$path" || exit 42; done
+  if [ ! -e "$SERVER" ] && [ -d "$SERVER.old" ]; then mv -T "$SERVER.old" "$SERVER"; fi
+  if [ -e "$SERVER.old" ] || [ -e "$SERVER.new" ]; then
+    echo 'Unvollständiges Update. Vorhandene Serverordner prüfen.' >&2
+    exit 42
+  fi
+  stage="$(mktemp -d /data/.tml-update-XXXXXX)"
+  trap 'rm -rf "$TMP" "$stage"' EXIT
+  mv "$TMP/server" "$stage/next"
+  chmod -R u+rwX,go+rX "$stage/next"
+  if [ -d "$SERVER" ]; then mv -T "$SERVER" "$SERVER.old"; fi
+  if ! mv -T "$stage/next" "$SERVER"; then
+    if [ -d "$SERVER.old" ]; then mv -T "$SERVER.old" "$SERVER"; fi
+    exit 42
+  fi
+  rm -rf "$SERVER.old"
   if [ ! -s /data/serverconfig.txt ]; then
     cat > /data/serverconfig.txt <<'EOF'
 # Vom Panel verwaltete Terraria-tModLoader-Serverkonfiguration.

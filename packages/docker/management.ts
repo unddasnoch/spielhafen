@@ -123,9 +123,9 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const root='/data';
 const textExtensions=/\\.(json|cfg|ini|txt|properties|ya?ml|log|conf|toml|xml|md|csv)$/i;
 const editableExtensions=/\\.(json|cfg|ini|txt|properties|ya?ml|conf|toml|xml|md|csv)$/i;
-const secretPattern=/(?:password|passcode|token|secret|license[_ -]?key|sv_licensekey|rcon[_ -]?password)\\s*['"]?\\s*[:=]\\s*['"]?[^'"\\s,}]+/i;
+const secretPattern=/(?:setup\\s+\\d{6,7}\\b|(?:password|passcode|token|secret|license[_ -]?key|sv_licensekey|rcon[_ -]?password)\\s*['"]?\\s*[:=]\\s*['"]?[^'"\\s,}]+)/i;
 const hashOf=value=>crypto.createHash('sha256').update(value).digest('hex');
-function safeName(name){return !name.startsWith('.')&&!/(?:^|[._-])(secret|token|password|passcode|license|credential|key)(?:[._-]|$)/i.test(name)&&name.toLowerCase()!=='server.cfg'}
+function safeName(name){return !name.startsWith('.')&&!/(?:^|[._-])(secret|token|password|passcode|setup[-_]?code|authcode|license|credential|key)(?:[._-]|$)/i.test(name)&&name.toLowerCase()!=='server.cfg'}
 function locate(rel){
   if(rel){for(const part of rel.split('/'))if(!safeName(part))throw Error('Der Pfad ist geschützt.');}
   let current=root;
@@ -268,9 +268,12 @@ export async function managedLogs(target:ManagedServer){
       break;
   }
   const output=await docker("logs","--tail","200",target.server.container);
-  const log=output.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g,"").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g,"").slice(-24000).split(/\r?\n/).map(line=>
-    /password|passcode|secret|token|license.?key|rcon.?password|steam.?token|mysql_connection_string|mysql:\/\/|[a-f0-9]{64}/i.test(line)?"[vertrauliche Logzeile ausgeblendet]":line).join("\n");
+  const log=cleanGameLog(output).slice(-24000);
   return {running:!(await stopped(target)),log};
+}
+export function cleanGameLog(output:string){
+  return output.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g,"").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g,"").split(/\r?\n/).map(line=>
+    /setup\s+\d{6,7}\b|password|passcode|secret|token|license.?key|rcon.?password|steam.?token|mysql_connection_string|mysql:\/\/|[a-f0-9]{64}/i.test(line)?"[vertrauliche Logzeile ausgeblendet]":line).join("\n");
 }
 const managedLogRoots: Partial<Record<ManagedKind,string[]>> = {
   minecraft:["logs","crash-reports"], enshrouded:["logs"], cs2:["logs"], fivem:["logs"],
@@ -295,7 +298,7 @@ export async function managedLogFile(target:ManagedServer,path:string){
   if(!roots.some(root=>relative.startsWith(root+"/"))||!/\.(?:log|txt|out|dmp)$/i.test(relative))
     throw Error("Diese Logdatei ist nicht freigegeben.");
   const result=JSON.parse(await helper(target,["read",relative])) as {path:string;text:string;size:number};
-  return {path:result.path,text:result.text.slice(-65536),size:result.size};
+  return {path:result.path,text:cleanGameLog(result.text).slice(-65536),size:result.size};
 }
 async function copyVolume(source:string,destination:string){
   if(await copyPool(source,destination))return;
@@ -376,6 +379,12 @@ export function managedConfigSpecs(kind:ManagedKind){
   return (configTemplates[kind]?.configs??[]).map(c=>({path:c.path,format:c.format,options:c.options}));
 }
 export async function readGameCredential(target:ManagedServer,path:string,key:string){
+  if(target.kind==="terraria"&&target.server.edition==="tshock"&&key==="setup-code"&&path==="server/tshock/setup-code.txt"){
+    const result=JSON.parse(await helper(target,["config-read",path]));
+    const code=result.text?.trim();
+    if(!result.exists||!code||!/^[1-9]\d{5,6}$/.test(code))throw Error("Kein Einrichtungscode verfügbar.");
+    return code as string;
+  }
   const spec=configSpec(target.kind,path);
   const option=spec.options.find(o=>o.key.join(".")===key&&o.type==="password");
   if(!option||!/admin|rcon|name=friend/i.test(key))throw Error("Zugang nicht verfügbar.");
