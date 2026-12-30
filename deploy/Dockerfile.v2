@@ -4,15 +4,20 @@ COPY package.json package-lock.json tsconfig.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend frontend
 COPY backend/openapi.json backend/
+COPY packages/secrets/vault.ts packages/secrets/
+COPY scripts/fixture-v1.mjs scripts/
+RUN --network=none mv "$(node scripts/fixture-v1.mjs)" /fixture
 RUN node frontend/generate.mjs --check && ./node_modules/.bin/esbuild frontend/main.tsx --bundle --minify --outfile=dist/app.js && cp frontend/index.html dist/
 
 FROM golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS build
 WORKDIR /src
-COPY backend/go.mod backend/openapi.json ./
+COPY backend/go.mod backend/go.sum backend/openapi.json ./
+RUN go mod download && go mod verify
 COPY backend/internal internal
 COPY backend/cmd cmd
-RUN --network=none test -z "$(gofmt -l cmd internal)" && go vet ./... && go test -race -timeout 60s ./...
-RUN --network=none CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o /panel ./cmd/spielhafen
+COPY --from=web /fixture /fixture
+RUN --mount=type=cache,id=sh-v2-go,target=/root/.cache/go-build --network=none test -z "$(gofmt -l cmd internal)" && go vet ./... && SH_FIXTURE=/fixture go test -count=1 -race -timeout 90s ./...
+RUN --mount=type=cache,id=sh-v2-go,target=/root/.cache/go-build --network=none CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o /panel ./cmd/spielhafen
 
 FROM scratch
 WORKDIR /app

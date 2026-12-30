@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.0-dev] - 2026-12-30
+
+- Added: Go-Diagnose, React-Client und Offline-Migrationsbibliothek für SQLite-Testkopien.
+- Changed: Getrennter v2-Build und CI mit Race-Tests.
+- Fixed: Eingebettete SQL-Migrationen werden aus dem richtigen Unterverzeichnis geladen.
+- Known issues: Produktivumschaltung, Docker-Bestandsprüfung und Schreibsperre der laufenden Dienste sind noch nicht angebunden.
+
 ## [1.24.0] - 2026-12-30
 
 ### Added
