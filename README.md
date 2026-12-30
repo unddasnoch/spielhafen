@@ -51,7 +51,7 @@ Selbstgehostetes, deutschsprachiges Ein-Klick-Panel für eigene Spielserver. Ein
 
 ## Unterstützte Spiele
 
-**Vollständig eingebunden:**
+**Im Panel verfügbar:**
 - Minecraft Java: Paper, Purpur, Vanilla, Fabric, Quilt, Forge, NeoForge und Modpacks inklusive Forge-/NeoForge-Overlay-ZIPs (nur serverrelevante Ordner)
 - open.mp (GTA San Andreas Multiplayer)
 - Enshrouded (Wine, experimentell)
@@ -69,6 +69,15 @@ Selbstgehostetes, deutschsprachiges Ein-Klick-Panel für eigene Spielserver. Ein
 - Sons of the Forest (experimentell; SteamCMD Windows über Wine, ohne API-Key oder Token)
 - Battlefield 3 · Venice Unleashed (experimentell; Host-Ordner mit BF3-Dateien, VU-Server-Key und EA-Token erforderlich)
 
+**Weitere im Panel verfügbare Spiele (experimentell):**
+- Hytale (Serverdateien und Assets importieren, Session- und Identity-Token erforderlich)
+- ARK: Survival Ascended (SteamCMD und Wine)
+- Space Engineers (vorbereitete Instanz mit Welt und Wine-Präfix erforderlich)
+- DayZ (Serverdateien aus Steam importieren)
+- Arma 3 (Serverdateien aus Steam importieren)
+- Garry's Mod (Steam-GSLT erforderlich)
+- Don't Starve Together (Klei-Cluster-Token erforderlich)
+
 **Keyless über SteamCMD/Linux ohne persönlichen API-Key oder Token:**
 - Palworld
 - Valheim
@@ -82,9 +91,6 @@ Selbstgehostetes, deutschsprachiges Ein-Klick-Panel für eigene Spielserver. Ein
 - ARK: Survival Evolved
 - Conan Exiles
 - Arma Reforger
-
-**Geplant / noch nicht installierbar:**
-- Hytale, ARK: Survival Ascended, Space Engineers, DayZ, Arma 3, Garry’s Mod und Don’t Starve Together
 
 ## Funktionen
 
