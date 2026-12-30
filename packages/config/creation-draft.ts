@@ -14,6 +14,16 @@ export const draftSchema=z.strictObject({
   values:values.default({}),enabled:z.array(z.string().max(180)).max(32).default([])
 });
 export type CreationDraft=z.infer<typeof draftSchema>;
+export function readStoredDraft(kind:string,options:ConfigOption[],input:unknown){
+  if(kind!=="windrose")return parseDraft(kind,options,input);
+  const data=draftSchema.parse(input);
+  const code="ServerDescription_Persistent.InviteCode";
+  if(Object.hasOwn(data.values,code)){
+    delete data.values[code];
+    if(!data.enabled.includes(code))data.enabled.push(code);
+  }
+  return parseDraft(kind,options,data);
+}
 export function parseDraft(kind:string,options:ConfigOption[],input:unknown){
   const data=draftSchema.parse(input);
   if(kind==="openmp"&&data.slots!==undefined&&data.slots>1000)throw Error("Maximale Spielerzahl: 1–1000");

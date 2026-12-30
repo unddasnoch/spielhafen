@@ -326,7 +326,7 @@ export function ConfigEditor({kind,owner,state,locked,run}:{kind:Kind;owner:stri
     {state!=="unknown"&&(loading&&!configs.length?<p role="status">Konfiguration wird geladen …</p>:
       <>{error&&<p role="alert">{error}</p>}{note&&<p role="status">{note}</p>}
         <div className="config-list">{configs.map(file=><SettingCard key={file.path} title={file.path} description={!file.exists?"Die Datei entsteht beim ersten Serverstart. Bitte den Server einmal starten und wieder stoppen.":"Freigegebene Felder; unbekannte Schlüssel bleiben erhalten."} disabled={state==="running"}>
-          {file.exists&&file.options.filter(o=>o.type==="password"&&/admin|rcon|name=friend/i.test(optionId(o))).map(o=>
+          {file.exists&&file.options.filter(o=>o.type==="password"&&privileged(optionId(o))).map(o=>
             <GameCredential key={`${owner}:${optionId(o)}`} option={o} path={file.path} url={route(kind,owner,"credential")}/>)}
           {file.exists&&<fieldset className={`settings config-editor${state==="running"?" is-locked":""}`} disabled={locked||loading||state!=="stopped"}>
             {file.options.map(o=>{

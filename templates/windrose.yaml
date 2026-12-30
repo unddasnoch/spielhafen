@@ -21,7 +21,7 @@ configs:
     format: json
     options:
       - {key: [ServerDescription_Persistent, ServerName], type: text, maxLength: 128, label: {de: "Servername"}}
-      - {key: [ServerDescription_Persistent, InviteCode], type: text, maxLength: 32, label: {de: "Einladungscode (mindestens 6 Zeichen, nur Buchstaben und Zahlen)"}}
+      - {key: [ServerDescription_Persistent, InviteCode], type: password, maxLength: 32, label: {de: "Einladungscode (mindestens 6 Zeichen, nur Buchstaben und Zahlen)", en: "Invite code (at least 6 letters or digits)"}}
       - {key: [ServerDescription_Persistent, IsPasswordProtected], type: boolean, label: {de: "Passwortschutz aktiviert"}}
       - {key: [ServerDescription_Persistent, Password], type: password, maxLength: 64, label: {de: "Serverpasswort"}}
       - {key: [ServerDescription_Persistent, MaxPlayerCount], type: integer, min: 1, max: 64, label: {de: "Maximale Spielerzahl"}}

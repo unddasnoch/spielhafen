@@ -60,6 +60,7 @@ export function useCreation(id:string,kit=false,draft?:{variant?:string;input:Om
     }
     if(o.type==="password")return <div className="setup-option" key={key}>
       <label className="check-option">{required?null:<Switch help={/token/i.test(key)?["Anbieter-Token eingeben. Kein Beitrittspasswort.","Enter a provider token. This is separate from the join password."]:
+        key==="ServerDescription_Persistent.InviteCode"?["Eigenen Einladungscode festlegen. Sonst erzeugt der Server einen Code, den du unter Konfiguration anzeigen kannst.","Set a custom invite code. Otherwise the server generates one that you can reveal under Configuration."]:
         /admin|rcon|name=friend/i.test(key)?["Eigenes Rollenpasswort setzen. Automatisch erzeugte Rollenpasswörter findest du unter Konfiguration.","Set a role password. Generated role passwords are available under Configuration."]:
         /privatepassword/i.test(key)?["Passwort für reservierte Plätze.","Password for reserved slots."]:
         ["Spieler benötigen dieses Passwort zum Beitritt.","Players need this password to join."]} checked={value!==undefined} onChange={e=>update(e.target.checked?"":undefined)}/>}

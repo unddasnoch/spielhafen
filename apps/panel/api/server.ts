@@ -1,5 +1,5 @@
 import {creationChanges} from "../../../packages/config/creation.ts";
-import {parseDraft} from "../../../packages/config/creation-draft.ts";
+import {parseDraft,readStoredDraft} from "../../../packages/config/creation-draft.ts";
 import {privileged,validateGameAccess} from "../../../packages/config/access.ts";
 import Fastify,{type FastifyReply,type FastifyRequest} from "fastify";
 import type {Transfer} from "../../../packages/docker/progress.ts";
@@ -4041,7 +4041,7 @@ app.post("/api/creation-draft",async req=>{
   if(value==null)return {draft:null};
   const options=kind==="dune"?[]:managedConfigSpecs(kind).flatMap(s=>s.options);
   try{
-    const clean=parseDraft(kind,options,value);
+    const clean=draft===undefined?readStoredDraft(kind,options,value):parseDraft(kind,options,value);
     if(draft!==undefined)set(key,clean);
     return {draft:clean};
   }catch{throw userError("Entwurf ungültig. Eingaben und Spielversion prüfen.");}

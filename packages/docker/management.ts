@@ -1,4 +1,5 @@
 import {execFile,spawn} from "node:child_process";
+import {privileged} from "../config/access.ts";
 import {directMount,directFile} from "./direct-storage.ts";
 import {poolCommand,copyPool,poolPath} from "./storage-pool.ts";
 import {activeVolume} from "./volume-names.ts";
@@ -123,7 +124,7 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const root='/data';
 const textExtensions=/\\.(json|cfg|ini|txt|properties|ya?ml|log|conf|toml|xml|md|csv)$/i;
 const editableExtensions=/\\.(json|cfg|ini|txt|properties|ya?ml|conf|toml|xml|md|csv)$/i;
-const secretPattern=/(?:setup\\s+\\d{6,7}\\b|(?:password|passcode|token|secret|license[_ -]?key|sv_licensekey|rcon[_ -]?password)\\s*['"]?\\s*[:=]\\s*['"]?[^'"\\s,}]+)/i;
+const secretPattern=/(?:invite[ _-]?code|setup\\s+\\d{6,7}\\b|(?:password|passcode|token|secret|license[_ -]?key|sv_licensekey|rcon[_ -]?password)\\s*['"]?\\s*[:=]\\s*['"]?[^'"\\s,}]+)/i;
 const hashOf=value=>crypto.createHash('sha256').update(value).digest('hex');
 function safeName(name){return !name.startsWith('.')&&!/(?:^|[._-])(secret|token|password|passcode|setup[-_]?code|authcode|license|credential|key)(?:[._-]|$)/i.test(name)&&name.toLowerCase()!=='server.cfg'}
 function locate(rel){
@@ -273,7 +274,7 @@ export async function managedLogs(target:ManagedServer){
 }
 export function cleanGameLog(output:string){
   return output.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g,"").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g,"").split(/\r?\n/).map(line=>
-    /setup\s+\d{6,7}\b|password|passcode|secret|token|license.?key|rcon.?password|steam.?token|mysql_connection_string|mysql:\/\/|[a-f0-9]{64}/i.test(line)?"[vertrauliche Logzeile ausgeblendet]":line).join("\n");
+    /invite[ _-]?code|setup\s+\d{6,7}\b|password|passcode|secret|token|license.?key|rcon.?password|steam.?token|mysql_connection_string|mysql:\/\/|[a-f0-9]{64}/i.test(line)?"[vertrauliche Logzeile ausgeblendet]":line).join("\n");
 }
 const managedLogRoots: Partial<Record<ManagedKind,string[]>> = {
   minecraft:["logs","crash-reports"], enshrouded:["logs"], cs2:["logs"], fivem:["logs"],
@@ -387,7 +388,7 @@ export async function readGameCredential(target:ManagedServer,path:string,key:st
   }
   const spec=configSpec(target.kind,path);
   const option=spec.options.find(o=>o.key.join(".")===key&&o.type==="password");
-  if(!option||!/admin|rcon|name=friend/i.test(key))throw Error("Zugang nicht verfügbar.");
+  if(!option||!privileged(key))throw Error("Zugang nicht verfügbar.");
   const result=JSON.parse(await helper(target,["config-read",spec.path])) as {exists:boolean;text?:string};
   if(!result.exists||!result.text)throw Error("Konfiguration fehlt.");
   const value=configValues(spec.format,result.text,spec.options)[key];

@@ -1,4 +1,8 @@
-# Arbeitsstand 1.23.9 – 30.12.2026
+# Arbeitsstand 1.23.10 – 30.12.2026
+
+Etappe 12 offen. Windrose mit offizieller Linux-Version ohne Netzwerk gestartet. TCP- und UDP-Sockets auf 7777 im Container, gespeicherte Daten, gleiche WorldIslandId nach Neustart, Passwortschalter ein/aus und sechs Plätze in der Konfiguration bestätigt. Einladungscode nur über gesonderten Zugriff ausgelesen. Im Offlinebetrieb Meldungen zu LogNet, LogStreaming und LogStringTable. Kein Clientbeitritt oder externer Zugriff geprüft. Chrome DE/EN: je 53 Zugangsfelder und 266 Formularlayouts. Nächste Schritte: Steam-Spiele nach Lizenzfreigabe.
+
+## Vorheriger Stand 1.23.9
 
 Etappe 12 offen. Factorio Stable und Experimental (beide 2.1.28) mit eigener Freigabe lokal installiert und neu gestartet. RCON bestätigt Seed 824633 und 17 Plätze. Passwort gesetzt und entfernt, Konfiguration und geschützte API-Ausgabe geprüft. Friedlicher Modus und Eisenerz-Ergiebigkeit in der Datei geprüft. Kein Clientbeitritt. Offline-Test mit lokalem Testarchiv für Update und Sichtbarkeit bestanden. Nächste Schritte: weitere lizenzpflichtige Spiele nach Freigabe und Clientprüfungen.
 

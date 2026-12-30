@@ -41,7 +41,7 @@ start)
   rm -f "$APP/R5/ServerDescription.json"
   ln -s "$CONFIG" "$APP/R5/ServerDescription.json"
   cd "$APP"
-  exec ./WindroseServer.sh
+  exec ./WindroseServer.sh > >(sed -u -E '/invite[ _-]?code|password|token/Id') 2>&1
   ;;
 *) exit 1 ;;
 esac

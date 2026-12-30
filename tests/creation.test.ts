@@ -2,7 +2,16 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {MANAGED_KINDS,managedConfigSpecs} from "../packages/docker/management.ts";
 import {creationChanges} from "../packages/config/creation.ts";
-import {parseDraft} from "../packages/config/creation-draft.ts";
+import {parseDraft,readStoredDraft} from "../packages/config/creation-draft.ts";
+test("Windrose: alten Einladungscode beim Fortsetzen auslassen, neue Klartextentwürfe ablehnen",()=>{
+  const specs=managedConfigSpecs("windrose"),options=specs[0].options,key="ServerDescription_Persistent.InviteCode";
+  const input={name:"Hafen",values:{[key]:"Example123","ServerDescription_Persistent.MaxPlayerCount":"6"}};
+  const restored=readStoredDraft("windrose",options,input);
+  assert.deepEqual(restored.enabled,[key]);
+  assert.deepEqual(restored.values,{"ServerDescription_Persistent.MaxPlayerCount":"6"});
+  assert.throws(()=>parseDraft("windrose",options,input));
+  for(const code of ["abc","12345!","x".repeat(33)])assert.throws(()=>creationChanges("windrose",specs,{[key]:code}));
+});
 
 test("open.mp: Spielerlimit in Entwurf und Installation",()=>{
   const specs=managedConfigSpecs("openmp"),options=specs[0].options;

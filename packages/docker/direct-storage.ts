@@ -45,7 +45,7 @@ const directory=flags.O_DIRECTORY|flags.O_NOFOLLOW|flags.O_RDONLY;
 const limit=262144;
 const hash=(text:string)=>createHash("sha256").update(text).digest("hex");
 const safe=(name:string)=>!name.startsWith(".")&&!/(?:^|[._-])(secret|token|password|passcode|setup[-_]?code|authcode|license|credential|key)(?:[._-]|$)/i.test(name)&&name.toLowerCase()!=="server.cfg";
-const secret=/(?:setup\s+\d{6,7}\b|(?:password|passcode|token|secret|license[_ -]?key|sv_licensekey)\s*['"]?\s*[:=]\s*['"]?[^'"\s,}]+)/i;
+const secret=/(?:invite[ _-]?code|setup\s+\d{6,7}\b|(?:password|passcode|token|secret|license[_ -]?key|sv_licensekey)\s*['"]?\s*[:=]\s*['"]?[^'"\s,}]+)/i;
 const textType=/\.(json|cfg|ini|txt|properties|ya?ml|log|conf|toml|xml|md|csv)$/i;
 const fdPath=(handle:FileHandle)=>`/proc/self/fd/${handle.fd}`;
 const windows=process.platform==="win32";

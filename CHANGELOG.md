@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.23.10] - 2026-12-30
+
+### Added
+- Windrose-Einladungscode nach erneuter Admin-Bestätigung unter Konfiguration anzeigen.
+
+### Changed
+- Einladungscodes müssen aus 6 bis 32 Buchstaben oder Ziffern bestehen. Neue Entwürfe speichern nur die Auswahl für einen eigenen Code.
+
+### Fixed
+- Die normale Konfigurationsansicht, der Dateibrowser und Panel-Logs schützen Einladungscodes. Neue Windrose-Container filtern entsprechende Konsolenzeilen.
+
+### Known issues
+- Alte Entwürfe können noch einen früher gespeicherten Code enthalten. Beim Laden wird er ausgelassen. Vorhandene Docker-Logs bleiben unverändert.
+
 ## [1.23.9] - 2026-12-30
 
 ### Added
