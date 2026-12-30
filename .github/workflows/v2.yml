@@ -11,10 +11,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
       - uses: actions/setup-go@v6
@@ -31,3 +31,10 @@ jobs:
           go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       - run: docker build -f deploy/Dockerfile.v2 -t spielhafen-v2:ci .
       - run: node scripts/check-v2.mjs spielhafen-v2:ci
+      - name: Docker lifecycle on disposable GitHub VM
+        if: github.event_name == 'push' && runner.environment == 'github-hosted'
+        run: |
+          docker build --target normal -f deploy/Dockerfile.engine-test -t spielhafen-v2:g05-normal .
+          docker build --target oom -f deploy/Dockerfile.engine-test -t spielhafen-v2:g05-oom .
+          cd backend
+          SH_ENGINE_TEST=1 SH_DISPOSABLE_RUNNER=1 go test -v -count=1 -race -timeout 180s ./internal/engine

@@ -3,6 +3,7 @@
 ## [2.0.0-dev] - 2026-12-31
 
 - Added: Isolierter Sicherheitsadapter mit Argon2id, MFA, Sitzungswiderruf und Tresorrotation.
+- Added: Docker-SDK, Ereignisbeobachtung und begrenzte Containerverwaltung für isolierte Profile.
 - Changed: Testdaten nutzen den echten Node-Argon2id-Algorithmus der Vorversion.
 - Fixed: FiveM-Test wählt einen gemeinsam freien TCP- und UDP-Port.
 - Known issues: Sicherheitsadapter und Anzeigehilfe sind noch nicht mit der Panel-Oberfläche verbunden.

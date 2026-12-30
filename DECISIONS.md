@@ -1,5 +1,11 @@
 # Entscheidungen
 
+## 2.0 · G05 · 31.12.2026
+
+Moby Client v0.6.4 (Apache-2.0) am lokalen Unix-Socket, automatische API-Aushandlung, keine Docker-CLI im Panel. Nur intern gespeicherte vollständige IDs und lokale, geprüfte Images. Neue Testprofile verwenden ein privates benanntes Volume unter `/game`, Netzwerk `none`, feste Benutzerkennung, schreibgeschütztes Root-Dateisystem und keine Capabilities. Abweichende Altprofile brauchen vor Freigabe eigene Mount- und Labelregeln. Keine generische Löschoperation. Aufträge zur Installation, Netzwerkfreigabe und Bereinigung bleiben separat.
+
+Der Beobachter fasst Ereignisse 100 ms zusammen, merkt sich 256 Ereigniskennungen und gleicht alle 30 Sekunden ab. Ausfall bedeutet unbekannter Zustand. Nur lesende Wiederverbindung, keine automatische Neuerstellung. Statusabruf nach ID bleibt intern bis zur geschützten Verwaltungsoberfläche. Daemon-Störungen nur auf kurzlebigen GitHub-VMs testen.
+
 ## 2.0 · G04 · 31.12.2026
 
 - Browserdaten sind unvertrauenswürdig. Der isolierte Sicherheitsadapter erfordert direktes HTTPS, konfigurierten Host und Origin, striktes JSON, Sitzungscookie und nach Anmeldung CSRF-Token. Keine weitergeleiteten Header vertrauen. Vor Integration TLS und Proxy-Vertrauen separat konfigurieren. Die öffentliche Diagnose bindet keine Sicherheitsrouten ein.
