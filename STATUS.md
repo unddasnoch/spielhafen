@@ -1,4 +1,8 @@
-# Arbeitsstand 1.23.8 – 30.12.2026
+# Arbeitsstand 1.23.9 – 30.12.2026
+
+Etappe 12 offen. Factorio Stable und Experimental (beide 2.1.28) mit eigener Freigabe lokal installiert und neu gestartet. RCON bestätigt Seed 824633 und 17 Plätze. Passwort gesetzt und entfernt, Konfiguration und geschützte API-Ausgabe geprüft. Friedlicher Modus und Eisenerz-Ergiebigkeit in der Datei geprüft. Kein Clientbeitritt. Offline-Test mit lokalem Testarchiv für Update und Sichtbarkeit bestanden. Nächste Schritte: weitere lizenzpflichtige Spiele nach Freigabe und Clientprüfungen.
+
+## Vorheriger Stand 1.23.8
 
 Etappe 12 offen. Isolierte Minecraft-Tests mit einmaliger Zustimmung: Vanilla, Fabric, Quilt und Forge 26.4.1 sowie Paper, Purpur und NeoForge 26.3. Seed 824633 und Schwierigkeit „hard“ aus Weltdaten, 17 Plätze per Statusabfrage, lokaler Port, Stopp, Start und Neustart bestätigt.
 

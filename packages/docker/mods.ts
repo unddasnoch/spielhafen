@@ -431,7 +431,7 @@ function safeFolderName(value:string){
 /* ---------- Factorio ---------- */
 const FACTORIO_SCRIPT=`
 const fs=require("node:fs"),path=require("node:path");
-const dir="/data/mods",listFile="/data/mod-list.json",cmd=process.argv[1];
+const dir="/data/mods",listFile=fs.existsSync("/data/.panel-mod-directory")?"/data/mods/mod-list.json":"/data/mod-list.json",cmd=process.argv[1];
 function readJson(file,fallback){try{return JSON.parse(fs.readFileSync(file,"utf8"));}catch{return fallback;}}
 function writeJson(file,value){fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,JSON.stringify(value,null,2)+"\\n");}
 function parseVersion(text){if(!text)return null;const parts=text.split(".");if(parts.length<2||parts.length>4)return null;return parts.every(p=>p.length>0&&[...p].every(c=>c>="0"&&c<="9"))?text:null;}

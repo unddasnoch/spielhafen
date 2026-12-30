@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.23.9] - 2026-12-30
+
+### Added
+- Isolierte Factorio-Livetests für Stable und Experimental prüfen Seed und Spielerlimit über die Serverkonsole.
+
+### Changed
+- Neue Factorio-Installationen verwenden für Kartenerstellung, Spielstart und Modverwaltung dasselbe Modverzeichnis. Bestehende Installationen behalten ihre Zuordnung.
+
+### Fixed
+- Die Factorio-Installation entpackt das Paket vor dem Austausch und übernimmt vorhandene Mods, Spielstände, Konfiguration und Skriptausgaben aus dem Programmordner. Die private Voreinstellung gilt nur für neu angelegte Servereinstellungen.
+
+### Known issues
+- Beide Kanäle lieferten dieselbe Version. Beitritte mit Spielclient, Drittanbieter-Mods und Versionswechsel sind offen.
+
 ## [1.23.8] - 2026-12-30
 
 ### Added

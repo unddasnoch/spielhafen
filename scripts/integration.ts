@@ -9,13 +9,17 @@ import assert from "node:assert/strict";
 import { ping,statusPing,files,discardInstance,type Instance } from "../packages/docker/paper.ts";
 import {gunzipSync} from "node:zlib";
 import {revision} from "../packages/sources/paper.ts";
+import {factorioAdapter} from "../packages/docker/factorio.ts";
+import {sendManagedCommand} from "../packages/docker/console.ts";
+import {readManagedConfig,writeManagedConfig,type ManagedServer} from "../packages/docker/management.ts";
 
-const consent=process.env.TEST_EULA_REVISION;
 const kind=process.argv[2]??"paper";
-assert(["paper","vanilla","fabric","quilt","purpur","forge","neoforge","bedrock","bedrock-preview"].includes(kind));
+const factory=kind==="factorio"||kind==="factorio-experimental";
+const consent=factory?process.env.TEST_FACTORIO_REVISION:process.env.TEST_EULA_REVISION;
+assert(factory||["paper","vanilla","fabric","quilt","purpur","forge","neoforge","bedrock","bedrock-preview"].includes(kind));
 if (!consent) throw Error("Persönliche EULA-Zustimmung für Testserver und Revisionshash erforderlich");
 assert(!process.env.PANEL_STORAGE_ROOT);
-assert.equal(await revision(),consent);
+assert.equal(factory?(await factorioAdapter.terms())[0].revision:await revision(),consent);
 const dir=mkdtempSync(join(tmpdir(),"paper-test-"));
 const origin="http://127.0.0.1:31987";
 const password=randomBytes(24).toString("hex");
@@ -43,6 +47,55 @@ async function api(path:string,body?:object,status=200){
 }
 const docker=(...args:string[])=>execFileSync("docker",args,{encoding:"utf8",stdio:"pipe"}).trim();
 let container="",instance:Instance|undefined;
+async function factorio(){
+  const versionId=kind==="factorio"?"stable":"experimental",port=34848;
+  assert(!docker("image","ls","-q","spielhafen-factorio:1"));
+  const {terms}=await api("factorio",{action:"prepare",name:"Testwelt",versionId,port,exposure:"local"});
+  assert.deepEqual(terms.map((t:{revision:string})=>t.revision),[consent]);
+  const {pending,versions}=await api("factorio"),id=pending.owner;
+  const gamePassword=randomBytes(12).toString("hex");
+  const creation={name:"HarborTest",game_password:gamePassword,max_players:"17","visibility.public":"false",
+    "visibility.lan":"false",seed:"824633",peaceful_mode:"true","autoplace_controls.iron-ore.richness":"2"};
+  const find=()=>docker("ps","-aq","--no-trunc","--filter",`label=local.gameserverpanel.factorio=${id}`);
+  try{
+    await api("factorio",{action:"install",owner:id,revisions:[consent],creation});
+    const c=find();
+    assert.match(c,/^[a-f0-9]{64}$/);
+    const version=versions.find((v:{id:string})=>v.id===versionId).version;
+    const target:ManagedServer={kind:"factorio",server:{owner:id,container:c,name:"Testwelt",port,versionId,version}};
+    assert.equal(docker("port",c,"34197/udp"),`127.0.0.1:${port}`);
+    const path="config/server-settings.json";
+    for(let n=0;n<2;n++){
+      if(n)await api("factorio",{action:"start",id});
+      for(let j=0;j<90;j++){
+        await delay(1000);
+        if(docker("inspect","-f","{{.State.Running}}",c)!=="true")throw Error("Factorio stopped before readiness");
+        if(docker("logs",c).includes("Hosting game"))break;
+      }
+      const read=(file:string)=>docker("exec",c,"cat","/data/"+file);
+      const settings=JSON.parse(read(path));
+      assert(JSON.parse(read("mods/mod-list.json")).mods.some((m:{name:string;enabled:boolean})=>m.name==="base"&&m.enabled));
+      assert(settings.game_password===(n?"":gamePassword)&&settings.max_players===17&&!settings.visibility.public);
+      const logs=docker("logs",c);
+      assert(!logs.includes(gamePassword)&&!logs.includes(read(".panel-rcon")));
+      const map=JSON.parse(read("config/map-gen-settings.json"));
+      assert(map.seed===824633&&map.peaceful_mode&&map.autoplace_controls["iron-ore"].richness===2);
+      const command=async(text:string)=>(await sendManagedCommand(target,text)).output;
+      assert((await command("/seed")).includes("824633"),"Seed not confirmed by server");
+      assert((await command("/config get max-players")).includes("17"));
+      await api("factorio",{action:"stop",id});
+      const config=await readManagedConfig(target,path);
+      assert(!JSON.stringify(config).includes(gamePassword));
+      if(!n)await writeManagedConfig(target,path,{game_password:""},config.hash);
+      console.log(kind,version,n?"restart without password":"password configured","seed and slots confirmed");
+    }
+  }finally{
+    if(find()){
+      await api("factorio",{action:"stop",id});
+      await api("factorio",{action:"delete",id,confirm:String(port)});
+    }
+  }
+}
 async function bedrock(){
   const versionId=kind==="bedrock"?"release":"preview",port=34847;
   assert(!docker("image","ls","-q","spielhafen-bedrock:1"));
@@ -107,7 +160,8 @@ try{
   await api("login",{password:"wrong-password"},400);
   await api("login",{password});
   console.log("Login, Logout und Zugriffsschutz OK");
-  if(kind.startsWith("bedrock"))await bedrock();
+  if(factory)await factorio();
+  else if(kind.startsWith("bedrock"))await bedrock();
   else await javaTest();
 }finally{
   server.kill();
