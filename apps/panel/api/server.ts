@@ -2131,7 +2131,7 @@ async function performManagedUpdate(kind:ManagedKind,owner:string,progress:(s:st
     }else if(kind==="enshrouded"||kind==="cs2"){
       await updateWorld(target.server as World,progress);updatedTarget=target;
     }else if(kind==="terraria"){
-      const next=await terrariaUpdate(target.server as TerrariaWorld,progress);
+      const next=await terrariaUpdate(target.server as TerrariaWorld,progress,check?.latest);
       updatedTarget={kind:"terraria",server:next};
     }else throw Error("Für dieses Spiel ist kein automatisches Update verfügbar.");
   }catch(error){
@@ -2154,7 +2154,7 @@ async function performManagedUpdate(kind:ManagedKind,owner:string,progress:(s:st
       throw Error(`Serverstart nach Update fehlgeschlagen. Vorheriger Stand wurde wiederhergestellt; der Server bleibt gestoppt. ${startError instanceof Error?startError.message:""}`.trim());
     }
   }
-  return {from,to,restarted:wasRunning,backupAt:saved.at};
+  return {from,to:updatedTarget.kind==="terraria"?updatedTarget.server.version:to,restarted:wasRunning,backupAt:saved.at};
 }
 async function applyServerUpdate(target:ManagedServer,progress:(s:string)=>void){
   const kind=target.kind,owner=target.server.owner,key=updateCheckKey(kind,owner);
@@ -3616,6 +3616,16 @@ async function managedBackupAction(kind:ManagedKind,owner:string,body:{action:"c
           await sql.restore(data,backup.sql,()=>restoreManagedBackup(target,backup));
         }else if(sql)throw Error("Diese Sicherung enthält keine Datenbank. Wiederherstellung abgebrochen.");
         else await restoreManagedBackup(target,backup);
+        if(target.kind==="terraria"){
+          const checks=updateChecks();
+          delete checks[updateCheckKey(kind,owner)];
+          db.exec("BEGIN");
+          try{
+            if(backup.terrariaVersion)persistManagedServer({kind:"terraria",server:{...target.server,version:backup.terrariaVersion}});
+            set(UPDATE_CHECKS_KEY,checks);
+            db.exec("COMMIT");
+          }catch(error){db.exec("ROLLBACK");throw error;}
+        }
       }else{await deleteManagedBackup(target,backup);set(key,backups.filter(item=>item.id!==body.id));dropSql(owner,backup.sql);}
     }
     return {ok:true,backups:(get<ManagedBackup[]>(key)??[]).map(({id,at})=>({id,at}))};

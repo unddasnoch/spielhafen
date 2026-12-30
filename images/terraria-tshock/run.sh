@@ -60,7 +60,12 @@ install)
       shopt -s dotglob nullglob
       for plugin in "$SERVER"/ServerPlugins/*; do
         name="${plugin##*/}"
-        if [ "$name" = TShockAPI.dll ]; then continue; fi
+        # These four files form one release unit, including .NET dependency metadata.
+        case "$name" in
+          TShockAPI.dll|TShockAPI.deps.json|TShockAPI.pdb|TShockAPI.xml)
+            test -f "$plugin" || exit 42
+            continue ;;
+        esac
         dest="$stage/next/ServerPlugins/$name"
         if [ -e "$dest" ]; then
           diff -qr "$plugin" "$dest" >/dev/null || { echo 'Plugin-Konflikt. Update abgebrochen.' >&2; exit 42; }

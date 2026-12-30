@@ -30,7 +30,7 @@ export type ManagedServer=
   |{kind:"venice-unleashed";server:VeniceWorld}
   |{kind:DirectGameId;server:DirectWorld}
   |{kind:GameId;server:GameWorld};
-export type ManagedBackup={id:string;at:number;volume:string;sql?:import("./database.ts").SqlBackup};
+export type ManagedBackup={id:string;at:number;volume:string;terrariaVersion?:string;sql?:import("./database.ts").SqlBackup};
 export type ManagedResourceUsage={cpuPercent:number;memoryUsage:string;memoryLimit:string;memoryPercent:number};
 
 export function managedVolume(kind:ManagedKind,owner:string){
@@ -316,7 +316,7 @@ export async function createManagedBackup(target:ManagedServer):Promise<ManagedB
     if(actual===s.owner)await docker("volume","rm",volume).catch(()=>{});
     throw Error(`Backup konnte nicht vollständig kopiert und geprüft werden. ${error instanceof Error?error.message:"Docker-Fehler"}`);
   }
-  return {id,at,volume};
+  return {id,at,volume,...target.kind==="terraria"?{terrariaVersion:target.server.version}:{}};
 }
 export function validManagedBackup(kind:ManagedKind,owner:string,backup:ManagedBackup){
   return /^[0-9a-f-]{36}$/.test(backup.id)&&backup.volume===`spielhafen-backup-${kind}-${owner}-${backup.id}`;

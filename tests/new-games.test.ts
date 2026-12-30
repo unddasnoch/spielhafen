@@ -7,7 +7,12 @@ import {randomBytes} from "node:crypto";
 import {DatabaseSync} from "node:sqlite";
 import {parseTemplate} from "../packages/templates/index.ts";
 import {configValues,applyConfigChanges} from "../packages/config/managed.ts";
-import {parseTerrariaPackage,terrariaListening,worldProgress} from "../packages/docker/terraria.ts";
+import {parseTerrariaPackage,terrariaListening,worldProgress,verifyUpdateVersion} from "../packages/docker/terraria.ts";
+test("Terraria: Versionswechsel zwischen Prüfung und Download abweisen",()=>{
+  assert.throws(()=>verifyUpdateVersion("6.2.1","6.2.2"),/erneut prüfen/);
+  assert.throws(()=>verifyUpdateVersion("6.2.1","6.1.0"),/erneut prüfen/);
+  assert.doesNotThrow(()=>verifyUpdateVersion("6.2.1","6.2.1"));
+});
 test("Terraria: Nur aktuellen Gesamtfortschritt übernehmen",()=>{
   assert.equal(worldProgress("0.1% - Generating world terrain - 21.8%\r\n"),0.1);
   assert.equal(worldProgress("1% - x - 5%\r2,3% - y - 10%"),2.3);

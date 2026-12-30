@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.23.6] - 2026-12-30
+
+### Added
+- `npm run audit:terraria -- tshock --upgrade` und `npm run audit:terraria -- tmodloader --upgrade` prüfen Versionswechsel und Wiederherstellung in isolierten lokalen Serverinstanzen.
+
+### Changed
+- Terraria prüft beim Update die aktuell angebotene Version gegen das zuvor ermittelte Ziel. Neue Sicherungen speichern die Spielversion für die Wiederherstellung.
+
+### Fixed
+- Die mitgelieferten TShockAPI-Dateien werden gemeinsam aktualisiert. Fehlermeldungen unterscheiden Plugin-Konflikte von ungültigen Archiven.
+
+### Known issues
+- Ältere Sicherungen enthalten keine Versionsangabe. Die Verträglichkeit einzelner Drittanbieter-Plugins und der Clientbeitritt sind ungeprüft.
+
 ## [1.23.5] - 2026-12-30
 
 ### Added

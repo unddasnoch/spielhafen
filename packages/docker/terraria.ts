@@ -84,8 +84,8 @@ export async function tmodloaderRelease(fresh=false):Promise<TmodloaderRelease>{
   tmodloaderCache={at:Date.now(),value:release};
   return release;
 }
-async function terrariaReleaseFor(edition:TerrariaEdition){
-  return edition==="tmodloader"?await tmodloaderRelease():edition==="tshock"?await tshockRelease():await terrariaRelease();
+async function terrariaReleaseFor(edition:TerrariaEdition,fresh=false){
+  return edition==="tmodloader"?await tmodloaderRelease(fresh):edition==="tshock"?await tshockRelease(fresh):await terrariaRelease();
 }
 
 export function parseTerrariaPackage(names:unknown){
@@ -166,13 +166,18 @@ async function runTerrariaSetup(owner:string,volume:string,release:TerrariaAnyRe
     const {stdout:codeOut}=await exec2("wait",setup);
     const code=codeOut.trim();
     if(code!=="0"){
-      const logs=await cleanup("logs","--tail","40",setup).catch(()=>"");
+      const logs=await withoutInstallCancellation(async()=>{
+        const {stdout,stderr}=await exec2("logs","--tail","40",setup);
+        return stdout+"\n"+stderr;
+      }).catch(()=>"");
       const reason=/disk full|no space left/i.test(logs)?"Speicherplatz fehlt"
         :/Ungültiger Terraria-Paketname/.test(logs)?"Paketname ungültig"
         :/Prüfsumme des tModLoader-Pakets/.test(logs)?"Prüfsumme des tModLoader-Pakets stimmt nicht"
         :/Prüfsumme des TShock-Pakets/.test(logs)?"Prüfsumme des TShock-Pakets stimmt nicht"
         :/Ungültige TShock-Version/.test(logs)?"TShock-Version oder Paket ungültig"
         :/Ungültige tModLoader-Version/.test(logs)?"tModLoader-Version ungültig"
+        :/Plugin-Konflikt/.test(logs)?"Plugin-Konflikt mit dem neuen Paket. ServerPlugins prüfen"
+        :/Unvollständiges Update/.test(logs)?"Vorhandene Update-Ordner prüfen"
         :code==="42"?"Serverdatei oder Archiv ungültig"
         :/Could not resolve|timed out|Failed to connect|curl: \(/.test(logs)?`Verbindung zu ${release.edition==="vanilla"?"terraria.org":"GitHub"} unterbrochen`
         :"Installation fehlgeschlagen";
@@ -211,14 +216,19 @@ export async function createTerraria(name:string,port:number,progress:(s:string)
     throw error;
   }
 }
-export async function terrariaUpdate(w:TerrariaWorld,progress:(s:string)=>void){
+export function verifyUpdateVersion(expected:string|undefined,available:string){
+  if(expected!==undefined&&expected!==available)
+    throw Error("Die angebotene Terraria-Version hat sich geändert. Updates erneut prüfen.");
+}
+export async function terrariaUpdate(w:TerrariaWorld,progress:(s:string)=>void,expected?:string){
   const state=await terrariaStatus(w);
   if(state!=="exited"&&state!=="created")throw Error("Server zuerst stoppen.");
   const volume=volumeOf(w);
   if(await docker("volume","inspect","--format",`{{index .Labels "${TERRARIA_LABEL}"}}`,volume)!==w.owner)throw Error("Volume-Zuordnung ungültig.");
   const edition:TerrariaEdition=w.edition==="tmodloader"?"tmodloader":w.edition==="tshock"?"tshock":"vanilla";
   progress(`${terrariaEditionLabel(edition)} · ${edition==="tmodloader"?"tModLoader-Version":edition==="tshock"?"TShock-Version":"Offizielle Serverversion"} ermitteln`);
-  const release=await terrariaReleaseFor(edition);
+  const release=await terrariaReleaseFor(edition,true);
+  verifyUpdateVersion(expected,release.version);
   await runTerrariaSetup(w.owner,volume,release,progress,`${volume}-update-${randomUUID().slice(0,8)}`);
   return {...w,version:release.version};
 }

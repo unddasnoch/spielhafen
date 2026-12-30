@@ -3,14 +3,32 @@ import {randomUUID} from "node:crypto";
 import {setTimeout as delay} from "node:timers/promises";
 import assert from "node:assert/strict";
 import {createTerraria,discardTerraria,terrariaControl,terrariaStatus,terrariaOverview,terrariaUpdate} from "../packages/docker/terraria.ts";
-import {readManagedConfig,writeManagedConfig,managedFile,managedFiles,readGameCredential,managedLogs} from "../packages/docker/management.ts";
+import {readManagedConfig,writeManagedConfig,managedFile,managedFiles,readGameCredential,managedLogs,createManagedBackup,restoreManagedBackup,deleteManagedBackup} from "../packages/docker/management.ts";
 
 const docker=(...args)=>execFileSync("docker",args,{timeout:15000,stdio:["ignore","pipe","pipe"]});
 const edition=process.argv[2]??"vanilla";
 assert(["vanilla","tmodloader","tshock"].includes(edition));
 assert(!process.env.PANEL_STORAGE_ROOT,"Run outside the production storage pool");
 const owner=randomUUID(),port=34841+["vanilla","tmodloader","tshock"].indexOf(edition);
-const server=await createTerraria("World test",port,console.log,owner,"local",edition);
+const upgrade=process.argv.includes("--upgrade");
+async function install(){
+  const original=globalThis.fetch;
+  if(upgrade){
+    assert(edition!=="vanilla");
+    const [repo,tag]=edition==="tshock"?["Pryaxis/TShock","v6.1.0"]:["tModLoader/tModLoader","v2026.10.3.0"];
+    const base=`https://api.github.com/repos/${repo}/releases/`;
+    // Use real metadata and the normal URL and digest checks for the older release.
+    globalThis.fetch=(url,options)=>original(url===base+"latest"?base+"tags/"+tag:url,options);
+  }
+  try{return await createTerraria("World test",port,console.log,owner,"local",edition);}
+  finally{globalThis.fetch=original;}
+}
+const server=await install();
+const originalVersion=server.version;
+let backup;
+const binary=edition==="tshock"?"server/ServerPlugins/TShockAPI.dll":"server/tModLoader.dll";
+const hash=()=>docker("run","--rm","--network","none","-v",`terraria-${owner}:/data:ro`,"node:24-alpine","sha256sum","/data/"+binary);
+let oldHash;
 const target={kind:"terraria",server},path="serverconfig.txt";
 const world=edition==="tmodloader"?"/data/Worlds/World.wld":"/data/worlds/World.wld";
 const changes={worldname:"HarborTest",seed:"824633",autocreate:"1",difficulty:"1",maxplayers:"5"};
@@ -23,7 +41,7 @@ try{
   docker("run","--rm","--network","none","-v",`terraria-${owner}:/data:ro`,"node:24-alpine","test","!","-e",world);
   let identity;
   let firstCode;
-  for(let n=0;n<2;n++){
+  for(let n=0;n<(upgrade?3:2);n++){
     await terrariaControl(server,"start");
     const deadline=Date.now()+240000;
     for(;;){
@@ -63,6 +81,10 @@ try{
     }
     console.log(edition,server.version,n?"Restart OK":"First world OK");
     if(n===0&&edition!=="vanilla"){
+      if(upgrade){
+        oldHash=hash();
+        backup=await createManagedBackup(target);
+      }
       const marker=edition==="tshock"?"server/ServerPlugins/HarborTest.dll":"Mods/HarborTest.tmod";
       const inspect=(action)=>docker("run","--rm","--network","none","--user","1000:1000","-v",`terraria-${owner}:/data`,"node:24-alpine","node","-e",`
         const fs=require("fs"),crypto=require("crypto");
@@ -74,12 +96,25 @@ try{
         if(action==="remove")fs.unlinkSync(marker);
       `,marker,action,edition);
       const snapshot=inspect("add");
-      await terrariaUpdate(server,console.log);
+      const updated=await terrariaUpdate(server,console.log);
+      if(upgrade){
+        assert.notEqual(updated.version,originalVersion);
+        assert(!oldHash.equals(hash()),"Unchanged game binary");
+      }
+      server.version=updated.version;
       assert(snapshot.equals(inspect("remove")),"Update changed saved settings or plugin files");
       console.log(edition,"Update preserved state");
+    }
+    if(n===1&&upgrade){
+      await restoreManagedBackup(target,backup);
+      assert(oldHash.equals(hash()),"Rollback did not restore original binary");
+      assert.equal(backup.terrariaVersion,originalVersion);
+      server.version=backup.terrariaVersion;
+      console.log(edition,"Rollback verified");
     }
   }
 }finally{
   await terrariaControl(server,"stop").catch(()=>{});
-  await discardTerraria(server);
+  try{if(backup)await deleteManagedBackup(target,backup);}
+  finally{await discardTerraria(server);}
 }
