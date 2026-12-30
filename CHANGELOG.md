@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.23.2] - 2026-12-30
+
+### Added
+- Terraria, tModLoader und TShock: Die Übersicht prüft den TCP-Spielport im laufenden Container. Ein offener Port bestätigt keinen Beitritt.
+- `npm run audit:terraria -- vanilla` (auch `tmodloader` oder `tshock`) prüft Download, Weltdatei und Neustart in Docker mit lokalem Testport.
+
+### Changed
+- Browserprüfung der gemeinsamen Spieloptionen in Deutsch und Englisch bei sieben Breiten.
+
+### Fixed
+- Doppelten Image-Build bei neuer Terraria-Installation entfernt. Passcode-Dateien und entsprechende Logzeilen schützen.
+
+### Known issues
+- Clientbeitritte und die vollständige Abnahme des übrigen Spielekatalogs stehen aus.
+
 ## [1.23.1] - 2026-12-30
 
 ### Added

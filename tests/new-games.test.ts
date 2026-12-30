@@ -7,7 +7,12 @@ import {randomBytes} from "node:crypto";
 import {DatabaseSync} from "node:sqlite";
 import {parseTemplate} from "../packages/templates/index.ts";
 import {configValues,applyConfigChanges} from "../packages/config/managed.ts";
-import {parseTerrariaPackage} from "../packages/docker/terraria.ts";
+import {parseTerrariaPackage,terrariaListening} from "../packages/docker/terraria.ts";
+test("Terraria: Nur der lauschende Spielport zählt",()=>{
+  for(const ip of ["00000000","0".repeat(32)])assert(terrariaListening(`  1: ${ip}:1E61 00000000:0000 0A 00`));
+  for(const line of ["","1: 00000000:1E61 00000000:0000 01","1: 00000000:1E62 00000000:0000 0A","1: 0100007F:1E61 00000000:0000 0A"])
+    assert(!terrariaListening(line));
+});
 import {listHostFolders,validateBf3Folder} from "../packages/docker/venice.ts";
 import {Vault} from "../packages/secrets/vault.ts";
 import {MANAGED_KINDS,managedConfigSpecs} from "../packages/docker/management.ts";

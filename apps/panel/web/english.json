@@ -1808,6 +1808,8 @@
   "Alle IPv4-Schnittstellen · Firewall prüfen": "All IPv4 interfaces · Check firewall",
   "Bindung an alle IPv4-Netzwerkschnittstellen vorgesehen": "Will bind to all IPv4 interfaces",
   "Spielabfrage beantwortet": "Game query answered",
+  "Spielport offen": "Game port listening",
+  "Spielport noch geschlossen": "Game port not listening yet",
   "Lokale Bindung": "Local binding",
   "TCP · Freier Hostport wird bei Installation gewählt": "TCP · A free host port will be selected during installation",
   "Der Spielport wird an alle IPv4-Schnittstellen gebunden. Firewall prüfen. Erreichbarkeit ungeprüft.": "The game port will bind to all IPv4 interfaces. Check the firewall. Reachability is unverified.",

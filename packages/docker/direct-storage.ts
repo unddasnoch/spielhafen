@@ -44,7 +44,7 @@ export async function directMount(s:Storage,id:string,inspect:Inspect,write:bool
 const directory=flags.O_DIRECTORY|flags.O_NOFOLLOW|flags.O_RDONLY;
 const limit=262144;
 const hash=(text:string)=>createHash("sha256").update(text).digest("hex");
-const safe=(name:string)=>!name.startsWith(".")&&!/(?:^|[._-])(secret|token|password|license|credential|key)(?:[._-]|$)/i.test(name)&&name.toLowerCase()!=="server.cfg";
+const safe=(name:string)=>!name.startsWith(".")&&!/(?:^|[._-])(secret|token|password|passcode|license|credential|key)(?:[._-]|$)/i.test(name)&&name.toLowerCase()!=="server.cfg";
 const secret=/(?:password|passcode|token|secret|license[_ -]?key|sv_licensekey)\s*['"]?\s*[:=]\s*['"]?[^'"\s,}]+/i;
 const textType=/\.(json|cfg|ini|txt|properties|ya?ml|log|conf|toml|xml|md|csv)$/i;
 const fdPath=(handle:FileHandle)=>`/proc/self/fd/${handle.fd}`;

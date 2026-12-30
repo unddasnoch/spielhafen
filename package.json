@@ -1,6 +1,6 @@
 {
   "name": "gameserver-panel",
-  "version": "1.23.1",
+  "version": "1.23.2",
   "imports": {
     "#panel/jsx-runtime": "./apps/panel/web/jsx-runtime.ts"
   },
@@ -12,6 +12,7 @@
   "scripts": {
     "audit:storage": "node scripts/audit-storage.mjs",
     "audit:migration": "node scripts/check-migration.mjs",
+    "audit:terraria": "node scripts/check-terraria-world.mjs",
     "start": "esbuild apps/panel/web/main.tsx --bundle --minify --outfile=dist/app.js && node apps/panel/api/server.ts",
     "live": "node scripts/live.ts",
     "check": "tsc --noEmit",

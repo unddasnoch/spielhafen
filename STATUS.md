@@ -1,4 +1,10 @@
-# Arbeitsstand 1.23.1 – 30.12.2026
+# Arbeitsstand 1.23.2 – 30.12.2026
+
+Etappe 12, Teilabnahme: Terraria 1.4.6.2, tModLoader 2026.10.3.1 und TShock 6.2.1 real heruntergeladen und lokal gestartet. Weltname, Seed, Größe, Schwierigkeit und identische Welt-ID nach Neustart aus der Weltdatei geprüft. TCP-Listener im Container geprüft. Kein Clientbeitritt.
+
+Chrome: 532 Layouts gemeinsamer Optionsfelder (38 Typen × 7 Breiten × DE/EN, Testdaten), 52 Zugangsfelder je Sprache, 70 Netzwerkansichten, 14 Steuerungsansichten. Docker: Migration und Rückkehr in vier Fällen; Direktzugriff unter Linux im Container. Herstellerabgleich, andere Live-Welten, externe Netzwerke und native NAS-Abnahme offen.
+
+## Vorheriger Stand 1.23.1
 
 Servererstellung: optionale Spielregeln standardmäßig eingeklappt. Name, Port, Zugang und Spielerlimits sichtbar. Lokales Panel inzwischen über Docker Compose mit eigenen Daten- und Schlüsselvolumes; diese bei Updates erhalten.
 

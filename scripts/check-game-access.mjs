@@ -71,7 +71,33 @@ try{
       await extras.locator("summary").first().click();
       assert.equal(await seed.inputValue(),"12345");
     }
-    console.log(lang,count,"access fields checked; optional settings 360/1280 OK");
+    const all=Object.fromEntries(MANAGED_KINDS.map(kind=>[kind,managedConfigSpecs(kind).flatMap(s=>s.options)]));
+    await page.evaluate(f=>window.fixtures=f,all);
+    let layouts=0;
+    for(const [kind,options] of Object.entries(all)){
+      if(!options.length&&kind!=="minecraft")continue;
+      await page.evaluate(k=>window.mount(k),kind);
+      const root=page.locator(`[data-game="${kind}"]`);
+      await root.locator(".setup-option").first().waitFor({state:"attached"});
+      const advanced=root.locator(".game-extras");
+      if(await advanced.count()){
+        assert(!await advanced.evaluate(el=>el.open));
+        await advanced.locator(":scope > summary").press("Enter");
+        assert(await advanced.evaluate(el=>el.open));
+        await advanced.locator("details").evaluateAll(nodes=>nodes.forEach(n=>n.open=true));
+      }
+      if(options.length){
+        const shown=options.filter(o=>!["HeapMiB","HeapGiB","ServerDescription_Persistent.IsPasswordProtected"].includes(o.key.join(".")));
+        assert.equal(await root.locator(".setup-option").count(),shown.length,kind);
+      }
+      for(const width of [360,390,768,1024,1366,1920,2560]){
+        await page.setViewportSize({width,height:900});
+        assert(await root.evaluate(el=>document.documentElement.scrollWidth<=innerWidth&&
+          [...el.querySelectorAll(".setup-option")].every(field=>field.getBoundingClientRect().right<=innerWidth+1)),`${kind} ${lang} ${width}`);
+        layouts++;
+      }
+    }
+    console.log(lang,count,"access fields checked;",layouts,"shared form layouts OK");
     await page.close();
   }
 }finally{await browser.close();}

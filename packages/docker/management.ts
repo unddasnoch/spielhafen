@@ -125,7 +125,7 @@ const textExtensions=/\\.(json|cfg|ini|txt|properties|ya?ml|log|conf|toml|xml|md
 const editableExtensions=/\\.(json|cfg|ini|txt|properties|ya?ml|conf|toml|xml|md|csv)$/i;
 const secretPattern=/(?:password|passcode|token|secret|license[_ -]?key|sv_licensekey|rcon[_ -]?password)\\s*['"]?\\s*[:=]\\s*['"]?[^'"\\s,}]+/i;
 const hashOf=value=>crypto.createHash('sha256').update(value).digest('hex');
-function safeName(name){return !name.startsWith('.')&&!/(?:^|[._-])(secret|token|password|license|credential|key)(?:[._-]|$)/i.test(name)&&name!=='server.cfg'}
+function safeName(name){return !name.startsWith('.')&&!/(?:^|[._-])(secret|token|password|passcode|license|credential|key)(?:[._-]|$)/i.test(name)&&name.toLowerCase()!=='server.cfg'}
 function locate(rel){
   if(rel){for(const part of rel.split('/'))if(!safeName(part))throw Error('Der Pfad ist geschützt.');}
   let current=root;
@@ -269,7 +269,7 @@ export async function managedLogs(target:ManagedServer){
   }
   const output=await docker("logs","--tail","200",target.server.container);
   const log=output.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g,"").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g,"").slice(-24000).split(/\r?\n/).map(line=>
-    /password|secret|token|license.?key|rcon.?password|steam.?token|mysql_connection_string|mysql:\/\/|[a-f0-9]{64}/i.test(line)?"[vertrauliche Logzeile ausgeblendet]":line).join("\n");
+    /password|passcode|secret|token|license.?key|rcon.?password|steam.?token|mysql_connection_string|mysql:\/\/|[a-f0-9]{64}/i.test(line)?"[vertrauliche Logzeile ausgeblendet]":line).join("\n");
   return {running:!(await stopped(target)),log};
 }
 const managedLogRoots: Partial<Record<ManagedKind,string[]>> = {

@@ -195,7 +195,6 @@ export async function createTerraria(name:string,port:number,progress:(s:string)
   });
   progress(`${label} · ${edition==="tmodloader"?"tModLoader-Version":edition==="tshock"?"TShock-Version und Terraria-Kompatibilität":"Offizielle Serverversion"} und Docker-Laufzeit vorbereiten`);
   const release=await terrariaReleaseFor(edition);
-  await docker("build","-q","-t",image,edition==="tmodloader"?"images/terraria-tmodloader":edition==="tshock"?"images/terraria-tshock":"images/terraria");
   try{
     await docker("volume","create","--label",`${TERRARIA_LABEL}=${owner}`,volume);
     await runTerrariaSetup(owner,volume,release,progress,volume+"-setup");
@@ -231,6 +230,17 @@ export async function terrariaStatus(w:TerrariaWorld){
   return String(c.State.Status);
 }
 export const terrariaDisplay=terrariaStatus;
+export function terrariaListening(table:string){
+  return table.split(/\r?\n/).some(line=>/^\s*\d+:\s+(?:0{8}|0{32}):1E61\s+\S+\s+0A\b/i.test(line));
+}
+export async function terrariaOverview(w:TerrariaWorld){
+  const state=await terrariaStatus(w);
+  if(state!=="running")return {state,listening:undefined};
+  // Only inspect the verified game container. An open socket does not prove a client can join.
+  const listening=await exec("docker",["exec",w.container,"cat","/proc/net/tcp","/proc/net/tcp6"],
+    {timeout:3000,windowsHide:true,maxBuffer:524288}).then(({stdout})=>terrariaListening(stdout)).catch(()=>undefined);
+  return {state,listening};
+}
 export async function terrariaControl(w:TerrariaWorld,action:"start"|"stop"|"delete"){
   const state=await terrariaStatus(w);
   if(action==="start"&&state!=="running")await docker("start",w.container);

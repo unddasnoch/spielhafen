@@ -26,6 +26,7 @@ import { capacity,command,compare,control,createInstanceContainer,discardInstanc
 import {fields} from "../../../packages/config/properties.ts";
 import {initialProperties,properties} from "../../../packages/config/properties.ts";
 import {initializeProperties} from "../../../packages/docker/paper.ts";
+import {terrariaOverview} from "../../../packages/docker/terraria.ts";
 import {mergeConfig} from "../../../packages/config/merge.ts";
 import {cloneBackup,dropBackup,generateDefaults,rollback,snapshot as snapshotFiles,type Backup} from "../../../packages/docker/paper.ts";
 import {consoleLine,consoleOutput,sendConsole} from "../../../packages/docker/paper.ts";
@@ -2268,11 +2269,12 @@ app.get("/api/my-servers",async()=>{
         details:[`Dockerstatus: ${current}`,`Ports: ${t.ports.map(p=>`${p.container}/${p.protocol.toUpperCase()}`).join(", ")}`]};
     })))),
     Promise.all((get<TerrariaWorld[]>("terraria")??[]).map(async w=>{
-      const current=await terrariaDisplay(w).catch(()=>"unknown");
+      const {state:current,listening}=await terrariaOverview(w).catch(()=>({state:"unknown",listening:undefined}));
       const running=current==="running",tmod=w.edition==="tmodloader",tshock=w.edition==="tshock",label=terrariaEditionLabel(w.edition);
       return {owner:w.owner,kind:"terraria",edition:w.edition??"vanilla",game:label,brand:tmod?"terraria-tmodloader":tshock?"terraria-tshock":"terraria",name:w.name,port:w.port,protocol:"TCP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
         state:current==="unknown"?"unknown":running?"running":"stopped",players:null,resources:await resourceUsage({kind:"terraria",server:w},running),
-        version:w.version,details:[`${label} ${w.version}`,`Dockerstatus: ${current}`,`Port: ${w.port}/TCP`]};
+        version:w.version,readiness:listening===undefined?undefined:listening?"Spielport offen":"Spielport noch geschlossen",
+        details:[`${label} ${w.version}`,`Dockerstatus: ${current}`,`Port: ${w.port}/TCP`]};
     })),
     Promise.all((get<VeniceWorld[]>("venice-unleashed")??[]).map(async w=>{
       const current=await veniceState(w);
