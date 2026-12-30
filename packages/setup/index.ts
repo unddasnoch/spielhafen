@@ -117,7 +117,7 @@ export const SETUP_PATHS: SetupPathInfo[] = [
     subtitle: "Mehrere Hosts überwachen",
     forYou: "Verfügbarkeit und freien Arbeitsspeicher prüfen.",
     description: "Hosts unter System → Nodes koppeln. Für entfernte Hosts den bisherigen HTTPS-Zugriff beibehalten.",
-    highlight: "Etappe 3: Freigegebene Spielserver aus der Ferne starten und stoppen.",
+    highlight: "Nur freigegebene Spielserver aus der Ferne starten und stoppen.",
     facts: ["mehrere Hosts", "Node-Agent", "Monitoring"],
     icon: "network",
     accent: "violet",
@@ -138,6 +138,7 @@ export const ACCESS_MODES: AccessModeInfo[] = [
 ];
 
 export interface SetupProfileDetails {
+  vpnPanel?:boolean;
   vpnProvider?: VpnProvider;
   vpnAddress?: string;
 }
@@ -371,6 +372,9 @@ export interface DomainCheck {
 }
 
 export interface CheckInput {
+  fleetOnline?:number;
+  engineOS?:string;
+  vpnDetected?:boolean;
   path: SetupPath;
   access: AccessMode;
   platform: string;
@@ -402,11 +406,19 @@ export interface CheckInput {
 }
 
 export interface CheckReport {
+  unverified?:boolean;
   missing: SetupCheck[];
   recommended: SetupCheck[];
   ready: SetupCheck[];
   info: SetupInfo[];
   blocker: boolean;
+}
+export function setupOutcome(path:SetupPath,report:CheckReport){
+  const remote=new Set(["vpnAddress","vps","https","domain","publicHost","publicIpv4","lanBind"]);
+  if(report.unverified||report.missing.some(item=>!remote.has(item.id)))return "blocked";
+  if(path==="fleet")return report.info.some(i=>i.id==="fleet"&&i.tone==="ok")?"fleet":"pair";
+  if(report.blocker||path!=="local")return "local";
+  return "ready";
 }
 
 function platformLabel(platform: string): string {
@@ -437,6 +449,11 @@ export function evaluateChecks(input: CheckInput): CheckReport {
     });
   }
 
+  if(localEngine&&input.docker.reachable&&input.engineOS){
+    const linux=input.engineOS==="linux";
+    list.push({id:"linux",need:"required",status:linux?"ok":"missing",title:"Linux-Container",detail:input.engineOS,
+      hint:linux?undefined:"In Docker Desktop auf Linux-Container wechseln und erneut prüfen."});
+  }
   if (localEngine && ["x64", "amd64", "x86_64"].includes(input.arch.toLowerCase())) {
     list.push({ id: "arch", need: "required", status: "ok", title: "Prozessor x86_64", detail: "Spielserver-Images werden unterstützt." });
   } else if (localEngine) {
@@ -446,9 +463,9 @@ export function evaluateChecks(input: CheckInput): CheckReport {
     });
   }
 
-  if (localEngine && input.dataWritable) {
+  if ((localEngine||input.path==="fleet") && input.dataWritable) {
     list.push({ id: "data", need: "required", status: "ok", title: "Datenordner beschreibbar", detail: input.dataDir });
-  } else if (localEngine) {
+  } else if (localEngine||input.path==="fleet") {
     list.push({
       id: "data", need: "required", status: "missing", title: "Datenordner nicht beschreibbar", detail: input.dataDir,
       hint: "Schreibrechte für den Datenordner prüfen (im Container: /data).",
@@ -568,11 +585,15 @@ export function evaluateChecks(input: CheckInput): CheckReport {
       });
     }
     const targetName = serverHost ? "Server-IP" : "VPS-IP";
-    if (!input.publicHost) {
+    if (!input.publicHost && input.path==="cgnat") {
+      info.push({id:"panelPrivate",tone:"neutral",title:"Panel-HTTPS nicht ausgewählt",detail:"Der Spieltunnel benötigt keine Panel-Domain."});
+    } else if (!input.publicHost) {
       list.push({
         id: "domain", need: "recommended", status: "warn", title: "Domain für HTTPS", detail: "Noch keine Domain eingetragen – du kannst sie später ergänzen.",
         hint: serverHost ? "Domain (z. B. panel.deinedomain.de) auf die Server-IP zeigen lassen und auf dem Server ./install.sh --public-host <Domain> nutzen." : "Für HTTPS eine Domain auf die VPS-IP zeigen lassen und das VPS-Paket starten.",
       });
+    } else if(input.domainCheck?.address&&input.vpsCheck?.address&&input.domainCheck.address!==input.vpsCheck.address){
+      list.push({id:"dnsTarget",need:"recommended",status:"warn",title:"DNS-Ziel weicht ab",detail:"Die geprüfte Domain zeigt auf eine andere IP als der VPS.",hint:"DNS-Einträge prüfen, bevor du das Panel veröffentlichst."});
     } else if (input.domainCheck?.https) {
       list.push({ id: "https", need: "recommended", status: "ok", title: serverHost ? "HTTPS auf dem Server erreichbar" : "HTTPS auf dem VPS erreichbar", detail: `https://${input.publicHost}` });
     } else if (input.domainCheck && !input.domainCheck.resolved) {
@@ -609,6 +630,8 @@ export function evaluateChecks(input: CheckInput): CheckReport {
       });
     } else {
       list.push({ id: "vpnAddress", need: "required", status: "ok", title: "VPN-Adresse eingetragen", detail: `${provider} · ${address}` });
+      info.push({id:"vpnDevice",tone:input.vpnDetected?"ok":"neutral",title:input.vpnDetected?"Adresse am Gerät erkannt":"VPN-Verbindung ungeprüft",
+        detail:"Gerät beim Anbieter autorisieren. Zugriff von einem zweiten zugelassenen Gerät testen."});
     }
   }
 
@@ -659,11 +682,13 @@ export function evaluateChecks(input: CheckInput): CheckReport {
   });
   if (input.path === "fleet") {
     info.push({
-      id: "fleet", tone: "warn", title: "Node-Flotte",
-      detail: "Etappe 3: Freigegebene Spielserver aus der Ferne starten und stoppen.",
+      id: "fleet", tone: input.fleetOnline?"ok":"warn", title: "Fleet",
+      detail: input.fleetOnline?`${input.fleetOnline} aktive Verbindungen. Rechte je Standort prüfen.`:"Keine aktive Verbindung. Einmalcode erzeugen und das andere Panel koppeln.",
     });
   }
 
+  if(input.path==="relay"||isVpsPath(input.path))info.push({id:"externalGame",tone:"neutral",title:"Spielzugriff von außen ungeprüft",
+    detail:"Nach der Installation Spielport und Protokoll zuordnen und den Beitritt über ein anderes Netz testen."});
   return {
     missing: list.filter(c => c.status === "missing"),
     recommended: list.filter(c => c.need === "recommended" && c.status === "warn"),

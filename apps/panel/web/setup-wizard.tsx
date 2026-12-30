@@ -1,4 +1,5 @@
-import {SetupFlow,StatusBox,ActionBar} from "./ui.tsx";
+import {SetupFlow,StatusBox,ActionBar,Switch} from "./ui.tsx";
+import {setupOutcome} from "../../../packages/setup/index.ts";
 import {ModePicker,modes,PasswordEntry,Strength,takeSetupCode,type Mode} from "./first-run.tsx";
 import {useEffect,useRef,useState,type FormEvent,type ReactNode} from "react";
 import {
@@ -16,7 +17,7 @@ import {NetworkMap} from "./network-map.tsx";
 import {Fleet} from "./fleet.tsx";
 
 export type AuthState={setup:boolean;authenticated:boolean;onboarded?:boolean;member?:MemberIdentity};
-type ProfileDetails={vpnProvider?:VpnProvider;vpnAddress?:string};
+type ProfileDetails={vpnProvider?:VpnProvider;vpnAddress?:string;vpnPanel?:boolean};
 type Profile={path:SetupPath;access:AccessMode;publicHost?:string;vpsHost?:string;details?:ProfileDetails;completed:boolean;completedAt?:string;migrated?:boolean};
 type UrlKind="local"|"lan"|"vpn"|"domain";
 type UrlEntry={label:string;url:string;kind:UrlKind};
@@ -25,7 +26,7 @@ type CheckResponse=CheckReport&{path:SetupPath;access:AccessMode;detectedAccess:
   vpnProvider:VpnProvider|null;vpnAddress:string|null;tailscaleIp:string|null;recommendedPath:SetupPath|null;urls:UrlEntry[];lanIps:string[];
   currentHost:string;actions:{startDocker?:CheckAction}};
 type RelayStatus={dockerReachable:boolean;secretStored:boolean;container:string;running:boolean;logs:string;containerName:string;image:string};
-type VpnStatus={dockerReachable:boolean;tailscale:{container:string;running:boolean;ip:string|null;keyStored:boolean;logs:string;containerName:string;image:string};zerotier:{automatic:boolean}};
+type VpnStatus={automatic:boolean;dockerReachable:boolean;tailscale:{container:string;running:boolean;ip:string|null;keyStored:boolean;logs:string;containerName:string;image:string};zerotier:{automatic:boolean}};
 type Step="account"|"path"|"configure"|"check"|"done";
 type IconName=SetupPathInfo["icon"]|"laptop"|"wifi"|"globe"|"check"|"alert"|"x"|"refresh"|"arrow"|"info"|"spark"|"chevron"|"copy";
 
@@ -184,9 +185,17 @@ export function CheckReportView({report,actions,onAction}:{report:CheckReport;ac
       <h3><SetupIcon name="check" size={18}/> Das ist da</h3>
       <ul className="check-list">{report.ready.map(c=><CheckRow key={c.id} check={c}/>)}</ul>
     </div>}
-    {report.info.length>0&&<div className="check-info">{report.info.map(i=><div key={i.id} className={`check-info-item tone-${i.tone}`}>
-      <strong>{i.title}</strong><span>{i.detail}</span>
-    </div>)}</div>}
+    {report.info.length>0&&<details className="setup-block"><summary>{english?"Technical details":"Technische Details"}</summary><div className="check-info">{report.info.map(i=><div key={i.id} className={`check-info-item tone-${i.tone}`}>
+      <strong>{i.tone==="ok"?"✓":i.tone==="warn"?"!":"ⓘ"} {i.title}</strong><span>{i.detail}</span>
+    </div>)}</div></details>}
+    {report.ready.concat(report.missing).some(c=>c.id==="downloads")&&<details className="setup-block">
+      <summary>{english?"Configure advanced storage locations":"Erweiterte Speicherorte konfigurieren"}</summary>
+      <p>{english?"Set these paths in the startup environment and restart. Keep existing volume paths.":"Pfade in der Startumgebung setzen und neu starten. Pfade belegter Volumes beibehalten."}</p>
+      <ul><li><code>PANEL_STORAGE_ROOT</code> · {english?"Game data":"Spielserverdaten"}</li>
+        <li><code>PANEL_BACKUP_ROOT</code> · {english?"Separate backups":"Separate Sicherungen"}</li>
+        <li><code>TMPDIR</code> / <code>TEMP</code> · {english?"Temporary downloads":"Temporäre Downloads"} (Linux / Windows)</li></ul>
+      <a href="https://github.com/unddasnoch/spielhafen#daten-und-sicherung" target="_blank" rel="noreferrer">{english?"Mounts, host paths and migration":"Mounts, Hostpfade und Speicherwechsel"} ↗</a>
+    </details>}
   </div>;
 }
 
@@ -225,7 +234,8 @@ function DetectionBanner({report}:{report?:CheckReport}){
   </div>;
 }
 
-function VpsFields({path,publicHost,vpsHost,onPublicHost,onVpsHost,onCheck,checking,disabled}:{
+function VpsFields({path,publicHost,vpsHost,onPublicHost,onVpsHost,onCheck,checking,disabled,https=true}:{
+  https?:boolean;
   path:"vps-panel"|"cgnat"|"server";publicHost:string;vpsHost:string;onPublicHost:(value:string)=>void;onVpsHost:(value:string)=>void;
   onCheck:()=>void;checking:boolean;disabled:boolean;
 }){
@@ -241,9 +251,9 @@ function VpsFields({path,publicHost,vpsHost,onPublicHost,onVpsHost,onCheck,check
       <label>{server?"Server-Adresse (IP oder Hostname)":"VPS-Adresse (IP oder Hostname)"}
         <input value={vpsHost} onChange={e=>onVpsHost(e.target.value)} placeholder={server?"z. B. 203.0.113.10 oder server.meinedomain.de":"z. B. 203.0.113.10 oder vps.meinedomain.de"} autoComplete="off" spellCheck={false} disabled={disabled}/>
       </label>
-      <label>Domain für HTTPS {path!=="vps-panel"&&<em className="optional-tag">optional</em>}
+      {https&&<label>Domain für HTTPS {path==="server"&&<em className="optional-tag">optional</em>}
         <input value={publicHost} onChange={e=>onPublicHost(e.target.value)} placeholder="z. B. panel.meinedomain.de" autoComplete="off" spellCheck={false} disabled={disabled}/>
-      </label>
+      </label>}
     </div>
     <div className="vps-check-row">
       <button type="button" className="quiet" disabled={disabled||checking} onClick={onCheck}><SetupIcon name="refresh" size={16}/> {checking?"Prüfe …":"Adresse prüfen"}</button>
@@ -340,12 +350,12 @@ function VpnBox({provider,onProvider,vpnAddress,onVpnAddress,disabled,onChanged}
       <div className="vpn-actions">
         {ts?.running
           ? <button type="button" className="quiet" disabled={disabled||busy} onClick={()=>{setDialogError("");setDialog("disconnect");}}>Tailscale trennen</button>
-          : <button type="button" disabled={disabled||busy} onClick={()=>{setDialogError("");setDialog("connect");}}>Mit Tailscale verbinden</button>}
+          : status?.automatic&&status.dockerReachable&&<button type="button" disabled={disabled||busy} onClick={()=>{setDialogError("");setDialog("connect");}}>Mit Tailscale verbinden</button>}
         <button type="button" className="quiet" disabled={disabled||busy} onClick={()=>void load()}><SetupIcon name="refresh" size={15}/> Status aktualisieren</button>
         {ts?.ip&&ts.ip!==vpnAddress.trim()&&<button type="button" className="quiet" disabled={disabled} onClick={()=>{onVpnAddress(ts.ip!);onChanged({vpnAddress:ts.ip!});}}>Adresse übernehmen ({ts.ip})</button>}
       </div>
       {ts?.logs&&<details className="container-logs"><summary>Logs des Tailscale-Containers</summary><pre>{ts.logs}</pre></details>}
-      <p className="setting-note">Automatisch: Das Panel startet einen Tailscale-Container (Linux mit <code>/dev/net/tun</code> und NET_ADMIN). Unter Windows/macOS klappt das meist nicht – dann Tailscale direkt auf dem Host installieren, mit dem Tailnet verbinden und die Adresse (100.x.y.z) unten eintragen.</p>
+      <p className="setting-note">{status?.automatic?"Integration für Linux mit /dev/net/tun und NET_ADMIN. Docker Desktop: Host-App verwenden. ":"Manuelle Einrichtung: "}<a href="https://tailscale.com/download" target="_blank" rel="noreferrer">Tailscale</a> auf dem Host installieren, anmelden, das Gerät im Tailnet autorisieren und die zugewiesene Adresse eintragen.</p>
     </div>:<div className="vpn-guide">
       <p><b>ZeroTier:</b> Auf dem Host ZeroTier installieren, Netzwerk beitreten und den Rechner im ZeroTier-Central freischalten. Danach die angezeigte IPv4-Adresse unten eintragen.</p>
       <ol>
@@ -358,7 +368,7 @@ function VpnBox({provider,onProvider,vpnAddress,onVpnAddress,disabled,onChanged}
     <label className="wizard-domain">VPN-Adresse dieses Rechners
       <input value={vpnAddress} onChange={e=>onVpnAddress(e.target.value)} placeholder={provider==="tailscale"?"z. B. 100.64.0.5":"z. B. 10.147.20.5"} autoComplete="off" spellCheck={false} disabled={disabled||busy}/>
     </label>
-    <p className="setting-note">Spieler brauchen dieselbe VPN-App und eine Einladung in dein Netz. Sie verbinden sich mit <code>{vpnAddress.trim()||"<VPN-Adresse>"}:Spielport</code>; das Panel erreichst du unter <code>http://{vpnAddress.trim()||"<VPN-Adresse>"}:3000</code>.</p>
+    <p className="setting-note">Lade Freunde beim Anbieter ein und prüfe die Tarifgrenzen. Jeder benötigt die VPN-App und eine Freigabe. Nur den Spielport erlauben und von einem zweiten Gerät testen: <code>{vpnAddress.trim()||"<VPN-Adresse>"}:Spielport</code>.</p>
     {error&&<p role="alert">{error}</p>}
     {dialog==="connect"&&<ConsentDialog title="Tailscale verbinden" intro="Das Panel startet einen Tailscale-Container und verbindet diesen Rechner mit deinem Tailnet." busy={busy} error={dialogError} confirmLabel="Verbinden"
       onCancel={()=>{if(!busy)setDialog(null);}} onConfirm={()=>void connect()}
@@ -366,7 +376,7 @@ function VpnBox({provider,onProvider,vpnAddress,onVpnAddress,disabled,onChanged}
       <label className="wizard-domain">Tailscale Auth-Key {ts?.keyStored&&"(leer lassen = gespeicherten Schlüssel nutzen)"}
         <input type="password" value={authKey} onChange={e=>setAuthKey(e.target.value)} placeholder="tskey-auth-…" autoComplete="off" disabled={busy}/>
       </label>
-      <p className="setting-note">Key erzeugen: <a href="https://login.tailscale.com/admin/settings/keys" target="_blank" rel="noreferrer">Tailscale-Admin → Settings → Keys ↗</a> (am besten wiederverwendbar).</p>
+      <p className="setting-note">Kurzlebigen Einmalschlüssel erzeugen: <a href="https://login.tailscale.com/admin/settings/keys" target="_blank" rel="noreferrer">Tailscale-Admin → Settings → Keys ↗</a>.</p>
     </ConsentDialog>}
     {dialog==="disconnect"&&<ConsentDialog title="Tailscale trennen" intro="Die VPN-Verbindung dieses Rechners wird beendet." busy={busy} error={dialogError} confirmLabel="Trennen"
       onCancel={()=>{if(!busy)setDialog(null);}} onConfirm={()=>void disconnect()}
@@ -374,6 +384,39 @@ function VpnBox({provider,onProvider,vpnAddress,onVpnAddress,disabled,onChanged}
   </div>;
 }
 
+function PanelVpn({value,change}:{value:boolean;change:(v:boolean)=>void}){
+  return <label><Switch checked={value} onChange={e=>change(e.target.checked)}
+    help={["Erlaubt die VPN-Adresse im Hostfilter des Panels. Netzwerkbindung und Firewall separat prüfen.","Allow the VPN address in the panel host filter. Check the network binding and firewall separately."]}/>
+    {english?"Also allow panel access via VPN":"Panel zusätzlich per VPN öffnen"}</label>;
+}
+type RelayPort={id:string;name:string;port:number;protocol:string;address:string};
+function RelayTargets(){
+  const [ports,set]=useState<RelayPort[]>(),[error,fail]=useState(false),[busy,wait]=useState(false);
+  const [edited,edit]=useState<Record<string,string>>({});
+  async function load(port?:RelayPort){
+    wait(true);fail(false);
+    try{
+      const result=await api("relay/targets",port?{id:port.id,address:edited[port.id]}:undefined);
+      set(result.ports);
+      if(port)edit(prev=>{const next={...prev};delete next[port.id];return next;});
+    }catch{fail(true);}finally{wait(false);}
+  }
+  useEffect(()=>{void load();},[]);
+  return <section className="setup-block">
+    <h3>{english?"Public game addresses":"Öffentliche Spieladressen"}</h3>
+    <p>{english?"Create the tunnel in playit.gg. Saving records the address without opening any ports.":"Tunnel in playit.gg anlegen. Speichern dokumentiert die Adresse und öffnet keine Ports."}</p>
+    {ports?.length===0&&<p>{english?"No eligible ports. Return to System after creating a server.":"Keine geeigneten Spielports. Nach der Servererstellung unter System erneut öffnen."}</p>}
+    {ports?.map(port=><div key={port.id}>
+      <label>{port.name} · {port.port}/{port.protocol.toUpperCase()}
+        <input placeholder="example.playit.gg:12345" disabled={busy} maxLength={255} value={edited[port.id]??port.address} onChange={e=>edit({...edited,[port.id]:e.target.value})}/>
+      </label>
+      {port.address&&<p translate="no">{port.address} · {english?"unverified":"ungeprüft"}</p>}
+      <ActionBar><button type="button" className="quiet" disabled={busy||edited[port.id]===undefined} onClick={()=>void load(port)}>{english?"Save address":"Adresse speichern"}</button></ActionBar>
+    </div>)}
+    {error&&<StatusBox tone="bad" title={english?"Check game port and address":"Spielport und Adresse prüfen"}>Host:Port</StatusBox>}
+    <button type="button" className="quiet" disabled={busy} onClick={()=>void load()}>{english?"Refresh game ports":"Spielports aktualisieren"}</button>
+  </section>;
+}
 function RelayBox({disabled,onChanged}:{disabled:boolean;onChanged:()=>void}){
   const [status,setStatus]=useState<RelayStatus>();
   const [secret,setSecret]=useState("");
@@ -432,9 +475,10 @@ function RelayBox({disabled,onChanged}:{disabled:boolean;onChanged:()=>void}){
     <ol className="relay-steps">
       <li>Auf <a href="https://playit.gg/account/" target="_blank" rel="noreferrer">playit.gg ↗</a> anmelden und einen Agenten anlegen; das Secret kopieren und hier speichern (wird verschlüsselt abgelegt).</li>
       <li>„Relay-Agent starten“ – das Panel startet den Container <code>spielhafen-playit</code> (Image von ghcr.io, <code>--network host</code>).</li>
-      <li>Im playit.gg-Dashboard einen Tunnel anlegen: z. B. TCP/25565 oder UDP/28960 auf die Adresse von playit.gg zeigen lassen.</li>
+      <li>Im Dashboard den Online-Status prüfen. Als Ziel die lokale Spieladresse mit passendem Port und Protokoll wählen. Keine Panel- oder Verwaltungsports veröffentlichen.</li>
       <li>Spieler verbinden sich mit der playit.gg-Adresse und dem dort angezeigten Port.</li>
     </ol>
+    <RelayTargets/>
     {status?.logs&&<details className="container-logs"><summary>Logs des Relay-Agenten</summary><pre>{status.logs}</pre></details>}
     {error&&<p role="alert">{error}</p>}
     {dialog==="start"&&<ConsentDialog title="Relay-Agent (playit.gg) starten" intro="Das Panel startet einen kleinen Container, der sich mit playit.gg verbindet und deine Spielports erreichbar macht." busy={busy} error={dialogError} confirmLabel="Relay-Agent starten"
@@ -463,7 +507,7 @@ function NextSteps({path,profile,check}:{path:SetupPath;profile?:Profile;check?:
     const address=profile?.details?.vpnAddress??"<VPN-Adresse>";
     return <div className="wizard-next">
       <strong><SetupIcon name="lock" size={17}/> So geht’s weiter: Freunde einladen</strong>
-      <p>Jeder Spieler braucht {profile?.details?.vpnProvider==="zerotier"?"ZeroTier":"Tailscale (oder ZeroTier)"} und eine Einladung in dein Netz. Spieler verbinden sich mit <code>{address}:Spielport</code>; das Panel erreichst du unter <code>http://{address}:3000</code>. Nur Mitglieder im VPN sehen deine Dienste – kein Router-Port nötig.</p>
+      <p>Jeder Spieler braucht {profile?.details?.vpnProvider==="zerotier"?"ZeroTier":"Tailscale"} und eine Einladung in dein Netz. Spieler verbinden sich mit <code>{address}:Spielport</code>. Prüfe die Firewall und den Zugriff von einem zweiten Gerät.</p>
     </div>;
   }
   if(path==="relay") return <div className="wizard-next">
@@ -501,6 +545,7 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
   const [checking,setChecking]=useState(false);
   const [error,setError]=useState("");
   const [path,setPath]=useState<Mode>("local");
+  const [vpnPanel,allowVpn]=useState(false),[https,allowHttps]=useState(false);
   const [access,setAccess]=useState<AccessMode>("local");
   const [publicHost,setPublicHost]=useState("");
   const [vpsHost,setVpsHost]=useState("");
@@ -544,6 +589,7 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
     void api("setup/draft").then(({draft,detected})=>{
       if(!active)return;
       if(draft){
+        allowVpn(!!draft.vpnPanel);allowHttps(draft.https??!!draft.publicHost);
         setStep(draft.step);setPath(draft.path);setVpnProvider(draft.vpnProvider);setVpnAddress(draft.vpnAddress);
         setVpsHost(draft.vpsHost);setPublicHost(draft.publicHost);
       }
@@ -555,16 +601,16 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
   useEffect(()=>{
     if(!loaded||step==="account"||step==="done")return;
     const host=(value:string)=>/^[a-zA-Z0-9.-]{0,255}$/.test(value)?value:"";
-    const body={step,path,access,publicHost:host(publicHost),vpsHost:host(vpsHost),vpnProvider,vpnAddress:/^[0-9.]{0,15}$/.test(vpnAddress)?vpnAddress:""};
+    const body={step,path,access,https,vpnPanel,publicHost:host(publicHost),vpsHost:host(vpsHost),vpnProvider,vpnAddress:/^[0-9.]{0,15}$/.test(vpnAddress)?vpnAddress:""};
     const invalid=path==="cgnat"&&(body.publicHost!==publicHost||body.vpsHost!==vpsHost)||path==="vpn"&&body.vpnAddress!==vpnAddress;
     writes.current=writes.current.then(async()=>{
       try{await api("setup/draft",body);failed(invalid);}catch{failed(true);}
     });
-  },[loaded,step,path,access,publicHost,vpsHost,vpnProvider,vpnAddress]);
+  },[loaded,step,path,access,publicHost,vpsHost,vpnProvider,vpnAddress,vpnPanel,https]);
 
   async function fetchCheck(overrides:{path?:SetupPath;access?:AccessMode;publicHost?:string;vpsHost?:string;vpnProvider?:VpnProvider;vpnAddress?:string}={}):Promise<CheckResponse>{
     const p=overrides.path??path;
-    const ph=p==="cgnat"?overrides.publicHost??publicHost:"";
+    const ph=p==="cgnat"&&https?overrides.publicHost??publicHost:"";
     const vh=p==="cgnat"?overrides.vpsHost??vpsHost:"";
     const params=new URLSearchParams();
     if(p) params.set("path",p);
@@ -573,6 +619,7 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
     if(ph.trim()) params.set("publicHost",ph.trim());
     if(vh.trim()) params.set("vpsHost",vh.trim());
     if(p==="vpn"){
+      params.set("vpnPanel",String(vpnPanel));
       params.set("vpnProvider",overrides.vpnProvider??vpnProvider);
       const address=(overrides.vpnAddress??vpnAddress).trim();
       if(!/^[0-9.]{0,15}$/.test(address))throw Error(t("VPN-Adresse prüfen.","Check the VPN address."));
@@ -628,11 +675,12 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
 
   async function finish(){
     const selected=path;
-    const effective=selected==="cgnat"&&publicHost.trim()?"domain":access;
+    const effective=selected==="cgnat"&&https&&publicHost.trim()?"domain":access;
     setBusy(true); setError("");
     try{
-      const body:Record<string,string>={path:selected,access:effective};
-      if(selected==="cgnat"&&publicHost.trim()) body.publicHost=publicHost.trim();
+      const body:Record<string,string|boolean>={path:selected,access:effective};
+      if(selected==="vpn")body.vpnPanel=vpnPanel;
+      if(selected==="cgnat"&&https&&publicHost.trim()) body.publicHost=publicHost.trim();
       if(selected==="cgnat"&&vpsHost.trim()) body.vpsHost=vpsHost.trim();
       if(selected==="vpn"){ body.vpnProvider=vpnProvider; body.vpnAddress=vpnAddress.trim(); }
       await writes.current;
@@ -648,6 +696,12 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
   const savedPath=profile?.path??path??"local";
   const savedInfo=setupPathInfo(savedPath)!;
   const openPoints=check?[...check.missing,...check.recommended]:[];
+  const outcome=check?setupOutcome(path,check):"blocked";
+  const canCreate=outcome==="ready"||outcome==="local";
+  const summary=outcome==="ready"?t("Spielhafen ist bereit","Spielhafen is ready"):
+    outcome==="local"?t("Dein System ist lokal einsatzbereit","Your system is ready for local use"):
+    outcome==="fleet"?t("Fleet ist verbunden","Fleet is connected"):
+    t("Deine Einstellungen wurden gespeichert","Your settings have been saved");
   const blocker=expired?t("Neuen Code anfordern.","Request a new code."):verification!=="valid"?t("Gültigen Einrichtungscode eingeben.","Enter a valid setup code."):
     password.length<12||password.length>256?t("12 bis 256 Zeichen verwenden.","Use 12 to 256 characters."):password!==repeat?t("Beide Passwörter müssen übereinstimmen.","Passwords must match."):"";
   if(auth.authenticated&&!loaded)return <StatusBox tone={error?"bad":"neutral"} title={error||t("Lade Fortschritt …","Loading progress…")}/>;
@@ -671,10 +725,10 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
       </>}
       {step==="configure"&&<h1 id="wizard-title">{modes[path].name}</h1>}
       {step==="check"&&<>
-        <h1 id="wizard-title">{t("Systemprüfung","System check")}: {modes[path].name}</h1>
+        <h1 id="wizard-title">{t("Ist dein System bereit?","Is your system ready?")}</h1>
       </>}
       {step==="done"&&<>
-        <h1 id="wizard-title">{t("Einrichtung gespeichert","Setup saved")}</h1>
+        <h1 id="wizard-title">{summary}</h1>
         <p>{t("Prüfe die offenen Punkte. Änderungen sind später unter System möglich.","Review outstanding items. You can make changes later under System.")}</p>
       </>}
     </header>
@@ -712,11 +766,17 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
 
     {step==="path"&&<ModePicker value={path} choose={value=>{setCheck(undefined);setPath(value);}} next={()=>setStep("configure")}/>}
     {step==="configure"&&<>
-      {path==="cgnat"?<VpsFields path={path} publicHost={publicHost} vpsHost={vpsHost} onPublicHost={setPublicHost} onVpsHost={setVpsHost}
+      {path==="cgnat"&&<div className="setup-block">
+        <p>{t("Du brauchst Administratorzugriff auf einen Linux-VPS mit öffentlicher IPv4. Prüfe Firewall, Bandbreite, Wartung und laufende Kosten.","You need admin access to a Linux VPS with public IPv4. Check firewall, bandwidth, maintenance and recurring costs.")}</p>
+        <label><Switch checked={https} onChange={e=>{allowHttps(e.target.checked);setCheck(undefined);requestId.current++;setChecking(false);}}
+          help={["Erst die bestätigte Bereitstellung des Caddy-Pakets veröffentlicht das Panel.","Only deploying the confirmed Caddy package publishes the panel."]}/>
+          {t("Panel-HTTPS vorbereiten","Prepare panel HTTPS")}</label>
+      </div>}
+      {path==="cgnat"?<VpsFields path={path} https={https} publicHost={publicHost} vpsHost={vpsHost} onPublicHost={v=>{setPublicHost(v);requestId.current++;setCheck(undefined);setChecking(false);}} onVpsHost={v=>{setVpsHost(v);requestId.current++;setCheck(undefined);setChecking(false);}}
         onCheck={()=>void refreshCheck()} checking={checking} disabled={busy}/>:null}
-      {path==="fleet"&&<FleetNote/>}
-      {path==="vpn"&&<VpnBox provider={vpnProvider} onProvider={setVpnProvider} vpnAddress={vpnAddress} onVpnAddress={setVpnAddress} disabled={busy} onChanged={overrides=>void refreshCheck(overrides)}/>}
-      {path==="relay"&&<RelayBox disabled={busy} onChanged={()=>void refreshCheck()}/>}
+      {path==="fleet"&&<Fleet/>}
+      {path==="vpn"&&<><VpnBox provider={vpnProvider} onProvider={v=>{if(v!==vpnProvider){setVpnAddress("");allowVpn(false);}setVpnProvider(v);}} vpnAddress={vpnAddress} onVpnAddress={setVpnAddress} disabled={busy} onChanged={()=>{}}/><PanelVpn value={vpnPanel} change={allowVpn}/></>}
+      {path==="relay"&&<RelayBox disabled={busy} onChanged={()=>{}}/>}
       {path==="local"&&<div className="setup-block">
         <h3>{t("Zugriff auf das Panel","Panel access")}</h3>
         <p>{t("Spielports wählst du bei der Servererstellung. Bestehende Weiterleitungen, IPv6 und öffentliche Hosts können Zugriffe von außen ermöglichen.","Choose game ports during server creation. Existing forwarding, IPv6 and public hosts can allow external access.")}</p>
@@ -731,30 +791,35 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
         <button type="button" onClick={()=>{setError("");setStep("check");}}>{t("System prüfen","Check system")}</button></ActionBar>
     </>}
     {step==="check"&&<>
-      <NetworkMap path={path} https={path==="cgnat"&&!!publicHost.trim()}/>
+      <NetworkMap path={path} https={path==="cgnat"&&https}/>
+      {check&&outcome==="blocked"&&<StatusBox tone={check.missing.length?"bad":"neutral"} title={t("Lokaler Spielbetrieb noch nicht bestätigt","Local hosting not yet verified")}>{t("Prüfe die Voraussetzungen. Der Entwurf bleibt gespeichert.","Review the prerequisites. Your draft is saved.")}</StatusBox>}
+      {check&&outcome==="local"&&<StatusBox tone="warning" title={summary}>{t("Der externe Zugang ist noch nicht bestätigt. Du kannst bewusst lokal beginnen.","External access is unverified. You can start locally.")}</StatusBox>}
       {check?<CheckReportView report={check} actions={check.actions} onAction={()=>dockerFix.setOpen(true)}/>:<p className="setting-note">{checking?"System wird geprüft …":"Noch kein Prüfergebnis – klicke auf „Erneut prüfen“."}</p>}
       <div className="wizard-footer">
         <p className="setting-note">Der Systemcheck läuft live – „Erneut prüfen“ aktualisiert alle Punkte.</p>
         <div className="wizard-actions">
           <button type="button" className="quiet" disabled={busy} onClick={()=>{setError("");setStep("configure");}}>Zurück</button>
           <button type="button" className="quiet" disabled={busy||checking} onClick={()=>void refreshCheck()}><SetupIcon name="refresh" size={16}/> {checking?"Prüfe …":"Erneut prüfen"}</button>
-          <button type="button" disabled={busy||checking||!check} onClick={()=>void finish()}>{busy?"Speichert …":check?.missing.length?"Trotzdem weiter →":"Weiter →"}</button>
+          <button type="button" disabled={busy||checking||!check} onClick={()=>{
+            if(outcome==="blocked"){setStep("done");return;}
+            void finish();
+          }}>{busy?t("Speichert …","Saving…"):outcome==="blocked"?t("Fortschritt ansehen","View progress"):outcome==="local"?t("Lokal beginnen","Start locally"):t("Einrichtung speichern","Save setup")}</button>
         </div>
       </div>
     </>}
 
     {step==="done"&&<div className="wizard-success">
       <div className="wizard-hero">
-        <span className="wizard-hero-icon" aria-hidden="true"><SetupIcon name="check" size={34}/></span>
+        <span className="wizard-hero-icon" aria-hidden="true"><SetupIcon name={outcome==="ready"||outcome==="fleet"?"check":"info"} size={34}/></span>
         <div><strong>{modes[path].name} · {modes[path].short}</strong>
-          <p>{savedPath==="local"?"Weg gespeichert. Alles Weitere kannst du sofort starten.":"Weg gespeichert – die nächsten Schritte stehen unten."}</p></div>
+          <p>{outcome==="blocked"?t("Behebe die offenen Punkte und prüfe erneut. Die Einrichtung wird nach der Anmeldung fortgesetzt.","Resolve the open items and check again. Setup resumes after sign-in."):summary}</p></div>
       </div>
       <div className="wizard-summary">
         <div className="summary-tile"><small>DEIN WEG</small><strong><SetupIcon name={savedInfo.icon} size={20}/> {modes[path].name}</strong><p>{modes[path].short}</p></div>
         <div className="summary-tile"><small>ZUGRIFF</small><strong><SetupIcon name="globe" size={20}/> {check?.urls.length===1?"1 Adresse":`${check?.urls.length??0} Adressen`}</strong>
           <UrlList urls={check?.urls??[]}/>
         </div>
-        <div className="summary-tile"><small>SYSTEMCHECK</small><strong><SetupIcon name={openPoints.length?"alert":"check"} size={20}/> {openPoints.length?`${openPoints.length} offen`:"Alles bereit"}</strong>
+        <div className="summary-tile"><small>SYSTEMCHECK</small><strong><SetupIcon name={openPoints.length||check?.unverified?"alert":"check"} size={20}/> {check?.unverified?t("Prüfung offen","Check pending"):openPoints.length?`${openPoints.length} offen`:summary}</strong>
           <p>{check?.missing.length?`${check.missing.length} Pflichtpunkt${check.missing.length===1?"":"e"} fehlt${check.missing.length===1?"":"en"}.`:"Keine Pflichtpunkte offen."}{check?.recommended.length?` ${check.recommended.length} Empfehlung${check.recommended.length===1?"":"en"} offen.`:""}</p>
         </div>
       </div>
@@ -762,12 +827,15 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
         <h3><SetupIcon name="info" size={18}/> Noch offen – später unter „System“ erledigen</h3>
         <ul className="check-list">{openPoints.map(c=><CheckRow key={c.id} check={c}/>)}</ul>
       </div>}
-      <NextSteps path={savedPath} profile={profile} check={check}/>
+      {outcome!=="blocked"&&<NextSteps path={savedPath} profile={profile} check={check}/>}
+      {outcome!=="blocked"&&savedPath==="cgnat"&&<VpsTunnelBox path="cgnat"/>}
+      {outcome==="pair"&&<Fleet/>}
       <div className="wizard-footer">
         <p className="setting-note">Du kannst Weg und Zugriff jederzeit unter <b>System</b> ändern.</p>
         <div className="wizard-actions">
-          <button type="button" className="quiet" onClick={()=>onDone(false)}>Zur Startseite</button>
-          <button type="button" onClick={()=>onDone(true)}>Erstes Spiel einrichten <SetupIcon name="arrow" size={17}/></button>
+          {outcome==="blocked"?<button type="button" onClick={()=>setStep("check")}>{t("Erneut prüfen","Check again")}</button>:
+            <button type="button" className="quiet" onClick={()=>onDone(false)}>Zur Startseite</button>}
+          {canCreate&&<button type="button" onClick={()=>onDone(true)}>Erstes Spiel einrichten <SetupIcon name="arrow" size={17}/></button>}
         </div>
       </div>
     </div>}
@@ -814,6 +882,7 @@ const SYSTEM_TABS:[SystemTab,string][]=[["path","Weg & Zugriff"],["nodes","Nodes
 export function SystemPage(){
   const [tab,setTab]=useState<SystemTab>("path");
   const [path,setPath]=useState<SetupPath>("local");
+  const [vpnPanel,allowVpn]=useState(false);
   const [access,setAccess]=useState<AccessMode>("local");
   const [publicHost,setPublicHost]=useState("");
   const [vpsHost,setVpsHost]=useState("");
@@ -844,6 +913,7 @@ export function SystemPage(){
         setVpsHost(profile?.vpsHost??"");
         setVpnProvider(profile?.details?.vpnProvider??"tailscale");
         setVpnAddress(profile?.details?.vpnAddress??"");
+        allowVpn(profile?.details?.vpnPanel??!!profile?.details?.vpnAddress);
         setCheck(initialCheck);
       }catch(e){ if(active) setError(errorText(e)); }
       finally{ if(active) setLoading(false); }
@@ -855,7 +925,7 @@ export function SystemPage(){
     const params=new URLSearchParams({path:p,access:a});
     if(ph.trim()) params.set("publicHost",ph.trim());
     if(vh.trim()) params.set("vpsHost",vh.trim());
-    if(p==="vpn"){ params.set("vpnProvider",vp); params.set("vpnAddress",va.trim()); }
+    if(p==="vpn"){params.set("vpnPanel",String(vpnPanel)); params.set("vpnProvider",vp); params.set("vpnAddress",va.trim()); }
     return params.toString();
   }
   async function refresh(){
@@ -870,7 +940,7 @@ export function SystemPage(){
     const timer=setTimeout(()=>{ void refresh(); },300);
     return ()=>clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[path,access,publicHost,vpsHost,vpnProvider,vpnAddress]);
+  },[path,access,publicHost,vpsHost,vpnProvider,vpnAddress,vpnPanel]);
 
   async function save(){
     setError(""); setSaved("");
@@ -881,7 +951,8 @@ export function SystemPage(){
     }
     setBusy(true);
     try{
-      const body:Record<string,string>={path,access:effectiveNow};
+      const body:Record<string,string|boolean>={path,access:effectiveNow};
+      if(path==="vpn")body.vpnPanel=vpnPanel;
       if(publicHost.trim()) body.publicHost=publicHost.trim();
       if(vpsHost.trim()) body.vpsHost=vpsHost.trim();
       if(path==="vpn"){ body.vpnProvider=vpnProvider; body.vpnAddress=vpnAddress.trim(); }
@@ -948,11 +1019,12 @@ export function SystemPage(){
         </>}
         {path==="ipv4"&&<PortForwardBox check={check}/>}
         {path==="vpn"&&<VpnBox provider={vpnProvider} onProvider={setVpnProvider} vpnAddress={vpnAddress} onVpnAddress={value=>{setVpnAddress(value);setSaved("");}} disabled={busy} onChanged={()=>{}}/>}
+        {path==="vpn"&&<PanelVpn value={vpnPanel} change={allowVpn}/>}
         {path==="relay"&&<RelayBox disabled={busy} onChanged={()=>void refresh()}/>}
         {check&&<div className="system-urls">
-          <small>ERREICHBAR UNTER</small>
+          <small>{english?"CONFIGURED ADDRESSES":"KONFIGURIERTE ADRESSEN"}</small>
           <UrlList urls={check.urls}/>
-          <p className="setting-note">Der Host-Filter erlaubt nur Loopback{access!=="local"||!localPanel?", LAN-Adressen":""}{check.publicHost?", die Domain":""}{check.vpnAddress?", die VPN-Adresse":""} – fremde Host-Header werden mit 403 abgelehnt. Änderungen wirken sofort nach dem Speichern.</p>
+          <p className="setting-note">Die Adressen folgen dem Hostfilter. Ob sie von anderen Geräten erreichbar sind, hängt zusätzlich von Bindung und Firewall ab.</p>
         </div>}
       </section>
       <div className="wizard-footer system-footer">

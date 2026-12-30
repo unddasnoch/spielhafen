@@ -83,11 +83,34 @@ try{for(const lang of ["de","en"]){
     }
     assert.equal(await host.inputValue(),"vps.example.org");
     await page.locator(".wizard>.section-actions button").first().click();
+    for(const mode of ["vpn","relay","fleet","cgnat"]){
+      await page.locator(`.first-cards input[value=${mode}]`).check();
+      await page.locator(".first-preview button").click();
+      const actions=page.locator(".wizard>.section-actions button");
+      await actions.last().click();
+      await page.locator(".wizard-footer button").last().and(page.locator(":enabled")).waitFor();
+      await page.locator(".check-report").waitFor();
+      await page.locator(".wizard-footer button").first().click();
+      await actions.first().click();
+    }
     await page.locator('.first-cards input[value=local]').check();
     await page.locator(".first-preview button").click();
+    await page.route("**/api/setup/check?*",async route=>{
+      const response=await route.fetch(),json=await response.json();
+      json.blocker=true;
+      json.missing.push({id:"docker",need:"required",status:"missing",title:"Test: Docker offline",detail:"Test"});
+      await route.fulfill({response,json});
+    },{times:1});
     await page.locator(".wizard>.section-actions button").last().click();
+    await page.getByText("Test: Docker offline").first().waitFor();
+    await page.locator(".wizard-footer button").last().click();
+    const retry=page.locator(".wizard-success .wizard-actions button");
+    await retry.first().waitFor();
+    assert.equal(await retry.count(),1);
+    await retry.first().click();
     await page.locator(".wizard-footer button").last().click();
     await page.locator(".wizard-success").waitFor();
+    assert.equal(await page.locator(".wizard-success button").count()>=2,true);
     assert(!output.includes(password)&&!output.includes(code));
     await page.close();
     console.log("OK",lang,"account, modes, reload, restart, Standard");

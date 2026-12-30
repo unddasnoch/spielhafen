@@ -210,7 +210,7 @@ docker compose exec panel cat /data/SETUP-CODE.txt
 1. **Konto:** Wähle Deutsch oder Englisch und öffne den Installationslink oder gib den Code aus `data/SETUP-CODE.txt` ein. Bewahre ihn vertraulich auf. Das Panel prüft ihn und entfernt das Linkfragment aus der Adresszeile. Wähle ein eigenes Admin-Passwort mit 12–256 Zeichen.
 2. **Modus:** Standard ist vorausgewählt. Alternativen sind ein privates Netzwerk (Tailscale oder ZeroTier), ein öffentlicher Tunnel (playit.gg), ein eigener VPS-Tunnel oder mehrere Installationen (Fleet).
 3. **Einrichtung:** Stelle den Zugriff passend zum gewählten Modus ein. Standard öffnet keine Routerports. Bereits eingerichtete Weiterleitungen und öffentliche Hosts separat prüfen.
-4. **Systemprüfung:** Prüfe Laufzeit, Speicher und Hinweise zur gewählten Verbindung.
+4. **Systemprüfung:** Prüfe Laufzeit, Speicher und Hinweise zur gewählten Verbindung. Bei fehlenden Voraussetzungen bleibt der Entwurf erhalten. Eine Fleet-Zentrale benötigt keine lokale Spiele-Engine.
 5. **Abschluss:** Speichere das Profil und prüfe offene Aufgaben. Das Speichern bestätigt keine externe Erreichbarkeit.
 
 Nach der Kontoerstellung kannst du dich wieder anmelden und die Einrichtung fortsetzen. Der Entwurf enthält keine Passwörter oder Zugangsschlüssel. Nach Abschluss wird er entfernt. Die bisherigen Wege bleiben unter System erreichbar.
@@ -276,6 +276,12 @@ zurückgesetzten Passwörtern beenden die Sitzungen des betroffenen Kontos.
 4. **System:** Hier lassen sich Weg (LOKAL / VPS-PANEL / LTE·5G CGNAT), Zugriff (Nur dieser PC / Heimnetz / Domain), Domain und VPS-Adresse jederzeit ändern; der Systemcheck läuft live mit.
 5. **Patch Notes:** Alle Versionen und Änderungen am Panel im eigenen Reiter; die Startseite zeigt stattdessen die Live-Auslastung (CPU, RAM, Netzwerk, Server, ggf. Nodes).
 6. **Backups:** Vor Updates und vor Experimenten eine vollständige Sicherung erstellen. Exportiere wichtige Backups zusätzlich außerhalb des Hosts.
+
+### Verbindungen prüfen
+
+Für VPN-Spiele genügt die private Spieladresse. Der zusätzliche Schalter für das Panel erlaubt diese Adresse im Hostfilter. Firewall und Zugriffsregeln des VPN separat einstellen. Bei playit.gg den Agenten im Dashboard prüfen, nur ausgewählte Spielports zuordnen und die öffentliche Adresse unter System dokumentieren. Beim VPS-Tunnel ist HTTPS für das Panel optional. Teste den Spielbeitritt jeweils von einem zweiten Gerät im vorgesehenen Netz.
+
+Die optionalen Dienstcontainer betreiben die dauerhafte Netzwerkverbindung. Ältere Container ohne Spielhafen-Dienstlabel bleiben bei Steuerungsversuchen unverändert. Prüfe deren Zuordnung und sichere die Konfiguration, bevor du sie manuell ersetzt.
 
 ## Daten und Sicherung
 

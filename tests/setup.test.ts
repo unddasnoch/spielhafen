@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   ACCESS_MODES, MAIN_SETUP_PATHS, MORE_SETUP_PATHS, SETUP_PATHS, allowedHosts, classifyIpv4, evaluateChecks, hostVariants, hostnameOfHostHeader,
   isAllowedHost, isLocalPanelPath, isMorePath, isVpsPath, needsLocalDocker, normalizeHost, panelUrls, recommendPath, setupFileContent,
-  setupPathInfo, splitHost, usesExternalServer,
+  setupPathInfo, setupOutcome, splitHost, usesExternalServer,
 } from "../packages/setup/index.ts";
 import type {CheckInput} from "../packages/setup/index.ts";
 
@@ -26,7 +26,7 @@ test("Setup: drei Hauptwege, fünf weitere Optionen und Zugriffsarten", () => {
   assert.match(setupPathInfo("relay")?.title ?? "", /RELAY-HOST \(PLAYIT\.GG\)/);
   assert.match(setupPathInfo("relay")?.highlight ?? "", /Drittanbieter/);
   assert.match(setupPathInfo("vpn")?.subtitle ?? "", /Tailscale \/ ZeroTier/);
-  assert.match(setupPathInfo("fleet")?.highlight ?? "", /Etappe 3/);
+  assert.match(setupPathInfo("fleet")?.highlight ?? "", /freigegebene/);
   assert.match(setupPathInfo("ipv4")?.title ?? "", /EIGENE IPv4/);
   assert.match(setupPathInfo("server")?.title ?? "", /ALLES AUF DEM SERVER/);
   assert.equal(usesExternalServer("server"), true);
@@ -206,7 +206,7 @@ test("Setup: VPS-Wege verlangen VPS-Adresse und prüfen Domain/HTTPS", () => {
   for (const path of ["cgnat", "vps-panel"] as const) {
     const noVps = evaluateChecks({...base, path});
     assert.equal(noVps.missing.some(c => c.id === "vps"), true, path);
-    assert.equal(noVps.recommended.some(c => c.id === "domain"), true, path);
+    assert.equal(noVps.recommended.some(c => c.id === "domain"), path==="vps-panel", path);
     assert.match(noVps.missing.find(c => c.id === "vps")?.hint ?? "", /Tunnelpakete/);
 
     const unreachable = evaluateChecks({...base, path, vpsHost: "vps.example.de", vpsCheck: {host: "vps.example.de", resolved: false}});
@@ -319,8 +319,21 @@ test("Setup: weitere Wege – eigene IPv4, Server, VPN, Relay-Host und Node-Flot
   const fleet = evaluateChecks({...base, path: "fleet", docker: {reachable: false}});
   assert.equal(fleet.missing.length, 0);
   assert.equal(fleet.recommended.length, 0);
-  assert.equal(fleet.ready.length, 0);
+  assert.deepEqual(fleet.ready.map(c=>c.id),["data"]);
   const fleetInfo = fleet.info.find(i => i.id === "fleet");
   assert.equal(fleetInfo?.tone, "warn");
-  assert.match(fleetInfo?.detail ?? "", /Etappe 3/);
+  assert.match(fleetInfo?.detail ?? "", /Einmalcode/);
+});
+test("Abschluss trennt lokale Voraussetzungen, externe Wege und Fleet",()=>{
+  assert.equal(setupOutcome("local",evaluateChecks(base)),"ready");
+  assert.equal(setupOutcome("local",evaluateChecks({...base,engineOS:"windows"})),"blocked");
+  assert.equal(setupOutcome("local",{...evaluateChecks(base),unverified:true}),"blocked");
+  for(const path of ["vpn","relay","cgnat"] as const){
+    assert.equal(setupOutcome(path,evaluateChecks({...base,path})),"local");
+    assert.equal(setupOutcome(path,evaluateChecks({...base,path,docker:{reachable:false}})),"blocked");
+  }
+  const fleet={...base,path:"fleet" as const,docker:{reachable:false},arch:"arm64"};
+  assert.equal(setupOutcome("fleet",evaluateChecks(fleet)),"pair");
+  assert.equal(setupOutcome("fleet",evaluateChecks({...fleet,fleetOnline:1})),"fleet");
+  assert.equal(setupOutcome("fleet",evaluateChecks({...fleet,dataWritable:false})),"blocked");
 });

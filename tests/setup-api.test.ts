@@ -138,7 +138,9 @@ test("Setup-API: Konto, Wege, Systemcheck, Host-Filter und Persistenz",async t=>
   r=await call(port,"/api/setup/check?path=cgnat&access=lan&vpsHost=198.51.100.7&publicHost=panel.example.de",{cookie});
   assert.equal(r.body.path,"cgnat");
   assert.ok(r.body.ready.some((c:any)=>c.id==="vps"),"VPS-IP wird ohne Netzwerk direkt aufgelöst");
-  assert.ok(r.body.recommended.some((c:any)=>c.id==="https"),"HTTPS auf dem VPS noch offen");
+  assert.ok(!r.body.recommended.some((c:any)=>c.id==="https"),"Ohne HTTPS-Auswahl keine Domainprüfung");
+  r=await call(port,"/api/setup/check?path=cgnat&access=domain&vpsHost=198.51.100.7&publicHost=panel.example.de",{cookie});
+  assert.ok(r.body.recommended.some((c:any)=>c.id==="https"));
   r=await call(port,"/api/setup/check?"+new URLSearchParams({path:"cgnat",access:"lan",vpsHost:"kein-gueltiger host"}),{cookie});
   assert.ok(r.body.missing.some((c:any)=>c.id==="vps"),"ungültige VPS-Angabe wird als fehlend behandelt");
 
@@ -361,6 +363,10 @@ test("Setup-API: Code-Refresh, weitere Wege, VPN-/Relay-Geheimnisse und Fix-Hinw
   assert.equal(r.body.path,"vpn");
   assert.equal(r.body.vpnAddress,"100.64.0.5");
   assert.ok(r.body.ready.some((c:any)=>c.id==="vpnAddress"),"VPN-Adresse gilt als erfüllt");
+  assert.ok(!r.body.urls.some((u:any)=>u.kind==="vpn"));
+  assert.equal((await call(port,"/api/setup/profile",{cookie,host:"100.64.0.5:3000"})).status,403);
+  assert.equal((await call(port,"/api/setup/profile",{method:"POST",cookie,body:{path:"vpn",access:"local",vpnPanel:true,vpnProvider:"tailscale",vpnAddress:"100.64.0.5"}})).status,200);
+  r=await call(port,"/api/setup/check",{cookie});
   assert.ok(r.body.urls.some((u:any)=>u.kind==="vpn"&&u.url===`http://100.64.0.5:${port}`));
   assert.equal((await call(port,"/api/setup/profile",{cookie,host:"100.64.0.5:3000"})).status,200,"VPN-Adresse ist als Host erlaubt");
   assert.equal((await call(port,"/api/setup/profile",{cookie,host:"100.64.0.6:3000"})).status,403);
@@ -424,7 +430,10 @@ test("Setup-API: Code-Refresh, weitere Wege, VPN-/Relay-Geheimnisse und Fix-Hinw
   assert.equal(r.body.path,"fleet");
   const fleetInfo=r.body.info.find((i:any)=>i.id==="fleet");
   assert.equal(fleetInfo?.tone,"warn");
-  assert.match(fleetInfo?.detail??"",/Etappe 3/);
+  assert.match(fleetInfo?.detail??"",/Einmalcode/);
+  assert.ok(!r.body.ready.some((c:any)=>c.id==="docker"));
+  assert.ok(!r.body.actions.startDocker);
+  assert.equal((await call(port,"/api/relay/targets",{method:"POST",cookie,body:{id:"admin",address:"example.org:3000"}})).status,400);
   assert.ok(!r.body.missing.some((c:any)=>c.id==="docker"));
   r=await call(port,"/api/overview",{cookie});
   assert.equal(r.status,200);

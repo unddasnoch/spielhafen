@@ -2,6 +2,21 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.19.0] - 2026-12-30
+
+### Added
+- Modusabhängige Systemprüfung für Engine, Paneldaten, Speicher und Fleet sowie getrennte Abschlusszustände.
+- Spieladressen für playit.gg dokumentieren, Standorte im Assistenten koppeln und VPS-Pakete beim Abschluss erstellen.
+
+### Changed
+- Panelzugriff über die VPN-Adresse ist bei neuer Einrichtung optional. Der VPS-Spielweg benötigt keine Domain.
+
+### Fixed
+- Fehlende lokale Voraussetzungen führen zum gespeicherten Entwurf. Die Fleet-Zentrale benötigt keine lokale Spiele-Engine.
+
+### Known issues
+- Agentenstatus und DNS bestätigen keinen Spielbeitritt. Bestehende Dienstcontainer ohne Eigentumslabel müssen vor Änderungen manuell geprüft werden.
+
 ## [1.18.0] - 2026-12-30
 
 ### Added

@@ -87,6 +87,14 @@ export async function poolPath(name:string){
   return p.dir;
 }
 
+export async function inspectPool(backup:boolean){
+  const p=paths(backup?"backup-check":"storage-check");
+  if(!p)return;
+  await ensureReady(p);
+  const stats=await statfs(p.root);
+  return {root:p.root,free:stats.bavail*stats.bsize};
+}
+
 export async function migrationSpace(){
   const p=paths("migration-check");
   if(!p)throw Error("Zuerst PANEL_STORAGE_ROOT einrichten.");
