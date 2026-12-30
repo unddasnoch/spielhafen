@@ -1,11 +1,11 @@
-# Spielhafen 2.0 · Etappe 05 · 31.12.2026
+# Spielhafen 2.0 · Etappe 06 · 31.12.2026
 
-Branch `v2`, 1.x-Referenz `7272a7d`. G04 siehe `git show 89aa8b7:STATUS.md`. Nach grüner CI und Freigabe: A06.1. Keine produktive Umschaltung oder langen Downloads.
+Branch `v2`, 1.x-Referenz `7272a7d`. G05 siehe `git show 3d4fc6e:STATUS.md`. Nach grüner CI und Freigabe: A07.1. Keine produktive Umschaltung oder langen Downloads.
 
-`backend/internal/engine` verwendet das Moby-SDK. Ping und Beobachtung sind im Go-Prozess angebunden. Schreibaktionen nur über interne Adapter, keine öffentlichen Verwaltungsrouten. Feste isolierte Testprofile, keine Übernahme bestehender Container. Siehe DECISIONS.md.
+Lokale Diagnose `/panel inspect-system`, Planer unter `backend/internal/system`. Quellen und Grenzen siehe DECISIONS.md. Kein öffentlicher Diagnosezugang. Bestätigung über Umgebung, UI und dauerhafte Jobintegration folgen.
 
-- T05.1: CI-Schritt für Docker-Stopp, Wiederanlauf, Pause und Neustart nur auf kurzlebigem GitHub-Runner. Lokales Docker Desktop nicht neu starten.
-- T05.2: ID-Verwechslung und Namenskollision mit echten Testcontainern; falsches Label und Mount als geänderte Inspect-Daten geprüft.
-- T05.3: Docker Desktop Linux 29.10.2, Race-Test mit vier parallelen Startanforderungen, Speicherlimit, Logs, Statistik, Pause, externem Stopp, Löschung, gemeinsamem Image und echtem OOM im begrenzten Testcontainer. Keine Spielserver oder öffentlichen Ports.
+- T06.1: Testdaten Host 32 GiB, Engine 8 GiB, Bedarf 12 GiB: Reservierung verweigert, Docker-Desktop-Hinweis. Von 16 gleichzeitigen Anfragen bei 5 GiB Rest und je 3 GiB Bedarf genau eine zugelassen.
+- T06.2: Docker Desktop Linux 29.10.2, Engine 16.728.842.240 Bytes, isolierter Panelprozess 256 MiB und 0,5 CPU. Host-RAM unbekannt, auch nach Plattformbestätigung. Fehlender Socket geprüft. ARM, fehlendes AVX2, Zeitversatz und veraltete Messwerte mit Testdaten geprüft.
+- T06.3: `docker build --target limits-test -f deploy/Dockerfile.v2 -t spielhafen-v2:g06-limits .` und `node scripts/check-limits.mjs`. Nur am Testcontainer Limit extern von 256 auf 512 MiB erhöht. Derselbe laufende Prozess aktualisierte die Entscheidung für 384 MiB von gesperrt auf möglich. Kein Spieldownload.
 
-Lokale Prüfungen: Docker-Build, check-v2, gofmt/vet/Race, govulncheck, npm run check/templates, npm test (296 bestanden, 3 übersprungen). Live-Test benötigt beide Images aus `deploy/Dockerfile.engine-test` und explizit `SH_ENGINE_TEST=1`. Ohne Freigabe keine weiteren Live-Tests auf bestehenden Installationen.
+Docker-Build mit Go vet/Race, check-v2, npm run check/templates, npm test (296 bestanden, 3 übersprungen). Keine physische NAS- oder ARM-Abnahme.

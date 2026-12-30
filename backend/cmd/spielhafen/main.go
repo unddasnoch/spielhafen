@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"github.com/unddasnoch/spielhafen/backend/internal/api"
 	"github.com/unddasnoch/spielhafen/backend/internal/engine"
+	"github.com/unddasnoch/spielhafen/backend/internal/system"
 	"log"
 	"net"
 	"net/http"
@@ -18,6 +20,23 @@ func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	cfg := api.Settings(os.Getenv)
+	if len(os.Args) == 2 && os.Args[1] == "inspect-system" {
+		var provider system.Provider
+		if cfg.Mode == "ready" {
+			if sdk, err := engine.New(); err == nil {
+				defer sdk.Close()
+				provider = sdk
+			}
+		}
+		path := os.Getenv("PANEL_DATA")
+		if path == "" {
+			path = "/data"
+		}
+		report := system.Probe(ctx, provider, path)
+		report.Confirm(os.Getenv("PANEL_HOST_PLATFORM"))
+		_ = json.NewEncoder(os.Stdout).Encode(report)
+		return
+	}
 	if cfg.Mode == "invalid_config" {
 		log.Print("invalid_config: diagnostic endpoint on loopback only")
 	}

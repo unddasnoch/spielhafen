@@ -31,6 +31,11 @@ jobs:
           go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       - run: docker build -f deploy/Dockerfile.v2 -t spielhafen-v2:ci .
       - run: node scripts/check-v2.mjs spielhafen-v2:ci
+      - name: Live cgroup limits
+        if: github.event_name == 'push' && runner.environment == 'github-hosted'
+        run: |
+          docker build --target limits-test -f deploy/Dockerfile.v2 -t spielhafen-v2:g06-limits .
+          node scripts/check-limits.mjs
       - name: Docker lifecycle on disposable GitHub VM
         if: github.event_name == 'push' && runner.environment == 'github-hosted'
         run: |

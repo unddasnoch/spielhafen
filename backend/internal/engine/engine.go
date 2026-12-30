@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/mount"
+	"github.com/moby/moby/api/types/system"
 	"github.com/moby/moby/client"
 	"io"
 	"regexp"
@@ -46,6 +47,12 @@ func New() (*Engine, error) {
 	return &Engine{cli: c, state: map[string]Status{}}, nil
 }
 func (e *Engine) Close() { e.cli.Close() }
+func (e *Engine) SystemInfo(ctx context.Context) (system.Info, error) {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	r, err := e.cli.Info(ctx, client.InfoOptions{})
+	return r.Info, err
+}
 func (e *Engine) Ping(ctx context.Context) bool {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()

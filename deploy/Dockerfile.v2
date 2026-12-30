@@ -19,7 +19,14 @@ COPY --from=web /fixture /fixture
 RUN --mount=type=cache,id=sh-v2-go,target=/root/.cache/go-build --network=none test -z "$(gofmt -l cmd internal)" && go vet ./... && SH_FIXTURE=/fixture go test -count=1 -race -timeout 90s ./...
 RUN --mount=type=cache,id=sh-v2-go,target=/root/.cache/go-build --network=none CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o /panel ./cmd/spielhafen
 
-FROM scratch
+FROM build AS limits-build
+RUN --mount=type=cache,id=sh-v2-go,target=/root/.cache/go-build --network=none CGO_ENABLED=0 go test -c -o /limits ./internal/system
+
+FROM scratch AS limits-test
+COPY --from=limits-build /limits /limits
+ENTRYPOINT ["/limits","-test.v","-test.run=^TestLiveLimits$"]
+
+FROM scratch AS runtime
 WORKDIR /app
 COPY --from=build /panel /panel
 COPY --from=web /src/dist dist

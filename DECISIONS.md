@@ -1,5 +1,11 @@
 # Entscheidungen
 
+## 2.0 · G06 · 31.12.2026
+
+`/panel inspect-system` ist eine lokale Diagnose ohne öffentlichen HTTP-Endpunkt. Einträge enthalten Quelle, UTC-Zeit und Vertrauensgrad; unbekannte Werte sind `null`. Docker Desktop mit Linux-Engine lässt eine Linux-VM vermuten. Hostplattform ausdrücklich mit `PANEL_HOST_PLATFORM` bestätigen (`windows`, `macos`, `linux`, `unraid`, `synology`, `qnap`, `other`). Die Bestätigung ersetzt keine Hardwaremessung. Containergrenzen gelten ausschließlich für den gemessenen Prozess.
+
+Nur bei bestätigtem gemeinsamen Kernel und richtig eingebundenem Spielspeicher darf der lokale Agent CPU-Leerlauf (250 ms), MemAvailable und freien Speicher kombinieren. Die Anzeige ist eine Momentaufnahme. Messungen nach 60 Sekunden verwerfen. Ein Planer pro Engine und Speicherpool zieht Betriebsreserve, noch ausstehende Zusagen und parallele Aufträge ab. Vorschlag zwischen Minimum und gewünschtem Profilwert, begrenzt durch verfügbare Ressourcen. Keine stillen Limitänderungen. Dauerhafte Übergabe an Auftragsverwaltung und Einbindung in den Installationsdialog folgen später.
+
 ## 2.0 · G05 · 31.12.2026
 
 Moby Client v0.6.4 (Apache-2.0) am lokalen Unix-Socket, automatische API-Aushandlung, keine Docker-CLI im Panel. Nur intern gespeicherte vollständige IDs und lokale, geprüfte Images. Neue Testprofile verwenden ein privates benanntes Volume unter `/game`, Netzwerk `none`, feste Benutzerkennung, schreibgeschütztes Root-Dateisystem und keine Capabilities. Abweichende Altprofile brauchen vor Freigabe eigene Mount- und Labelregeln. Keine generische Löschoperation. Aufträge zur Installation, Netzwerkfreigabe und Bereinigung bleiben separat.
