@@ -1,5 +1,5 @@
 import {OptionField} from "./ui.tsx";
-import {useCreation} from "./creation.tsx";
+import {GameExtras,importantOption,useCreation} from "./creation.tsx";
 import {SetupNameField,SetupReview,portSummary,setupPortBlocker} from "./setup-review.tsx";
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
@@ -42,7 +42,6 @@ export const KEYLESS_GAMES=[
 const defaultServerName=(title:string)=>english?`My ${title} server`:`Mein ${title}-Server`;
 export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:string;title:string;locked:boolean;run:(fn:()=>Promise<void>)=>Promise<void>;onNavigate?:(page:string)=>void;plan?:StoredPlan}){
   const kit=kits[id],editor=plan?.plan.editor,java=isJavaGame(id);
-  const [advanced,expand]=useState(false);
   const [values,change]=useState({...kit?.options,...(editor?.type==="kit"?editor.options:{})});
   const [status,set]=useState<State>(),[name,rename]=useState(defaultServerName(title)),[port,edit]=useState(8211),[terms,show]=useState<Term[]>([]);
   const [heap,setHeap]=useState(()=>{
@@ -53,7 +52,7 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
   const [exposure,setExposure]=useState<Exposure>("local"),[installing,setInstalling]=useState(false);
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults(id);
   const [resources,setResources]=useState<ResourceChoice>();
-  const creation=useCreation(id,!!kit,{variant:plan?.id,kitValues:kit?values:undefined,input:{name,port,exposure,resources,heap:java?heap:undefined},restore:d=>{
+  const creation=useCreation(id,!!kit,{variant:plan?.id,kitValues:kit?values:undefined,kitDefaults:kit?.options,input:{name,port,exposure,resources,heap:java?heap:undefined},restore:d=>{
     rename(d.name);edit(d.port??port);setExposure(d.exposure??"local");setResources(d.resources??resourceDefaults);
     if(java&&d.heap)setHeap(d.heap);
     if(kit)change(d.values);
@@ -112,6 +111,17 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
     </StatusBox>
     <p>{id==="hytale"?<><a href="https://downloader.hytale.com/hytale-downloader.zip" target="_blank" rel="noreferrer">Hytale Downloader ↗</a> · {english?"Sign in separately in the downloader. Extract Server and Assets.zip here. Connect your server in the license dialog.":"Im Downloader separat anmelden. Server und Assets.zip hier ablegen. Danach im Lizenzdialog den Server verbinden."}</>:fileNote}</p><code style={{overflowWrap:"anywhere"}}>{status.files.folder}</code>
     <p>{english?"The folder is copied during installation. Only use trusted files.":"Der Ordner wird bei der Installation kopiert. Nur vertrauenswürdige Dateien verwenden."}</p></div>;
+  const kitFields=kit?status?.template.options.filter(o=>o.type!=="password"&&!(java&&(o.key[0]==="HeapGiB"||o.key[0]==="HeapMiB")))??[]:[];
+  const extra=kitFields.filter(o=>!importantOption(o.key.join(".")));
+  function kitField(o:typeof kitFields[number]){
+    const key=o.key.join(".");
+    return <OptionField key={key} label={translate(o.label.de)} type={o.type} choices={o.values} min={o.min} max={o.max}
+      initial={kit.options?.[key]} value={values[key]} onChange={v=>{
+        const next={...values};
+        if(v===undefined)delete next[key];else next[key]=v;
+        change(next);
+      }}/>;
+  }
   return <><small>EXPERIMENTELL · {wine?"WINE":id==="hytale"?"JAVA 25":"LINUX"} · {requiresToken?"TOKEN ERFORDERLICH":status?.files?"DATEIIMPORT":"STEAMCMD"}</small><h1>{title}</h1>
     {plan&&<p>Panel-Profil: {status?.template.name}. Das Panel verwendet die Docker-Laufzeit und ihre Portgruppe. Das externe Skript wird nicht ausgeführt.</p>}
     <SetupGuide steps={[
@@ -122,7 +132,6 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
     <section><h2>Server einrichten</h2>
       <p>{typeof disk!=="number"?"Speicherbedarf wird vom Anbieter ermittelt.":`${disk/1024} GiB freier Docker-Speicher. ${kit?`Empfohlen: ${kit.cpu} Kerne und ${kit.ram} GiB RAM.`:"Mindestens 8 GiB Docker-RAM erforderlich."}`} Standardmäßig nur lokal erreichbar.{csgo?" CS:GO Legacy benötigt einen Steam-GSLT.":wine?" "+wineNote:id==="palworld"?" Palworld empfiehlt Docker Desktop wegen möglicher Schreib-/Leseprobleme mit Spielständen nicht; vor dem Spielen Backups sichern.":""}</p>
       {kit&&<p><a href={kit.url} target="_blank" rel="noreferrer">Serveranleitung ↗</a></p>}
-      {id==="tf2"&&advanced&&<p>{english?"Use a map ID such as ctf_2fort. Map rotation, welcome text and file whitelists are separate files under tf/cfg. RCON is not published.":"Als Startkarte eine Karten-ID wie ctf_2fort eingeben. Kartenrotation, Begrüßung und Dateifreigaben liegen separat unter tf/cfg. RCON wird nicht freigegeben."}</p>}
       {sourceInfo}
       <fieldset className="setup-form" disabled={locked||!status}>
         {kit&&<h3>{english?"Game settings":"Spieleinstellungen"}</h3>}
@@ -130,19 +139,14 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
           <SetupNameField value={name} onChange={rename}/>
           <SetupPortField label={(status?.template.ports.length??0)>1?"Grundport":"UDP-Port"} check={portCheck} onChange={edit}/>
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
-          {id==="tf2"&&<button type="button" className="quiet" aria-expanded={advanced} onClick={()=>expand(!advanced)}>{english?"Advanced game settings":"Erweiterte Spieleinstellungen"} {advanced?"−":"+"}</button>}
-            {kit&&status?.template.options.filter((o,i)=>o.type!=="password"&&!(java&&(o.key[0]==="HeapGiB"||o.key[0]==="HeapMiB"))&&(id!=="tf2"||i<2||advanced)).map(o=>{
-              const key=o.key.join(".");
-              return <OptionField key={key} label={translate(o.label.de)} type={o.type} choices={o.values} min={o.min} max={o.max}
-                initial={kit.options?.[key]} value={values[key]} onChange={v=>{
-                  const next={...values};
-                  if(v===undefined)delete next[key];else next[key]=v;
-                  change(next);
-                }}/>;
-            })}
+          {kitFields.filter(o=>importantOption(o.key.join("."))).map(kitField)}
           <PortList check={portCheck} defs={status?.template.ports}/>
         </div>
         {creation.form}
+        <GameExtras key={id} count={extra.length}>
+          {id==="tf2"&&<p>{english?"Use a map ID such as ctf_2fort. Map rotation, welcome text and file whitelists are separate files under tf/cfg. RCON is not published.":"Als Startkarte eine Karten-ID wie ctf_2fort eingeben. Kartenrotation, Begrüßung und Dateifreigaben liegen separat unter tf/cfg. RCON wird nicht freigegeben."}</p>}
+          <div className="setup-fields game-options">{extra.map(kitField)}</div>
+        </GameExtras>
         {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={locked||!status} cpuOnly={java}
           leading={java?(host=><HeapField value={heap} onChange={setHeap} disabled={locked||!status} host={host} recommendedMiB={javaHeapDefault(id)}/>):undefined}/>
           :java?<div className="resource-fields"><HeapField value={heap} onChange={setHeap} disabled={locked||!status} recommendedMiB={javaHeapDefault(id)}/><p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p></div>

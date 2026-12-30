@@ -56,7 +56,22 @@ try{
         count++;
       }
     }
-    console.log(lang,count,"access fields checked");
+    await page.evaluate(options=>{window.fixtures.terraria=options;window.mount("terraria");},managedConfigSpecs("terraria")[0].options);
+    const extras=page.locator(".game-extras");
+    await extras.locator("summary").first().waitFor();
+    for(const width of [360,1280]){
+      await page.setViewportSize({width,height:900});
+      assert(await page.locator(".game-access>.setup-fields .check-option").first().isVisible());
+      assert(await page.locator(".game-access>.game-options input").first().isVisible());
+      assert(!await extras.locator("input").first().isVisible());
+      await extras.locator("summary").first().click();
+      const seed=extras.locator('input[type="text"]').first();
+      await seed.fill("12345");
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await extras.locator("summary").first().click();
+      assert.equal(await seed.inputValue(),"12345");
+    }
+    console.log(lang,count,"access fields checked; optional settings 360/1280 OK");
     await page.close();
   }
 }finally{await browser.close();}

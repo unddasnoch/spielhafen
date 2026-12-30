@@ -2,7 +2,7 @@ import {Switch,OptionField} from "./ui.tsx";
 import {GamePassword,useGameDraft} from "./creation-tools.tsx";
 import {validateGameAccess} from "../../../packages/config/access.ts";
 import type {CreationDraft} from "../../../packages/config/creation-draft.ts";
-import {useEffect,useState} from "react";
+import {useEffect,useState,type ReactNode} from "react";
 import {api} from "./main.tsx";
 import {english,translate} from "./language.ts";
 import {fields} from "../../../packages/config/properties.ts";
@@ -13,7 +13,18 @@ const t=(de:string,en:string)=>english?en:de;
 function optionLabel(o:ConfigOption){
   return translate(o.label.de);
 }
-export function useCreation(id:string,kit=false,draft?:{variant?:string;input:Omit<CreationDraft,"values"|"enabled">;restore:(d:CreationDraft)=>void;kitValues?:Record<string,string>}){
+export function importantOption(key:string){
+  return /^(name|server[-_]?name|(?:sv_)?hostname|worldname|level-name|cluster|spieler|slotcount|max[-_]?players(?:total)?|maxnumberplayers|maxconnectedusers|servermaxplayercount|serverplayermaxnum|sv_maxclients|white-list|enforce-whitelist|allow-list|publicname)$/i.test(key.split(".").at(-1)!);
+}
+export function GameExtras({children,count}:{children:ReactNode;count:number}){
+  if(!count)return null;
+  return <details className="setup-block game-extras">
+    <summary><strong>{t("Weitere Spieleinstellungen","More game settings")}</strong>
+      <small>{t("Optional","Optional")} · {count}</small></summary>
+    {children}
+  </details>;
+}
+export function useCreation(id:string,kit=false,draft?:{variant?:string;input:Omit<CreationDraft,"values"|"enabled">;restore:(d:CreationDraft)=>void;kitValues?:Record<string,string>;kitDefaults?:Record<string,string>}){
   const [options,set]=useState<ConfigOption[]>(),[values,edit]=useState<Record<string,string>>({}),[error,fail]=useState(false);
   useEffect(()=>{
     let active=true;
@@ -62,15 +73,19 @@ export function useCreation(id:string,kit=false,draft?:{variant?:string;input:Om
       choices={o.type==="choice"?o.values:undefined} maxLength={o.type==="text"?o.maxLength:undefined}
       min={"min" in o?o.min:undefined} max={"max" in o?o.max:undefined}/>;
   }
-  const form=!id||kit&&list?.length===0?null:<div className="setup-block">
-    <h3>{t("Zugang & Spieleinstellungen","Access & game settings")}</h3>
-    <p className="setting-note">{t("Spielzugänge gelten nur für diesen Server. Verwende ein eigenes Passwort je Rolle. Ausschalten löscht den eingegebenen Wert.","Game access applies to this server only. Use separate passwords for each role. Switching off clears the entry.")}</p>
+  const normal=(list??[]).filter(o=>o.type!=="password"&&!["ServerDescription_Persistent.IsPasswordProtected","HeapMiB","HeapGiB"].includes(optionId(o)));
+  const basics=normal.filter(o=>importantOption(optionId(o)));
+  const extra=normal.filter(o=>!importantOption(optionId(o)));
+  const form=!id||kit&&list?.length===0?null:<div className="setup-block game-access">
+    <h3>{t("Server & Zugang","Server & access")}</h3>
     {!!passwords.length&&<><p className="setting-note">{id==="enshrouded"
       ?t("Ohne Gastpasswort ist der Beitritt offen. Für Admin und Freunde erzeugt das Panel zufällige Passwörter, wenn du keine eigenen setzt.","Guests can join freely without a guest password. Admin and friend passwords are randomized unless you set your own.")
-      :t("Schalte den gewünschten Zugang ein, um ein eigenes Passwort zu vergeben. Admin- und RCON-Platzhalter werden durch Zufallswerte ersetzt.","Turn on a switch to set a custom password. Admin and RCON placeholders are replaced with random values.")}</p>
+      :t("Verwende ein eigenes Passwort je Rolle. Ausschalten löscht die Eingabe.","Use a separate password for each role. Switching off clears the entry.")}</p>
       <div className="setup-fields">{passwords.map(field)}</div></>}
     {id==="minecraft"&&<p>{t("Zutritt über die Whitelist regeln. Minecraft Java hat kein Beitrittspasswort.","Use the whitelist to control access. Minecraft Java has no join password.")}</p>}
+    {!!basics.length&&<div className="setup-fields game-options">{basics.map(field)}</div>}
     {reason&&<p role="status">{reason}</p>}
+    <GameExtras key={id} count={extra.length}>
     {id==="seven-days-to-die"&&<p className="setting-note">{t("RWG erzeugt eine Zufallskarte aus Seed und Größe. Navezgane verwendet eine feste Karte.","RWG generates a map using the seed and size. Navezgane uses a fixed map.")}</p>}
     {id==="factorio"&&<details className="game-option-group">
       <summary>{t("Erzfelder und Rohstoffe der neuen Karte","Ore patches and resources on the new map")}</summary>
@@ -78,7 +93,7 @@ export function useCreation(id:string,kit=false,draft?:{variant?:string;input:Om
       <div className="setup-fields game-options">{list?.filter(o=>o.key[0]==="autoplace_controls").map(field)}</div>
     </details>}
     {["world","fields","switches"].map(group=>{
-      const options=list?.filter(o=>{
+      const options=extra.filter(o=>{
         const key=optionId(o);
         if(o.type==="password"||id==="factorio"&&o.key[0]==="autoplace_controls"||["ServerDescription_Persistent.IsPasswordProtected","HeapMiB","HeapGiB"].includes(key))return false;
         const world=/seed|^level-name$|^worldname$|^autocreate$|^GameWorld$|^WorldGen|^generate-structures$|^hardcore$/i.test(key)||
@@ -88,14 +103,15 @@ export function useCreation(id:string,kit=false,draft?:{variant?:string;input:Om
       return options?.length?<div key={group} className="game-option-group">
         {group==="world"&&<><h4>{t("Weltgenerierung","World generation")}</h4>
           <p className="setting-note">{t("Vor dem ersten Start festlegen. Ein neuer Seed erzeugt bestehende Gebiete nicht neu.","Set before first start. Changing the seed does not regenerate existing terrain.")}</p></>}
-        {group==="fields"&&<h4>{t("Weitere Spieleinstellungen","Other game settings")}</h4>}
+        {group==="fields"&&<h4>{t("Spielregeln und Werte","Game rules and values")}</h4>}
         {group==="switches"&&<p className="setting-note">{t("„Spielstandard“ lässt die Vorgabe unverändert. Wähle „Ein“ oder „Aus“, um den Wert beim ersten Start festzulegen.","Game default keeps the original setting. Choose On or Off to set it for the first start.")}</p>}
         <div className="setup-fields game-options">{options.map(field)}</div>
       </div>:null;
     })}
+    </GameExtras>
   </div>;
   const selected=kitValues??ordinary;
-  const review=(kit?options:list)?.filter(o=>o.type==="password"?enabled.includes(optionId(o)):Object.hasOwn(selected,optionId(o)))??[];
+  const review=(kit?options:list)?.filter(o=>o.type==="password"?enabled.includes(optionId(o)):Object.hasOwn(selected,optionId(o))&&(!kit||importantOption(optionId(o))||draft?.kitDefaults?.[optionId(o)]!==selected[optionId(o)]))??[];
   return {form:<>{form}{settings.form}
     {!!id&&!!review.length&&<div className="setup-review" data-game-review="">
       <h3>{t("Ausgewählte Spieleinstellungen","Selected game settings")}</h3>

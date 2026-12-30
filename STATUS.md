@@ -1,4 +1,8 @@
-# Arbeitsstand 1.23.0 – 30.12.2026
+# Arbeitsstand 1.23.1 – 30.12.2026
+
+Servererstellung: optionale Spielregeln standardmäßig eingeklappt. Name, Port, Zugang und Spielerlimits sichtbar. Lokales Panel inzwischen über Docker Compose mit eigenen Daten- und Schlüsselvolumes; diese bei Updates erhalten.
+
+## Vorheriger Stand 1.23.0
 
 Etappen 10/11: Weltoptionen und Abhängigkeiten, Factorio-Kartenerstellung, Zusammenfassung, Fortschritt, getrennte Statusangaben und Beitrittshinweise. Testskript scripts/check-factorio-start.sh verwendet einen Ersatzprozess ohne Spieldownload.
 

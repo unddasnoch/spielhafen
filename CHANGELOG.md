@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.23.1] - 2026-12-30
+
+### Added
+- Aufklappbarer Bereich für optionale Spieleinstellungen bei der Servererstellung.
+
+### Changed
+- Namen, Ports, Zugang und Spielerlimits bleiben sichtbar. Sekundäre Beschriftungen sind dezenter.
+
+### Fixed
+- Unveränderte erweiterte Kit-Vorgaben verlängern die Zusammenfassung nicht mehr.
+
+### Known issues
+- Die Live-Abnahme der einzelnen Spielversionen steht weiter aus.
+
 ## [1.23.0] - 2026-12-30
 
 ### Added

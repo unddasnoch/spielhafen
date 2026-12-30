@@ -1461,6 +1461,23 @@ label>input.panel-switch:disabled{opacity:.5;cursor:not-allowed}
 .game-options>label>:is(input,select){width:100%;min-width:0}
 .game-option-group{margin-top:20px;min-width:0}
 .game-option-group>.setting-note{margin:0 0 12px}
+:is(.setup-form,.game-access,.minecraft-setup-card,.game-draft,.setup-review) label>span:not([class]),
+.game-access .option-field label>span{color:#e1ebf2}
+:is(.setup-form,.game-access,.minecraft-setup-card,.game-draft) :is(.setting-note,.switch-help,small:not([class])){color:#adc0cf;letter-spacing:normal;font-weight:var(--weight-regular)}
+.game-access>h3,.setup-review>h3{color:#f3f7fa}
+.setup-form>.setup-fields>label,.game-access>.setup-fields label{color:#eef4f9;font-weight:var(--weight-semibold)}
+details.setup-block.game-extras{background:#0e1923;border:1px solid #344858;border-radius:12px;padding-inline:16px}
+.game-extras>summary{display:flex;align-items:center;gap:12px;list-style:none;color:#d0dfeb;min-height:52px;line-height:1.4}
+.game-extras>summary::-webkit-details-marker{display:none}
+.game-extras>summary::before{content:"";flex:none;width:7px;height:7px;border:solid #a6bed2;border-width:0 2px 2px 0;transform:rotate(-45deg)}
+.game-extras[open]>summary::before{transform:rotate(45deg)}
+.game-extras>summary>small{margin-left:auto;text-align:right;font-size:var(--text-sm);color:#a7bacb;letter-spacing:0;font-weight:var(--weight-regular)}
+.game-extras>summary:hover,.game-extras>summary:focus-visible{color:#fff}
+.game-extras[open]>summary{border-bottom:1px solid #304252}
+.game-extras .option-field label>span:not([class]){color:#becfdd;font-weight:var(--weight-medium)}
+.game-extras h4{color:#e0eaf2;margin:0 0 10px}
+.game-extras .game-option-group:first-of-type{margin-top:12px}
+.game-extras .game-option-group>summary{color:#c3d6e5;cursor:pointer;padding:10px 0}
 .game-switch .switch-state{min-height:32px}
 .weekday-picker label:has(.panel-switch){margin:0;gap:8px}
 .option:has(>.panel-switch){flex-wrap:nowrap}
