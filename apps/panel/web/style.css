@@ -1539,3 +1539,6 @@ label>.switch-help{grid-column:1/-1;order:2;display:block;margin:0;color:var(--f
   section.setup-block,div.setup-block{padding:16px}
 }
 @media(forced-colors:active){input[type=radio]:checked{outline:2px solid Highlight}select{appearance:auto}}
+.catalog-scroll{position:fixed;right:clamp(10px,2vw,28px);bottom:calc(20px + env(safe-area-inset-bottom));display:grid;gap:6px;z-index:10}
+.catalog-scroll button{display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;background:#162d3c;color:#e0f3ff;border:1px solid #507285;font-size:var(--text-dialog);box-shadow:0 4px 14px #040b1244}
+.catalog-scroll button:hover{background:#23485d;color:white}

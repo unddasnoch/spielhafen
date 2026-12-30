@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {api} from "./main.tsx";
 import {catalogIndex} from "./catalog-search.ts";
+import {english} from "./language.ts";
 import {PlanEditor,usePlans} from "./blueprints.tsx";
 import {kits} from "../../../packages/templates/server-kits.ts";
 import {SoftwareCard} from "./software.tsx";
@@ -51,6 +52,41 @@ export function Games({go,busy,install}:{go:(page:string)=>void;busy:boolean;ins
   const input=useRef<HTMLInputElement>(null);
   const {rows,set,error}=usePlans();
   const [editor,open]=useState<{row?:StoredPlan;kitId?:string}>();
+  const [scroll,setScroll]=useState({up:false,down:false});
+  useEffect(()=>{
+    if(editor)return;
+    function type(e:KeyboardEvent){
+      const box=input.current;
+      if(!box||e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey||e.key.length!==1||!e.key.trim()
+        ||document.querySelector("dialog[open],[aria-modal=true]")||!(e.target instanceof HTMLElement)
+        ||e.target.isContentEditable||e.target.closest("input,textarea,select,[role=textbox]"))return;
+      e.preventDefault();
+      box.focus({preventScroll:true});
+      box.scrollIntoView({block:"center"});
+      setQuery(q=>(q+e.key).slice(0,box.maxLength));
+    }
+    function update(){
+      const up=window.scrollY>180;
+      const down=up&&window.scrollY+innerHeight<document.documentElement.scrollHeight-20;
+      setScroll(old=>old.up===up&&old.down===down?old:{up,down});
+    }
+    const observer=new ResizeObserver(update);
+    observer.observe(document.body);
+    window.addEventListener("scroll",update,{passive:true});
+    window.addEventListener("resize",update);
+    window.addEventListener("keydown",type);
+    update();
+    return ()=>{
+      observer.disconnect();
+      window.removeEventListener("scroll",update);
+      window.removeEventListener("resize",update);
+      window.removeEventListener("keydown",type);
+    };
+  },[editor]);
+  function jump(top:number){
+    const instant=document.documentElement.hasAttribute("data-reduce-motion")||matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({top,behavior:instant?"instant":"smooth"});
+  }
   const matches=searchGames(query);
   const plans=filter==="Baupläne";
   const results=matches.filter(g=>!!g.planned===plans&&(!g.planned||!rows.some(r=>r.plan.editor?.type==="kit"&&r.plan.editor.id===g.id&&r.plan.title===g.title)));
@@ -71,6 +107,10 @@ export function Games({go,busy,install}:{go:(page:string)=>void;busy:boolean;ins
   return <><div className="plan-heading"><h1>Spielekatalog</h1><button disabled={busy} onClick={()=>open({})}>+ Neues Spiel hinzufügen</button></div>
     {editor&&<PlanEditor {...editor} install={install} close={()=>open(undefined)} update={next=>{set(next);setFilter("Baupläne");clear();}}/>}
     {error&&<p role="alert">{error}</p>}
+    {!editor&&scroll.up&&<div className="catalog-scroll">
+      <button type="button" aria-label={english?"Top of catalog":"Zum Kataloganfang"} onClick={()=>jump(0)}>↑</button>
+      {scroll.down&&<button type="button" aria-label={english?"End of catalog":"Zum Katalogende"} onClick={()=>jump(document.documentElement.scrollHeight)}>↓</button>}
+    </div>}
     <div role="search" className="game-search">
       <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
       <input ref={input} type="search" aria-label="Spiele suchen" placeholder="Spiel suchen, z. B. Minecraft, FiveM oder BO3" value={query} maxLength={80}

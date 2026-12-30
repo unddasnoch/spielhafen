@@ -319,13 +319,25 @@ try{for(const lang of ["de","en"]){
       }
     }
     assert(!output.includes(generated));
-    await page.route("**/api/overview",async route=>{
+    await page.locator("nav.top button").nth(2).click();
+    const box=page.locator(".game-search input");
+    await box.waitFor();
+    await page.evaluate(()=>window.scrollTo(0,420));
+    await page.locator(".catalog-scroll button").nth(1).click();
+    await page.waitForFunction(()=>window.scrollY+innerHeight>=document.documentElement.scrollHeight-20);
+    await page.locator(".catalog-scroll button").first().click();
+    await page.waitForFunction(()=>window.scrollY===0);
+    await page.keyboard.type("Minecraft");
+    assert.equal(await box.inputValue(),"Minecraft");
+    await page.route("**/api/status",async route=>{
       const response=await route.fetch(),json=await response.json();
-      json.servers={total:1,online:0,stopped:1,unknown:0};
+      json.hasServers=true;
       await route.fulfill({response,json});
     });
-    await page.locator("nav.top button").first().click();
-    await page.locator(".harbor").waitFor();
+    await page.reload();
+    await page.locator("nav.top button:first-child[aria-current=page]").waitFor();
+    assert.match(await page.locator("nav.top button").first().innerText(),/Meine Server|My servers/i);
+    assert.equal(await page.locator(".harbor,.catalog-scroll,.game-search").count(),0);
     assert.equal(await welcome.count(),0);
     assert(!output.includes(password)&&!output.includes(code));
     await page.close();

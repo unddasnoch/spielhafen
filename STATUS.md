@@ -1,4 +1,6 @@
-# Arbeitsstand 1.23.13 – 30.12.2026
+# Arbeitsstand 1.24.0 – 30.12.2026
+
+Navigation und Katalog: Bei vorhandenen lokalen Spielservern direkt „Meine Server“ öffnen. Tastatursuche und Scrollpfeile sind auf den Katalog beschränkt.
 
 Etappe 10 pausiert. Etappen 11 und 12 warten. Am 30.12. auf Nutzerwunsch alle langen Downloads gestoppt. Keine automatische Fortsetzung.
 

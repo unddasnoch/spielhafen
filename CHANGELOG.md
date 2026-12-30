@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.24.0] - 2026-12-30
+
+### Added
+- Im Katalog startet Tippen direkt die Suche. Pfeile springen nach dem Scrollen zum Anfang und Ende der Liste.
+
+### Changed
+- Sobald ein lokaler Spielserver vorhanden ist, öffnet das Panel „Meine Server“. „Start“ erscheint nur bei leerer Installation.
+
+### Fixed
+- Die Rücknavigation aus den Patch Notes berücksichtigt vorhandene Server.
+
+### Known issues
+- Die ausstehenden Spielserver-Livetests aus Etappe 10 bleiben pausiert.
+
 ## [1.23.13] - 2026-12-30
 
 ### Added

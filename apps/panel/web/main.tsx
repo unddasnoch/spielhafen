@@ -75,7 +75,9 @@ export async function api(path:string,body?:object,extraHeaders?:Record<string,s
   }finally{if(task)window.dispatchEvent(new CustomEvent("panel-task",{detail:{id}}));}
 }
 function App(){
-  const [page,go]=useState("Start");
+  const [s,set]=useState<Status & {hasServers?:boolean}>();
+  const [requested,go]=useState("Start");
+  const page=requested==="Start"&&s?.hasServers?"Meine Server":requested;
   const [selected,selectPlan]=useState<import("../../../packages/templates/blueprint.ts").StoredPlan>();
   const plan=page===`plan:${selected?.id}`?selected:undefined;
   const keyless=KEYLESS_GAMES.find(g=>plan?g.id===plan.integration:g.title===page);
@@ -92,7 +94,6 @@ function App(){
   const [missing,need]=useState<{path:string;hash:string;manual:string;resume:()=>void}>();
   const uploadDialog=useRef<HTMLDialogElement>(null);
   const [auth,setAuth]=useState<AuthState>();
-  const [s,set]=useState<Status>();
   const [busy,wait]=useState(false);
   const [error,warn]=useState("");
   const [ram,edit]=useState(2048);
@@ -209,7 +210,7 @@ function App(){
       {message}<button className="quiet" onClick={()=>uploadDialog.current?.close()}>Schließen</button>
     </dialog>
     <header><strong><span>◈</span> Spielhafen</strong>
-      {auth?.authenticated&&auth.onboarded&&!auth.member&&<nav className="top" aria-label="Hauptnavigation">{["Start","Meine Server","Katalog",databaseTitle,"Tresor","System","Patch Notes"].map(v=>
+      {auth?.authenticated&&auth.onboarded&&!auth.member&&(s||error)&&<nav className="top" aria-label="Hauptnavigation">{[...(s&&!s.hasServers?["Start"]:[]),"Meine Server","Katalog",databaseTitle,"Tresor","System","Patch Notes"].map(v=>
         <button key={v} disabled={busy} aria-current={(inCatalog?"Katalog":page)===v?"page":undefined} onClick={()=>v==="Meine Server"?showServers():go(v)}>{v}</button>)}</nav>}
       <button type="button" className="quiet motion-preference" aria-pressed={reduceMotion}
         aria-label={english?"Reduce motion":"Bewegung reduzieren"} title={reduceMotion?(english?"Enable animations":"Animationen einschalten"):(english?"Reduce motion":"Bewegung reduzieren")} onClick={()=>setReduceMotion(!reduceMotion)}>
@@ -223,11 +224,12 @@ function App(){
       {path.map(v=>v===page?<span key={v} aria-current="page" translate={plan?"no":undefined}>{plan?.plan.title??v}</span>:<button key={v} disabled={busy} onClick={()=>go(v)}>{v}</button>)}
     </nav>}
     {auth?.member?<MemberPanel member={auth.member}/>:auth&&!auth.onboarded&&(auth.setup||auth.authenticated) ? <SetupWizard auth={auth} onAuth={setAuth} onDone={goCatalog=>{setAuth({setup:false,authenticated:true,onboarded:true});go(goCatalog?"Katalog":"Start");}}/> :
-     !auth?.authenticated ? <LoginCard onAuthenticated={setAuth}/>:page==="System"?<SystemPage/>:page==="Patch Notes"?<><div className="server-page-heading"><div><small>AKTUELLES</small><h2>Patch Notes</h2><p>Was ist neu im Panel? Alle Änderungen seit Version 0.1.0 – die neueste Version steht oben.</p></div><button className="quiet" onClick={()=>go("Start")}>Zur Startseite</button></div><StartInfo/></>:page==="Tresor"?<Secrets/>:page==="open.mp"?<>{message}<OpenMP busy={busy} step={s?.step} run={run} onNavigate={navigateAfterSetup}/></>:<>
+     !auth?.authenticated ? <LoginCard onAuthenticated={setAuth}/>:page==="System"?<SystemPage/>:page==="Patch Notes"?<><div className="server-page-heading"><div><small>AKTUELLES</small><h2>Patch Notes</h2><p>Was ist neu im Panel? Alle Änderungen seit Version 0.1.0 – die neueste Version steht oben.</p></div><button className="quiet" onClick={()=>s?.hasServers?showServers():go("Start")}>{s?.hasServers?"Meine Server":"Zur Startseite"}</button></div><StartInfo/></>:page==="Tresor"?<Secrets/>:page==="open.mp"?<>{message}<OpenMP busy={busy} step={s?.step} run={run} onNavigate={navigateAfterSetup}/></>:<>
       {page==="Modpacks"?<>{importButton}<p>Lokales Serverpack oder Modrinth-Datei bis 128 MiB. Startskripte, Welt und Zugangsdaten vor dem Upload aus dem Archiv entfernen.</p>{message}<Packs loader={loader} change={change} locked={busy||!!d} start={startPack}/>
         {d&&<button onClick={()=>go("Minecraft")}>Installation fortsetzen</button>}</>:<>
       {page===databaseTitle&&<DatabaseManager locked={busy||!!s?.step}/>}
-      {page==="Start"&&<>{message}<HomeDashboard go={go} hero={<div className="harbor" data-game={startHero.title}>
+      {page==="Start"&&!s&&message}
+      {page==="Start"&&s&&<>{message}<HomeDashboard go={go} hero={<div className="harbor" data-game={startHero.title}>
         <img className="harbor-bg" src={`/brands/${startHero.image}`} alt="" aria-hidden="true" draggable={false}/>
         <div className="harbor-content"><small>SPIELHAFEN / ÜBERSICHT</small>
         <h1>Deine Spielwelten</h1>

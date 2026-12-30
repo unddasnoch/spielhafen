@@ -4771,7 +4771,7 @@ app.get("/api/status",async()=>{
     limits:serverResourceSettings("minecraft",i.owner,i.heap),limitDefaults:recommendedResources("minecraft",i.heap)})));
   const d=draft();
   return {profiles,draft:d?{...d,secrets:vault.requirements(template,d.scope)}:null,step,heap:template.heapMiB,termsUrl,servers:list,contact:get("contact")||"",
-    instance:list[0]??null,status:list[0]?.status??null};
+    hasServers:allManagedTargets().length>0,instance:list[0]??null,status:list[0]?.status??null};
 });
 app.post("/api/:id/manage",async req=>{
   const i=selected(req);
