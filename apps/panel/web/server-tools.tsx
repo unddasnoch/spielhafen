@@ -157,8 +157,8 @@ export function LogsTab({kind,owner}:Pick<Props,"kind"|"owner">){
   </section>;
 }
 
-type Backup={id:string;at:number};
-export function BackupsTab({kind,owner,state,locked,run}:Props&{run:(fn:()=>Promise<void>)=>Promise<void>}){
+type Backup={id:string;at:number;terrariaVersion?:string};
+export function BackupsTab({kind,owner,state,locked,run,onRestore}:Props&{run:(fn:()=>Promise<void>)=>Promise<void>;onRestore?:()=>Promise<void>}){
   const [backups,setBackups]=useState<Backup[]>([]),[error,setError]=useState(""),[note,setNote]=useState(""),[loading,setLoading]=useState(false);
   async function refresh(){
     setLoading(true);setError("");
@@ -194,13 +194,13 @@ export function BackupsTab({kind,owner,state,locked,run}:Props&{run:(fn:()=>Prom
     const date=new Date(backup.at).toLocaleString(locale);
     const ok=await confirmDialog({
       tone:"warning",title:english?"Restore backup?":"Sicherung wiederherstellen?",
-      message:english?`Restore the backup from ${date}?`:`Sicherung vom ${date} wiederherstellen?`,
+      message:(english?`Restore the backup from ${date}?`:`Sicherung vom ${date} wiederherstellen?`)+(backup.terrariaVersion?` · Version ${backup.terrariaVersion}`:""),
       detail:english?"This also replaces the linked database if included. Start it first. A safety backup is created before restoring. The game stays stopped.":"Eine mitgesicherte Datenbank wird ebenfalls ersetzt. Starte sie vorher. Vor dem Wiederherstellen wird eine Sicherheitssicherung erstellt. Das Spiel bleibt gestoppt.",
       confirmLabel:english?"Restore":"Wiederherstellen",cancelLabel:english?"Cancel":"Abbrechen"
     });
     if(!ok)return;
     let success=false;
-    await run(async()=>{await api(route(kind,owner,"backups"),{action:"restore",id:backup.id});await refresh();success=true;});
+    await run(async()=>{await api(route(kind,owner,"backups"),{action:"restore",id:backup.id});success=true;await refresh();await onRestore?.();});
     if(success)setNote("Sicherung wiederhergestellt und mit der Quelle verglichen. Server danach neu starten.");
   }
   const canCreate=state==="stopped"&&!locked&&!loading;
@@ -223,6 +223,7 @@ export function BackupsTab({kind,owner,state,locked,run}:Props&{run:(fn:()=>Prom
     {!loading&&!backups.length?<EmptyState icon="🗂" title="Noch keine Sicherungen" text="Erstelle ein vollständiges Backup, sobald der Server gestoppt ist. Die Sicherung wird nach dem Kopieren automatisch mit dem Original verglichen."/>:
       <div className="backup-list">{backups.map(backup=><article className="backup-card" key={backup.id}>
         <div className="backup-card-main">
+          {kind==="terraria"&&<span>{backup.terrariaVersion?`Version ${backup.terrariaVersion}`:english?"Version unknown":"Version unbekannt"}</span>}
           <div className="backup-card-date"><span className="backup-icon" aria-hidden="true">▣</span><div><strong>{new Date(backup.at).toLocaleDateString(locale,{day:"2-digit",month:"long",year:"numeric"})}</strong><span>{new Date(backup.at).toLocaleTimeString(locale,{hour:"2-digit",minute:"2-digit"})}</span></div></div>
           <div className="meta-chips"><span>Vollständige Volume-Kopie</span><span>Dateivergleich bestanden</span></div>
         </div>

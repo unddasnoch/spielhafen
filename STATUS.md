@@ -1,4 +1,8 @@
-# Arbeitsstand 1.23.6 – 30.12.2026
+# Arbeitsstand 1.23.7 – 30.12.2026
+
+Etappe 12 offen. Chrome mit isolierter Panel-API und Docker: TShock 6.1.0 → 6.2.1 und tModLoader 2026.10.3.0 → 2026.10.3.1 aktualisiert, Sicherung in den Serverdetails ausgewählt, wiederhergestellt und alte Versionsanzeige bestätigt. Aufruf: `node scripts/check-first-run.mjs --terraria-live --edition=tshock --upgrade` bzw. `--edition=tmodloader`. Einzelupdate ausgeführt; Sammelupdate nur auf Bedienbarkeit geprüft (tModLoader). Clientbeitritte, weitere Spiele und externe Infrastruktur bleiben offen.
+
+## Vorheriger Stand 1.23.6
 
 Etappe 12: Docker-Livetests TShock 6.1.0 → 6.2.1 und tModLoader 2026.10.3.0 → 2026.10.3.1 mit Sicherung, Versionswechsel, Neustart, Rückkehr und erneutem Start. Binärdatei und Welt-ID geprüft. TShock-Konflikt bei mitgelieferten Metadaten behoben. Tests nutzen die Docker-Adapter und Testdateien, keine echten Drittanbieter-Plugins oder Spielclients. Die neue Versionsanzeige nach manueller Wiederherstellung ist noch nicht im Browser geprüft.
 

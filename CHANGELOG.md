@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.23.7] - 2026-12-30
+
+### Added
+- Terraria-Sicherungen zeigen die gespeicherte Version auch vor der Wiederherstellung.
+
+### Changed
+- Manuelle Updateprüfungen holen die aktuelle TShock- und tModLoader-Version einmal je Variante ab.
+
+### Fixed
+- Die Schaltflächen für einzelne und gemeinsame Spielserver-Updates waren dauerhaft deaktiviert. Sie sind jetzt bei verfügbaren Updates bedienbar, sobald kein Vorgang läuft.
+- Nach der Wiederherstellung lädt die Übersicht die Serverdaten neu.
+
+### Known issues
+- Bei älteren Sicherungen ohne Versionsangabe bleibt die wiederhergestellte Version unbestätigt.
+
 ## [1.23.6] - 2026-12-30
 
 ### Added

@@ -148,7 +148,7 @@ export function MyServers({locked,error,run,minecraft,listHeading,minecraftDetai
         </div>
         <div className="updates-toolbar-actions">
           <button className="quiet" disabled={locked||inventory.updatesChecking} onClick={()=>void checkUpdates()}>{inventory.updatesChecking?"Prüfung läuft …":"Jetzt auf Updates prüfen"}</button>
-          {updatable.length>0&&<button disabled={locked||busyUpdate!==undefined} onClick={()=>void updateAll()}>Alle aktualisieren ({updatable.length})</button>}
+          {updatable.length>0&&<button disabled={locked||!!busyUpdate} onClick={()=>void updateAll()}>Alle aktualisieren ({updatable.length})</button>}
         </div>
       </div>
       <div className="cards server-list">{list.map(item=>{
@@ -165,7 +165,7 @@ export function MyServers({locked,error,run,minecraft,listHeading,minecraftDetai
                 <span className={`server-state ${running?"online":unknown?"unknown":"offline"}`}><i/>{serverStateLabel(item)}</span>
                 <span className="server-version">{item.version||item.update?.current||"Version unbekannt"}</span>
               </div>
-              {item.update?.available===true&&item.update.canUpdate&&<button className={`update-pill${busyUpdate===itemKey?" is-busy":""}`} disabled={locked||busyUpdate!==undefined} title={item.update.detail??"Update verfügbar"} onClick={()=>void updateOne(item)}>{busyUpdate===itemKey?"Update läuft …":"Update verfügbar"}</button>}
+              {item.update?.available===true&&item.update.canUpdate&&<button className={`update-pill${busyUpdate===itemKey?" is-busy":""}`} disabled={locked||!!busyUpdate} title={item.update.detail??"Update verfügbar"} onClick={()=>void updateOne(item)}>{busyUpdate===itemKey?"Update läuft …":"Update verfügbar"}</button>}
               <button type="button" className="quiet server-log-trigger" aria-label={`${item.name} · Serverlog öffnen`} title="Serverlog im Fenster öffnen" onClick={()=>{rememberServer(item);setLogItem(item);}}><span aria-hidden="true">▤</span> Log</button>
               <button className="quiet server-details-action" aria-label={`${item.name} · Details öffnen`} title="Serverdetails und Einstellungen" onClick={()=>openDetails(item)}>Details</button>
             </div>
@@ -414,7 +414,7 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
     {tab==="Dateien"&&<FilesTab kind={item.kind} owner={item.owner} state={item.state} locked={locked}/>}
     {tab==="Spieler"&&playerManager&&<PlayersTab kind={item.kind} owner={item.owner} state={item.state} locked={locked}/>}
     {tab==="Terminal"&&<LogsTab kind={item.kind} owner={item.owner}/>}
-    {tab==="Backups"&&<BackupsTab kind={item.kind} owner={item.owner} state={item.state} locked={locked} run={run}/>}
+    {tab==="Backups"&&<BackupsTab kind={item.kind} owner={item.owner} state={item.state} locked={locked} run={run} onRestore={refresh}/>}
     {tab==="Automation"&&<AutomationTab kind={item.kind} owner={item.owner} locked={locked} run={run}/>}
   </>;
 }

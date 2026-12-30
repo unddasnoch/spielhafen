@@ -16,6 +16,18 @@ const live=process.argv.includes("--terraria-live");
 const edition=process.argv.find(a=>a.startsWith("--edition="))?.slice(10)??"vanilla";
 assert(["vanilla","tmodloader","tshock"].includes(edition));
 const game=edition==="vanilla"?"terraria":`terraria-${edition}`;
+const upgrade=process.argv.includes("--upgrade");
+if(upgrade)assert(live&&edition!=="vanilla");
+const prior=edition==="tshock"?"6.1.0":"2026.10.3.0";
+const releases=`https://api.github.com/repos/${edition==="tshock"?"Pryaxis/TShock":"tModLoader/tModLoader"}/releases/`;
+const preload=`const original=globalThis.fetch;
+globalThis.fetch=(url,options)=>{
+  if(url==="${releases}latest"){
+    globalThis.fetch=original;
+    return original("${releases}tags/v${prior}",options);
+  }
+  return original(url,options);
+};`;
 function docker(...args){
   try{return execFileSync("docker",args,{encoding:"utf8",timeout:20000,maxBuffer:16*1024*1024,stdio:"pipe"}).trim();}
   catch{throw Error(`Docker test operation failed: ${args[0]}`);}
@@ -34,7 +46,8 @@ try{for(const lang of ["de","en"]){
   probe.close();await once(probe,"close");
   let proc,output="";
   async function start(){
-    proc=spawn(process.execPath,["apps/panel/api/server.ts"],{env:{...process.env,PANEL_DATA:tmp,PANEL_KEY_FILE:join(tmp,"key"),PANEL_HOST:"127.0.0.1",PANEL_PORT:String(port),PANEL_SKIP_NET_CHECKS:"1",PANEL_SKIP_NETWORK_METRICS:"1"},stdio:["ignore","pipe","pipe"]});
+    const args=upgrade?["--import","data:text/javascript,"+encodeURIComponent(preload)]:[];
+    proc=spawn(process.execPath,[...args,"apps/panel/api/server.ts"],{env:{...process.env,PANEL_DATA:tmp,PANEL_KEY_FILE:join(tmp,"key"),PANEL_HOST:"127.0.0.1",PANEL_PORT:String(port),PANEL_SKIP_NET_CHECKS:"1",PANEL_SKIP_NETWORK_METRICS:"1"},stdio:["ignore","pipe","pipe"]});
     let text="";
     proc.stderr.on("data",chunk=>output+=chunk);
     for await(const chunk of proc.stdout.iterator({destroyOnReturn:false})){
@@ -264,6 +277,33 @@ try{for(const lang of ["de","en"]){
           console.log("OK TShock: wrong password denied, admin reveal, no-store, timeout");
         }
         await card.locator(".server-stop").click();
+        if(upgrade){
+          const version=card.locator(".server-version");
+          const confirm=()=>page.locator("dialog.action-confirm[open] button").last().click();
+          await card.locator(".server-delete:enabled").waitFor({timeout:120000});
+          assert.equal(await version.innerText(),prior);
+          await page.locator(".updates-toolbar-actions button").first().click();
+          await page.locator(".updates-toolbar-actions button:enabled").nth(1).waitFor({timeout:60000});
+          await card.locator(".update-pill").click({timeout:60000});
+          const update=page.waitForResponse(r=>r.url().endsWith("/update"),{timeout:300000});
+          await confirm();
+          const updated=await update;
+          assert(updated.ok(),`Update HTTP ${updated.status()}`);
+          await version.filter({hasText:prior}).waitFor({state:"detached"});
+          const next=await version.innerText();
+          assert(next!==prior&&/^\d+\./.test(next));
+          await card.locator(".server-details-action").click();
+          await page.getByRole("button",{name:"Backups",exact:true}).click();
+          const saved=page.locator(".backup-card").filter({hasText:`Version ${prior}`});
+          await saved.getByText("Wiederherstellen",{exact:true}).click();
+          assert((await page.locator(".action-confirm[open]").innerText()).includes(prior));
+          const restore=page.waitForResponse(r=>r.url().endsWith("/backups")&&r.request().method()==="POST",{timeout:180000});
+          await confirm();
+          assert((await restore).ok());
+          await page.locator(".server-detail-back").click();
+          await version.filter({hasText:prior}).waitFor();
+          console.log("Chrome restore OK",prior,next,prior);
+        }
         await card.locator(".server-delete").click({timeout:120000});
         const dialog=page.locator("dialog.confirm-dialog[open]");
         await dialog.locator("input").fill("testwelt");

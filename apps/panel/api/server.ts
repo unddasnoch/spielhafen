@@ -59,7 +59,7 @@ import {DIRECT_GAMES,directAdapter,isDirectGameId,type DirectGameId} from "../..
 import type {DirectTerm,DirectVersion,DirectWorld} from "../../../packages/docker/direct.ts";
 import {consoleSupport,listManagedPlayers,manageManagedPlayer,sendManagedCommand} from "../../../packages/docker/console.ts";
 import {MAX_TASK_LABEL,MAX_TASK_STEPS,MAX_STEP_WAIT_SECONDS,isTaskDue,nextOccurrence,normalizeTaskSteps,validateTaskSchedule,validateTaskShape,type ScheduledTask,type TaskSchedule,type TaskStep} from "../../../packages/docker/schedule.ts";
-import {checkTerrariaUpdate,fetchSteamBuilds,formatSteamCheck,planMinecraftUpdate,readSteamBuilds,steamInfo,unsupportedUpdate} from "../../../packages/docker/updates.ts";
+import {terrariaUpdateBatch,fetchSteamBuilds,formatSteamCheck,planMinecraftUpdate,readSteamBuilds,steamInfo,unsupportedUpdate} from "../../../packages/docker/updates.ts";
 import type {StoredUpdateCheck,UpdateCheck} from "../../../packages/docker/versions.ts";
 import {parseChangelog} from "../../../packages/changelog.ts";
 import {parseResourceLimits,recommendedResources,reconcileJavaResourceSettings,recreateContainerWithLimits,setContainerRestartPolicy,type ResourceLimits,type ResourceSettings} from "../../../packages/docker/resources.ts";
@@ -1978,6 +1978,7 @@ async function checkAllUpdates(force=false){
     const jobs=steamTargets.map(item=>({key:String(item.index),volume:managedVolume(item.target.kind,item.target.server.owner).volume,appId:steamInfo(item.target.kind)!.appId}));
     let installedBuilds:Record<string,string|null>={};
     if(jobs.length){try{installedBuilds=await readSteamBuilds(jobs);}catch{}}
+    const checkTerrariaUpdate=terrariaUpdateBatch(force);
     const results=await Promise.all(targets.map(async(target,index):Promise<readonly [string,StoredUpdateCheck]>=>{
       const key=updateCheckKey(target.kind,target.server.owner);
       const store=(check:UpdateCheck):readonly [string,StoredUpdateCheck]=>[key,{...check,at:now}];
@@ -3567,7 +3568,7 @@ app.post(moveRoute,async req=>{
 app.get("/api/my-servers/:kind/:owner/backups",async req=>{
   const {kind,owner}=managedParams(req);
   const backups=get<ManagedBackup[]>(`managed-backups:${kind}:${owner}`)??[];
-  return {backups:backups.map(({id,at})=>({id,at}))};
+  return {backups:backups.map(({id,at,terrariaVersion})=>({id,at,terrariaVersion}))};
 });
 app.get("/api/my-servers/:kind/:owner/backups/:id/export",async(req,reply)=>{
   const {kind,owner,id}=z.strictObject({kind:z.enum(MANAGED_KINDS),owner:z.uuid(),id:z.uuid()}).parse(req.params);
@@ -3628,7 +3629,7 @@ async function managedBackupAction(kind:ManagedKind,owner:string,body:{action:"c
         }
       }else{await deleteManagedBackup(target,backup);set(key,backups.filter(item=>item.id!==body.id));dropSql(owner,backup.sql);}
     }
-    return {ok:true,backups:(get<ManagedBackup[]>(key)??[]).map(({id,at})=>({id,at}))};
+    return {ok:true,backups:(get<ManagedBackup[]>(key)??[]).map(({id,at,terrariaVersion})=>({id,at,terrariaVersion}))};
   }finally{step="";}
 }
 async function runNodeBackup(target:ManagedServer,id?:string){

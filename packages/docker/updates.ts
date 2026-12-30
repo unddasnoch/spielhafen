@@ -137,15 +137,22 @@ export async function planMinecraftUpdate(i:Instance):Promise<{check:UpdateCheck
   }
 }
 
-export async function checkTerrariaUpdate(w:TerrariaWorld):Promise<UpdateCheck>{
+export function terrariaUpdateBatch(fresh=false){
+  let mods:ReturnType<typeof tmodloaderRelease>|undefined,shock:ReturnType<typeof tshockRelease>|undefined;
+  return (w:TerrariaWorld)=>checkTerrariaUpdate(w,{
+    mods:()=>mods??=tmodloaderRelease(fresh),
+    shock:()=>shock??=tshockRelease(fresh)
+  });
+}
+export async function checkTerrariaUpdate(w:TerrariaWorld,releases={mods:()=>tmodloaderRelease(),shock:()=>tshockRelease()}):Promise<UpdateCheck>{
   if(w.edition==="tmodloader"){
-    const remote=await tmodloaderRelease();
+    const remote=await releases.mods();
     const newer=compareVersions(remote.version,w.version)>0;
     return {available:newer,current:w.version,latest:remote.version,canUpdate:true,
       detail:newer?`tModLoader ${remote.version} ist verfügbar. Konfiguration, Mods und Welten bleiben erhalten.`:"tModLoader ist aktuell."};
   }
   if(w.edition==="tshock"){
-    const remote=await tshockRelease();
+    const remote=await releases.shock();
     const newer=compareVersions(remote.version,w.version)>0;
     return {available:newer,current:w.version,latest:remote.version,canUpdate:true,
       detail:newer?`TShock ${remote.version} (Terraria ${remote.terrariaVersion}) ist verfügbar. Konfiguration, Welten, Rechte und Plugins unter ServerPlugins bleiben erhalten.`:"TShock ist aktuell."};
