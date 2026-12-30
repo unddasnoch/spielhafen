@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.13.0] - 2026-12-30
+
+### Added
+- Optionaler Direktzugriff auf vollständig eingebundene Spielvolumes im Linux-Panel für Dateibrowser, Konfiguration und Spieldatei-Logs.
+
+### Changed
+- Der Speichertest unterstützt einen Vergleichslauf mit `--direct` und einem vertrauenswürdigen lokalen Panel-Image.
+
+### Fixed
+- Für diese Zugriffe entfallen bei aktivem Direktzugriff die temporären Lese- und Schreibcontainer.
+
+### Known issues
+- Manuelle Einbindung nötig. Windows-Node, Sicherungen, Wiederherstellung und weitere Sonderwege verwenden weiterhin die bisherigen Verfahren.
+
 ## [1.12.2] - 2026-12-30
 
 ### Added

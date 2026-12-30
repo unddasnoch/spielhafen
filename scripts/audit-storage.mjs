@@ -42,8 +42,28 @@ if(process.argv.includes("--inventory")){
     return {kind,root:api.managedVolume(kind,owner).root,configs:configs.length,
       options:configs.flatMap(spec=>spec.options).length};
   }));
+}else if(process.argv.includes("--inside-panel")){
+  assert.match(process.env.AUDIT_OWNER??"",/^[a-f0-9-]{36}$/);
+  assert.equal(docker("inspect","--type","container","--format",'{{index .Config.Labels "spielhafen.audit"}}',process.env.AUDIT_CONTAINER),process.env.AUDIT_OWNER);
+  const target={kind,server:{owner:process.env.AUDIT_OWNER,container:process.env.AUDIT_CONTAINER}};
+  await fileActions(target);
+  console.log(JSON.stringify(samples));
 }else{
   await benchmark();
+}
+
+async function fileActions(target){
+  const read=()=>api.readManagedConfig(target,file);
+  await measure("status",()=>api.managedRunningState(target));
+  await measure("container logs",()=>api.managedLogs(target));
+  const initial=await measure("config read",read);
+  await measure("config save",()=>api.writeManagedConfig(target,file,{slotCount:"7"},initial.hash));
+  assert.equal((await measure("config reload",read)).values.slotCount,"7");
+  await measure("directory",()=>api.managedFiles(target));
+  await measure("file read",()=>api.managedFile(target,"logs/test.log"));
+  const logs=await measure("log list",()=>api.managedLogFiles(target));
+  assert.equal(logs.files[0]?.path,"logs/test.log");
+  assert.equal((await measure("log read",()=>api.managedLogFile(target,"logs/test.log"))).text,"audit");
 }
 
 async function benchmark(){
@@ -61,20 +81,22 @@ try{
     fs.mkdirSync('/data/logs');
     fs.writeFileSync('/data/logs/test.log','audit');
     fs.writeFileSync('/data/enshrouded_server.json',process.argv[1]);
+    fs.chownSync('/data/enshrouded_server.json',1000,1000);
   `,raw);
-  container=docker("create","--network","none","--label",tag,"-v",`${volume}:/data`,image);
+  container=docker("create","--network","none","--label",tag,"--label",`spielhafen.audit=${owner}`,"-v",`${volume}:/data`,image);
   const target={kind,server:{owner,container}};
   const read=()=>api.readManagedConfig(target,file);
-  await measure("status",()=>api.managedRunningState(target));
-  await measure("container logs",()=>api.managedLogs(target));
-  const initial=await measure("config read",read);
-  await measure("config save",()=>api.writeManagedConfig(target,file,{slotCount:"7"},initial.hash));
-  assert.equal((await measure("config reload",read)).values.slotCount,"7");
-  await measure("directory",()=>api.managedFiles(target));
-  await measure("file read",()=>api.managedFile(target,"logs/test.log"));
-  const logs=await measure("log list",()=>api.managedLogFiles(target));
-  assert.equal(logs.files[0]?.path,"logs/test.log");
-  assert.equal((await measure("log read",()=>api.managedLogFile(target,"logs/test.log"))).text,"audit");
+  if(process.argv.includes("--direct")){
+    // Explicit test only: requires a trusted local panel image with Docker CLI.
+    const panelImage=process.env.AUDIT_PANEL_IMAGE;
+    assert(panelImage,"Set AUDIT_PANEL_IMAGE to a trusted local panel image");
+    const output=docker("run","--rm","--pull=never","--network","none","--read-only","--group-add","0",
+      "-v","/var/run/docker.sock:/var/run/docker.sock","-v",`${volume}:/srv/spielhafen-volumes/${volume}`,
+      ...["packages","scripts","templates"].flatMap(dir=>["-v",`${process.cwd()}/${dir}:/app/${dir}:ro`]),
+      "-e","PANEL_DIRECT_VOLUMES=1","-e",`AUDIT_OWNER=${owner}`,"-e",`AUDIT_CONTAINER=${container}`,
+      "--entrypoint","node",panelImage,"scripts/audit-storage.mjs","--inside-panel");
+    samples.push(...JSON.parse(output.split("\n").at(-1)));
+  }else await fileActions(target);
   backup=await measure("backup",()=>api.createManagedBackup(target));
   const saved=await read();
   await api.writeManagedConfig(target,file,{slotCount:"8"},saved.hash);
@@ -93,8 +115,10 @@ try{
   const starts=events("container","create","{{.TimeNano}} {{.Actor.ID}}")
     .map(line=>line.split(" ")).filter(([,id])=>mounts.has(id)).map(([time])=>Number(time)/1e6);
   assert(starts.filter(t=>t>=control).length===1,"Control missing: check daemon clock and event retention");
-  console.table(samples.map(({start,end,...sample})=>({...sample,
-    creates:starts.filter(t=>t>=start&&t<end).length})));
+  const rows=samples.map(({start,end,...sample})=>({...sample,
+    creates:starts.filter(t=>t>=start&&t<end).length}));
+  console.table(rows);
+  if(process.argv.includes("--direct"))assert(rows.slice(0,-2).every(row=>row.creates===0));
 }finally{
   try{
     if(backup)await api.deleteManagedBackup({kind,server:{owner,container}},backup);

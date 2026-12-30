@@ -1,4 +1,5 @@
 import {execFile,spawn} from "node:child_process";
+import {directMount,directFile} from "./direct-storage.ts";
 import {promisify} from "node:util";
 import {randomUUID,createHash} from "node:crypto";
 import {readFileSync} from "node:fs";
@@ -200,6 +201,8 @@ if(process.argv[1]==='list'){
 `;
 async function helper(target:ManagedServer,args:string[],readOnly=true){
   const s=await verifyVolume(target);
+  const root=await directMount(s,target.server.container,docker,false);
+  if(root)return directFile(root,args);
   const access=readOnly?":ro":"";
   return docker("run","--rm","--network","none","--read-only","--cap-drop","ALL","--security-opt","no-new-privileges",
     "--pids-limit","64","--memory","256m","--cpus","1","--user","1000:1000",
@@ -207,6 +210,8 @@ async function helper(target:ManagedServer,args:string[],readOnly=true){
 }
 async function helperInput(target:ManagedServer,args:string[],input:string){
   const s=await verifyVolume(target);
+  const root=await directMount(s,target.server.container,docker,true);
+  if(root){await directFile(root,args,input);return;}
   await new Promise<void>((resolve,reject)=>{
     const child=spawn("docker",["run","-i","--rm","--network","none","--read-only","--cap-drop","ALL","--security-opt","no-new-privileges",
       "--pids-limit","64","--memory","256m","--cpus","1","--user","1000:1000",
