@@ -1,11 +1,11 @@
-# Spielhafen 2.0 · Etappe 03 · 30.12.2026
+# Spielhafen 2.0 · Etappe 04 · 31.12.2026
 
-Branch `v2`, 1.x-Referenz `7272a7d`. G01/G02 siehe `git show 9f1e70f:STATUS.md`. Nächste Aufgabe nach Freigabe: A04.1. Keine produktive Umschaltung, keine langen Downloads.
+Branch `v2`, 1.x-Referenz `7272a7d`. G03 siehe `git show a80d9cb:STATUS.md`. Nächste Aufgabe nach Freigabe: A05.1. Keine produktive Umschaltung, keine langen Downloads.
 
-G03: Linux-Offlinebibliothek `backend/internal/database`. Nur mit exklusiver Sperre und verifiziertem Inventar verwenden. Testadapter liefern Stillstand und Weltrevision. Echte Docker-Kontrolle und Betriebsumschaltung folgen separat. Die Diagnoseanwendung öffnet keine Datenbank.
+G04: Sicherheitsmodul unter `backend/internal/database`, Vertrauensgrenzen in DECISIONS.md. Nur kontrollierte Testadapter. Öffentliche Diagnose bleibt getrennt. Keine neuen Netzwerkfreigaben, keine produktiven Schlüssel berührt.
 
-- T03.1: Leeres Schema, altes Einzelserverformat, Node-Testdaten mit WAL, drei Spieltypen und zwei verschlüsselten Werten. Vollständiger Vergleich der Alttabellen und Rückkehr zum unveränderten Original. Sitzungen bleiben inaktiv, Aufträge pausieren. Portdetails und Sonderressourcen bleiben im Altbestand bis zur Adapterintegration.
-- T03.2/4: Schlüssel-, Schema-, Integritäts-, Platz-, Eigentums- und Inventarkonflikte sperren den Wechsel. Platzmangel und Docker-Bestand simuliert. Ohne Tresoreinträge ist die Richtigkeit eines 32-Byte-Schlüssels nicht nachweisbar.
-- T03.3: Sieben echte Prozessabbrüche. Wiederholung erstellt eine neue Kopie; unvollständige Generationen bleiben erhalten. Geänderte Welten, Datenbanken oder Sicherungen sperren automatische Rückkehr.
+- T04.1: Node-Argon2id und verschlüsseltes TOTP in SQLite-Testkopie, Neuanmeldung, MFA-Einrichtung, Einmalcodes, Begrenzung, Einzelabmeldung, Ablauf, Rollenwechsel, Host/Origin/CSRF. HTTPS-Anfragen mit Go httptest.
+- T04.2: Markierter Wert im Einzelabruf nach erneuter Authentifizierung, Sperre anderer Rollen/Server, Maskierung und Entfernung. Ausgabeadapter für Entwurf, Export, Diagnose, Startargumente und mehrzeilige Logs geprüft. Anzeigehilfe in Chrome mit virtueller Uhr (20 Sekunden) und Fokusverlust. Spielregeln exemplarisch für Valheim und Terraria; alle realen Spielpfade, Logquellen und UI-Anbindung in späteren Etappen prüfen.
+- T04.3: Drei Prozessabbrüche bei Rotation mit anschließendem Lesen der Node-Testwerte und erneuter Rotation. Frühere Schlüssel bleiben erhalten.
 
-Geprüft: `docker build -f deploy/Dockerfile.v2 -t spielhafen-v2:ci .` (inklusive Node-Fixture, go vet und Race-Tests), `node scripts/check-v2.mjs spielhafen-v2:ci`, govulncheck, npm run check/templates und npm test (296 bestanden, 3 übersprungen).
+Docker-Build inkl. go vet/Race, `node scripts/check-v2.mjs spielhafen-v2:ci`, npm run check/templates, npm audit und govulncheck. npm test nach Korrektur der UDP-Portwahl: 296 bestanden, 3 übersprungen.

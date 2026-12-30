@@ -4,6 +4,7 @@ import {spawn} from "node:child_process";
 import {once} from "node:events";
 import {existsSync,mkdtempSync,readFileSync,rmSync} from "node:fs";
 import {createServer} from "node:net";
+import {createSocket} from "node:dgram";
 import {request as httpRequest} from "node:http";
 import {argon2Sync,randomBytes,randomUUID} from "node:crypto";
 import {DatabaseSync} from "node:sqlite";
@@ -527,7 +528,20 @@ test("Setup-API: Code-Refresh, weitere Wege, VPN-/Relay-Geheimnisse und Fix-Hinw
     assert.equal(cover.headers.get("content-type")?.split(";")[0],mime);
     assert.ok((await cover.arrayBuffer()).byteLength>1000);
   }
-  const freeTestPort=await freePort();
+  // Windows reserves different ranges for UDP and TCP. Verify both before the API test.
+  let freeTestPort=0;
+  for(let i=0;i<32&&!freeTestPort;i++){
+    const candidate=await freePort();
+    const udp=createSocket("udp4");
+    try{
+      udp.bind(candidate,"127.0.0.1");
+      await once(udp,"listening");
+      freeTestPort=candidate;
+    }catch(error){
+      if(!["EACCES","EADDRINUSE"].includes((error as NodeJS.ErrnoException).code??""))throw error;
+    }finally{udp.close();}
+  }
+  assert.ok(freeTestPort,"Kein gemeinsamer TCP-/UDP-Testport verfügbar");
   r=await call(port,"/api/port-check",{method:"POST",cookie,body:{kind:"terraria",port:freeTestPort}});
   assert.equal(r.status,200);
   assert.equal(r.body.ok,true);

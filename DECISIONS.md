@@ -1,5 +1,12 @@
 # Entscheidungen
 
+## 2.0 · G04 · 31.12.2026
+
+- Browserdaten sind unvertrauenswürdig. Der isolierte Sicherheitsadapter erfordert direktes HTTPS, konfigurierten Host und Origin, striktes JSON, Sitzungscookie und nach Anmeldung CSRF-Token. Keine weitergeleiteten Header vertrauen. Vor Integration TLS und Proxy-Vertrauen separat konfigurieren. Die öffentliche Diagnose bindet keine Sicherheitsrouten ein.
+- Rechte bei jedem Zugriff neu lesen: Viewer lesen zugewiesene Server, Operatoren dürfen diese zusätzlich steuern. Nur Eigentümer dürfen Spielgeheimnisse verwalten. Unbekannte Aktionen bleiben gesperrt. Sitzung acht Stunden, fünf Fehlversuche je Konto und Gegenstelle in fünf Minuten. Bestehende Argon2id-Parameter bleiben erhalten. MFA-Schritte und eingelöste Ersatzcodes transaktional speichern.
+- Docker-Socket bedeutet Hostkontrolle. Nur der Engine-Adapter darf ihn benutzen; Labels, IDs und Mounts separat prüfen. Apps, Spiele, Vorlagen und Fremddienste erhalten weder Socket noch Panel-Schlüssel. Keine freien Shellbefehle aus Vorlagen. Dateizugriffe nur innerhalb geprüfter Wurzeln, ohne Symlink-Wechsel. Externe Dienste nur nach Zustimmung mit zweckgebundenen Zugangsdaten.
+- Schlüsselverzeichnis getrennt und privat bereitstellen. Offline-Rotation schreibt und synchronisiert einen neuen Schlüssel vor dem atomaren SQLite-Wechsel. Alte Schlüssel für Sicherungen aufbewahren. Mehrdeutige Restdateien niemals automatisch löschen. Kein Schlüsselmaterial in Diagnosen. Logfilter nur auf vollständige, begrenzte Frames mit vollständiger Geheimnisliste anwenden. Ungeprüfte Rohströme sperren.
+
 ## 2.0 · G02 · 30.12.2026
 
 - Entwicklungszweig `v2`, eigener Workflow ohne Registry-Rechte. `deploy/Dockerfile.v2` baut React mit Node und Go 1.27.5 auf Linux/amd64. Das finale Scratch-Image enthält nur die statische Go-Binärdatei und die UI. Vor externen TLS-Aufrufen CA-Zertifikate ergänzen. Die bisherige 1.x-Anwendung bleibt getrennt.
