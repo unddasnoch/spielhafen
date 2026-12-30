@@ -1,10 +1,53 @@
-# Spielhafen - Gameserver-Panel
+<p align="center">
+  <a href="https://unddasnoch.github.io/spielhafen-site/">
+    <img src="docs/mark.svg" width="172" height="172" alt="Spielhafen – Leuchtturm über den Wellen">
+  </a>
+</p>
 
-[Website](https://unddasnoch.github.io/spielhafen-site/) · [Interaktive Installation](https://unddasnoch.github.io/spielhafen-site/#install) · [CasaOS](https://unddasnoch.github.io/spielhafen-site/#install-casaos) · [Unraid](https://unddasnoch.github.io/spielhafen-site/#install-unraid)
+<h1 align="center">Spielhafen</h1>
+
+<p align="center">
+  <strong>Deine Gameserver. Dein Heimathafen.</strong><br>
+  Spielserver auf eigener Hardware starten, Welten sichern und Mods verwalten.
+</p>
+
+<p align="center">
+  <a href="https://github.com/unddasnoch/spielhafen/releases/latest"><img alt="Aktuelle Version" src="https://img.shields.io/github/v/release/unddasnoch/spielhafen?style=flat-square&amp;label=Release&amp;labelColor=132536&amp;color=78e6c6"></a>
+  <a href="https://github.com/unddasnoch/spielhafen/actions/workflows/image.yml"><img alt="Docker-Build" src="https://img.shields.io/github/actions/workflow/status/unddasnoch/spielhafen/image.yml?branch=main&amp;style=flat-square&amp;logo=githubactions&amp;logoColor=white&amp;label=Docker%20Build&amp;labelColor=132536"></a>
+  <a href="https://github.com/unddasnoch/spielhafen/pkgs/container/spielhafen"><img alt="Docker-Image auf GHCR" src="https://img.shields.io/badge/GHCR-linux%2Famd64-65baff?style=flat-square&amp;logo=docker&amp;logoColor=white&amp;labelColor=132536"></a>
+  <a href="https://unddasnoch.github.io/spielhafen-site/install.html#install-unraid"><img alt="Unraid-Vorlage" src="https://img.shields.io/badge/Unraid-XML%20Vorlage-ff946b?style=flat-square&amp;logo=unraid&amp;logoColor=white&amp;labelColor=132536"></a>
+  <a href="https://github.com/unddasnoch/spielhafen/stargazers"><img alt="GitHub-Sterne" src="https://img.shields.io/github/stars/unddasnoch/spielhafen?style=flat-square&amp;logo=github&amp;label=Stars&amp;labelColor=132536&amp;color=ffda88"></a>
+</p>
+
+<p align="center">
+  <a href="https://unddasnoch.github.io/spielhafen-site/"><strong>Website</strong></a> ·
+  <a href="https://unddasnoch.github.io/spielhafen-site/install.html"><strong>Installation</strong></a> ·
+  <a href="https://unddasnoch.github.io/spielhafen-site/games.html"><strong>Spielekatalog</strong></a> ·
+  <a href="https://unddasnoch.github.io/spielhafen-site/faq.html">FAQ</a> ·
+  <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="https://github.com/unddasnoch/spielhafen/issues">Fehler melden</a>
+</p>
+
+<p align="center">
+  <a href="https://unddasnoch.github.io/spielhafen-site/servers.jpg"><img src="https://unddasnoch.github.io/spielhafen-site/servers.jpg" width="48%" alt="Meine Server mit Beispieldaten"></a>
+  <a href="https://unddasnoch.github.io/spielhafen-site/catalog.jpg"><img src="https://unddasnoch.github.io/spielhafen-site/catalog.jpg" width="48%" alt="Spielekatalog im Panel"></a>
+</p>
+
+<p align="center">
+  <strong>Direkt zur Anleitung:</strong>
+  <a href="https://unddasnoch.github.io/spielhafen-site/install.html#install-unraid">Unraid</a> ·
+  <a href="https://unddasnoch.github.io/spielhafen-site/install.html#install-casaos">CasaOS</a> ·
+  <a href="https://unddasnoch.github.io/spielhafen-site/install.html#install-debian">Debian</a> ·
+  <a href="https://unddasnoch.github.io/spielhafen-site/install.html#install-ubuntu">Ubuntu</a> ·
+  <a href="https://unddasnoch.github.io/spielhafen-site/install.html#install-compose">Docker Compose</a> ·
+  <a href="https://unddasnoch.github.io/spielhafen-site/install.html#install-windows">Windows</a>
+</p>
+
+## Das Panel
 
 Selbstgehostetes, deutschsprachiges Ein-Klick-Panel für eigene Spielserver. Ein Panel-Container liefert Oberfläche und API; jeder Spielserver läuft in einem eigenen Docker-Container mit eigenem Datenvolume. Verwaltung, Backups und Dateibrowser sind zentral im Panel gebündelt.
 
-> **Projektstatus:** aktive Entwicklung. Die unten genannten Spiele sind integriert und automatisiert gegen Vorlagen/Typen/getestet; ein echter Download- und Clientbeitritt wurde nicht bei jedem Titel live geprüft. Experimentelle Titel sind in der Oberfläche gekennzeichnet.
+> **Projektstatus:** Aktive Entwicklung. Automatisierte Tests prüfen Vorlagen und Datentypen. Downloads und echte Clientbeitritte sind noch nicht für jeden Titel bestätigt. Experimentelle Spiele sind im Panel gekennzeichnet.
 
 ## Unterstützte Spiele
 
