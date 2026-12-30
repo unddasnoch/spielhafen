@@ -1,5 +1,7 @@
 # Arbeitsstand 1.23.7 – 30.12.2026
 
+`node scripts/openmp.ts`: isolierter API-Livetest mit GunGame, selbst kompiliertem AMX und ZIP. UDP bestätigt 17 Plätze und Passwortschutz für alle drei Starts. RCON und Beitrittspasswort in der Serverdatei geprüft. Ungültige Spielerlimits und AMX abgewiesen. TypeScript bestanden. Minecraft-Paper benötigt persönliche EULA-Zustimmung und Kontaktangabe.
+
 Etappe 12 offen. Chrome mit isolierter Panel-API und Docker: TShock 6.1.0 → 6.2.1 und tModLoader 2026.10.3.0 → 2026.10.3.1 aktualisiert, Sicherung in den Serverdetails ausgewählt, wiederhergestellt und alte Versionsanzeige bestätigt. Aufruf: `node scripts/check-first-run.mjs --terraria-live --edition=tshock --upgrade` bzw. `--edition=tmodloader`. Einzelupdate ausgeführt; Sammelupdate nur auf Bedienbarkeit geprüft (tModLoader). Clientbeitritte, weitere Spiele und externe Infrastruktur bleiben offen.
 
 ## Vorheriger Stand 1.23.6
