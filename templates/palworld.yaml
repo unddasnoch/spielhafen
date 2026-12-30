@@ -25,7 +25,75 @@ configs:
       - {key: [ServerPlayerMaxNum], type: integer, min: 1, max: 128, label: {de: Maximale Spielerzahl}}
       - {key: [bIsPvP], type: boolean, label: {de: PvP aktivieren}}
       - {key: [Difficulty], type: choice, values: [None, Normal, Hard], label: {de: Schwierigkeit}}
-      - {key: [ExpRate], type: integer, min: 1, max: 100, label: {de: Erfahrungspunkte-Multiplikator}}
+      - {key: [ExpRate], type: number, min: 0, label: {de: Erfahrungspunkte-Multiplikator, en: Experience multiplier}}
+      # https://docs.palworldgame.com/settings-and-operation/configuration/
+      - {key: [AdminPassword], type: password, maxLength: 64, label: {de: Administratorpasswort für Spiel und RCON, en: In-game and RCON administrator password}}
+      - {key: [CrossplayPlatforms], type: choice, values: ["(Steam,Xbox,PS5,Mac)", "(Steam)", "(Xbox)", "(PS5)", "(Mac)", "(Steam,Xbox)", "(Steam,PS5)", "(Steam,Mac)", "(Xbox,PS5)", "(Xbox,Mac)", "(PS5,Mac)", "(Steam,Xbox,PS5)", "(Steam,Xbox,Mac)", "(Steam,PS5,Mac)", "(Xbox,PS5,Mac)"], label: {de: Zugelassene Plattformen, en: Allowed platforms}}
+      - {key: [bAllowClientMod], type: boolean, label: {de: Spieler mit Mods zulassen, en: Allow modded clients}}
+      - {key: [bIsShowJoinLeftMessage], type: boolean, label: {de: Beitritt und Verlassen im Spiel melden, en: Show join and leave messages}}
+      - {key: [LogFormatType], type: choice, values: [Text, Json], label: {de: Protokollformat, en: Log format}}
+      - {key: [bEnableFastTravel], type: boolean, label: {de: Schnellreise erlauben, en: Allow fast travel}}
+      - {key: [bEnableFastTravelOnlyBaseCamp], type: boolean, label: {de: Schnellreise auf Basen beschränken, en: Restrict fast travel to bases}}
+      - {key: [bEnableInvaderEnemy], type: boolean, label: {de: Überfälle auf Basen aktivieren, en: Enable raids}}
+      - {key: [bExistPlayerAfterLogout], type: boolean, label: {de: Figur nach Abmeldung in der Welt lassen, en: Keep characters in the world after logout}}
+      - {key: [bCharacterRecreateInHardcore], type: boolean, label: {de: Neue Figur nach Hardcore-Tod erlauben, en: Allow character recreation after hardcore death}}
+      - {key: [bAllowGlobalPalboxExport], type: boolean, label: {de: Export in die globale Palbox erlauben, en: Allow global Palbox exports}}
+      - {key: [bAllowGlobalPalboxImport], type: boolean, label: {de: Import aus der globalen Palbox erlauben, en: Allow global Palbox imports}}
+      - {key: [RandomizerType], type: choice, values: [None, Region, All], label: {de: Zufällige Pal-Verteilung, en: Random Pal spawns}}
+      - {key: [RandomizerSeed], type: text, maxLength: 64, label: {de: Seed für zufällige Pal-Verteilung, en: Random Pal spawn seed}}
+      - {key: [bIsRandomizerPalLevelRandom], type: boolean, label: {de: Pal-Stufen vollständig zufällig wählen, en: Fully randomize Pal levels}}
+      - {key: [DayTimeSpeedRate], type: number, min: 0, label: {de: Zeitablauf am Tag, en: Daytime speed}}
+      - {key: [NightTimeSpeedRate], type: number, min: 0, label: {de: Zeitablauf bei Nacht, en: Nighttime speed}}
+      - {key: [PalCaptureRate], type: number, min: 0, label: {de: Fangchance für Pals, en: Pal capture rate}}
+      - {key: [PalSpawnNumRate], type: number, min: 0, label: {de: Häufigkeit neuer Pals, en: Pal spawn rate}}
+      - {key: [PalDamageRateAttack], type: number, min: 0, label: {de: Von Pals verursachter Schaden, en: Damage dealt by Pals}}
+      - {key: [PalDamageRateDefense], type: number, min: 0, label: {de: Von Pals erlittener Schaden, en: Damage taken by Pals}}
+      - {key: [PlayerDamageRateAttack], type: number, min: 0, label: {de: Von Spielern verursachter Schaden, en: Damage dealt by players}}
+      - {key: [PlayerDamageRateDefense], type: number, min: 0, label: {de: Von Spielern erlittener Schaden, en: Damage taken by players}}
+      - {key: [BuildObjectDamageRate], type: number, min: 0, label: {de: Gebäudeschaden, en: Building damage}}
+      - {key: [BuildObjectDeteriorationDamageRate], type: number, min: 0, label: {de: Gebäudeverfall, en: Building decay}}
+      - {key: [CollectionDropRate], type: number, min: 0, label: {de: Ertrag beim Sammeln, en: Gathering yield}}
+      - {key: [CollectionObjectHpRate], type: number, min: 0, label: {de: Haltbarkeit von Rohstoffquellen, en: Gatherable object health}}
+      - {key: [CollectionObjectRespawnSpeedRate], type: number, min: 0, label: {de: Zeit bis Rohstoffe nachwachsen, en: Resource respawn interval}}
+      - {key: [EnemyDropItemRate], type: number, min: 0, label: {de: Beutemenge von Gegnern, en: Enemy loot quantity}}
+      - {key: [PalEggDefaultHatchingTime], type: number, min: 0, label: {de: Brutdauer riesiger Eier in Stunden, en: Huge egg incubation time in hours}}
+      - {key: [ItemWeightRate], type: number, min: 0, label: {de: Gegenstandsgewicht, en: Item weight}}
+      - {key: [FishingDifficultyRate], type: number, min: 0.1, max: 1, label: {de: Angelschwierigkeit, en: Fishing difficulty}}
+      - {key: [BaseCampMaxNum], type: integer, min: 1, max: 2147483647, label: {de: Maximale Anzahl aller Basen, en: Total base limit}}
+      - {key: [ItemContainerForceMarkDirtyInterval], type: number, min: 0, label: {de: Synchronisierung offener Behälter in Sekunden, en: Open container sync interval in seconds}}
+      - {key: [MaxBuildingLimitNum], type: integer, min: 0, max: 2147483647, label: {de: Gebäude je Spieler (0 = unbegrenzt), en: Buildings per player (0 = unlimited)}}
+      - {key: [PhysicsActiveDropItemMaxNum], type: integer, min: 0, max: 2147483647, label: {de: Maximale Bodenobjekte mit Physik, en: Maximum dropped items with physics}}
+      - {key: [ServerReplicatePawnCullDistance], type: number, min: 5000, max: 15000, label: {de: Pal-Synchronisierungsdistanz in cm, en: Pal synchronization distance in cm}}
+      - {key: [bEnableBuildingPlayerUIdDisplay], type: boolean, label: {de: Spieler-ID an Gebäuden anzeigen, en: Show builder IDs on structures}}
+      - {key: [ChatPostLimitPerMinute], type: integer, min: 0, max: 2147483647, label: {de: Chatnachrichten pro Minute, en: Chat messages per minute}}
+      - {key: [bAllowEnemyCampSpawnNearBaseCamp], type: boolean, label: {de: Gegnerlager nahe Basen zulassen, en: Allow enemy camps near bases}}
+      - {key: [bAllowEnhanceStat_Attack], type: boolean, label: {de: Angriff steigern erlauben, en: Allow attack upgrades}}
+      - {key: [bAllowEnhanceStat_Health], type: boolean, label: {de: Gesundheit steigern erlauben, en: Allow health upgrades}}
+      - {key: [bAllowEnhanceStat_Stamina], type: boolean, label: {de: Ausdauer steigern erlauben, en: Allow stamina upgrades}}
+      - {key: [bAllowEnhanceStat_Weight], type: boolean, label: {de: Traglast steigern erlauben, en: Allow carry weight upgrades}}
+      - {key: [bAllowEnhanceStat_WorkSpeed], type: boolean, label: {de: Arbeitstempo steigern erlauben, en: Allow work speed upgrades}}
+      - {key: [bBuildAreaLimit], type: boolean, label: {de: Bauen nahe Schnellreisepunkten einschränken, en: Restrict building near fast travel points}}
+      - {key: [bDisplayPvPItemNumOnWorldMap_BaseCamp], type: boolean, label: {de: PvP-Objekte in Basen auf Karte anzeigen, en: Show base PvP item counts on map}}
+      - {key: [bDisplayPvPItemNumOnWorldMap_Player], type: boolean, label: {de: PvP-Spieler und Objektanzahl auf Karte anzeigen, en: Show PvP players and item counts on map}}
+      - {key: [VoiceChatMaxVolumeDistance], type: number, min: 0, label: {de: Sprachchat bis zu dieser Distanz in voller Lautstärke, en: Full volume voice chat distance}}
+      - {key: [VoiceChatZeroVolumeDistance], type: number, min: 0, label: {de: Sprachchat ab dieser Distanz stumm, en: Silent voice chat distance}}
+      - {key: [BlockRespawnTime], type: number, min: 0, label: {de: Wartezeit nach Tod in Sekunden, en: Respawn delay in seconds}}
+      - {key: [bPalLost], type: boolean, label: {de: Pals beim Tod dauerhaft verlieren, en: Permanently lose Pals on death}}
+      - {key: [EquipmentDurabilityDamageRate], type: number, min: 0, label: {de: Verschleiß der Ausrüstung, en: Equipment wear multiplier}}
+      - {key: [GuildRejoinCooldownMinutes], type: number, min: 0, label: {de: Wartezeit bis zum erneuten Gildenbeitritt in Minuten, en: Guild rejoin delay in minutes}}
+      - {key: [ItemCorruptionMultiplier], type: number, min: 0, label: {de: Verderb von Gegenständen, en: Item spoilage multiplier}}
+      - {key: [MonsterFarmActionSpeedRate], type: number, min: 0, label: {de: Produktionsgeschwindigkeit auf der Weide, en: Grazing production speed}}
+      - {key: [PalAutoHPRegeneRate], type: number, min: 0, label: {de: Heilung von Pals, en: Pal health regeneration}}
+      - {key: [PalAutoHpRegeneRateInSleep], type: number, min: 0, label: {de: Heilung in der Palbox, en: Palbox health regeneration}}
+      - {key: [PalStaminaDecreaceRate], type: number, min: 0, label: {de: Ausdauerverbrauch von Pals, en: Pal stamina depletion}}
+      - {key: [PalStomachDecreaceRate], type: number, min: 0, label: {de: Hungerzunahme bei Pals, en: Pal hunger rate}}
+      - {key: [PlayerAutoHPRegeneRate], type: number, min: 0, label: {de: Heilung von Spielern, en: Player health regeneration}}
+      - {key: [PlayerAutoHpRegeneRateInSleep], type: number, min: 0, label: {de: Heilung schlafender Spieler, en: Sleeping player health regeneration}}
+      - {key: [PlayerStaminaDecreaceRate], type: number, min: 0, label: {de: Ausdauerverbrauch von Spielern, en: Player stamina depletion}}
+      - {key: [PlayerStomachDecreaceRate], type: number, min: 0, label: {de: Hungerzunahme bei Spielern, en: Player hunger rate}}
+      - {key: [RespawnPenaltyDurationThreshold], type: number, min: 0, label: {de: Überlebenszeit für erneute Respawn-Strafe in Sekunden, en: Respawn penalty threshold in seconds}}
+      - {key: [RespawnPenaltyTimeScale], type: number, min: 0, label: {de: Multiplikator für Respawn-Wartezeit, en: Respawn delay multiplier}}
+      - {key: [SupplyDropSpan], type: number, min: 0, label: {de: Meteoriten und Versorgungslieferungen alle X Minuten, en: Meteorite and supply drop interval in minutes}}
       - {key: [DeathPenalty], type: choice, values: [None, Item, ItemAndEquipment, All], label: {de: Strafe bei Tod}}
       - {key: [bIsUseBackupSaveData], type: boolean, label: {de: Weltbackups aktivieren}}
       - {key: [bEnableVoiceChat], type: boolean, label: {de: Sprachchat aktivieren}}

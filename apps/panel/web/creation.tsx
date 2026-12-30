@@ -6,12 +6,12 @@ import {useEffect,useState,type ReactNode} from "react";
 import {api} from "./main.tsx";
 import {english,translate} from "./language.ts";
 import {fields} from "../../../packages/config/properties.ts";
-import {optionId,validateOptionValue,worldConflict,type ConfigOption} from "../../../packages/config/managed.ts";
+import {optionId,validateOptionValue,worldConflict,palworldConflict,type ConfigOption} from "../../../packages/config/managed.ts";
 
 const mc=Object.entries(fields).map(([key,f])=>({...f,key:[key],label:{de:f.label},type:f.type==="int"?"integer":f.type,values:f.choices&&Object.keys(f.choices),maxLength:128} as ConfigOption));
 const t=(de:string,en:string)=>english?en:de;
 function optionLabel(o:ConfigOption){
-  return translate(o.label.de);
+  return english&&o.label.en?o.label.en:translate(o.label.de);
 }
 export function importantOption(key:string){
   return /^(name|sessionname|server[-_]?name|(?:sv_)?hostname|worldname|level-name|cluster|spieler|slotcount|max[-_]?players(?:total)?|maxnumberplayers|maxconnectedusers|servermaxplayercount|serverplayermaxnum|sv_maxclients|white-list|enforce-whitelist|allow-list|publicname)$/i.test(key.split(".").at(-1)!);
@@ -48,9 +48,11 @@ export function useCreation(id:string,kit=false,draft?:{variant?:string;input:Om
     try{
       validateOptionValue(o,value);
       if(o.type==="password")validateGameAccess(id,key,value);
-    }catch{reason=translate(o.label.de)+t(": Bitte gültigen Wert eingeben.",": Enter a valid value.");break;}
+    }catch{reason=optionLabel(o)+t(": Bitte gültigen Wert eingeben.",": Enter a valid value.");break;}
   }
   if(worldConflict(id,values))reason=t("Für Weltseed oder Kartengröße die Spielwelt RWG wählen.","Select RWG to use a custom seed or map size.");
+  const conflict=id==="palworld"&&palworldConflict(values);
+  if(conflict)reason=t(conflict[0],conflict[1]);
   function field(o:ConfigOption){
     const key=optionId(o),label=optionLabel(o),value=values[key],required=id==="valheim"&&key==="password";
     function update(v?:string){
@@ -87,6 +89,7 @@ export function useCreation(id:string,kit=false,draft?:{variant?:string;input:Om
     {!!basics.length&&<div className="setup-fields game-options">{basics.map(field)}</div>}
     {reason&&<p role="status">{reason}</p>}
     <GameExtras key={id} count={extra.length}>
+    {id==="palworld"&&<p className="setting-note">{t("Der Seed steuert die zufällige Pal-Verteilung bei Region oder All. Hardcore verhindert den normalen Wiedereinstieg nach dem Tod. RCON bleibt intern und verwendet das Administratorpasswort.","The seed controls random Pal spawns in Region or All mode. Hardcore disables normal respawning after death. RCON stays internal and uses the administrator password.")}</p>}
     {id==="seven-days-to-die"&&<p className="setting-note">{t("RWG erzeugt eine Zufallskarte aus Seed und Größe. Navezgane verwendet eine feste Karte.","RWG generates a map using the seed and size. Navezgane uses a fixed map.")}</p>}
     {id==="factorio"&&<details className="game-option-group">
       <summary>{t("Erzfelder und Rohstoffe der neuen Karte","Ore patches and resources on the new map")}</summary>

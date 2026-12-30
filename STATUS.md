@@ -1,4 +1,10 @@
-# Arbeitsstand 1.23.11 – 30.12.2026
+# Arbeitsstand 1.23.12 – 30.12.2026
+
+Etappe 10 offen. SteamCMD mit anonymem Zugang und ausschließlich freigegebenem Steam-Nutzungsvertrag. Valheim, Core Keeper und Unturned installiert, konfiguriert und zweimal ohne Netzwerk gestartet. Interne UDP-Sockets bestätigt, keine Clientbeitritte. Project Zomboid beim ersten Offlineversuch beendet. Weitere Prüfungen laufen.
+
+Palworld: Referenz https://docs.palworldgame.com/settings-and-operation/configuration/ für zusätzliche Optionen und Abhängigkeiten. Chrome DE/EN je 54 Zugangsfelder, 266 Formularlayouts. Projekt-Zomboid-Startpasswort über festen Leseweg, keine freie Pfadauswahl.
+
+## Vorheriger Stand 1.23.11
 
 Reihenfolge: Etappen 1–9 abgeschlossen. Etappe 10 in Arbeit. Etappen 11 und 12 warten auf den Abschluss der vorherigen Etappe. Frühere Einzeltests bleiben als Nachweise erhalten.
 

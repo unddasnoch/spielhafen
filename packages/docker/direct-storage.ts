@@ -88,10 +88,11 @@ export async function directFile(root:string,args:string[],input?:string){
 }
 
 async function accessFile(root:string,args:string[],input?:string){
-  const [action,rel="",expected]=args,config=action==="config-read"||action==="config-write";
+  const admin=args.length===1&&args[0]==="zomboid-admin"&&input===undefined;
+  const [action,rel="",expected]=admin?["config-read",".panel-admin"]:args,config=action==="config-read"||action==="config-write";
   const parts=rel?rel.split("/"):[];
   if(!windows&&process.platform!=="linux"||!isAbsolute(root)||!["list","read","write","config-read","config-write"].includes(action)
-    ||(!rel&&action!=="list")||rel.length>240||parts.length>12||parts.some(p=>!p||p.startsWith(".")||/[\\:\0]/.test(p)||!config&&!safe(p)
+    ||(!rel&&action!=="list")||rel.length>240||parts.length>12||parts.some(p=>!p||!admin&&p.startsWith(".")||/[\\:\0]/.test(p)||!config&&!safe(p)
     ||windows&&(/[. ]$/.test(p)||/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(p))))
     throw Error("Ungültiger oder geschützter Dateipfad.");
   const name=action==="list"?"":parts.pop()!;

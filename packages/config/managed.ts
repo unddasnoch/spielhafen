@@ -13,6 +13,16 @@ export function worldConflict(kind:string,values:Record<string,string>){
   return kind==="seven-days-to-die"&&values.GameWorld!=="RWG"&&
     (Object.hasOwn(values,"WorldGenSize")||Object.hasOwn(values,"WorldGenSeed"));
 }
+export function palworldConflict(v:Record<string,string>){
+  if((v.RandomizerSeed||v.bIsRandomizerPalLevelRandom==="true")&&!["Region","All"].includes(v.RandomizerType))
+    return ["Für zufällige Pals zuerst Region oder All wählen.","Select Region or All before configuring random Pal spawns."];
+  if(v.bEnableFastTravelOnlyBaseCamp==="true"&&v.bEnableFastTravel==="false")
+    return ["Schnellreise aktivieren oder die Beschränkung auf Basen ausschalten.","Enable fast travel or turn off the base restriction."];
+  if(v.bCharacterRecreateInHardcore==="true"&&v.bHardcore!=="true")
+    return ["Neue Figuren nach dem Tod betreffen nur den Hardcore-Modus.","Character recreation after death requires hardcore mode."];
+  if(Number(v.VoiceChatMaxVolumeDistance)>Number(v.VoiceChatZeroVolumeDistance))
+    return ["Die Stummschaltung darf erst ab der Distanz für volle Lautstärke beginnen.","The silent distance must be at least the full volume distance."];
+}
 
 export function validateOptionValue(o: ConfigOption, value: string) {
   if (typeof value !== "string") throw Error("Ungültiger Wert.");
@@ -451,12 +461,33 @@ function applyCod(raw: string, options: ConfigOption[], changes: Record<string, 
 function palworldOption(raw: string) {
   const match = /^\s*OptionSettings=\((.*)\)\s*$/m.exec(raw);
   if (!match) throw Error("PalWorldSettings.ini enthält keine lesbare OptionSettings-Zeile.");
+  return parsePalFields(match[1]);
+}
+// Also embedded in the isolated console helper. Keep independent of module state.
+export function parsePalFields(source:string){
   const values = new Map<string, string>();
-  const source = match[1];
-  const token = /([A-Za-z0-9_]+)=("(?:\\.|[^"\\])*"|[^,()]+|\([^)]*\))/g;
-  let found: RegExpExecArray | null;
-  while ((found = token.exec(source))) values.set(found[1], found[2].trim());
-  return {source, values, whole: raw};
+  const fields:string[]=[];
+  let start=0,depth=0,quoted=false;
+  for(let i=0;i<source.length;i++){
+    const ch=source[i];
+    if(quoted&&ch==="\\"){i++;continue;}
+    if(ch==='"')quoted=!quoted;
+    if(quoted)continue;
+    if(ch==="(")depth++;
+    if(ch===")"&&--depth<0)break;
+    if(ch===","&&!depth){fields.push(source.slice(start,i));start=i+1;}
+  }
+  if(quoted||depth!==0)throw Error("Palworld: unvollständige OptionSettings-Zeile.");
+  if(start<source.length)fields.push(source.slice(start));
+  const positions=new Map<string,number>();
+  fields.forEach((field,index)=>{
+    const entry=/^\s*(\w+)\s*=\s*(.*)$/.exec(field);
+    if(!entry)return;
+    if(values.has(entry[1]))throw Error("Palworld: doppelte Einstellung in OptionSettings.");
+    values.set(entry[1],entry[2].trim());
+    positions.set(entry[1],index);
+  });
+  return {fields,positions,values};
 }
 function unquotePal(value: string) {
   return value.startsWith('"') && value.endsWith('"')
@@ -475,15 +506,13 @@ function readPalworld(raw: string, options: ConfigOption[]) {
 }
 function applyPalworld(raw: string, options: ConfigOption[], changes: Record<string, string>) {
   const parsed = palworldOption(raw);
-  let body = parsed.source;
   for (const [id, value] of Object.entries(changes)) {
     const o = options.find(x => optionId(x) === id)!;
     const encoded = o.type === "text" || o.type==="password" ? `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`
       : o.type === "boolean" ? (value === "true" ? "True" : "False") : value;
-    const pattern = new RegExp(`(^|,)\\s*${o.key[0]}=("(?:\\\\.|[^"\\\\])*"|[^,()]+|\\([^)]*\\))`);
-    if (pattern.test(body)) body = body.replace(pattern, (_,prefix)=>`${prefix}${o.key[0]}=${encoded}`);
-    else body = body ? `${body},${o.key[0]}=${encoded}` : `${o.key[0]}=${encoded}`;
+    parsed.fields[parsed.positions.get(o.key[0])??parsed.fields.length]=`${o.key[0]}=${encoded}`;
   }
+  const body=parsed.fields.join(",");
   return raw.replace(/^(\s*OptionSettings=\()(.*)(\)\s*)$/m, (_,start,old,end)=>start+body+end);
 }
 

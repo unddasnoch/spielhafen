@@ -193,6 +193,8 @@ if(process.argv[1]==='list'){
   fs.writeFileSync(tmp,text,{flag:'wx',mode:0o600});
   try{fs.renameSync(tmp,file);}catch(e){fs.rmSync(tmp,{force:true});throw e;}
   console.log(JSON.stringify({ok:true,hash:hashOf(text),size:Buffer.byteLength(text)}));
+}else if(process.argv[1]==='zomboid-admin'){
+  console.log(JSON.stringify({text:regularText(path.join(root,'.panel-admin'))}));
 }else if(process.argv[1]==='config-read'){
   const file=configFile(process.argv[2],true);
   if(!fs.existsSync(file))console.log(JSON.stringify({exists:false}));
@@ -380,6 +382,11 @@ export function managedConfigSpecs(kind:ManagedKind){
   return (configTemplates[kind]?.configs??[]).map(c=>({path:c.path,format:c.format,options:c.options}));
 }
 export async function readGameCredential(target:ManagedServer,path:string,key:string){
+  if(target.kind==="project-zomboid"&&path==="Zomboid/Server/panel.ini"&&key==="initial-admin"){
+    const result=JSON.parse(await helper(target,["zomboid-admin"]));
+    if(typeof result.text!=="string"||!/^[a-f0-9]{32}$/.test(result.text))throw Error("Kein Startpasswort verfügbar.");
+    return result.text as string;
+  }
   if(target.kind==="terraria"&&target.server.edition==="tshock"&&key==="setup-code"&&path==="server/tshock/setup-code.txt"){
     const result=JSON.parse(await helper(target,["config-read",path]));
     const code=result.text?.trim();

@@ -1,5 +1,7 @@
 /** Node-Skript für die kurzlebige, isolierte RCON-/Telnet-/WebRCON-Hilfe im Server-Netzwerk. */
+import {parsePalFields} from "../config/managed.ts";
 export const CONSOLE_HELPER_SCRIPT=String.raw`
+const parsePalFields=${parsePalFields.toString()};
 const net=require('node:net'),dgram=require('node:dgram'),fs=require('node:fs');
 const kind=process.argv[1]||'';
 const base=process.env.CONSOLE_DATA_DIR||'/data';
@@ -26,17 +28,12 @@ function sourceConfig(kindName){
   if(kindName==='palworld'){
     const text=read('Pal/Saved/Config/LinuxServer/PalWorldSettings.ini');if(text===null)fail('Palworld-Konfiguration konnte nicht gelesen werden.');
     const configText=text;
-    const values={};
+    const values=Object.create(null);
     const options=/OptionSettings=\(([^\n]*)\)/.exec(configText);
     const inner=options?options[1]:configText;
-    const parts=[];let current='',quoted=false;
-    for(const ch of inner){
-      if(ch==='"'){quoted=!quoted;current+=ch;}
-      else if(ch===','&&!quoted){parts.push(current);current='';}
-      else current+=ch;
+    for(const [key,value] of parsePalFields(inner).values){
+      values[key]=value.startsWith('"')&&value.endsWith('"')?value.slice(1,-1).replace(/\\(["\\])/g,'$1'):value;
     }
-    parts.push(current);
-    for(const part of parts){const i=part.indexOf('=');if(i<0)continue;let v=part.slice(i+1).trim();if(v.startsWith('"')&&v.endsWith('"'))v=v.slice(1,-1);values[part.slice(0,i).trim()]=v;}
     if((values.RCONEnabled||'').toLowerCase()!=='true')fail('RCON ist in den Palworld-Servereinstellungen nicht aktiviert (RCONEnabled).');
     if(!values.AdminPassword)fail('Für RCON ist kein AdminPassword gesetzt.');
     return {port:Number(values.RCONPort)||25575,password:values.AdminPassword};
@@ -215,6 +212,7 @@ try{
 
 /** Node-Skript, das vor dem Start die lokale Konsole in vorhandenen Volume-Konfigurationen einrichtet. */
 export const PROVISION_HELPER_SCRIPT=String.raw`
+const parsePalFields=${parsePalFields.toString()};
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const kind=process.argv[1]||'';
 const base=process.env.CONSOLE_DATA_DIR||'/data';
@@ -228,25 +226,15 @@ function write(rel,text,mode){
 function newSecret(){return crypto.randomBytes(16).toString('hex');}
 function currentSecret(){const value=read('.panel-rcon');return value&&/^[A-Za-z0-9]{16,64}$/.test(value.trim())?value.trim():null;}
 function persistSecret(){const existing=currentSecret();if(existing)return existing;const next=newSecret();write('.panel-rcon',next,0o600);return next;}
-function optionValue(inner,key){
-  const re=new RegExp('(^|,)\\s*'+key+'\\s*=\\s*(?:"([^"]*)"|([^,)]*))');
-  const match=re.exec(inner);return match?(match[2]??match[3]??'').trim():null;
-}
-function setOption(inner,key,raw){
-  const re=new RegExp('(^|,)(\\s*'+key+'\\s*=\\s*)(?:"[^"]*"|[^,)]*)');
-  if(re.test(inner))return inner.replace(re,function(_,prefix,before){return prefix+before+raw;});
-  return inner.replace(/,\s*$/,'')+','+key+'='+raw;
-}
 function patchPalworld(){
   const rel='Pal/Saved/Config/LinuxServer/PalWorldSettings.ini',text=read(rel);if(text===null)return false;
   const match=/OptionSettings=\(([^\n]*)\)/.exec(text);if(!match)return false;
-  let inner=match[1];
-  const current=optionValue(inner,'AdminPassword');
-  if(/^(false|0)$/i.test(optionValue(inner,'RCONEnabled')??''))return false;
-  const password=current&&!/^changeme$/i.test(current)?current:newSecret();
-  inner=setOption(inner,'AdminPassword','"'+password+'"');
-  inner=setOption(inner,'RCONEnabled','True');
-  inner=setOption(inner,'RCONPort','25575');
+  const {values,fields,positions}=parsePalFields(match[1]);
+  if(!/^(true|1)$/i.test(values.get('RCONEnabled')??''))return false;
+  const set=(key,value)=>{fields[positions.get(key)??fields.length]=key+'='+value;};
+  if(/^(?:""|"?change-?me"?)?$/i.test(values.get('AdminPassword')??''))set('AdminPassword','"'+newSecret()+'"');
+  set('RCONPort','25575');
+  const inner=fields.join(',');
   const next=text.slice(0,match.index)+'OptionSettings=('+inner+')'+text.slice(match.index+match[0].length);
   write(rel,next,0o600);return true;
 }

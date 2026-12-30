@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.23.12] - 2026-12-30
+
+### Added
+- Palworld: Crossplay, Administratorpasswort, zufällige Pal-Verteilung, Basisgrenzen und zusätzliche Spielregeln nach der offiziellen Konfigurationsreferenz.
+- Project Zomboid: Das vom Panel erzeugte Startpasswort für den Administrator lässt sich nach erneuter Anmeldung kurz anzeigen.
+
+### Changed
+- Palworld unterstützt Bruchwerte für Erfahrungspunkte und prüft beim Erstellen die Abhängigkeiten von Zufallsverteilung, Hardcore, Schnellreise und Sprachchat.
+
+### Fixed
+- Die Bearbeitung von Palworld-Einstellungen und die RCON-Einrichtung unterscheiden Felder von gleichnamigen Zeichenfolgen in Texten oder verschachtelten Listen.
+
+### Known issues
+- Die Wirkung aller Palworld-Einstellungen im Spiel ist noch offen. Nach einer Passwortänderung im Spiel gilt das angezeigte Zomboid-Startpasswort möglicherweise nicht mehr.
+
 ## [1.23.11] - 2026-12-30
 
 ### Added

@@ -4,6 +4,16 @@ import {mkdtemp,writeFile,symlink,link,rm,readFile} from "node:fs/promises";
 import {tmpdir,hostname} from "node:os";
 import {join} from "node:path";
 import {directFile,directMount} from "../packages/docker/direct-storage.ts";
+test("Zomboid: Startpasswort nur mit festem Lesevorgang abrufen",async()=>{
+  const dir=await mkdtemp(join(tmpdir(),"zomboid-access-"));
+  try{
+    await writeFile(join(dir,".panel-admin"),"test");
+    assert.equal(JSON.parse(await directFile(dir,["zomboid-admin"])).text,"test");
+    for(const action of ["read","config-read","config-write","zomboid-admin"])
+      await assert.rejects(directFile(dir,[action,".panel-admin"]));
+    await assert.rejects(directFile(dir,["zomboid-admin"],"other"));
+  }finally{await rm(dir,{recursive:true,force:true});}
+});
 
 test("Direktzugriff: ungültige Pfade werden vor dem Öffnen abgewiesen",async()=>{
   for(const path of ["../secret","/etc/passwd","a\\b","a//b",".hidden","token.txt","debug-passcode.txt","server.cfg","SERVER.CFG","server/tshock/setup-code.txt"])

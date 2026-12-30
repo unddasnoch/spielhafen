@@ -241,6 +241,14 @@ type ConfigOption={key:string[];label:{de:string;[language:string]:string};type:
 type ConfigFile={path:string;format:string;options:ConfigOption[];values:Record<string,string>;protectedKeys?:string[];hash:string;exists:boolean};
 const optionId=(o:ConfigOption)=>o.key.join(".");
 const fallbackValue=(o:ConfigOption)=>o.type==="boolean"?"false":o.type==="integer"||o.type==="number"?String(o.min??0):o.type==="choice"?o.values?.[0]??"":"";
+export function ZomboidSetup({owner}:{owner:string}){
+  return <div className="setup-block">
+    <h3>{english?"Project Zomboid administrator":"Project-Zomboid-Administrator"}</h3>
+    <p>{english?"For the first login as admin. If you changed the password in game, use the new one.":"Für die erste Anmeldung als admin. Falls du das Passwort im Spiel geändert hast, gilt das neue Passwort."}</p>
+    <GameCredential url={route("project-zomboid",owner,"credential")} path="Zomboid/Server/panel.ini"
+      option={{type:"password",key:["initial-admin"],label:{de:"Startpasswort",en:"Initial password"}}}/>
+  </div>;
+}
 export function TShockSetup({owner}:{owner:string}){
   return <div className="setup-block">
     <h3>{english?"First TShock administrator":"Erster TShock-Administrator"}</h3>
@@ -259,7 +267,7 @@ function GameCredential({url,path,option}:{url:string;path:string;option:ConfigO
     return ()=>{clearTimeout(timer);document.removeEventListener("visibilitychange",hide);};
   },[value]);
   return <details onToggle={e=>{if(!e.currentTarget.open){reveal("");e.currentTarget.querySelector("form")?.reset();}}}>
-    <summary>{option.label.de} · {english?"Reveal for 20 seconds":"20 Sekunden anzeigen"}</summary>
+    <summary>{english?option.label.en??option.label.de:option.label.de} · {english?"Reveal for 20 seconds":"20 Sekunden anzeigen"}</summary>
     {value?<div translate="no"><code>{value}</code> <button type="button" className="quiet" onClick={()=>reveal("")}>{english?"Hide":"Verbergen"}</button></div>:
       <form onSubmit={async e=>{
         e.preventDefault();
@@ -278,7 +286,7 @@ function EditAccess({kind,file,option,change}:{kind:string;file:ConfigFile;optio
   const key=optionId(option),stored=!!file.protectedKeys?.includes(key);
   const mandatory=privileged(key)||kind==="valheim";
   const [enabled,toggle]=useState(stored),[text,edit]=useState("");
-  const label=option.label.de;
+  const label=english?option.label.en??option.label.de:option.label.de;
   return <div className="setup-option">
     <label className="check-option">{!mandatory&&<Switch checked={enabled} onChange={event=>{
       toggle(event.target.checked);edit("");change(event.target.checked||!stored?undefined:"");
@@ -333,7 +341,7 @@ export function ConfigEditor({kind,owner,state,locked,run}:{kind:Kind;owner:stri
               if(optionId(o)==="ServerDescription_Persistent.IsPasswordProtected")return null;
               if(o.type==="password")return <EditAccess key={`${owner}:${file.hash}:${optionId(o)}`} kind={kind} file={file} option={o} change={next=>change(file,o,next)}/>;
               const v=value(file,o);
-              return <label className="option" key={optionId(o)}><div>{o.label.de}<p>{optionId(o)}</p></div>
+              return <label className="option" key={optionId(o)}><div>{english?o.label.en??o.label.de:o.label.de}<p>{optionId(o)}</p></div>
                 {o.type==="boolean"?<BooleanSetting value={v} onChange={next=>change(file,o,next)}/>:
                   o.type==="choice"?<select value={v} onChange={e=>change(file,o,e.target.value)}>{(o.values??[]).map(x=><option key={x} value={x}>{x}</option>)}</select>:
                   o.type==="integer"?<input type="number" min={o.min} max={o.max} value={v} onChange={e=>change(file,o,e.target.value)}/>:

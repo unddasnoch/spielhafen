@@ -1,8 +1,10 @@
-import {optionId,validateOptionValue,worldConflict,type ConfigSpec} from "./managed.ts";
+import {optionId,validateOptionValue,worldConflict,palworldConflict,type ConfigSpec} from "./managed.ts";
 import {randomBytes} from "node:crypto";
 import {validateGameAccess} from "./access.ts";
 
 export function creationChanges(kind:string,specs:ConfigSpec[],values:Record<string,string>){
+  const conflict=kind==="palworld"&&palworldConflict(values);
+  if(conflict)throw Error(conflict[0]);
   if(worldConflict(kind,values))throw Error("Für Weltseed oder Kartengröße die Spielwelt RWG wählen.");
   const remaining=new Set(Object.keys(values));
   const files=new Map<string,Record<string,string>>();

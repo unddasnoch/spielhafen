@@ -7,6 +7,13 @@ import {checkGameSpace} from "../packages/docker/steam-games.ts";
 
 const template = parseTemplate(readFileSync("templates/palworld.yaml","utf8"));
 const spec = template.configs[0];
+test("Palworld: Schlüssel in Texten und verschachtelten Listen bleiben unverändert",()=>{
+  const raw='OptionSettings=(ServerName="Harbor,ExpRate=7",Extra=(Pair=(A=1,B=2),ExpRate=3),ExpRate=1)';
+  const next=applyConfigChanges(spec.format,raw,spec.options,{ExpRate:"1.25",AdminPassword:"Demo123"});
+  assert(next.includes('ServerName="Harbor,ExpRate=7",Extra=(Pair=(A=1,B=2),ExpRate=3),ExpRate=1.25'));
+  assert.equal(configValues(spec.format,next,spec.options).AdminPassword,"Demo123");
+  assert.throws(()=>applyConfigChanges(spec.format,"OptionSettings=(ExpRate=1,ExpRate=2)",spec.options,{ExpRate:"3"}));
+});
 const sample = `[/Script/Pal.PalGameWorldSettings]
 OptionSettings=(Difficulty=None,ExpRate=1,DeathPenalty=All,ServerName="Test, Welt",ServerPlayerMaxNum=32,bIsPvP=False,RCONEnabled=False,RESTAPIEnabled=False,CrossplayPlatforms=(Steam,Xbox,PS5,Mac),Unknown=(Keep, Me))
 `;
