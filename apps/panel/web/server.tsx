@@ -1,4 +1,4 @@
-import {Switch} from "./ui.tsx";
+import {BooleanSetting,Switch} from "./ui.tsx";
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
 import {usePortCheck} from "./port-check.tsx";
@@ -368,7 +368,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
             const value=changes[k]??data.values[k];
             const put=(v:string)=>change({...changes,[k]:v});
             return <label className="option" key={k}><div>{f.label}<p>{f.help}</p></div>
-              {f.type==="boolean"?<Switch help={["Übernimmt die Einstellung beim Speichern.","Applies the setting on save."]} checked={value==="true"} onChange={e=>put(String(e.target.checked))}/>:
+              {f.type==="boolean"?<BooleanSetting value={value} onChange={put}/>:
               f.type==="choice"?<select value={value} onChange={e=>put(e.target.value)}>{Object.entries(f.choices!).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>:
               <input type={f.type==="int"?"number":"text"} min={f.min} max={f.max} maxLength={256} value={value} onChange={e=>put(e.target.value)}/>}</label>;
           })}</div>;

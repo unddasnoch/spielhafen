@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.16.0] - 2026-12-30
+
+### Added
+- Gemeinsame Optionsfelder mit Rücksetzsymbol, sichtbaren Schalterhinweisen und expliziter Auswahl bei unbekannten Spielvorgaben.
+
+### Changed
+- Einheitliche Formularabstände, Fokus und Dateiauswahl. Zeitpläne verwenden lokale Texteingaben mit Formathinweis.
+
+### Fixed
+- Unbekannte Wahrheitswerte erscheinen nicht mehr als ausgeschaltet. Text- und Zahlenfelder in Spielprofilen lassen sich direkt bearbeiten.
+
+### Known issues
+- Die Gestaltung geöffneter Auswahllisten hängt von der Unterstützung für CSS `base-select` ab.
+
 ## [1.15.0] - 2026-12-30
 
 ### Added

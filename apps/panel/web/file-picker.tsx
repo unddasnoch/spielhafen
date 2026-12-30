@@ -1,4 +1,5 @@
 import {useRef,useState,type DragEvent} from "react";
+import {english} from "./language.ts";
 
 const sizeText=(bytes:number)=>bytes<1024?`${bytes} Byte`:bytes<1048576?`${(bytes/1024).toFixed(1)} KiB`:`${(bytes/1048576).toFixed(1)} MiB`;
 
@@ -36,10 +37,10 @@ export function FilePicker({accept,disabled=false,title,hint,file,onSelect,compa
       <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
     </span>
     <span className="file-picker-body">
-      <strong translate={selected?"no":undefined}>{selected?selected.name:(title??"Datei auswählen")}</strong>
-      <small>{selected?`${sizeText(selected.size)}${disabled?" · Dateiwechsel gesperrt":" · Klicken oder Datei hierher ziehen, um zu ersetzen"}`:(hint??"Klicken oder Datei hierher ziehen")}</small>
+      <strong translate={selected?"no":undefined}>{selected?selected.name:(title??(english?"Choose file":"Datei auswählen"))}</strong>
+      <small>{selected?`${sizeText(selected.size)} · ${disabled?(english?"File locked":"Dateiwechsel gesperrt"):(english?"Click or drop a replacement here":"Klicken oder Datei hierher ziehen, um zu ersetzen")}`:(hint??(english?"Click or drop a file here":"Klicken oder Datei hierher ziehen"))}</small>
       {types&&!selected&&<span className="file-picker-types">{types}</span>}
     </span>
-    <span className="file-picker-action" aria-hidden="true">{selected?"Andere Datei":"Datei auswählen"}</span>
+    <span className="file-picker-action" aria-hidden="true">{selected?(english?"Change file":"Andere Datei"):(english?"Choose file":"Datei auswählen")}</span>
   </label>;
 }

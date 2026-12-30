@@ -109,6 +109,7 @@ export function AutomationTab({kind,owner,locked,run}:Props){
       schedule={type:"daily",time:draft.time,days:[...new Set(draft.days)].sort()};
     }else{
       const at=new Date(draft.onceAt).getTime();
+      if(!Number.isFinite(at)||toLocalInput(at)!==draft.onceAt)throw Error(english?"Enter a valid local date and time.":"Gültiges lokales Datum und Uhrzeit eingeben.");
       if(!Number.isFinite(at))throw Error("Einmalig: Bitte Datum und Uhrzeit wählen.");
       if(at<=Date.now()+1000)throw Error("Einmalig: Der Zeitpunkt muss in der Zukunft liegen.");
       schedule={type:"once",at:Math.floor(at)};
@@ -202,14 +203,15 @@ export function AutomationTab({kind,owner,locked,run}:Props){
             </select></label>
           </>}
           {draft.scheduleType==="daily"&&<>
-            <label>Uhrzeit<input type="time" value={draft.time} onChange={e=>setDraft({...draft,time:e.target.value})}/></label>
+            <label>Uhrzeit · HH:MM<input type="text" maxLength={5} placeholder="04:00" value={draft.time} onChange={e=>setDraft({...draft,time:e.target.value})}/></label>
             <div className="field-group weekday-group"><span>Wochentage</span>
+              <small>{english?"Run the schedule on the selected days.":"Der Zeitplan läuft an den gewählten Tagen."}</small>
               <div className="weekday-picker">{weekdays.map(item=><label key={item.day} className={draft.days.includes(item.day)?"active":""}>
                 <Switch help={["Führt den Zeitplan an diesem Wochentag aus.","Runs the schedule on this weekday."]} checked={draft.days.includes(item.day)} onChange={e=>setDraft({...draft,days:e.target.checked?[...draft.days,item.day]:draft.days.filter(day=>day!==item.day)})}/>{item.label}
               </label>)}</div>
             </div>
           </>}
-          {draft.scheduleType==="once"&&<label>Datum und Uhrzeit<input type="datetime-local" value={draft.onceAt} onChange={e=>setDraft({...draft,onceAt:e.target.value})}/></label>}
+          {draft.scheduleType==="once"&&<label>{english?"Local date and time · YYYY-MM-DD HH:MM":"Ortszeit · JJJJ-MM-TT HH:MM"}<input type="text" maxLength={16} placeholder="2030-01-31 18:00" value={draft.onceAt.replace("T"," ")} onChange={e=>setDraft({...draft,onceAt:e.target.value.replace(" ","T")})}/></label>}
           <label className="option automation-enabled"><div>Aktion nach dem Anlegen aktiv</div><Switch help={["Aus speichert die Aktion pausiert.","Off saves the action paused."]} checked={draft.enabled} onChange={e=>setDraft({...draft,enabled:e.target.checked})}/></label>
         </div>
         <h3 className="section-title">Ablauf <span className="count-badge">{draft.steps.length}</span></h3>

@@ -184,7 +184,6 @@ function App(){
   const message=error&&<p role="alert">{error}</p>;
   return <main>
     <ActivityBar busy={busy} authenticated={!!auth?.authenticated&&!auth.member} onCancel={requestInstallCancel}/>
-    <Toaster/>
     {christmasActive&&<ChristmasDecor reduced={reduceMotion}/>}
     <input ref={archiveInput} className="archiveInput" type="file" accept=".zip,.mrpack" onChange={e=>{
       const file=e.target.files?.[0];e.target.value="";
@@ -354,4 +353,21 @@ function App(){
     </>}
   </main>;
 }
-createRoot(document.getElementById("root")!).render(<><App/><ConfirmHost/></>);
+// Preserve HTML constraint checks and direct focus to the first invalid field.
+let firstInvalid:HTMLElement|undefined;
+document.addEventListener("invalid",event=>{
+  const field=event.target;
+  if(!(field instanceof HTMLInputElement||field instanceof HTMLSelectElement||field instanceof HTMLTextAreaElement))return;
+  event.preventDefault();
+  field.setAttribute("aria-invalid","true");
+  field.addEventListener("input",()=>field.removeAttribute("aria-invalid"),{once:true});
+  if(firstInvalid)return;
+  firstInvalid=field;
+  queueMicrotask(()=>{
+    firstInvalid=undefined;
+    field.focus();
+    toast(field.validity.valueMissing?(english?"Fill in the highlighted field.":"Bitte das markierte Feld ausfüllen."):
+      (english?"Check the format and limits of the highlighted field.":"Bitte Format und Grenzen des markierten Felds prüfen."),"error");
+  });
+},true);
+createRoot(document.getElementById("root")!).render(<><App/><ConfirmHost/><Toaster/></>);

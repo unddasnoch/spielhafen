@@ -107,9 +107,7 @@ export function Extensions({kind,owner,disabled}:{kind:string;owner:string;disab
     <p>{t("Paket vor der Installation auf Struktur und erkennbare Abhängigkeiten prüfen. Die Analyse führt keinen Code aus und ist kein Virenscan.",
       "Review package structure and detectable dependencies before installing. Analysis runs no code and is not a malware scan.")}</p>
     {disabled&&<p>{t("Für die Prüfung den Server stoppen und laufende Vorgänge abwarten.","Stop the game and wait for active tasks before scanning.")}</p>}
-    <label>{label} · {accept} · 64 MiB
-      <input type="file" accept={accept} disabled={disabled||working} onChange={e=>{setFile(e.target.files?.[0]);setPlan(undefined);setError("");setMessage("");setPassword("");}}/>
-    </label>
+    <FilePicker title={`${label} · 64 MiB`} accept={accept} file={file??null} disabled={disabled||working} onSelect={next=>{setFile(next);setPlan(undefined);setError("");setMessage("");setPassword("");}}/>
     <button disabled={working||disabled||!file} onClick={()=>submit("scan")}>{t("Paket prüfen","Analyze package")}</button>
     {error&&<p role="alert">{error}</p>}{message&&<p role="status">{message}</p>}
     {plan&&<>
@@ -167,3 +165,4 @@ export function Extensions({kind,owner,disabled}:{kind:string;owner:string;disab
     </section>}
   </section>;
 }
+import {FilePicker} from "./file-picker.tsx";

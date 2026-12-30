@@ -258,7 +258,7 @@ export function DatabaseTab({kind,owner,disabled,changed}:{kind:string;owner:str
       <fieldset disabled={busy||disabled||!status.available}>
         <legend>{t("SQL-Datei importieren","Import SQL file")}</legend>
         <p>{t("Nur vertrauenswürdige SQL-Dateien bis 64 MiB für game. Tabellen, Views, Routinen, Trigger und Events werden ohne aktiven Scheduler geprüft. Für Dateien mit SQL-Objekten außer Tabellen „Alles ersetzen“ wählen.","Use trusted SQL files up to 64 MiB for game. Tables, views, routines, triggers and events are checked with the scheduler disabled. For files with SQL objects beyond tables, select Replace all.")}</p>
-        <input aria-label="SQL" type="file" accept=".sql" onChange={e=>setFile(e.target.files?.[0])}/>
+        <FilePicker title="SQL · 64 MiB" accept=".sql" file={file??null} onSelect={setFile}/>
         <button disabled={!file||!password} onClick={()=>run("import")}>{t("Datei prüfen und importieren","Validate and import")}</button>
       </fieldset>
       <details>
@@ -285,3 +285,4 @@ export function DatabaseTab({kind,owner,disabled,changed}:{kind:string;owner:str
     </>}
   </section>;
 }
+import {FilePicker} from "./file-picker.tsx";

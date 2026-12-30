@@ -1,4 +1,4 @@
-import {Switch} from "./ui.tsx";
+import {OptionField} from "./ui.tsx";
 import {useCreation} from "./creation.tsx";
 import {SetupNameField,SetupReview,portSummary,setupPortBlocker} from "./setup-review.tsx";
 import {useEffect,useRef,useState} from "react";
@@ -10,7 +10,7 @@ import {SecretField,type Entry} from "./secrets.tsx";
 import {HytaleLogin} from "./hytale.tsx";
 import {StatusBox} from "./ui.tsx";
 import {HeapField,ResourceFields,useResourceDefaults,validResourceChoice,type ResourceChoice} from "./resources.tsx";
-import {english} from "./language.ts";
+import {english,translate} from "./language.ts";
 import {isJavaGame,javaHeapDefault} from "../../../packages/templates/java-games.ts";
 import {kits} from "../../../packages/templates/server-kits.ts";
 import type {StoredPlan} from "../../../packages/templates/blueprint.ts";
@@ -44,7 +44,6 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
   const kit=kits[id],editor=plan?.plan.editor,java=isJavaGame(id);
   const [advanced,expand]=useState(false);
   const [values,change]=useState({...kit?.options,...(editor?.type==="kit"?editor.options:{})});
-  const [enabled,setEnabled]=useState<Record<string,boolean>>(()=>Object.fromEntries(Object.keys(kit?.options??{}).map(key=>[key,true])));
   const [status,set]=useState<State>(),[name,rename]=useState(defaultServerName(title)),[port,edit]=useState(8211),[terms,show]=useState<Term[]>([]);
   const [heap,setHeap]=useState(()=>{
     if(!java)return 0;
@@ -69,7 +68,7 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
     run(async()=>{const initial:State=await api(path);set(initial);
       const p=initial.pending?.planId===plan?.id?initial.pending:null;
       edit(p?.port??plan?.plan.ports[0].port??initial.template.ports[0].container);
-       if(p?.options){change(p.options);setEnabled(Object.fromEntries(Object.keys(p.options).map(key=>[key,true])));}
+      if(p?.options)change(p.options);
       rename(p?.name??defaultServerName(title));
       if(java){
         const legacyHeap=id==="hytale"?(p?.options?.HeapMiB?Number(p.options.HeapMiB):p?.options?.HeapGiB?Number(p.options.HeapGiB)*1024:undefined):undefined;
@@ -100,7 +99,7 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
   const requiresToken=!!status?.template.requiresToken;
   const tokenMissing=requiresToken&&!status?.connected&&(!status?.credentials.length||status.credentials.some(e=>["fehlt","abgelaufen"].includes(e.status)));
   const missing=!!status?.files?.missing.length;
-  const selectedOptions=Object.fromEntries(Object.entries(values).filter(([key])=>enabled[key]!==false));
+  const selectedOptions=values;
   const fileNote=id==="hytale"?"Mit dem offiziellen Hytale Downloader Server und Assets.zip laden. Die beiden kurzlebigen Server-Tokens über die Anbieteranmeldung beziehen.":id==="space-engineers"?"Eine vorbereitete Instanz mit Linux-Wine-Präfix (.NET 4.8, ohne Verknüpfungen) und Welt unter Instance bereitstellen. Pfade in der Konfiguration auf Z:\\data\\Instance anpassen.":<span>Die Linux-Serverdateien über SteamCMD mit deinem Steam-Konto und Steam Guard laden (App {kit?.app}). Nur den Serverordner kopieren, keine Steam-Anmeldedaten.</span>;
   const sourceInfo=status?.files&&<div className="setup-block"><h3>Serverdateien auf dem Panel-Rechner</h3>
     <StatusBox tone={missing?"bad":"good"} title={missing?(english?"Missing server files":"Serverdateien fehlen"):(english?"Required files found":"Pflichtdateien gefunden")} action={<button className="quiet" disabled={locked} onClick={()=>run(refresh)}>Dateien erneut prüfen</button>}>
@@ -128,13 +127,13 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
           <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
           {id==="tf2"&&<button type="button" className="quiet" aria-expanded={advanced} onClick={()=>expand(!advanced)}>{english?"Advanced game settings":"Erweiterte Spieleinstellungen"} {advanced?"−":"+"}</button>}
             {kit&&status?.template.options.filter((o,i)=>o.type!=="password"&&!(java&&(o.key[0]==="HeapGiB"||o.key[0]==="HeapMiB"))&&(id!=="tf2"||i<2||advanced)).map(o=>{
-              const key=o.key.join("."),value=values[key]??"",active=enabled[key]===true;
-              const update=(v:string)=>{change({...values,[key]:v});setEnabled({...enabled,[key]:true});};
-              const toggle=()=>{if(!active&&value==="")update(o.values?.[0]??"");else setEnabled({...enabled,[key]:!active});};
-              const control=o.values?<select aria-label={o.label.de} value={value||o.values[0]} disabled={!active} onChange={e=>update(e.target.value)}>{o.values.map(v=><option key={v}>{v}</option>)}</select>
-                : <input type={o.type==="integer"||o.type==="number"?"number":"text"} disabled={!active} min={o.min} max={o.max} value={value} onChange={e=>update(e.target.value)}/>;
-              return <div className="setup-option" key={key}><label className="check-option"><Switch help={["Aus verwendet die Vorgabe des Spielprofils.","Off uses the game profile default."]} checked={active} onChange={toggle}/><span>{o.label.de}</span></label>
-                <small>{active?(english?"Use your own value":"Eigenen Wert verwenden"):(english?"Use profile default":"Profilvorgabe verwenden")}</small>{control}</div>;
+              const key=o.key.join(".");
+              return <OptionField key={key} label={translate(o.label.de)} type={o.type} choices={o.values} min={o.min} max={o.max}
+                initial={kit.options?.[key]} value={values[key]} onChange={v=>{
+                  const next={...values};
+                  if(v===undefined)delete next[key];else next[key]=v;
+                  change(next);
+                }}/>;
             })}
           <PortList check={portCheck} defs={status?.template.ports}/>
         </div>

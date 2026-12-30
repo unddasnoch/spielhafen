@@ -1,4 +1,4 @@
-import {Switch} from "./ui.tsx";
+import {Switch,OptionField} from "./ui.tsx";
 import {useEffect,useState} from "react";
 import {api} from "./main.tsx";
 import {english,translate} from "./language.ts";
@@ -40,20 +40,9 @@ export function useCreation(id:string,kit=false){
       {key==="JoinPassword"&&<small>{t("Erlaubt: Buchstaben, Zahlen und _.@!-","Allowed: letters, numbers and _.@!-")}</small>}
       <input aria-label={label} type="password" autoComplete="new-password" maxLength={o.maxLength} disabled={!required&&value===undefined} value={value??""} onChange={e=>update(e.target.value)}/>
     </div>;
-    const hint=t("Spielstandard","Game default");
-    if(o.type==="boolean")return <div key={key} className="game-switch">
-      <label><span>{label}</span><Switch help={["Rechts einschalten, links ausschalten.","Switch right for on, left for off."]} checked={value==="true"} onChange={e=>update(String(e.target.checked))}/></label>
-      <div className="switch-state">
-        <small aria-live="polite">{value===undefined?hint:value==="true"?t("Ein beim Start","On at startup"):t("Aus beim Start","Off at startup")}</small>
-        {value===undefined?<button type="button" className="quiet" aria-label={`${label}: ${t("Aus festlegen","Set to off")}`} onClick={()=>update("false")}>{t("Aus festlegen","Set to off")}</button>:
-          <button type="button" className="quiet" aria-label={`${label}: ${hint}`} onClick={()=>update()}>{hint}</button>}
-      </div>
-    </div>;
-    const choices=o.type==="choice"?o.values:null;
-    return <label key={key}>{label}{choices?<select value={value??""} onChange={e=>update(e.target.value||undefined)}>
-      <option value="">{hint}</option>{choices.map(v=><option key={v} value={v}>{v}</option>)}</select>:
-      <input type={o.type==="text"?"text":"number"} placeholder={hint} maxLength={o.type==="text"?o.maxLength:undefined} step={o.type==="number"?"any":1}
-        min={"min" in o?o.min:undefined} max={"max" in o?o.max:undefined} value={value??""} onChange={e=>update(e.target.value||undefined)}/>}</label>;
+    return <OptionField key={key} label={label} type={o.type} value={value} onChange={update}
+      choices={o.type==="choice"?o.values:undefined} maxLength={o.type==="text"?o.maxLength:undefined}
+      min={"min" in o?o.min:undefined} max={"max" in o?o.max:undefined}/>;
   }
   const form=!id||kit&&list?.length===0?null:<div className="setup-block">
     <h3>{t("Zugang & Spieleinstellungen","Access & game settings")}</h3>
@@ -67,7 +56,7 @@ export function useCreation(id:string,kit=false){
     {["fields","switches"].map(group=>{
       const options=list?.filter(o=>(o.type==="boolean")===(group==="switches")&&o.type!=="password"&&optionId(o)!=="ServerDescription_Persistent.IsPasswordProtected"&&!["HeapMiB","HeapGiB"].includes(optionId(o)));
       return options?.length?<div key={group} className="game-option-group">
-        {group==="switches"&&<p className="setting-note">{t("Ohne eigene Auswahl gilt der Spielstandard. Mit „Aus festlegen“ schaltest du auch Funktionen aus, die das Spiel standardmäßig aktiviert.","Game defaults apply until you choose a value. Use “Set to off” to disable features that are on by default.")}</p>}
+        {group==="switches"&&<p className="setting-note">{t("„Spielstandard“ lässt die Vorgabe unverändert. Wähle „Ein“ oder „Aus“, um den Wert beim ersten Start festzulegen.","Game default keeps the original setting. Choose On or Off to set it for the first start.")}</p>}
         <div className="setup-fields game-options">{options.map(field)}</div>
       </div>:null;
     })}
