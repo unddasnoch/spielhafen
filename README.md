@@ -279,6 +279,10 @@ zurückgesetzten Passwörtern beenden die Sitzungen des betroffenen Kontos.
 
 ### Verbindungen prüfen
 
+Bei einer leeren Installation zeigt **Start** die nächsten Aufgaben, die lokalen Voraussetzungen und aktuelle Ressourcen. Mit **Spielserver erstellen** öffnest du den Katalog. Sobald ein lokaler Spielserver angelegt ist, erscheint die Live-Übersicht. Eine Fleet-Zentrale führt stattdessen zur Standortverwaltung.
+
+**System → Netzwerk** zeigt den gespeicherten Aufbau, die Panel-Bindung und einen Status mit Zeitstempel. **Status aktualisieren** wiederholt die Abfrage. Unter **Portbindungen** findest du Protokolle und Listener je Spielserver. Im Container können interne und veröffentlichte Ports abweichen. Ein Profilwechsel beendet keine Netzwerkdienste. Öffne vor dem Abschalten eines Zugangs das Panel über eine weiterhin zulässige Adresse.
+
 Für VPN-Spiele genügt die private Spieladresse. Der zusätzliche Schalter für das Panel erlaubt diese Adresse im Hostfilter. Firewall und Zugriffsregeln des VPN separat einstellen. Bei playit.gg den Agenten im Dashboard prüfen, nur ausgewählte Spielports zuordnen und die öffentliche Adresse unter System dokumentieren. Beim VPS-Tunnel ist HTTPS für das Panel optional. Teste den Spielbeitritt jeweils von einem zweiten Gerät im vorgesehenen Netz.
 
 Die optionalen Dienstcontainer betreiben die dauerhafte Netzwerkverbindung. Ältere Container ohne Spielhafen-Dienstlabel bleiben bei Steuerungsversuchen unverändert. Prüfe deren Zuordnung und sichere die Konfiguration, bevor du sie manuell ersetzt.

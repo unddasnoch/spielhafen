@@ -111,8 +111,44 @@ try{for(const lang of ["de","en"]){
     await page.locator(".wizard-footer button").last().click();
     await page.locator(".wizard-success").waitFor();
     assert.equal(await page.locator(".wizard-success button").count()>=2,true);
+    await page.locator(".wizard-success .wizard-actions button").first().click();
+    const welcome=page.locator(".welcome-panel");
+    await welcome.waitFor();
+    await welcome.locator(".welcome-actions button").nth(1).waitFor();
+    assert.equal(await page.locator(".live-dash,.harbor,.shortcuts").count(),0);
+    await fit();
+    await welcome.locator(".welcome-actions button").last().click();
+    const network=page.locator(".network-summary");
+    await network.locator("dl").waitFor();
+    await fit();
+    await page.route("**/api/setup/network",route=>route.fulfill({status:503,json:{error:"Test"}}),{times:1});
+    await network.locator(".welcome-actions button").first().click();
+    await network.locator('[role="alert"]').waitFor();
+    await network.locator(".welcome-actions button").first().click();
+    await network.locator("dl").waitFor();
+    await network.getByRole("button",{name:"playit.gg",exact:true}).click();
+    await network.locator(".network-map").nth(1).waitFor();
+    await network.locator(".welcome-actions").last().locator("button").first().click();
+    await network.locator(".vpn-actions").first().waitFor();
+    await network.locator(".welcome-actions").first().locator("button").nth(2).click();
+    await page.locator(".server-tabs button").first().click();
+    await network.locator("dl").waitFor();
+    await network.locator(".welcome-actions").first().locator("button").nth(3).click();
+    await page.locator(".check-report").waitFor();
+    await page.locator("nav.top button").first().click();
+    await welcome.locator(".welcome-actions button").nth(1).waitFor();
+    await welcome.locator(".welcome-actions button").first().click();
+    await welcome.waitFor({state:"detached"});
+    await page.route("**/api/overview",async route=>{
+      const response=await route.fetch(),json=await response.json();
+      json.servers={total:1,online:0,stopped:1,unknown:0};
+      await route.fulfill({response,json});
+    });
+    await page.locator("nav.top button").first().click();
+    await page.locator(".harbor").waitFor();
+    assert.equal(await welcome.count(),0);
     assert(!output.includes(password)&&!output.includes(code));
     await page.close();
-    console.log("OK",lang,"account, modes, reload, restart, Standard");
+    console.log("OK",lang,"account, modes, reload, restart, Standard, welcome, network, retry, catalog, dashboard");
   }finally{await stop();await rm(tmp,{recursive:true,force:true,maxRetries:3});}
 }}finally{await browser.close();}

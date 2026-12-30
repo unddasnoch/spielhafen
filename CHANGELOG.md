@@ -2,6 +2,21 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.20.0] - 2026-12-30
+
+### Added
+- Willkommensseite für leere Installationen mit Systemprüfung, aktuellen Ressourcen, ersten Aufgaben und direktem Einstieg in den Katalog.
+- System → Netzwerk zeigt gespeichertes Profil, Panel-Bindung, Spielserver, Dienstcontainer und aktive Standortverbindungen. Dienste lassen sich unabhängig vom Profil aufrufen.
+
+### Changed
+- Sobald ein lokaler Server vorhanden ist, erscheint die bisherige Live-Übersicht. Die Netzwerkübersicht startet keine öffentliche IP-Abfrage.
+
+### Fixed
+- Das Speichern eines Profils prüft, ob der aktuelle Host und die Browserherkunft weiterhin erlaubt bleiben. Bei schnellen Änderungen werden veraltete Prüfergebnisse verworfen.
+
+### Known issues
+- Externe Erreichbarkeit, manuell installierte Dienste und Beitritte müssen separat geprüft werden.
+
 ## [1.19.0] - 2026-12-30
 
 ### Added

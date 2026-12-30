@@ -1,0 +1,14 @@
+.welcome-panel,.network-summary{max-width:1120px;margin:28px auto;padding:clamp(18px,3vw,32px);border:1px solid #335667;border-radius:18px;background:linear-gradient(125deg,#102839,#102131 70%);overflow-wrap:anywhere}
+.welcome-panel{display:grid;grid-template-columns:1.3fr 1fr;gap:28px;align-items:center}
+.welcome-panel h1{font-size:clamp(28px,4vw,46px);margin:10px 0}
+.welcome-panel small,.welcome-panel b,.network-summary small{color:#85ebd2}
+.welcome-panel ol{padding:0;margin:0;list-style:none}
+.welcome-panel li{display:flex;align-items:center;gap:12px;padding:8px 0}
+.welcome-panel b{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;background:#204454}
+.welcome-panel footer,.welcome-actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.welcome-panel footer{grid-column:1/-1;border-top:1px solid #335667;padding-top:20px;justify-content:space-between;color:#c3dbe7}
+.welcome-actions button{margin:0;min-height:44px;white-space:normal}
+.network-summary dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:14px}
+.network-summary dd{margin:0}
+.network-summary dt{color:#acd1dc}
+@media(max-width:740px){.welcome-panel,.network-summary dl{grid-template-columns:minmax(0,1fr)}.network-summary dd{margin-bottom:10px}.welcome-actions button{width:100%}}

@@ -223,15 +223,14 @@ function App(){
       {page==="Modpacks"?<>{importButton}<p>Lokales Serverpack oder Modrinth-Datei bis 128 MiB. Startskripte, Welt und Zugangsdaten vor dem Upload aus dem Archiv entfernen.</p>{message}<Packs loader={loader} change={change} locked={busy||!!d} start={startPack}/>
         {d&&<button onClick={()=>go("Minecraft")}>Installation fortsetzen</button>}</>:<>
       {page===databaseTitle&&<DatabaseManager locked={busy||!!s?.step}/>}
-      {page==="Start"&&<><div className="harbor" data-game={startHero.title}>
+      {page==="Start"&&<>{message}<HomeDashboard go={go} hero={<div className="harbor" data-game={startHero.title}>
         <img className="harbor-bg" src={`/brands/${startHero.image}`} alt="" aria-hidden="true" draggable={false}/>
         <div className="harbor-content"><small>SPIELHAFEN / ÜBERSICHT</small>
         <h1>Deine Spielwelten</h1>
         <p>Alle Server, Auslastung und Systemwerte auf einen Blick.</p>
          <button onClick={()=>showServers()}>Serverübersicht →</button></div></div>
-         <HomeDashboard go={go}/>
-         {message}<div className="shortcuts"><button onClick={()=>go("Katalog")}>Katalog ↗<em>Spiel auswählen und Server einrichten</em></button>
-          <RecentServer locked={busy||!!s?.step} run={run} open={showServers}/></div></>}
+         }><div className="shortcuts"><button onClick={()=>go("Katalog")}>Katalog ↗<em>Spiel auswählen und Server einrichten</em></button>
+          <RecentServer locked={busy||!!s?.step} run={run} open={showServers}/></div></HomeDashboard></>}
       {page==="Katalog"&&<Games go={go} busy={busy} install={row=>{selectPlan(row);go(`plan:${row.id}`);}}/>}
       {page==="Terraria"&&<TerrariaPanel locked={busy||!!s?.step} run={run} onNavigate={navigateAfterSetup}/>}
       {page==="Terraria tModLoader"&&<TerrariaPanel edition="tmodloader" locked={busy||!!s?.step} run={run} onNavigate={navigateAfterSetup}/>}

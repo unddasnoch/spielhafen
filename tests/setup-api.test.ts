@@ -82,6 +82,7 @@ test("Setup-API: Konto, Wege, Systemcheck, Host-Filter und Persistenz",async t=>
   r=await call(port,"/api/setup");
   assert.deepEqual(r.body,{required:true,expired:false});
   assert.equal((await call(port,"/api/setup/check")).status,401);
+  assert.equal((await call(port,"/api/setup/network")).status,401);
   const blocked=await call(port,"/api/auth",{host:"evil.example"});
   assert.equal(blocked.status,403);
   assert.match(blocked.body.hint??"",/erlaubte Adresse/,"403 nennt die Lösung");
@@ -369,6 +370,14 @@ test("Setup-API: Code-Refresh, weitere Wege, VPN-/Relay-Geheimnisse und Fix-Hinw
   r=await call(port,"/api/setup/check",{cookie});
   assert.ok(r.body.urls.some((u:any)=>u.kind==="vpn"&&u.url===`http://100.64.0.5:${port}`));
   assert.equal((await call(port,"/api/setup/profile",{cookie,host:"100.64.0.5:3000"})).status,200,"VPN-Adresse ist als Host erlaubt");
+  assert.equal((await call(port,"/api/setup/profile",{method:"POST",cookie,host:"100.64.0.5:3000",body:{path:"vpn",access:"local",vpnPanel:false}})).status,400);
+  const snapshot=await call(port,"/api/setup/network",{cookie});
+  assert.equal(snapshot.status,200);
+  assert.equal(snapshot.body.profile.details.vpnPanel,true);
+  assert.equal(snapshot.body.servers.total,0);
+  assert.equal(snapshot.body.panel.port,port);
+  assert.equal(snapshot.body.targets,0);
+  assert.doesNotMatch(JSON.stringify(snapshot.body),/password|agentSecret|authKey|logs/i);
   assert.equal((await call(port,"/api/setup/profile",{cookie,host:"100.64.0.6:3000"})).status,403);
 
   // VPN-Status und Tailscale-Validierung (ohne Containerstart).

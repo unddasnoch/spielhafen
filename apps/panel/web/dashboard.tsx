@@ -1,5 +1,8 @@
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {api} from "./main.tsx";
+import {english} from "./language.ts";
+import {setupOutcome,type CheckReport,type SetupPath} from "../../../packages/setup/index.ts";
+import "./welcome.css";
 
 type Overview={
   host:{
@@ -101,7 +104,44 @@ function RingChart({segments,total,className}:{segments:{value:number;color:stri
  * Fetter Live-Block auf der Startseite: CPU-, RAM- und Netzwerk-Auslastung, Server-Anzahl und
  * (nur bei nodebasierter Installation bzw. vorhandenen Nodes) die Node-Anzahl. Patch Notes liegen im eigenen Reiter.
  */
-export function HomeDashboard({go}:{go:(page:string)=>void}){
+type Navigate=(page:string)=>void;
+function Welcome({data,go}:{data:Overview;go:Navigate}){
+  const t=(de:string,en:string)=>english?en:de;
+  const [report,set]=useState<CheckReport&{path:SetupPath}>();
+  const [error,fail]=useState(false),[revision,retry]=useState(0);
+  useEffect(()=>{
+    let active=true;
+    api("setup/profile").then(({profile})=>api(`setup/check?path=${profile?.path==="fleet"?"fleet":"local"}&access=local`))
+      .then(result=>{if(active)set(result);}).catch(()=>{if(active)fail(true);});
+    return ()=>{active=false;};
+  },[revision]);
+  const outcome=report&&setupOutcome(report.path,report);
+  const fleet=report?.path==="fleet",ready=outcome==="ready";
+  const status=error?t("Prüfung nicht verfügbar","Check unavailable"):!report?t("System wird geprüft …","Checking system…"):
+    ready?t("Lokaler Spielbetrieb bereit","Ready for local hosting"):outcome==="fleet"?t("Fleet verbunden","Fleet connected"):
+    outcome==="pair"?t("Standort verbinden","Connect a site"):t("Systemprüfung offen","System check pending");
+  return <section className="welcome-panel" translate="no">
+    <div><small>SPIELHAFEN</small><h1>{t("Willkommen an Bord","Welcome aboard")}</h1>
+      <p role="status">{status}</p>
+      {report?.missing[0]&&<p>{report.missing[0].title} · {report.missing[0].hint}</p>}
+      {ready&&<p>{t("Wähle ein Spiel im Katalog. Wir prüfen die Anforderungen und führen dich bis zum ersten Beitritt.","Choose a game in the catalog. We’ll check its requirements and guide you through your first connection.")}</p>}
+      {fleet&&<p>{t("Verwalte freigegebene Server unter System → Nodes.","Manage shared servers under System → Nodes.")}</p>}
+      <div className="welcome-actions">
+        {ready&&<button onClick={()=>go("Katalog")}>{t("Spielserver erstellen","Create game server")} →</button>}
+        {(error||outcome==="blocked")&&<button onClick={()=>{set(undefined);fail(false);retry(v=>v+1);}}>{t("Erneut prüfen","Retry")}</button>}
+        <button className={ready||error||outcome==="blocked"?"quiet":""} onClick={()=>go("System")}>{t("System und Netzwerk","System and network")}</button>
+      </div>
+    </div>
+    <ol>{[t("Konto erstellt","Account created"),status,...fleet?[t("Server freigeben","Share servers")]:
+      [t("Spielserver erstellen","Create game server"),t("Im Spiel beitreten","Join in game"),t("Sicherung anlegen · optional","Create backup · optional")]].map((label,i)=>
+      <li key={i}><b>{i===0||i===1&&(ready||outcome==="fleet")?"✓":i+1}</b>{label}</li>)}</ol>
+    <footer><span>{data.host.cpu.cores} CPU · {formatPercent(data.host.cpu.percent)}</span>
+      <span>{formatBytes(data.host.memory.freeBytes)} RAM {t("frei","free")}</span>
+      <span>{t("Panel-Speicher","Panel disk")} · {data.disk?`${formatBytes(data.disk.freeBytes)} ${t("frei","free")}`:t("unbekannt","unknown")}</span>
+      <span>{formatTime(data.updatedAt)}</span></footer>
+  </section>;
+}
+export function HomeDashboard({go,hero,children}:{go:Navigate;hero:ReactNode;children:ReactNode}){
   const [data,setData]=useState<Overview>();
   const [samples,setSamples]=useState<DashSample[]>([]);
   const [error,setError]=useState("");
@@ -136,7 +176,9 @@ export function HomeDashboard({go}:{go:(page:string)=>void}){
     return ()=>{ active=false; window.clearInterval(timer); };
   },[]);
 
+  if(data?.servers.total===0)return <><Welcome data={data} go={go}/><PanelUpdateHint go={go}/></>;
   return <>
+  {data&&hero}
   <section className="live-dash" aria-label="Live-Auslastung und Serverübersicht">
     <header className="live-dash-head">
       <div>
@@ -208,6 +250,7 @@ export function HomeDashboard({go}:{go:(page:string)=>void}){
     </>}
   </section>
   <PanelUpdateHint go={go}/>
+  {data&&children}
   {networkOpen&&<NetworkDialog onClose={()=>setNetworkOpen(false)}/>}
   </>;
 }

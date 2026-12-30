@@ -61,7 +61,7 @@ const errorText=(error:unknown)=>error instanceof Error?error.message:"Bitte ern
 
 /** Für alle Wege außer LOKAL/EIGENE IPv4: Zugriff über Domain, wenn eine Domain gesetzt ist, sonst aktueller Zugriff (lokal/LAN). */
 function effectiveAccess(path:SetupPath|undefined,access:AccessMode,publicHost:string,detected:AccessMode|undefined):AccessMode{
-  if(!path||path==="local"||path==="ipv4") return access;
+  if(!path||isLocalPanelPath(path)) return access;
   if(publicHost.trim()) return "domain";
   return !detected||detected==="domain"?"lan":detected;
 }
@@ -877,10 +877,67 @@ function LanguageSettings(){
     {error&&<p role="alert">{de?"Sprache konnte nicht gespeichert werden. Verbindung prüfen und erneut versuchen.":"Could not save the language. Check your connection and try again."}</p>}
   </section>;
 }
-type SystemTab="path"|"ports"|"check"|"security"|"members"|"language"|"nodes";
-const SYSTEM_TABS:[SystemTab,string][]=[["path","Weg & Zugriff"],["nodes","Nodes"],["ports","Ports"],["check","Systemcheck"],["security","Sicherheit"],["members","Panel-Konten"],["language","Sprache"]];
+type SystemTab="network"|"path"|"ports"|"check"|"security"|"members"|"language"|"nodes";
+const SYSTEM_TABS:[SystemTab,string][]=[["network",english?"Network":"Netzwerk"],["path","Weg & Zugriff"],["nodes","Nodes"],["ports","Ports"],["check","Systemcheck"],["security","Sicherheit"],["members","Panel-Konten"],["language","Sprache"]];
+type Snapshot={profile?:Profile;at:number;servers:{total:number;online:number;unknown:number};relay:string;tailscale:string;
+  panel:{bind:string;port:number;container:boolean;publishedBind:string|null;publishedPort:string|null};fleet:number;targets:number};
+function NetworkStatus({open}:{open:(tab:SystemTab)=>void}){
+  const t=(de:string,en:string)=>english?en:de;
+  const [data,set]=useState<Snapshot>(),[error,fail]=useState(false),[revision,reload]=useState(0),[pending,wait]=useState(true);
+  const [service,select]=useState<"vpn"|"relay"|"vps">();
+  const [provider,change]=useState<VpnProvider>("tailscale"),[address,edit]=useState("");
+  useEffect(()=>{
+    let active=true;
+    fail(false);
+    wait(true);
+    api("setup/network").then(snapshot=>{if(active)set(snapshot);}).catch(()=>{if(active){fail(true);set(undefined);}})
+      .finally(()=>{if(active)wait(false);});
+    return ()=>{active=false;};
+  },[revision]);
+  const refresh=()=>reload(v=>v+1);
+  const path=data?.profile?.path??"local",panel=data?.panel;
+  const status=(state:string)=>state==="running"?t("Container läuft","Container running"):state==="none"?t("Kein Container","No container"):
+    state==="unknown"?t("Unbekannt","Unknown"):state;
+  const access=data?.profile?.access;
+  return <section className="network-summary" translate="no">
+    <h2>{t("Netzwerk","Network")}</h2>
+    {!data&&!error&&<p role="status">{t("Verbindungen werden geprüft …","Checking connections…")}</p>}
+    {error&&<p role="alert">{t("Status nicht verfügbar.","Status unavailable.")}</p>}
+    {data&&panel&&<>
+      <small>{t("GESPEICHERTES PROFIL","SAVED PROFILE")} · {new Date(data.at).toLocaleTimeString()}</small>
+      <h3>{path in modes?modes[path as Mode].name:setupPathInfo(path)?.title}</h3>
+      <p>{t("Die Grafik erklärt den Aufbau. Die Messwerte stehen darunter.","The diagram illustrates the setup. Measurements are listed below.")}</p>
+      <NetworkMap path={path} https={!!data.profile?.publicHost} agent={path==="relay"?data.relay==="running"?"running":["exited","created"].includes(data.relay)?"stopped":"unknown":undefined}/>
+      <dl>
+        <dt>{t("Panelzugriff","Panel access")}</dt><dd>{access==="domain"?data.profile?.publicHost:access==="lan"?"LAN":t("Lokal","Local")}
+          {data.profile?.details?.vpnPanel!==false&&data.profile?.details?.vpnAddress&&` · VPN ${data.profile.details.vpnAddress}`}</dd>
+        <dt>{panel.container?t("Im Container","Inside container"):t("Panel-Bindung","Panel binding")}</dt><dd>{panel.bind} · TCP {panel.port}</dd>
+        {panel.container&&<><dt>{t("Host laut Konfiguration","Configured host")}</dt><dd>{panel.publishedBind??"?"} · TCP {panel.publishedPort??"?"}</dd></>}
+        <dt>{t("Lokale Spielserver","Local servers")}</dt><dd>{data.servers.total?`${data.servers.online}/${data.servers.total} online · ${data.servers.unknown} ${t("unbekannt","unknown")}`:t("Noch kein Spielserver","No game server yet")}</dd>
+        <dt>Tailscale</dt><dd>{status(data.tailscale)}</dd>
+        <dt>playit.gg</dt><dd>{status(data.relay)} · {data.targets} {t("gespeicherte Spieladressen","saved game addresses")}</dd>
+        <dt>Fleet</dt><dd>{data.fleet} {t("aktive Verbindungen","active connections")}</dd>
+      </dl>
+      <p>{t("Externe Erreichbarkeit ungeprüft. Ein laufender Container bestätigt keinen Beitritt. Prüfe Firewall, IPv6, Router und spielinterne Relays. 0.0.0.0 und :: lauschen auf allen Schnittstellen der jeweiligen Adressfamilie.","External access unverified. A running container does not confirm players can join. Check firewall, IPv6, router and game relays. 0.0.0.0 and :: listen on all interfaces of their address family.")}</p>
+    </>}
+    <div className="welcome-actions">
+      <button disabled={pending} onClick={refresh}>{pending?t("Prüfe …","Checking…"):t("Status aktualisieren","Refresh status")}</button>
+      {(["path","ports","check","nodes"] as const).map((tab,i)=><button key={tab} className="quiet" onClick={()=>open(tab)}>{(english?["Profile and access","Port bindings","System check","Manage sites"]:["Profil und Zugriff","Portbindungen","Systemprüfung","Standorte verwalten"])[i]}</button>)}
+    </div>
+    <h3>{t("Netzwerkdienste","Network services")}</h3>
+    <p>{t("Dienste lassen sich unabhängig vom Profil kombinieren. Ein Profilwechsel beendet keine laufenden Dienste. Externe Tunnel auf beiden Hosts bzw. im Anbieter-Dashboard deaktivieren.","Combine services independently of the profile. Changing profiles leaves running services intact. Disable external tunnels on both hosts or in the provider dashboard.")}</p>
+    <div className="welcome-actions">{(["vpn","relay","vps"] as const).map((key,i)=><button key={key} className="quiet" aria-pressed={service===key} onClick={()=>select(service===key?undefined:key)}>{["Tailscale / ZeroTier","playit.gg","FRP / Caddy"][i]}</button>)}</div>
+    {service==="relay"&&<RelayBox disabled={false} onChanged={refresh}/>}
+    {service==="vpn"&&<>
+      <p>{t("Die Adresse hier dient zum Testen. Für den Panelzugriff unter Profil und Zugriff speichern.","This address is for testing. Save it under Profile and access for panel access.")}</p>
+      <VpnBox provider={provider} onProvider={v=>{change(v);edit("");}} vpnAddress={address} onVpnAddress={edit} disabled={false} onChanged={refresh}/>
+    </>}
+    {service==="vps"&&(path==="cgnat"||path==="vps-panel"?<VpsTunnelBox path={path}/>:<p>{t("Zuerst den VPS unter Profil und Zugriff einrichten.","Configure a VPS under Profile and access first.")}</p>)}
+  </section>;
+}
 export function SystemPage(){
-  const [tab,setTab]=useState<SystemTab>("path");
+  const [tab,setTab]=useState<SystemTab>("network");
+  const generation=useRef(0);
   const [path,setPath]=useState<SetupPath>("local");
   const [vpnPanel,allowVpn]=useState(false);
   const [access,setAccess]=useState<AccessMode>("local");
@@ -898,8 +955,11 @@ export function SystemPage(){
   const detected=check?.detectedAccess??"local";
   const effective=effectiveAccess(path,access,publicHost,detected);
   const dockerFix=useDockerFix(()=>refresh());
+  const needsProfile=tab==="path"||tab==="check";
 
   useEffect(()=>{
+    if(!needsProfile)return;
+    setChecking(false);setLoading(true);setError("");setSaved("");
     let active=true;
     (async()=>{
       try{
@@ -918,25 +978,30 @@ export function SystemPage(){
       }catch(e){ if(active) setError(errorText(e)); }
       finally{ if(active) setLoading(false); }
     })();
-    return ()=>{active=false;};
-  },[]);
+    return ()=>{active=false;generation.current++;};
+  },[needsProfile]);
 
   function queryFor(p:SetupPath,a:AccessMode,ph:string,vh:string,vp:VpnProvider,va:string){
     const params=new URLSearchParams({path:p,access:a});
+    if(![ph,vh].every(v=>/^[a-z0-9.-]*(?::\d{1,5})?$/i.test(v.trim()))||p==="vpn"&&!/^[\d.]{0,15}$/.test(va.trim()))
+      throw Error(english?"Check the host or IP address.":"Hostname oder IP-Adresse prüfen.");
     if(ph.trim()) params.set("publicHost",ph.trim());
     if(vh.trim()) params.set("vpsHost",vh.trim());
     if(p==="vpn"){params.set("vpnPanel",String(vpnPanel)); params.set("vpnProvider",vp); params.set("vpnAddress",va.trim()); }
     return params.toString();
   }
   async function refresh(){
-    if(!ready) return;
+    if(!ready||!needsProfile) return;
+    const id=++generation.current;
     setChecking(true); setError(""); setSaved("");
-    try{ setCheck(await api("setup/check?"+queryFor(path,effectiveAccess(path,access,publicHost,detected),publicHost,vpsHost,vpnProvider,vpnAddress)) as CheckResponse); }
-    catch(e){ setError(errorText(e)); }
-    finally{ setChecking(false); }
+    try{ const result=await api("setup/check?"+queryFor(path,effectiveAccess(path,access,publicHost,detected),publicHost,vpsHost,vpnProvider,vpnAddress));
+      if(id===generation.current)setCheck(result); }
+    catch(e){ if(id===generation.current)setError(errorText(e)); }
+    finally{ if(id===generation.current)setChecking(false); }
   }
   useEffect(()=>{
-    if(!ready) return;
+    if(!ready||!needsProfile) return;
+    generation.current++;
     const timer=setTimeout(()=>{ void refresh(); },300);
     return ()=>clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -953,8 +1018,8 @@ export function SystemPage(){
     try{
       const body:Record<string,string|boolean>={path,access:effectiveNow};
       if(path==="vpn")body.vpnPanel=vpnPanel;
-      if(publicHost.trim()) body.publicHost=publicHost.trim();
-      if(vpsHost.trim()) body.vpsHost=vpsHost.trim();
+      if(effectiveNow==="domain"&&publicHost.trim()) body.publicHost=publicHost.trim();
+      if(usesExternalServer(path)&&vpsHost.trim()) body.vpsHost=vpsHost.trim();
       if(path==="vpn"){ body.vpnProvider=vpnProvider; body.vpnAddress=vpnAddress.trim(); }
       await api("setup/profile",body);
       setAccess(effectiveNow);
@@ -971,12 +1036,13 @@ export function SystemPage(){
     <div className="server-page-heading">
       <div><small>SYSTEM & ZUGRIFF</small><h2>System</h2>
         <p>Dein Weg, Zugriff, Ports, Systemstatus und Sicherheit – in Reitern sortiert und jederzeit änderbar, ohne Server oder Daten zu verlieren.</p></div>
-      <button className="quiet" disabled={busy||loading||checking} onClick={()=>void refresh()}><SetupIcon name="refresh" size={16}/> {checking?"Prüfe …":"Prüfen"}</button>
+      {needsProfile&&<button className="quiet" disabled={busy||loading||checking} onClick={()=>void refresh()}><SetupIcon name="refresh" size={16}/> {checking?"Prüfe …":"Prüfen"}</button>}
     </div>
     {error&&<p role="alert">{error}</p>}
     <nav className="server-tabs" aria-label="Systembereiche">
       {SYSTEM_TABS.map(([value,label])=><button key={value} type="button" className={tab===value?"current":"quiet"} aria-pressed={tab===value} onClick={()=>setTab(value)}>{label}</button>)}
     </nav>
+    {tab==="network"&&<NetworkStatus open={setTab}/>}
     {tab==="language"&&<LanguageSettings/>}
     {tab==="ports"&&<PortsOverview/>}
     {tab==="security"&&<><AccountSecurity/><PanelUpdateCard/><section className="system-section">
@@ -996,9 +1062,9 @@ export function SystemPage(){
       <h2>Systemcheck</h2>
       {loading?<p className="setting-note">System wird geprüft …</p>:check?<CheckReportView report={check} actions={check.actions} onAction={()=>dockerFix.setOpen(true)}/>:<p className="setting-note">Noch kein Prüfergebnis.</p>}
     </section>}
-    {tab==="path"&&(loading?<p className="setting-note">System wird geprüft …</p>:<div className="system-tab-panel">
+    {tab==="path"&&(loading?<p className="setting-note">System wird geprüft …</p>:!check?null:<div className="system-tab-panel">
       <section className="system-section">
-        <h2>Dein Weg</h2>
+          <h2>Dein Weg</h2>
         <p>Der Wechsel gilt sofort nach dem Speichern. Laufende Server, Daten und Backups bleiben erhalten. Weitere Wege findest du unter „Weitere Optionen anzeigen“.</p>
         <PathPicker value={path} onChange={value=>{setPath(value);setSaved("");}} recommended={check?.recommendedPath??undefined} disabled={busy}/>
         {path!=="relay"&&path!=="vps-panel"&&path!=="cgnat"&&<NetworkMap path={path}/>}

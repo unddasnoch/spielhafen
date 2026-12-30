@@ -1,4 +1,10 @@
-# Arbeitsstand 1.19.0 – 30.12.2026
+# Arbeitsstand 1.20.0 – 30.12.2026
+
+Etappe 8: Willkommensseite ohne lokale Server, Live-Übersicht ab dem ersten lokalen Server. System → Netzwerk mit gemessenen Zuständen, separaten Dienstaktionen, Portübersicht und Schutz gegen Aussperren beim Profilwechsel. Die lokale Instanz auf Port 3000 lieferte bei der Kontrolle weiterhin 1.12.1. Kein Neustart.
+
+Chrome mit isolierten Daten in DE/EN: Willkommensseite und Netzwerk bei sieben Breiten, Dienstansichten, Fehler und Wiederholung, Katalog und Wechsel zur Live-Übersicht mit simuliertem Serverbestand. Keine externen Konten oder Tunnel aktiviert.
+
+## Vorheriger Stand 1.19.0
 
 Etappe 7: Modusabhängige Systemprüfung, lokale Bereitschaft, offene Netzwerkwege und Fleet getrennt ausgewertet. Optionale VPN-Hostfreigabe und VPS-HTTPS, öffentliche Spieladressen manuell dokumentierbar. Der Pooltest benötigt einmal pro Speicherort und Prozess einen kurzlebigen, netzlosen Prüfcontainer für die Schreibrechte der Spiel-UID. Klassische Volumes werden erst am konkreten Server geprüft.
 
@@ -11,4 +17,4 @@ Etappe 6: Konto → Modus → Einrichtung → Systemprüfung → Abschluss. `fir
 API: `setupPending` trennt neue Konten von Altinstallationen. `setupDraft` enthält nur den aktuellen Schritt, Modus, Panelzugriff, Adressfelder und VPN-Anbieter. Geheimnisse sind von Entwürfen ausgeschlossen. Bei Abschluss speichert das Panel Profil und `networkChoices` und entfernt den Entwurf. Die bisherigen Wege unter System bleiben kompatibel.
 
 Abnahme: `npm run check`, `npm run templates`, `npm test` (242 bestanden, 3 übersprungen), Git Bash `bash -n install.sh`. `node scripts/check-first-run.mjs` mit externem playwright-core über NODE_PATH und installiertem Chrome: zwei isolierte Panel-Instanzen nacheinander, DE/EN, Link und manuelle Eingabe, Passwortvergleich, fünf Karten und Konto bei sieben Breiten, VPS-Adressentwurf nach Neuladen und Prozessneustart, Rückkehr und Abschluss in Standard. Web-Build mit bestehender CommonJS-Warnung aus `snowflakes-comic.js`. Keine Installationsausführung auf Fremdgeräten, keine externen Netzwerkdienste aktiviert, produktives Panel nicht neu gestartet.
-Nächster Schritt: Etappe 8 – Einsteiger-Startseite und System → Netzwerk.
+Nächster Schritt: Etappe 9 – Spielservererstellung, Zugang, Passwörter und Entwürfe.

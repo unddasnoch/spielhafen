@@ -329,10 +329,9 @@ function createAdmin(password:string,codeInput?:string,language?:"de"|"en"){
   code = ""; expires = 0;
   try { rmSync(setupCodeFile,{force:true}); } catch {}
 }
-function allowedHostSet() {
-  const profile = get<SetupProfile>("setup");
+function allowedHostSet(profile=get<SetupProfile>("setup"),setupMode=!get("admin")||!!get("setupPending")) {
   return allowedHosts({port, listenHost, configuredHost:process.env.PANEL_PUBLIC_HOST, lanIps:lanAddresses(),
-    access:profile?.access ?? "local", setupMode:!get("admin")||!!get("setupPending"), publicHost:profile?.publicHost, vpnAddress:profile?.details?.vpnPanel===false?undefined:profile?.details?.vpnAddress});
+    access:profile?.access ?? "local", setupMode, publicHost:profile?.publicHost, vpnAddress:profile?.details?.vpnPanel===false?undefined:profile?.details?.vpnAddress});
 }
 const publicRoutes=new Set([
   "GET /","GET /app.js","GET /app.css","GET /favicon.ico","GET /api/auth","GET /api/setup",
@@ -983,6 +982,14 @@ app.post("/api/setup/draft",async req=>{
   set("setupDraft",draft);
   return {ok:true};
 });
+app.get("/api/setup/network",async()=>{
+  const [servers,relay,vpn]=await Promise.all([serverCounts(),containerStatus(PLAYIT_CONTAINER),containerStatus(TAILSCALE_CONTAINER)]);
+  const profile=storedProfile();
+  return {profile,servers,at:Date.now(),relay:relay.state,tailscale:vpn.state,
+    panel:{bind:listenHost,port,container:inContainer(),publishedBind:process.env.PANEL_PUBLIC_BIND||null,publishedPort:process.env.PANEL_PUBLIC_PORT||null},
+    fleet:nodeList().filter(n=>n.online).length+Number(!!localLink()&&linkConnected),
+    targets:relayTargets().filter(p=>p.address).length};
+});
 app.get("/api/setup/profile",async()=>({
   profile:storedProfile()??null,
   relaySecretStored:Boolean(vault.read("playit-agent-secret","global")),
@@ -1018,6 +1025,9 @@ app.post("/api/setup/profile",async req=>{
   }
   const profile:SetupProfile={path:body.path,access:body.access,...(publicHost?{publicHost}:{}),...(vpsHost?{vpsHost}:{}),
     ...(Object.keys(details).length?{details}:{}),completed:true,completedAt:previous?.completedAt??new Date().toISOString(),...(previous?.migrated?{migrated:true}:{})};
+  const nextHosts=allowedHostSet(profile,false);
+  if(!isAllowedHost(req.headers.host??"",nextHosts)||!isAllowedHost(new URL(req.headers.origin!).host,nextHosts))
+    throw userError("Diese Änderung würde den aktuellen Panelzugriff sperren.",{hint:"Öffne das Panel zuerst über eine Adresse, die nach dem Speichern erlaubt bleibt."});
   db.exec("BEGIN IMMEDIATE");
   try{
     set("setup",profile);
@@ -3814,7 +3824,7 @@ async function portsOverview(){
     rows.push({owner:target.server.owner,kind:target.kind,game:portServerGameLabel(target),name:portServerName(target),basePort:target.server.port,exposure,state,ports,...(warning?{warning}:{})});
   }
   rows.sort((a,b)=>`${a.name} ${a.game}`.localeCompare(`${b.name} ${b.game}`,"de"));
-  const panelExposure:("local"|"network")=listenHost==="0.0.0.0"||listenHost==="::"||listenHost===":::"?"network":"local";
+  const panelExposure:("local"|"network")=["127.0.0.1","localhost","::1","[::1]"].includes(listenHost)?"local":"network";
   return {at:Date.now(),panel:{port,bind:listenHost,exposure:panelExposure},summary:{servers:targets.length,ports:totalPorts,published,conflicts,warnings},servers:rows};
 }
 app.get("/api/ports",async()=>await portsOverview());
