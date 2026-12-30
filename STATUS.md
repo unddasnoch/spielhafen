@@ -1,4 +1,6 @@
-# Spielhafen 2.0 – Etappe 01 · 30.12.2026
+# Spielhafen 2.0 – Etappe 02 · 30.12.2026
+
+G02: Go-Grundsystem und React-Diagnoseseite, keine 1.x-Verwaltungsfunktionen angebunden. Entscheidungen in DECISIONS.md. Build: `docker build -f deploy/Dockerfile.v2 -t spielhafen-v2:g02 .` (inkl. gofmt, go vet und Race-Tests); `node scripts/check-v2.mjs spielhafen-v2:g02` (optional `V2_CHROME=1` mit playwright-core). Lokale Prüfungen bestanden: Liveness, 503 bei fehlender Engine und Wartung, ungültige Konfiguration isoliert, SIGTERM, Drain-Test, absichtlich geänderter Vertrag, Chrome DE/EN 320/1440, TypeScript, npm audit, govulncheck, 296 Node-Tests bestanden und 3 übersprungen. Nur simulierte gesunde Engine, kein produktiver Socket. Nächster Schritt nach Freigabe: A03.1, nur isolierte Kopien.
 
 Entwicklungsbranch `v2`, Referenz `7272a7d` (1.24.0). Keine Änderung der laufenden Version. Vorgängerstand einschließlich pausierter Spielabnahmen: `git show 7272a7d:STATUS.md`.
 
@@ -12,4 +14,4 @@ Reproduktion im Projektverzeichnis (PowerShell):
 docker run --rm --network none --cpus=2 --memory=1g --tmpfs /tmp:exec,mode=1777 -e BASELINE_SANDBOX=1 -v "${PWD}/scripts/baseline-v1.mjs:/app/scripts/baseline-v1.mjs:ro" spielhafen-panel:local node scripts/baseline-v1.mjs
 ```
 
-T01.3: vorher/nachher nur bestehendes gesundes Panel und zwei Panelvolumes. Kein Socket und keine produktiven Volumes im Benchmark. TypeScript, Vorlagen und npm test (296 bestanden, 3 übersprungen). Kein erneuter Spiel-Download. Nächster Schritt nach Etappenfreigabe: A02.1. Go fehlt im Windows-PATH. CI veröffentlicht derzeit ausschließlich `main`; `latest` nicht ändern.
+T01.3: vorher/nachher nur bestehendes gesundes Panel und zwei Panelvolumes. Kein Socket und keine produktiven Volumes im Benchmark. Kein erneuter Spiel-Download. Go über Docker. CI veröffentlicht ausschließlich `main`; `latest` nicht ändern.

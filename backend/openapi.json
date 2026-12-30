@@ -1,0 +1,19 @@
+{
+  "openapi":"3.1.0",
+  "info":{"title":"Spielhafen","version":"2.0.0-dev","description":"Breaking changes require a new URL major. GET is repeatable. Never retry writes without durable idempotency support. Requests time out after 5 seconds."},
+  "paths":{
+    "/api/v2/status":{"get":{"operationId":"status","responses":{"200":{"$ref":"#/components/responses/Health"},"default":{"$ref":"#/components/responses/Failure"}}}},
+    "/livez":{"get":{"operationId":"live","responses":{"200":{"$ref":"#/components/responses/Health"},"default":{"$ref":"#/components/responses/Failure"}}}},
+    "/readyz":{"get":{"operationId":"ready","responses":{"200":{"$ref":"#/components/responses/Health"},"503":{"$ref":"#/components/responses/Failure"},"default":{"$ref":"#/components/responses/Failure"}}}}
+  },
+  "components":{
+    "responses":{
+      "Health":{"description":"Process or dependency status","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Health"}}}},
+      "Failure":{"description":"Safe error with request identifier","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Failure"}}}}
+    },
+    "schemas":{
+      "Health":{"type":"object","required":["state","requestId"],"properties":{"state":{"type":"string","enum":["starting","ready","engine_unavailable","invalid_config","maintenance","stopping"]},"requestId":{"type":"string"}}},
+      "Failure":{"type":"object","required":["code","requestId"],"properties":{"code":{"type":"string"},"field":{"type":"string"},"requestId":{"type":"string"}}}
+    }
+  }
+}
