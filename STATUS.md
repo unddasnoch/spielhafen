@@ -1,7 +1,9 @@
-# Arbeitsstand 1.16.0 – 30.12.2026
+# Arbeitsstand 1.17.0 – 30.12.2026
 
-Etappe 4: Gemeinsame Formulare in `ui.tsx` und `style.css`. Sichtbare Hilfen, rechts ausgerichtete 46 × 26 px große Schalter, zugänglicher Fokus, explizite Auswahl für unbekannte boolesche Vorgaben. `OptionField` für Erstellung und Kit-Profile mit Rücksetzsymbol, `BooleanSetting` für Konfiguration. Gemeinsame Dateiauswahl für SQL und Erweiterungen. Lokale Zeitangaben als Text mit Formatprüfung. Geöffnete Auswahlmenüs verwenden CSS `base-select`, soweit unterstützt.
+Etappe 5: `network-map.tsx` und `network-map.css` zeichnen Standard, privates Netzwerk, öffentlichen Tunnel, eigenen VPS und Fleet als responsive SVGs. Integration in bestehende Wegauswahl, Systemprüfung, System und VPS-Konfiguration. Die bisherigen acht Setup-Pfade bleiben bis zur neuen Modusauswahl erhalten. Vorschau und tatsächlicher Agentenstatus sind getrennt. Spielports und HTTPS folgen im VPS-Formular der jeweiligen Auswahl. Keine Netzwerkänderungen.
 
-Tests: `npm run check`, `npm run templates`, `npm test` (242 bestanden, 3 übersprungen). Web-Bundle erfolgreich, bestehende CommonJS-Warnung aus `vendor/snowflakes-comic.js`. `node scripts/check-controls.mjs` mit externem playwright-core über NODE_PATH und installiertem Chrome: isolierte Komponenten in DE/EN bei 360, 390, 768, 1024, 1366, 1920 und 2560 px, Tastatur, Touch-Emulation, Rücksetzen, lange Texte und Statusboxen. Keine vollständige Prüfung aller Dialoge, anderer Browser oder echter Spiele. Produktivpanel nicht neu gestartet, keine Bestandsdaten geändert.
+Einmalige Animationen bis 1,44 s, Pause außerhalb des sichtbaren Bereichs oder in ausgeblendeten Tabs, statische Alternative bei reduzierter Bewegung im Betriebssystem oder Panel. Bewegungssymbol schon beim Einstieg verfügbar.
 
-Nach Freigabe Etappe 5: fünf dezente Netzwerkillustrationen mit statischer Alternative gemäß zentralem Plan.
+`npm run check`, `npm run templates`, `npm test` (242 bestanden, 3 übersprungen). Bundle erfolgreich mit bestehender CommonJS-Warnung aus `snowflakes-comic.js`. `node scripts/check-network-map.mjs` mit externem playwright-core über NODE_PATH und installiertem Chrome: 70 isolierte Diagrammansichten, DE/EN, sieben Breiten von 360 bis 2560 px, schnelle Wechsel, HTTPS/Spielports, Dauer, Scrollpause und beide Bewegungseinstellungen. Kein vollständiger Assistentendurchlauf und keine externe Verbindungsprüfung. Lokales Panel nicht neu gestartet.
+
+Nach Freigabe Etappe 6 gemäß zentralem Plan: Konto, fünf Modi und wiederaufnehmbare Ersteinrichtung.

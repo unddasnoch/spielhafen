@@ -1,4 +1,5 @@
 import {Switch} from "./ui.tsx";
+import {NetworkMap} from "./network-map.tsx";
 import {useEffect,useState,type FormEvent} from "react";
 import {api} from "./main.tsx";
 import {confirmDialog} from "./confirm.tsx";
@@ -60,6 +61,7 @@ export function VpsTunnelBox({path}:{path:VpsPath}){
   }
   return <div className="wizard-box">
     <h3>{t("VPS-Tunnel bereitstellen","Deploy VPS tunnel")}</h3>
+    {!node&&<NetworkMap path={path==="vps-panel"?"vps-panel":"cgnat"} https={includePanel} games={gamePorts.length>0}/>}
     <p>{node?t("Nur Spielports für den verbundenen Host. Beide Rechner benötigen Linux und Docker Compose. Pro Host einen eigenen Platz und freie Spielports wählen. Die Adresse muss direkt zum VPS führen.",
       "Game ports for the paired host only. Both computers need Linux and Docker Compose. Choose a unique slot and unused ports per host. The address must point directly to the VPS."):
       t("Der VPS nimmt Verbindungen entgegen. Das Panel und die Spiele bleiben auf dem Heimserver, der den verschlüsselten Tunnel von innen aufbaut. Beide Hosts benötigen Linux und Docker Compose.","The VPS accepts inbound connections. The panel and games stay on the home server, which opens the encrypted tunnel outbound. Both hosts need Linux and Docker Compose.")}</p>

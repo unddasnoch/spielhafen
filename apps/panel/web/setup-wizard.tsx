@@ -11,6 +11,7 @@ import {english} from "./language.ts";
 import {MemberAdmin,type MemberIdentity} from "./members.tsx";
 import {PortsOverview} from "./ports.tsx";
 import {VpsTunnelBox} from "./vps-tunnel.tsx";
+import {NetworkMap} from "./network-map.tsx";
 import {Fleet} from "./fleet.tsx";
 
 export type AuthState={setup:boolean;authenticated:boolean;onboarded?:boolean;member?:MemberIdentity};
@@ -409,6 +410,7 @@ function RelayBox({disabled,onChanged}:{disabled:boolean;onChanged:()=>void}){
   const canStart=!!status?.dockerReachable&&(!!status?.secretStored||!!secret.trim());
   return <div className="wizard-box relay-box">
     <h3><SetupIcon name="broadcast" size={20}/> Relay-Host (playit.gg)</h3>
+    <NetworkMap path="relay" agent={error||!status?.dockerReachable?"unknown":status.running?"running":status.container==="stopped"?"stopped":"unknown"}/>
     <p>Der Relay-Agent auf deinem PC baut eine Verbindung zu playit.gg auf. Spieler nutzen die playit.gg-Adresse; der Dienst leitet den Verkehr an deine Spielports weiter. <b>Drittanbieter:</b> kostenloser Tarif möglich, aber geteilte Adressen, Latenz und Limits beachten.</p>
     <div className="vpn-status">
       <span className={`status-dot${status?.running?" is-on":""}`} aria-hidden="true"/>
@@ -674,6 +676,7 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
     {step==="path"&&<>
       <DetectionBanner report={check}/>
       <PathPicker value={path} onChange={setPath} recommended={check?.recommendedPath??undefined} disabled={busy}/>
+      {path&&<NetworkMap path={path}/>}
       <div className="wizard-footer">
         <p className="setting-note">{checking&&!check?"Empfehlung wird geprüft …":"Die Box mit „Passt zu dir“ ist nur ein Vorschlag – du entscheidest. Weitere Wege findest du unter „Weitere Optionen anzeigen“."}</p>
         <div className="wizard-actions">
@@ -683,6 +686,7 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
     </>}
 
     {step==="check"&&<>
+      {path&&path!=="relay"&&<NetworkMap path={path}/>}
       {check?<CheckReportView report={check} actions={check.actions} onAction={()=>dockerFix.setOpen(true)}/>:<p className="setting-note">{checking?"System wird geprüft …":"Noch kein Prüfergebnis – klicke auf „Erneut prüfen“."}</p>}
       {external&&path?<VpsFields path={path as "vps-panel"|"cgnat"|"server"} publicHost={publicHost} vpsHost={vpsHost} onPublicHost={setPublicHost} onVpsHost={setVpsHost}
         onCheck={()=>void refreshCheck()} checking={checking} disabled={busy}/>:null}
@@ -899,6 +903,7 @@ export function SystemPage(){
         <h2>Dein Weg</h2>
         <p>Der Wechsel gilt sofort nach dem Speichern. Laufende Server, Daten und Backups bleiben erhalten. Weitere Wege findest du unter „Weitere Optionen anzeigen“.</p>
         <PathPicker value={path} onChange={value=>{setPath(value);setSaved("");}} recommended={check?.recommendedPath??undefined} disabled={busy}/>
+        {path!=="relay"&&path!=="vps-panel"&&path!=="cgnat"&&<NetworkMap path={path}/>}
       </section>
       <section className="system-section">
         <h2>Zugriff</h2>

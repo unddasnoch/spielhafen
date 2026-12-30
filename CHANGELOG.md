@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.17.0] - 2026-12-30
+
+### Added
+- Fünf responsive SVG-Netzwerkdiagramme mit Textalternativen im Assistenten und unter System.
+
+### Changed
+- Die VPS-Vorschau folgt der Auswahl für Spielports und HTTPS. Das Bewegungssymbol ist schon bei der Einrichtung verfügbar.
+
+### Fixed
+- Die Relay-Ansicht unterscheidet den lokalen Agentenstatus von der ungeprüften externen Erreichbarkeit.
+
+### Known issues
+- Die Diagramme erklären den Verbindungsweg. Sie führen keinen externen Verbindungstest aus.
+
 ## [1.16.0] - 2026-12-30
 
 ### Added

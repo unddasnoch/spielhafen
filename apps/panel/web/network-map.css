@@ -1,0 +1,33 @@
+.network-map{
+  min-width:0;margin:20px 0;padding:16px clamp(8px,2vw,24px);border:1px solid #335361;border-radius:18px;
+  background:radial-gradient(ellipse at 18% 44%,#17404755,transparent 58%),#0b1924;color:#78dfce
+}
+.map-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;color:#e3f4fa}
+.map-heading span,.network-map small{font-size:var(--text-sm);color:#aac4d2}
+.network-map>svg{display:block;max-width:100%;height:auto;margin:14px auto;overflow:visible}
+.network-map text{font:var(--weight-medium) 13px var(--font-sans);text-anchor:middle;fill:#dcebf5}
+.network-map figcaption,.network-map small{display:block;line-height:1.5;overflow-wrap:anywhere}
+.network-map figcaption{font-size:var(--text-sm);color:#c1d9e3}
+.network-map small{margin-top:8px}
+.map-host{fill:#16353d;stroke:#326062}
+.map-external{color:#c3b4ff}
+.map-external text{fill:#d5caff}
+.map-tile{fill:#112b36;stroke:currentColor;stroke-opacity:.55}
+.map-external .map-tile{fill:#252944}
+.map-solid{fill:#112b36}
+.map-wire{stroke:#73cdbc;stroke-width:2;fill:none;stroke-linecap:round;stroke-dasharray:1;animation:map-connect .48s ease-out .12s both}
+.map-device{animation:map-arrive .22s ease-out both}
+.map-next{animation-delay:.15s}
+.map-later{animation-delay:.55s}
+.map-screen{fill:#26525b;animation:map-light .4s ease-out both}
+.map-lamp{fill:currentColor;animation:map-arrive .2s ease-out .36s both}
+.map-shackle{animation:map-close .36s ease-out .92s both}
+.map-packet{fill:#edfffc;opacity:0;animation:map-travel .44s ease-in-out 1s both}
+@keyframes map-connect{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes map-arrive{from{opacity:0}to{opacity:1}}
+@keyframes map-light{from{fill:#10252e}}
+@keyframes map-close{from{transform:translateY(-5px)}}
+@keyframes map-travel{from{cx:100%;opacity:0}20%,80%{opacity:1}to{cx:0%;opacity:0}}
+.network-map[data-paused=true] *{animation-play-state:paused}
+html[data-reduce-motion] .network-map *{animation:none!important}
+@media(prefers-reduced-motion:reduce){.network-map *{animation:none!important}}
