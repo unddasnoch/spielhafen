@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.23.3] - 2026-12-30
+
+### Added
+- open.mp: Spielerlimit zwischen 1 und 1000 bei Installation, im Entwurf und in der Konfiguration. Vorgabe bleibt 32.
+
+### Changed
+- Die Serverübersicht übernimmt das tatsächliche Limit aus der UDP-Antwort.
+
+### Fixed
+- Beim Wechsel des open.mp-Gamemodes bleibt die bestehende Konfiguration einschließlich Beitrittspasswort erhalten. Bei Lesefehlern wird der Wechsel abgebrochen.
+
+### Known issues
+- Die UDP-Abfrage bestätigt den gemeldeten Passwortstatus. Der Beitritt mit dem Spielclient steht aus.
+
 ## [1.23.2] - 2026-12-30
 
 ### Added

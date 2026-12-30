@@ -69,13 +69,16 @@ export function validateOmpRconPassword(value:unknown):string{
   if(/^change-?me\d*$/i.test(value))throw Error("Das RCON-Passwort darf kein Standardplatzhalter wie changeme sein.");
   return value;
 }
-async function existingRcon(container:string,dir:string):Promise<RconConfig|undefined>{
+async function modeConfig(i:Omp,dir:string,password?:string):Promise<Record<string,unknown>>{
+  if(password!==undefined)return {name:i.name,announce:false,enable_query:true,max_players:32,network:{port:7777},
+    rcon:rconConfig(undefined,validateOmpRconPassword(password))};
   try{
     const file=join(dir,"existing-config.json");
-    await docker("cp",`${container}:/srv/Server/config.json`,file);
+    await docker("cp",`${i.container}:/srv/Server/config.json`,file);
     const parsed=JSON.parse(await readFile(file,"utf8"));
-    return parsed&&typeof parsed==="object"&&parsed.rcon&&typeof parsed.rcon==="object"?parsed.rcon as RconConfig:undefined;
-  }catch{return undefined;}
+    if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))throw Error();
+    return parsed;
+  }catch{throw Error("open.mp-Konfiguration nicht lesbar. Gamemode-Wechsel abgebrochen.");}
 }
 function rconConfig(existing:RconConfig|undefined,password?:string):RconConfig{
   return password?{...(existing??{}),enable:true,password}:existing??{enable:false};
@@ -134,14 +137,13 @@ export async function configureOmp(i:Omp,mode:string,bytes?:Buffer,rconPassword?
   else if(!["gungame","derby","simpletdm"].includes(mode))throw Error("Gamemode fehlt.");
   const dir=await mkdtemp(join(tmpdir(),"amx-"));
   try{
+    const config=await modeConfig(i,dir,rconPassword);
     const name=bytes?"custom-"+sha(bytes).slice(0,16):mode;
     if(bytes){
       await writeFile(join(dir,"mode.amx"),bytes);
       await docker("cp",join(dir,"mode.amx"),`${i.container}:/srv/Server/gamemodes/${name}.amx`);
     }
-    const existing=await existingRcon(i.container,dir);
-    const config={name:i.name,announce:false,enable_query:true,max_players:32,network:{port:7777},
-      rcon:rconConfig(existing,rconPassword),pawn:{main_scripts:[`${name} 1`],legacy_plugins:[],side_scripts:[]}};
+    config.pawn={main_scripts:[`${name} 1`],legacy_plugins:[],side_scripts:[]};
     await writeOmpConfig(i,dir,config);
     return {...i,mode:name};
   }finally{await rm(dir,{recursive:true,force:true});}
@@ -241,6 +243,7 @@ export async function inspectOmpPackage(bytes:Buffer):Promise<OmpPackage>{
 async function applyOmpPackage(i:Omp,pkg:OmpPackage,rconPassword?:string){
   const dir=await mkdtemp(join(tmpdir(),"omp-package-"));
   try{
+    const config=await modeConfig(i,dir,rconPassword);
     const payload=join(dir,"payload");
     for(const [rel,data] of pkg.files){
       const target=join(payload,...rel.split("/"));
@@ -248,9 +251,7 @@ async function applyOmpPackage(i:Omp,pkg:OmpPackage,rconPassword?:string){
       await writeFile(target,data);
     }
     if(pkg.files.size)await docker("cp",join(payload).replaceAll("\\","/")+"/.",`${i.container}:/srv/Server/`);
-    const existing=await existingRcon(i.container,dir);
-    const config={name:i.name,announce:false,enable_query:true,max_players:32,network:{port:7777},
-      rcon:rconConfig(existing,rconPassword),pawn:{main_scripts:pkg.mainScripts,legacy_plugins:pkg.legacyPlugins,side_scripts:pkg.sideScripts}};
+    config.pawn={main_scripts:pkg.mainScripts,legacy_plugins:pkg.legacyPlugins,side_scripts:pkg.sideScripts};
     await writeOmpConfig(i,dir,config);
     await docker("run","--rm","--network","none","--read-only","--pids-limit","64","--memory","256m","--user","0:0","-v",`omp-${i.owner}:/target`,"node:24-alpine","chown","-R","1000:1000","/target");
     return {...i,mode:pkg.mode};
@@ -329,15 +330,16 @@ export async function discardOmp(i:Omp){
     await dockerCleanup("volume","rm",volume);
   });
 }
-export function ompPing(port:number){
-  return new Promise<number>((resolve,reject)=>{
+export async function ompPing(port:number){return (await ompInfo(port)).online;}
+export function ompInfo(port:number){
+  return new Promise<{online:number;max:number;locked:boolean}>((resolve,reject)=>{
     const s=createSocket("udp4");
     const packet=Buffer.from([83,65,77,80,127,0,0,1,port&255,port>>8,105]);
     const timer=setTimeout(()=>{s.close();reject(Error("Keine open.mp-Antwort."));},1200);
     s.once("error",e=>{clearTimeout(timer);s.close();reject(e);});
     s.on("message",(b,r)=>{
       if(r.port!==port||r.address!=="127.0.0.1"||b.length<16||!b.subarray(0,11).equals(packet))return;
-      clearTimeout(timer);s.close();resolve(b.readUInt16LE(12));
+      clearTimeout(timer);s.close();resolve({online:b.readUInt16LE(12),max:b.readUInt16LE(14),locked:b[11]!==0});
     });
     s.send(packet,port,"127.0.0.1");
   });

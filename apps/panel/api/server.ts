@@ -27,6 +27,7 @@ import {fields} from "../../../packages/config/properties.ts";
 import {initialProperties,properties} from "../../../packages/config/properties.ts";
 import {initializeProperties} from "../../../packages/docker/paper.ts";
 import {terrariaOverview} from "../../../packages/docker/terraria.ts";
+import {ompInfo} from "../../../packages/docker/openmp.ts";
 import {mergeConfig} from "../../../packages/config/merge.ts";
 import {cloneBackup,dropBackup,generateDefaults,rollback,snapshot as snapshotFiles,type Backup} from "../../../packages/docker/paper.ts";
 import {consoleLine,consoleOutput,sendConsole} from "../../../packages/docker/paper.ts";
@@ -2253,9 +2254,9 @@ app.get("/api/my-servers",async()=>{
     })),
     Promise.all((get<Omp[]>("openmp")??[]).map(async w=>{
       const running=await ompRunning(w).catch(()=>null);
-      const count=running?await ompPing(w.port).catch(()=>null):null;
+      const count=running?await ompInfo(w.port).catch(()=>null):null;
       return {owner:w.owner,kind:"openmp",game:"open.mp",brand:"openmp-game",name:w.name,port:w.port,protocol:"UDP",addresses:addresses(w.exposure),exposure:w.exposure??"local",
-        state:running===null?"unknown":running?"running":"stopped",players:count===null?null:{online:count,max:32},resources:await resourceUsage({kind:"openmp",server:w},running===true),
+        state:running===null?"unknown":running?"running":"stopped",players:count===null?null:{online:count.online,max:count.max},resources:await resourceUsage({kind:"openmp",server:w},running===true),
         version:ompVersion,readiness:count===null?undefined:"Bereit",details:[`Gamemode: ${w.mode}`,`open.mp ${ompVersion}`]};
     })),
     Promise.all(GAME_IDS.map(kind=>Promise.all((get<GameWorld[]>(kind)??[]).map(async w=>{
@@ -4502,7 +4503,11 @@ app.post("/api/openmp",{bodyLimit:134217728},async req=>{
     const install=async(name:string,port:number,exposure:Exposure|undefined,start:OmpStart,rconPassword:unknown,resources?:{cpuCores?:number|null;memoryMiB?:number|null})=>{
       const password=validateOmpRconPassword(rconPassword);
       const join=req.headers["x-openmp-join-password"];
-      const changes=join===undefined?undefined:creationChanges("openmp",managedConfigSpecs("openmp"),{password:z.string().regex(/^[A-Za-z0-9_.@!-]{1,32}$/).parse(join)});
+      const slots=req.headers["x-openmp-slots"];
+      const changes=creationChanges("openmp",managedConfigSpecs("openmp"),{
+        ...(slots===undefined?{}:{max_players:z.string().regex(/^[1-9]\d{0,3}$/).parse(slots)}),
+        ...(join===undefined?{}:{password:z.string().regex(/^[A-Za-z0-9_.@!-]{1,32}$/).parse(join)})
+      });
       await requirePorts("openmp",port);
       step="Open.mp und Linux-Laufzeit installieren";
       let created:Omp|undefined,packageInfo:{imported:number;skipped:number;mode:string}|undefined;

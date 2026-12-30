@@ -16,6 +16,7 @@ export const draftSchema=z.strictObject({
 export type CreationDraft=z.infer<typeof draftSchema>;
 export function parseDraft(kind:string,options:ConfigOption[],input:unknown){
   const data=draftSchema.parse(input);
+  if(kind==="openmp"&&data.slots!==undefined&&data.slots>1000)throw Error("Maximale Spielerzahl: 1–1000");
   const byKey=new Map(options.map(o=>[optionId(o),o]));
   if(kind==="minecraft")initialProperties("",data.values);
   else for(const [key,value] of Object.entries(data.values)){

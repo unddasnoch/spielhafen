@@ -1,4 +1,8 @@
-# Arbeitsstand 1.23.2 – 30.12.2026
+# Arbeitsstand 1.23.3 – 30.12.2026
+
+Etappe 12: open.mp 1.6.7.3218 lokal mit 17 Plätzen gestartet. UDP meldet Passwortschutz bei GunGame, nach Wechsel auf Derby und anschließend offene Anmeldung nach Abschalten. Test: `node scripts/check-openmp-access.mjs`. Kein Clientbeitritt. Weitere Varianten und externe Netzwerkwege offen.
+
+## Vorheriger Stand 1.23.2
 
 Etappe 12, Teilabnahme: Terraria 1.4.6.2, tModLoader 2026.10.3.1 und TShock 6.2.1 real heruntergeladen und lokal gestartet. Weltname, Seed, Größe, Schwierigkeit und identische Welt-ID nach Neustart aus der Weltdatei geprüft. TCP-Listener im Container geprüft. Kein Clientbeitritt.
 

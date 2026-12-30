@@ -4,6 +4,19 @@ import {MANAGED_KINDS,managedConfigSpecs} from "../packages/docker/management.ts
 import {creationChanges} from "../packages/config/creation.ts";
 import {parseDraft} from "../packages/config/creation-draft.ts";
 
+test("open.mp: Spielerlimit in Entwurf und Installation",()=>{
+  const specs=managedConfigSpecs("openmp"),options=specs[0].options;
+  for(const slots of [1,32,1000]){
+    const draft=parseDraft("openmp",options,{name:"Test",slots,enabled:["password"]});
+    assert.equal(draft.slots,slots);
+    assert.equal(creationChanges("openmp",specs,{max_players:String(slots)}).get("config.json")?.max_players,String(slots));
+  }
+  for(const slots of [0,1.5,1001]){
+    assert.throws(()=>parseDraft("openmp",options,{name:"Test",slots}));
+    assert.throws(()=>creationChanges("openmp",specs,{max_players:String(slots)}));
+  }
+});
+
 test("Entwürfe: alle Zugänge speichern nur den Schalter, nie das Geheimnis",()=>{
   for(const kind of MANAGED_KINDS){
     const options=managedConfigSpecs(kind).flatMap(s=>s.options);

@@ -16,13 +16,16 @@ const mib=(bytes:number)=>(bytes/1048576).toFixed(1)+" MiB";
 export function OpenMP({busy,step,run,onNavigate}:{busy:boolean;step?:string;run:(fn:()=>Promise<void>)=>Promise<void>;onNavigate?:(page:string)=>void}){
   const [status,set]=useState<Status>(),[name,rename]=useState("Mein open.mp-Server"),[port,edit]=useState(7777),[exposure,setExposure]=useState<Exposure>("local"),[installing,setInstalling]=useState(false);
   const [join,setJoin]=useState<string>();
-  const joinHeaders:Record<string,string>=join?{"X-OpenMP-Join-Password":join}:{};
+  const [slots,setSlots]=useState(32);
+  const validSlots=Number.isInteger(slots)&&slots>=1&&slots<=1000;
+  const joinHeaders:Record<string,string>={"X-OpenMP-Slots":String(slots),...join?{"X-OpenMP-Join-Password":join}:{}};
   const [rconPassword,setRconPassword]=useState("");
   const rconValid=/^[A-Za-z0-9]{8,32}$/.test(rconPassword)&&!/^change-?me\d*$/i.test(rconPassword);
   const [startMode,setStartMode]=useState<StartMode>("gungame"),[upload,selectUpload]=useState<File>(),[error,warn]=useState("");
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults("openmp");
   const [resources,setResources]=useState<ResourceChoice>();
-  const draft=useGameDraft("openmp","",{name,port,exposure,resources,mode:startMode,enabled:join===undefined?[]:["password"]},d=>{
+  const draft=useGameDraft("openmp","",{name,port,exposure,resources,slots,mode:startMode,enabled:join===undefined?[]:["password"]},d=>{
+    setSlots(d.slots??32);
     rename(d.name);edit(d.port??7777);setExposure(d.exposure??"local");setResources(d.resources??resourceDefaults);
     chooseMode(d.mode==="package"||d.mode==="amx"?d.mode:"gungame");setJoin(d.enabled.includes("password")?"":undefined);setRconPassword("");
   });
@@ -42,7 +45,7 @@ export function OpenMP({busy,step,run,onNavigate}:{busy:boolean;step?:string;run
     selectUpload(file);
   }
   async function install(){
-    if(!name.trim()||port<1024||port>65535)return;
+    if(!validSlots||!name.trim()||port<1024||port>65535)return;
     if(!rconValid){warn("Bitte ein gültiges RCON-Passwort festlegen: 8–32 Zeichen, nur Buchstaben und Zahlen, kein Standardplatzhalter.");return;}
     if(startMode!=="gungame"&&!upload){warn("Bitte zuerst eine Datei auswählen.");return;}
     setInstalling(true);warn("");
@@ -68,7 +71,7 @@ export function OpenMP({busy,step,run,onNavigate}:{busy:boolean;step?:string;run
   const fileOk=startMode==="gungame"||!!upload;
   return <>
     <small>GTA SAN ANDREAS · MULTIPLAYER</small><h1>open.mp</h1>
-    <p>Server {status?.version} · 32 Plätze · UDP · keine öffentliche Ankündigung</p>
+    <p>Server {status?.version} · UDP · keine öffentliche Ankündigung</p>
     <SetupGuide steps={[
       {title:"Server einrichten",details:"Name, Port, Zugriff, RCON-Passwort und Startoption festlegen.",state:installing||startMode!=="gungame"?"done":"current"},
       ...(startMode!=="gungame"?[{title:startMode==="amx"?"AMX-Datei auswählen":"Serverpaket auswählen",details:"Die Datei auswählen. Das Panel prüft und übernimmt sie bei der Installation.",state:installing?"done" as const:"current" as const}]:[]),
@@ -80,6 +83,7 @@ export function OpenMP({busy,step,run,onNavigate}:{busy:boolean;step?:string;run
       <fieldset className="omp-setup" disabled={busy||!!step||installing}>
         <div className="setup-fields">
           <SetupNameField value={name} onChange={rename}/>
+          <label>Maximale Spielerzahl<input type="number" min={1} max={1000} required value={slots||""} onChange={e=>setSlots(Number(e.target.value))}/></label>
           <SetupPortField label="UDP-Port" check={portCheck} onChange={edit}/>
           <div className="setup-option">
             <label className="check-option"><Switch help={["Spieler benötigen dieses Passwort zum Beitreten.","Players need this password to join."]} checked={join!==undefined} onChange={e=>setJoin(e.target.checked?"":undefined)}/>Beitrittspasswort</label>
@@ -125,10 +129,11 @@ export function OpenMP({busy,step,run,onNavigate}:{busy:boolean;step?:string;run
           :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
         <SetupReview version={status?.version} exposure={exposure} ports={portSummary(portCheck,port+" UDP")} resources={resources}>
           <div><dt>Gamemode</dt><dd>{startMode}</dd></div>
+          <div><dt>Maximale Spielerzahl</dt><dd>{validSlots?slots:"1–1000"}</dd></div>
           <div><dt>Beitrittspasswort</dt><dd>{join===undefined?"Aus":join?"Eingegeben":"Fehlt"}</dd></div>
           <div><dt>RCON</dt><dd>{rconValid?"Eingegeben":"Pflichtfeld prüfen"}</dd></div>
         </SetupReview>
-        <SetupAction reason={(join!==undefined&&!/^[A-Za-z0-9_.@!-]{1,32}$/.test(join)?"Beitrittspasswort: A–Z, a–z, 0–9, _.@!-":"")||(busy||!!step||installing?"Ein anderer Vorgang läuft oder die Daten werden geladen.":"")||(!name.trim()?"Gib einen Namen für den Server ein.":"")||setupPortBlocker(portCheck)||(!fileOk?"Wähle die erforderliche Datei für diese Startoption.":"")||(!rconValid?"Gib ein gültiges RCON-Passwort ein.":"")||(!validResourceChoice(resources)?"Prüfe CPU und RAM.":"")} onClick={()=>void install()}>{installing?"Wird installiert und gestartet …":"Installieren und starten"}</SetupAction>
+        <SetupAction reason={(!validSlots?"Maximale Spielerzahl: 1–1000":"")||(join!==undefined&&!/^[A-Za-z0-9_.@!-]{1,32}$/.test(join)?"Beitrittspasswort: A–Z, a–z, 0–9, _.@!-":"")||(busy||!!step||installing?"Ein anderer Vorgang läuft oder die Daten werden geladen.":"")||(!name.trim()?"Gib einen Namen für den Server ein.":"")||setupPortBlocker(portCheck)||(!fileOk?"Wähle die erforderliche Datei für diese Startoption.":"")||(!rconValid?"Gib ein gültiges RCON-Passwort ein.":"")||(!validResourceChoice(resources)?"Prüfe CPU und RAM.":"")} onClick={()=>void install()}>{installing?"Wird installiert und gestartet …":"Installieren und starten"}</SetupAction>
       </fieldset>
     </section>
   </>;

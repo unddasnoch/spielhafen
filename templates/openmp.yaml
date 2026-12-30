@@ -18,4 +18,5 @@ configs:
   - path: config.json
     format: json
     options:
+      - {key: [max_players], type: integer, min: 1, max: 1000, label: {de: Maximale Spielerzahl}}
       - {key: [password], type: password, maxLength: 32, label: {de: Beitrittspasswort}}
