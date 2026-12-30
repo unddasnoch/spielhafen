@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.23.13] - 2026-12-30
+
+### Added
+- Lokaler Test für drei mögliche Satisfactory-Dateipfade sowie fehlende Serverdateien.
+
+### Changed
+- Die Installationsprüfung berücksichtigt das Unreal-Unterverzeichnis `FactoryGame/Binaries/Linux`.
+
+### Fixed
+- Satisfactory bricht bei einer dort vorhandenen Serverdatei nicht mehr wegen einer fehlenden Datei im Hauptordner ab.
+
+### Known issues
+- Nur mit lokalen Testdateien geprüft. Ein erneuter Steam-Download und Spielstart stehen aus.
+
 ## [1.23.12] - 2026-12-30
 
 ### Added

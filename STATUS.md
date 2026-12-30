@@ -1,6 +1,11 @@
-# Arbeitsstand 1.23.12 – 30.12.2026
+# Arbeitsstand 1.23.13 – 30.12.2026
 
-Etappe 10 offen. SteamCMD mit anonymem Zugang und ausschließlich freigegebenem Steam-Nutzungsvertrag. Valheim, Core Keeper und Unturned installiert, konfiguriert und zweimal ohne Netzwerk gestartet. Interne UDP-Sockets bestätigt, keine Clientbeitritte. Project Zomboid beim ersten Offlineversuch beendet. Weitere Prüfungen laufen.
+Etappe 10 pausiert. Etappen 11 und 12 warten. Am 30.12. auf Nutzerwunsch alle langen Downloads gestoppt. Keine automatische Fortsetzung.
+
+- Installiert, konfiguriert und zweimal ohne Netzwerk mit mindestens einem internen UDP-Socket gestartet: Valheim, Core Keeper, Unturned, Palworld, V Rising und ARK: Survival Ascended. Keine Clientbeitritte nachgewiesen.
+- Installiert und konfiguriert: Don't Starve Together und Garry's Mod (Token fehlen). Project Zomboid und 7 Days to Die beendeten sich offline. Rust und Sons of the Forest ohne bestätigten Spielport im Testzeitraum.
+- Satisfactory: Exit 42, Dateiprüfung erweitert, erneuter Download offen. ARK SE: SteamCMD Exit 8. Abgebrochen: Arma Reforger, Conan Exiles und CS2. Noch ausstehend: Soulmask, Space Engineers (vorbereitete Instanz erforderlich), CoD BO3, TF2 und CS:GO Legacy.
+- Später pro Spiel einzeln mit `scripts/check-steam-live.mjs` fortsetzen. Herstellerabgleich, Wirksamkeit der Einstellungen und verbleibende Fehler vor Abschluss von Etappe 10 prüfen.
 
 Palworld: Referenz https://docs.palworldgame.com/settings-and-operation/configuration/ für zusätzliche Optionen und Abhängigkeiten. Chrome DE/EN je 54 Zugangsfelder, 266 Formularlayouts. Projekt-Zomboid-Startpasswort über festen Leseweg, keine freie Pfadauswahl.
 

@@ -36,3 +36,14 @@ grep -A1 -Fx '+server.seed' arguments | grep -qx 824633
 grep -A1 -Fx '+server.worldsize' arguments | grep -qx 3456
 grep -A1 -Fx '+server.pve' arguments | grep -qx true
 echo 'Valheim, Soulmask, Rust: launch arguments verified using local stubs'
+sed "s|/data|$root|g;s|/home/game/steam/steamcmd.sh|/bin/true|g;s/\r$//" "$repo/images/satisfactory/run.sh" > satisfactory.sh
+cp capture FactoryServer.sh
+if bash satisfactory.sh install; then exit 1; else test "$?" = 42; fi
+mkdir -p FactoryGame/Binaries/Linux
+for binary in FactoryGame/Binaries/Linux/FactoryServer{,-Linux-Shipping} FactoryServer-Linux-Shipping; do
+  echo stub > "$binary"
+  bash satisfactory.sh install
+  test -x "$binary"
+  rm "$binary"
+done
+echo 'Satisfactory: nested and legacy binary locations verified with stubs'
