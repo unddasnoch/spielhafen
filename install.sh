@@ -432,11 +432,7 @@ NEEDS_SETUP=0
 if printf '%s' "$SETUP_JSON" | grep -q '"required":true'; then
   NEEDS_SETUP=1
   CODE="$(read_setup_code || true)"
-  if [ -z "$CODE" ]; then
-    if [ "$USE_PLAIN" = 1 ]; then CODE="$($DOCKER logs spielhafen-panel 2>&1 | sed -n 's/.*Einrichtungscode (15 Minuten): \([A-Za-z0-9]*\).*/\1/p' | tail -n 1 || true)"
-    else CODE="$($COMPOSE logs panel 2>&1 | sed -n 's/.*Einrichtungscode (15 Minuten): \([A-Za-z0-9]*\).*/\1/p' | tail -n 1 || true)"; fi
-  fi
-  [ -n "$CODE" ] || die "Einrichtungscode konnte nicht gelesen werden. Logs prüfen: $(panel_logs_cmd)"
+  [ -n "$CODE" ] || die "Einrichtungscode konnte nicht gelesen werden. /data/SETUP-CODE.txt im Panel prüfen."
 fi
 
 say ""
@@ -444,6 +440,7 @@ say "═════════════════════════
 if [ "$NEEDS_SETUP" = 1 ]; then
   say "  ${C_OK}✓ Spielhafen ist bereit – jetzt einrichten${C_0}"
   say "────────────────────────────────────────────────────────────"
+  if [ -t 1 ]; then
   say "  Ersteinrichtung öffnen (der Link enthält den Code):"
   say "    Auf diesem Rechner:  http://127.0.0.1:${PORT}/#setup=${CODE}"
   SHOWN=0
@@ -455,7 +452,10 @@ if [ "$NEEDS_SETUP" = 1 ]; then
   if [ "$SHOWN" = 0 ]; then say "    Im Netzwerk:         http://<IP-dieses-Servers>:${PORT}/#setup=${CODE}"; fi
   say ""
   say "  Einrichtungscode: ${C_B}${CODE}${C_0}   (15 Minuten gültig)"
-  say "  Der Assistent führt durch: Konto → Dein Weg → Systemcheck → Fertig."
+  else
+    say "  Link und Einrichtungscode im Panel-Container: /data/SETUP-CODE.txt"
+  fi
+  say "  Der Assistent führt durch: Konto → Modus → Einrichtung → Systemprüfung → Abschluss."
   say "  Wichtig: Der Link ist nur so lange gültig. Abgelaufen? Einfach ./install.sh erneut ausführen."
 else
   say "  ${C_OK}✓ Spielhafen läuft und ist bereits eingerichtet${C_0}"

@@ -1,7 +1,7 @@
 import {spawn,execFileSync} from "node:child_process";
 import {once} from "node:events";
 import {randomBytes} from "node:crypto";
-import {mkdtempSync,rmSync} from "node:fs";
+import {mkdtempSync,rmSync,readFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {DatabaseSync} from "node:sqlite";
@@ -38,7 +38,7 @@ try{
     out+=chunk;
     if(out.includes(origin))break;
   }
-  const code=out.match(/Minuten\): (\w+)/)?.[1];
+  const code=readFileSync(join(root,"SETUP-CODE.txt"),"utf8").match(/^Einrichtungscode: (\w+)$/m)?.[1];
   assert.ok(code&&out.includes(origin));
   await api("login",{code,password:randomBytes(24).toString("hex")});
   for(const kind of kinds){

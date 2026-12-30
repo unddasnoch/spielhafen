@@ -49,7 +49,7 @@ type Status={profiles:Profile[];servers:Server[];contact:string;draft:null|{upda
   instance:null|{release:Release;heap:number};step:string;status:string;termsUrl:string;
   heap:{label:string;min:number;max:number;default?:number}};
 export async function api(path:string,body?:object,extraHeaders?:Record<string,string>){
-  const task=body instanceof File?"Datei hochladen und prüfen":body?"Anfrage wird bearbeitet":
+  const task=path==="setup/draft"||path==="setup/code/check"?undefined:body instanceof File?"Datei hochladen und prüfen":body?"Anfrage wird bearbeitet":
     ({packs:"Modpacks suchen","pack-versions":"Pack-Versionen laden",versions:"Serverversionen laden",secrets:"Schlüsselstatus laden"} as Record<string,string>)[path.split("?")[0]];
   const id=Symbol(),method=body?"POST":"GET",target=`/api/${path}`;
   const headers=(contentType?:string)=>({...(contentType?{"Content-Type":contentType}:{}),...(extraHeaders??{})});
@@ -218,7 +218,7 @@ function App(){
     {auth?.authenticated&&(inCatalog||plan)&&page!=="Katalog"&&<nav className="crumbs" aria-label="Katalogpfad">
       {path.map(v=>v===page?<span key={v} aria-current="page" translate={plan?"no":undefined}>{plan?.plan.title??v}</span>:<button key={v} disabled={busy} onClick={()=>go(v)}>{v}</button>)}
     </nav>}
-    {auth?.member?<MemberPanel member={auth.member}/>:auth&&!auth.onboarded ? <SetupWizard auth={auth} onAuth={setAuth} onDone={goCatalog=>{setAuth({setup:false,authenticated:true,onboarded:true});go(goCatalog?"Katalog":"Start");}}/> :
+    {auth?.member?<MemberPanel member={auth.member}/>:auth&&!auth.onboarded&&(auth.setup||auth.authenticated) ? <SetupWizard auth={auth} onAuth={setAuth} onDone={goCatalog=>{setAuth({setup:false,authenticated:true,onboarded:true});go(goCatalog?"Katalog":"Start");}}/> :
      !auth?.authenticated ? <LoginCard onAuthenticated={setAuth}/>:page==="System"?<SystemPage/>:page==="Patch Notes"?<><div className="server-page-heading"><div><small>AKTUELLES</small><h2>Patch Notes</h2><p>Was ist neu im Panel? Alle Änderungen seit Version 0.1.0 – die neueste Version steht oben.</p></div><button className="quiet" onClick={()=>go("Start")}>Zur Startseite</button></div><StartInfo/></>:page==="Tresor"?<Secrets/>:page==="open.mp"?<>{message}<OpenMP busy={busy} step={s?.step} run={run} onNavigate={navigateAfterSetup}/></>:<>
       {page==="Modpacks"?<>{importButton}<p>Lokales Serverpack oder Modrinth-Datei bis 128 MiB. Startskripte, Welt und Zugangsdaten vor dem Upload aus dem Archiv entfernen.</p>{message}<Packs loader={loader} change={change} locked={busy||!!d} start={startPack}/>
         {d&&<button onClick={()=>go("Minecraft")}>Installation fortsetzen</button>}</>:<>

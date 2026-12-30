@@ -1,5 +1,6 @@
-import {Switch} from "./ui.tsx";
-import {useEffect,useMemo,useRef,useState,type FormEvent,type ReactNode} from "react";
+import {SetupFlow,StatusBox,ActionBar} from "./ui.tsx";
+import {ModePicker,modes,PasswordEntry,Strength,takeSetupCode,type Mode} from "./first-run.tsx";
+import {useEffect,useRef,useState,type FormEvent,type ReactNode} from "react";
 import {
   ACCESS_MODES,MAIN_SETUP_PATHS,MORE_SETUP_PATHS,isLocalPanelPath,isMorePath,isVpsPath,setupPathInfo,usesExternalServer,
   type AccessMode,type CheckReport,type SetupCheck,type SetupPath,type SetupPathInfo,type VpnProvider,
@@ -25,7 +26,7 @@ type CheckResponse=CheckReport&{path:SetupPath;access:AccessMode;detectedAccess:
   currentHost:string;actions:{startDocker?:CheckAction}};
 type RelayStatus={dockerReachable:boolean;secretStored:boolean;container:string;running:boolean;logs:string;containerName:string;image:string};
 type VpnStatus={dockerReachable:boolean;tailscale:{container:string;running:boolean;ip:string|null;keyStored:boolean;logs:string;containerName:string;image:string};zerotier:{automatic:boolean}};
-type Step="account"|"path"|"check"|"done";
+type Step="account"|"path"|"configure"|"check"|"done";
 type IconName=SetupPathInfo["icon"]|"laptop"|"wifi"|"globe"|"check"|"alert"|"x"|"refresh"|"arrow"|"info"|"spark"|"chevron"|"copy";
 
 const ICONS:Record<IconName,ReactNode>={
@@ -483,22 +484,23 @@ function NextSteps({path,profile,check}:{path:SetupPath;profile?:Profile;check?:
 // ---------- Ersteinrichtungs-Assistent ----------
 
 export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:AuthState)=>void;onDone:(goCatalog:boolean)=>void}){
-  const initialCode=useMemo(()=>/#setup=([A-Za-z0-9]+)/.exec(location.hash)?.[1]??"",[]);
-  useEffect(()=>{ if(/#setup=/.test(location.hash)) history.replaceState(null,"",location.pathname+location.search); },[]);
+  const [en,language]=useState(()=>auth.authenticated?english:(sessionStorage.getItem("setup.language")??(english?"en":"de"))==="en");
+  const t=(de:string,eng:string)=>en?eng:de;
   const [step,setStep]=useState<Step>(auth.authenticated?"path":"account");
   const [expired,setExpired]=useState(false);
-  const [code,setCode]=useState(initialCode);
+  const [code,setCode]=useState(takeSetupCode);
+  const [fromLink,markLink]=useState(!!code);
+  const [verification,verify]=useState<"idle"|"checking"|"valid"|"failed">("idle");
   const [codeNotice,setCodeNotice]=useState("");
   const [codeDialog,setCodeDialog]=useState(false);
   const [codeBusy,setCodeBusy]=useState(false);
   const [codeDialogError,setCodeDialogError]=useState("");
   const [password,setPassword]=useState("");
   const [repeat,setRepeat]=useState("");
-  const [showPassword,setShowPassword]=useState(false);
   const [busy,setBusy]=useState(false);
   const [checking,setChecking]=useState(false);
   const [error,setError]=useState("");
-  const [path,setPath]=useState<SetupPath|undefined>();
+  const [path,setPath]=useState<Mode>("local");
   const [access,setAccess]=useState<AccessMode>("local");
   const [publicHost,setPublicHost]=useState("");
   const [vpsHost,setVpsHost]=useState("");
@@ -506,56 +508,89 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
   const [vpnAddress,setVpnAddress]=useState("");
   const [check,setCheck]=useState<CheckResponse|undefined>();
   const [profile,setProfile]=useState<Profile|undefined>();
-  const initialized=useRef(false);
+  const [loaded,ready]=useState(false),[saveError,failed]=useState(false);
+  const writes=useRef(Promise.resolve());
+  const requestId=useRef(0);
   const dockerFix=useDockerFix(()=>refreshCheck());
+  useEffect(()=>{
+    if(step==="account")sessionStorage.setItem("setup.language",en?"en":"de");
+    else sessionStorage.removeItem("setup.language");
+  },[step,en]);
 
   useEffect(()=>{ window.scrollTo(0,0); },[step]);
   useEffect(()=>{
-    if(auth.authenticated) return;
-    api("setup").then((data:any)=>{ if(data?.required) setExpired(Boolean(data.expired)); }).catch(()=>{});
+    if(auth.authenticated||expired)return;
+    let active=true,timer:number|undefined;
+    verify("idle");
+    if(code.length===16){
+      timer=window.setTimeout(async()=>{
+        verify("checking");
+        try{
+          const result=await api("setup/code/check",{code});
+          if(active){verify("valid");timer=window.setTimeout(()=>setExpired(true),result.expiresInMs);}
+        }catch{
+          if(active)verify("failed");
+          const info=await api("setup").catch(()=>null);
+          if(active&&info?.expired)setExpired(true);
+        }
+      },350);
+    }else void api("setup").then(data=>{if(active&&data.expired)setExpired(true);}).catch(()=>{});
+    return ()=>{active=false;clearTimeout(timer);};
+  },[auth.authenticated,code,expired]);
+
+  useEffect(()=>{
+    if(!auth.authenticated)return;
+    let active=true;
+    void api("setup/draft").then(({draft,detected})=>{
+      if(!active)return;
+      if(draft){
+        setStep(draft.step);setPath(draft.path);setVpnProvider(draft.vpnProvider);setVpnAddress(draft.vpnAddress);
+        setVpsHost(draft.vpsHost);setPublicHost(draft.publicHost);
+      }
+      setAccess(detected==="local"?draft?.access??"local":"lan");
+      ready(true);
+    }).catch(()=>{if(active)setError(t("Fortschritt konnte nicht geladen werden. Seite neu laden.","Could not load progress. Reload the page."));});
+    return ()=>{active=false;};
   },[auth.authenticated]);
+  useEffect(()=>{
+    if(!loaded||step==="account"||step==="done")return;
+    const host=(value:string)=>/^[a-zA-Z0-9.-]{0,255}$/.test(value)?value:"";
+    const body={step,path,access,publicHost:host(publicHost),vpsHost:host(vpsHost),vpnProvider,vpnAddress:/^[0-9.]{0,15}$/.test(vpnAddress)?vpnAddress:""};
+    const invalid=path==="cgnat"&&(body.publicHost!==publicHost||body.vpsHost!==vpsHost)||path==="vpn"&&body.vpnAddress!==vpnAddress;
+    writes.current=writes.current.then(async()=>{
+      try{await api("setup/draft",body);failed(invalid);}catch{failed(true);}
+    });
+  },[loaded,step,path,access,publicHost,vpsHost,vpnProvider,vpnAddress]);
 
   async function fetchCheck(overrides:{path?:SetupPath;access?:AccessMode;publicHost?:string;vpsHost?:string;vpnProvider?:VpnProvider;vpnAddress?:string}={}):Promise<CheckResponse>{
     const p=overrides.path??path;
-    const ph=overrides.publicHost??publicHost;
-    const vh=overrides.vpsHost??vpsHost;
+    const ph=p==="cgnat"?overrides.publicHost??publicHost:"";
+    const vh=p==="cgnat"?overrides.vpsHost??vpsHost:"";
     const params=new URLSearchParams();
     if(p) params.set("path",p);
-    params.set("access",overrides.access??effectiveAccess(p,access,ph,check?.detectedAccess));
+    params.set("access",overrides.access??(ph.trim()?"domain":access));
+    if(![ph,vh].every(v=>/^[a-zA-Z0-9.-]{0,255}$/.test(v)))throw Error(t("Nur Hostname oder IP-Adresse eingeben.","Enter a hostname or IP address only."));
     if(ph.trim()) params.set("publicHost",ph.trim());
     if(vh.trim()) params.set("vpsHost",vh.trim());
     if(p==="vpn"){
       params.set("vpnProvider",overrides.vpnProvider??vpnProvider);
-      params.set("vpnAddress",(overrides.vpnAddress??vpnAddress).trim());
+      const address=(overrides.vpnAddress??vpnAddress).trim();
+      if(!/^[0-9.]{0,15}$/.test(address))throw Error(t("VPN-Adresse prüfen.","Check the VPN address."));
+      params.set("vpnAddress",address);
     }
     return await api("setup/check?"+params.toString()) as CheckResponse;
   }
   async function refreshCheck(overrides:{path?:SetupPath;access?:AccessMode;publicHost?:string;vpsHost?:string;vpnProvider?:VpnProvider;vpnAddress?:string}={}){
+    const id=++requestId.current;
     setChecking(true); setError("");
-    try{ const data=await fetchCheck(overrides); setCheck(data); return data; }
-    catch(e){ setError(errorText(e)); return undefined; }
-    finally{ setChecking(false); }
+    try{ const data=await fetchCheck(overrides); if(id===requestId.current)setCheck(data); return data; }
+    catch(e){ if(id===requestId.current)setError(errorText(e)); return undefined; }
+    finally{ if(id===requestId.current)setChecking(false); }
   }
 
   useEffect(()=>{
-    if(step!=="path"||check) return;
-    let active=true;
-    setChecking(true);
-    fetchCheck().then(data=>{
-      if(!active) return;
-      setCheck(data);
-      if(!initialized.current){
-        initialized.current=true;
-        setPath(previous=>previous??data.recommendedPath??undefined);
-        setAccess(data.detectedAccess==="domain"?"lan":data.detectedAccess);
-      }
-    }).catch(e=>{ if(active) setError(errorText(e)); }).finally(()=>{ if(active) setChecking(false); });
-    return ()=>{active=false;};
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[step,check]);
-
-  useEffect(()=>{
-    if(step!=="check") return;
+    if(step!=="check"){requestId.current++;setChecking(false);return;}
+    setCheck(undefined);
     void refreshCheck();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[step]);
@@ -567,7 +602,9 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
     if(password!==repeat){ setError("Die Passwörter stimmen nicht überein. Bitte beide Felder identisch ausfüllen."); return; }
     setBusy(true);
     try{
-      await api("setup/account",{code:code.trim(),password});
+      await api("setup/account",{code:code.trim(),password,language:en?"en":"de"});
+      setCode("");
+      if(en!==english){location.reload();return;}
       onAuth({setup:false,authenticated:true,onboarded:false});
       setPassword(""); setRepeat("");
       setStep("path");
@@ -583,135 +620,125 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
     try{
       const result:any=await api("setup/code/refresh",{});
       setCodeDialog(false); setExpired(false); setCode("");
-      setCodeNotice(`Neuer Einrichtungscode wurde erzeugt (${Math.round((result?.expiresInSeconds??900)/60)} Minuten gültig). Er steht jetzt in data/SETUP-CODE.txt (im Container /data/SETUP-CODE.txt) und im Startfenster/Log des Panels. Bitte dort abschreiben und oben einfügen.`);
+      markLink(false);setError("");
+      setCodeNotice(t("Neuen Code aus data/SETUP-CODE.txt eingeben.","Enter the new code from data/SETUP-CODE.txt.")+` (${Math.ceil(result.expiresInSeconds/60)} min)`);
     }catch(e){ setCodeDialogError(errorText(e)); }
     finally{ setCodeBusy(false); }
   }
 
   async function finish(){
-    const selected=path??"local";
-    const effective=effectiveAccess(selected,access,publicHost,check?.detectedAccess);
-    if(selected==="local"&&effective==="domain"&&!publicHost.trim()){
-      setError("Bitte eine Domain eintragen (z. B. panel.deinedomain.de) oder Zugriff „Heimnetz (LAN)“ wählen.");
-      return;
-    }
+    const selected=path;
+    const effective=selected==="cgnat"&&publicHost.trim()?"domain":access;
     setBusy(true); setError("");
     try{
       const body:Record<string,string>={path:selected,access:effective};
-      if(publicHost.trim()) body.publicHost=publicHost.trim();
-      if(vpsHost.trim()) body.vpsHost=vpsHost.trim();
+      if(selected==="cgnat"&&publicHost.trim()) body.publicHost=publicHost.trim();
+      if(selected==="cgnat"&&vpsHost.trim()) body.vpsHost=vpsHost.trim();
       if(selected==="vpn"){ body.vpnProvider=vpnProvider; body.vpnAddress=vpnAddress.trim(); }
+      await writes.current;
       const result:any=await api("setup/profile",body);
       setProfile(result.profile);
-      const fresh=await fetchCheck({path:selected,access:effective});
-      setCheck(fresh);
       setStep("done");
     }catch(e){ setError(errorText(e)); }
     finally{ setBusy(false); }
   }
 
-  const steps:[Step,string][]=[["account","Konto"],["path","Dein Weg"],["check","Systemcheck"],["done","Fertig"]];
+  const steps:[Step,string][]=[["account",t("Konto","Account")],["path",t("Modus","Mode")],["configure",t("Einrichtung","Setup")],["check",t("Systemprüfung","System check")],["done",t("Abschluss","Finish")]];
   const currentIndex=steps.findIndex(([id])=>id===step);
   const savedPath=profile?.path??path??"local";
   const savedInfo=setupPathInfo(savedPath)!;
-  const effective=effectiveAccess(path,access,publicHost,check?.detectedAccess);
-  const pathInfo=setupPathInfo(path);
   const openPoints=check?[...check.missing,...check.recommended]:[];
-  const external=usesExternalServer(path);
-  const localPanel=isLocalPanelPath(path);
+  const blocker=expired?t("Neuen Code anfordern.","Request a new code."):verification!=="valid"?t("Gültigen Einrichtungscode eingeben.","Enter a valid setup code."):
+    password.length<12||password.length>256?t("12 bis 256 Zeichen verwenden.","Use 12 to 256 characters."):password!==repeat?t("Beide Passwörter müssen übereinstimmen.","Passwords must match."):"";
+  if(auth.authenticated&&!loaded)return <StatusBox tone={error?"bad":"neutral"} title={error||t("Lade Fortschritt …","Loading progress…")}/>;
 
   return <section className="wizard" aria-labelledby="wizard-title">
-    <header className="wizard-head">
-      <small>SPIELHAFEN · ERSTEINRICHTUNG</small>
-      <ol className="wizard-steps" aria-label="Fortschritt">
+    <header className="wizard-head" translate={step==="account"?"no":undefined}>
+      <small>SPIELHAFEN · {t("ERSTEINRICHTUNG","FIRST SETUP")}</small>
+      <ol className="wizard-steps" aria-label={t("Fortschritt","Progress")}>
         {steps.map(([id,label],index)=><li key={id} className={index<currentIndex?"is-done":index===currentIndex?"is-current":""} aria-current={index===currentIndex?"step":undefined}>
           <span className="step-num" aria-hidden="true">{index<currentIndex?<SetupIcon name="check" size={14}/>:index+1}</span>
-          {label}
+          <span className="step-label">{label}</span>
         </li>)}
       </ol>
       {step==="account"&&<>
-        <h1 id="wizard-title">Willkommen bei Spielhafen!</h1>
-        <p>In drei kurzen Schritten ist dein Panel eingerichtet: Konto anlegen, deinen Weg wählen und den Systemcheck ansehen.</p>
+        <h1 id="wizard-title">{t("Willkommen bei Spielhafen","Welcome to Spielhafen")}</h1>
+        <p>{t("Erstelle dein Administratorkonto, um deine Spielserver einzurichten und zu verwalten.","Create your administrator account to set up and manage your game servers.")}</p>
       </>}
       {step==="path"&&<>
-        <h1 id="wizard-title">Wo sollen deine Spiele laufen?</h1>
-        <p>Wähle die Box, die auf den ersten Blick zu dir passt. Du kannst den Weg später jederzeit unter <b>System</b> ändern – Server, Daten und Backups bleiben dabei erhalten.</p>
+        <h1 id="wizard-title">{t("Wie möchtest du Spielhafen nutzen?","How would you like to use Spielhafen?")}</h1>
+        <p>{t("Wähle die Einrichtung, die zu deinem Vorhaben passt. Du kannst später weitere Verbindungsmöglichkeiten hinzufügen.","Choose the setup that fits your plans. You can add other connection methods later.")}</p>
       </>}
+      {step==="configure"&&<h1 id="wizard-title">{modes[path].name}</h1>}
       {step==="check"&&<>
-        <h1 id="wizard-title">Systemcheck: {pathInfo?.title??savedInfo.title}</h1>
-        <p>Für deinen Weg „{pathInfo?.subtitle??savedInfo.subtitle}“: Das ist schon da, das wird empfohlen, das fehlt noch.</p>
+        <h1 id="wizard-title">{t("Systemprüfung","System check")}: {modes[path].name}</h1>
       </>}
       {step==="done"&&<>
-        <h1 id="wizard-title">Alles eingerichtet!</h1>
-        <p>Dein Panel ist bereit. So sieht dein Aufbau aus – du kannst alles später unter <b>System</b> anpassen.</p>
+        <h1 id="wizard-title">{t("Einrichtung gespeichert","Setup saved")}</h1>
+        <p>{t("Prüfe die offenen Punkte. Änderungen sind später unter System möglich.","Review outstanding items. You can make changes later under System.")}</p>
       </>}
     </header>
     {error&&<p role="alert">{error}</p>}
 
-    {step==="account"&&<form className="wizard-login-form" onSubmit={submitAccount}>
-      {expired&&<div className="wizard-alert red" role="alert"><SetupIcon name="alert" size={18}/>
-        <span>Der Einrichtungscode ist abgelaufen. Du kannst einen neuen Code erzeugen (der alte Link wird dann ungültig) – oder das Panel neu starten (<code>./install.sh</code> bzw. <code>docker compose restart panel</code>).{" "}
-          <button type="button" className="quiet" disabled={codeBusy} onClick={()=>{setCodeDialogError("");setCodeDialog(true);}}>Neuen Code erzeugen</button></span></div>}
-      {codeNotice&&<p role="status" className="inline-success">{codeNotice}</p>}
-      <label>Einrichtungscode
-        <input value={code} onChange={e=>setCode(e.target.value)} required autoComplete="off" spellCheck={false} placeholder="16-stelliger Code aus dem Installationslink" disabled={busy}/>
-      </label>
-      <p className="setting-note">Der Code steckt im Link vom Installationsskript, im Startfenster des Panels und in der Datei <code>data/SETUP-CODE.txt</code>.</p>
-      <label>Admin-Passwort festlegen
-        <input type={showPassword?"text":"password"} value={password} onChange={e=>setPassword(e.target.value)} required minLength={12} maxLength={256} autoComplete="new-password" disabled={busy}/>
-      </label>
-      <label>Passwort wiederholen
-        <input type={showPassword?"text":"password"} value={repeat} onChange={e=>setRepeat(e.target.value)} required minLength={12} maxLength={256} autoComplete="new-password" disabled={busy}/>
-      </label>
-      <label className="wizard-check"><Switch help={["Zeigt beide Eingaben im Klartext.","Reveals both passwords."]} checked={showPassword} onChange={e=>setShowPassword(e.target.checked)}/> Passwörter anzeigen</label>
-      <p className="setting-note">Mindestens 12 Zeichen. Der Einrichtungscode ist 15 Minuten gültig.</p>
-      <div className="wizard-actions">
-        <button type="submit" disabled={busy||!code.trim()||!password||!repeat}>{busy?"Konto wird erstellt …":"Zugang erstellen →"}</button>
+    {saveError&&step!=="done"&&<StatusBox tone="warning" title={t("Fortschritt nicht gespeichert. Adressen und Verbindung prüfen.","Progress not saved. Check addresses and connection.")}/>}
+    {step==="account"&&<form className="wizard-login-form first-account setup-block" translate="no" onSubmit={submitAccount}>
+      <SetupFlow disabled={busy}>
+      <div className="first-languages" role="group" aria-label={t("Sprache","Language")}>
+        <button type="button" className="quiet" lang="de" aria-pressed={!en} onClick={()=>language(false)}>Deutsch</button>
+        <button type="button" className="quiet" lang="en" aria-pressed={en} onClick={()=>language(true)}>English</button>
       </div>
-      {codeDialog&&<ConsentDialog title="Neuen Einrichtungscode erzeugen" intro="Der bisherige Code und alle alten Setup-Links werden ungültig." busy={codeBusy} error={codeDialogError} confirmLabel="Neuen Code erzeugen"
+      {expired&&<StatusBox tone="warning" title={t("Einrichtungscode abgelaufen","Setup code expired")} action={
+        <button type="button" className="quiet" disabled={codeBusy} onClick={()=>{setCodeDialogError("");setCodeDialog(true);}}>{t("Neuen Code erzeugen","Generate new code")}</button>}/>}
+      {codeNotice&&<p role="status" className="inline-success">{codeNotice}</p>}
+      <label>{t("Einrichtungscode","Setup code")}
+        <input type="password" value={code} onChange={e=>{verify("idle");markLink(false);setCode(e.target.value.trim());}} required autoComplete="one-time-code" spellCheck={false} maxLength={16} placeholder={t("16 Zeichen","16 characters")} disabled={expired}/>
+      </label>
+      <p className="setting-note">{t("Im Installationslink oder auf dem Panel-Rechner in","Find it in the installation link or on the panel host in")} <code>data/SETUP-CODE.txt</code> (Docker: <code>/data/SETUP-CODE.txt</code>).</p>
+      {!expired&&code.length===16&&<StatusBox tone={verification==="valid"?"good":verification==="failed"?"bad":"neutral"} title={
+        verification==="valid"?t("Code geprüft","Code verified"):verification==="failed"?t("Prüfung fehlgeschlagen. Aktuellen Code prüfen und erneut eingeben.","Verification failed. Check and re-enter the current code."):
+        fromLink?t("Aus Link übernommen · Prüfung läuft","Imported from link · Checking"):t("Code wird geprüft …","Checking code…")}/>}
+      <input type="text" name="username" value="admin" autoComplete="username" readOnly hidden/>
+      <PasswordEntry label={t("Admin-Passwort","Admin password")} value={password} edit={setPassword} en={en}/>
+      <p className="setting-note">{t("12–256 Zeichen. Nur für die Panel-Anmeldung. Spielpasswörter vergibst du später separat.","12–256 characters. For panel sign-in only. Set game passwords separately later.")}</p>
+      <Strength value={password} en={en}/>
+      <PasswordEntry repeat label={t("Passwort wiederholen","Repeat password")} value={repeat} edit={setRepeat} en={en}/>
+      {blocker&&<small role="status">{blocker}</small>}
+      <ActionBar><button type="submit" disabled={busy||!!blocker}>{busy?t("Konto wird erstellt …","Creating account…"):t("Konto erstellen","Create account")}</button></ActionBar>
+      </SetupFlow>
+      {codeDialog&&<ConsentDialog title={t("Neuen Code erzeugen","Generate new code")} intro={t("Bisherige Links werden ungültig.","Existing links will expire.")} busy={codeBusy} error={codeDialogError} confirmLabel={t("Neuen Code erzeugen","Generate new code")}
         onCancel={()=>{if(!codeBusy)setCodeDialog(false);}} onConfirm={()=>void refreshCode()}
-        points={["Es wird ein neuer 15-Minuten-Code erzeugt und in data/SETUP-CODE.txt (im Container /data/SETUP-CODE.txt) sowie im Startfenster/Log des Panels gespeichert.","Der neue Code wird aus Sicherheitsgründen nicht im Browser angezeigt – lies ihn aus der Datei bzw. dem Log oder führe ./install.sh erneut aus.","Der alte Code und alte Setup-Links funktionieren danach nicht mehr."]}/>}
+        points={[t("Lies den neuen Code in data/SETUP-CODE.txt. Er wird hier nicht angezeigt.","Read the new code in data/SETUP-CODE.txt. It will not be shown here.")]}/>}
     </form>}
 
-    {step==="path"&&<>
-      <DetectionBanner report={check}/>
-      <PathPicker value={path} onChange={setPath} recommended={check?.recommendedPath??undefined} disabled={busy}/>
-      {path&&<NetworkMap path={path}/>}
-      <div className="wizard-footer">
-        <p className="setting-note">{checking&&!check?"Empfehlung wird geprüft …":"Die Box mit „Passt zu dir“ ist nur ein Vorschlag – du entscheidest. Weitere Wege findest du unter „Weitere Optionen anzeigen“."}</p>
-        <div className="wizard-actions">
-          <button type="button" disabled={!path||busy} onClick={()=>{setError("");setStep("check");}}>Weiter zum Systemcheck <SetupIcon name="arrow" size={17}/></button>
-        </div>
-      </div>
-    </>}
-
-    {step==="check"&&<>
-      {path&&path!=="relay"&&<NetworkMap path={path}/>}
-      {check?<CheckReportView report={check} actions={check.actions} onAction={()=>dockerFix.setOpen(true)}/>:<p className="setting-note">{checking?"System wird geprüft …":"Noch kein Prüfergebnis – klicke auf „Erneut prüfen“."}</p>}
-      {external&&path?<VpsFields path={path as "vps-panel"|"cgnat"|"server"} publicHost={publicHost} vpsHost={vpsHost} onPublicHost={setPublicHost} onVpsHost={setVpsHost}
+    {step==="path"&&<ModePicker value={path} choose={value=>{setCheck(undefined);setPath(value);}} next={()=>setStep("configure")}/>}
+    {step==="configure"&&<>
+      {path==="cgnat"?<VpsFields path={path} publicHost={publicHost} vpsHost={vpsHost} onPublicHost={setPublicHost} onVpsHost={setVpsHost}
         onCheck={()=>void refreshCheck()} checking={checking} disabled={busy}/>:null}
-      {path==="server"&&<ServerCommandBox publicHost={publicHost}/>}
-      {path==="ipv4"&&<PortForwardBox check={check}/>}
       {path==="fleet"&&<FleetNote/>}
       {path==="vpn"&&<VpnBox provider={vpnProvider} onProvider={setVpnProvider} vpnAddress={vpnAddress} onVpnAddress={setVpnAddress} disabled={busy} onChanged={overrides=>void refreshCheck(overrides)}/>}
       {path==="relay"&&<RelayBox disabled={busy} onChanged={()=>void refreshCheck()}/>}
-      {(path==="local"||path==="ipv4"||(localPanel&&!path))&&<div className="wizard-box">
-        <h3><SetupIcon name="globe" size={20}/> Zugriff auf das Panel</h3>
-        <p>Wie möchtest du das Panel öffnen? Die Auswahl gilt sofort nach dem Speichern.</p>
-        <AccessPicker value={effective} onChange={value=>{setAccess(value); void refreshCheck({access:value});}} disabled={busy}/>
-        {effective==="domain"&&<label className="wizard-domain">Domain
-          <input value={publicHost} onChange={e=>setPublicHost(e.target.value)} placeholder="z. B. panel.meinedomain.de" autoComplete="off" spellCheck={false} disabled={busy}/>
-        </label>}
-        {effective==="local"&&check?.detectedAccess&&check.detectedAccess!=="local"&&<div className="wizard-alert">
-          <SetupIcon name="alert" size={18}/><span>Du öffnest das Panel gerade über <code>{check.currentHost}</code>. Mit „Nur dieser PC“ erreichst du es danach nur noch lokal unter <code>{check.urls.find(u=>u.kind==="local")?.url??"http://127.0.0.1:3000"}</code>.</span>
-        </div>}
+      {path==="local"&&<div className="setup-block">
+        <h3>{t("Zugriff auf das Panel","Panel access")}</h3>
+        <p>{t("Spielports wählst du bei der Servererstellung. Bestehende Weiterleitungen, IPv6 und öffentliche Hosts können Zugriffe von außen ermöglichen.","Choose game ports during server creation. Existing forwarding, IPv6 and public hosts can allow external access.")}</p>
+        <label>{t("Panel öffnen","Open the panel")}<select value={access} onChange={e=>setAccess(e.target.value as AccessMode)}>
+          <option value="local" disabled={!["localhost","127.0.0.1","[::1]"].includes(location.hostname)}>{t("Nur dieses Gerät","This device only")}</option>
+          <option value="lan">{t("Heimnetz (LAN)","Local network (LAN)")}</option>
+        </select></label>
+        <small>{t("Bei Zugriff über ein NAS oder einen anderen Rechner bleibt der Netzwerkzugang ausgewählt. Downloads und Spielkonten hängen vom Spiel ab.","When connecting to a NAS or another computer, network access stays selected. Downloads and accounts depend on the game.")}</small>
       </div>}
+      {check&&path==="cgnat"&&<CheckReportView report={check} actions={check.actions} onAction={()=>dockerFix.setOpen(true)}/>}
+      <ActionBar><button className="quiet" type="button" onClick={()=>{setError("");setStep("path");}}>{t("Zurück","Back")}</button>
+        <button type="button" onClick={()=>{setError("");setStep("check");}}>{t("System prüfen","Check system")}</button></ActionBar>
+    </>}
+    {step==="check"&&<>
+      <NetworkMap path={path} https={path==="cgnat"&&!!publicHost.trim()}/>
+      {check?<CheckReportView report={check} actions={check.actions} onAction={()=>dockerFix.setOpen(true)}/>:<p className="setting-note">{checking?"System wird geprüft …":"Noch kein Prüfergebnis – klicke auf „Erneut prüfen“."}</p>}
       <div className="wizard-footer">
         <p className="setting-note">Der Systemcheck läuft live – „Erneut prüfen“ aktualisiert alle Punkte.</p>
         <div className="wizard-actions">
-          <button type="button" className="quiet" disabled={busy} onClick={()=>{setError("");setStep("path");}}>Zurück</button>
+          <button type="button" className="quiet" disabled={busy} onClick={()=>{setError("");setStep("configure");}}>Zurück</button>
           <button type="button" className="quiet" disabled={busy||checking} onClick={()=>void refreshCheck()}><SetupIcon name="refresh" size={16}/> {checking?"Prüfe …":"Erneut prüfen"}</button>
-          <button type="button" disabled={busy||checking} onClick={()=>void finish()}>{busy?"Speichert …":check?.missing.length?"Trotzdem weiter →":"Weiter →"}</button>
+          <button type="button" disabled={busy||checking||!check} onClick={()=>void finish()}>{busy?"Speichert …":check?.missing.length?"Trotzdem weiter →":"Weiter →"}</button>
         </div>
       </div>
     </>}
@@ -719,11 +746,11 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
     {step==="done"&&<div className="wizard-success">
       <div className="wizard-hero">
         <span className="wizard-hero-icon" aria-hidden="true"><SetupIcon name="check" size={34}/></span>
-        <div><strong>{savedInfo.title} · {savedInfo.subtitle}</strong>
+        <div><strong>{modes[path].name} · {modes[path].short}</strong>
           <p>{savedPath==="local"?"Weg gespeichert. Alles Weitere kannst du sofort starten.":"Weg gespeichert – die nächsten Schritte stehen unten."}</p></div>
       </div>
       <div className="wizard-summary">
-        <div className="summary-tile"><small>DEIN WEG</small><strong><SetupIcon name={savedInfo.icon} size={20}/> {savedInfo.title}</strong><p>{savedInfo.subtitle}</p></div>
+        <div className="summary-tile"><small>DEIN WEG</small><strong><SetupIcon name={savedInfo.icon} size={20}/> {modes[path].name}</strong><p>{modes[path].short}</p></div>
         <div className="summary-tile"><small>ZUGRIFF</small><strong><SetupIcon name="globe" size={20}/> {check?.urls.length===1?"1 Adresse":`${check?.urls.length??0} Adressen`}</strong>
           <UrlList urls={check?.urls??[]}/>
         </div>

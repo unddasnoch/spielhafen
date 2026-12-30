@@ -45,7 +45,7 @@ Selbstgehostetes, deutschsprachiges Ein-Klick-Panel für eigene Spielserver. Ein
 
 ## Funktionen
 
-- **Geführte Ersteinrichtung (First-Time-Setup):** Installationslink mit Einrichtungscode → Konto anlegen → Weg wählen → Systemcheck → fertig. Drei große Hauptwege (LOKAL, VPS-PANEL, LTE/5G · CGNAT) und **„Weitere Optionen“** (Eigene IPv4, Alles auf dem Server, Privates VPN/Tailscale·ZeroTier, Relay-Host/playit.gg, Node-Flotte)
+- **Geführte Ersteinrichtung:** Konto → Modus → Einrichtung → Systemprüfung → Abschluss. Die Auswahl und gewöhnliche Adressfelder bleiben auch nach einem Neustart erhalten.
 - **Relay-Host (playit.gg):** Relay-Agent per Knopfdruck als Container starten/stoppen (nach ausdrücklicher Bestätigung), Agent-Secret verschlüsselt im Tresor, Logs und Anleitung für Tunnel im playit.gg-Dashboard
 - **Privates VPN (Tailscale/ZeroTier):** Tailscale-Container automatisch verbinden/trennen (Linux mit `/dev/net/tun`), erkannte VPN-Adresse übernehmen, ZeroTier-Anleitung; Panel und Spiele nur über das VPN erreichbar
 - **Systemcheck mit klaren Gruppen:** „Das fehlt“, „Das wird empfohlen“, „Das ist da“ – inkl. Docker, Architektur, Datenordner, RAM, Speicher, LAN-Bindung, Domain/HTTPS, Server-/VPS-Erreichbarkeit, öffentlicher IPv4 (CGNAT-Blocker), VPN-Adresse, playit.gg-Secret/Agent und CGNAT-Erkennung
@@ -155,7 +155,7 @@ einschließlich seines Sprungs in `DOCKER-USER` deaktivieren.
 Einrichtungscode manuell anzeigen (falls das Panel bereits läuft):
 
 ```bash
-docker compose logs panel | grep Einrichtungscode
+docker compose exec panel cat /data/SETUP-CODE.txt
 ```
 
 ### Unraid: Docker → Add Container
@@ -177,7 +177,7 @@ In Unraid unter **Docker → Add Container** den Namen `Spielhafen`, Repository 
 | Pfad | `/keys` | `/mnt/user/appdata/spielhafen/keys` |
 | Pfad | `/var/run/docker.sock` | `/var/run/docker.sock` |
 
-Der Docker-Socket gibt Hostzugriff. Nur im geschützten LAN verwenden. Nur eigene Spielhafen-Ordner einbinden. Nach **Apply** den Einrichtungscode in den Logs öffnen. Bei Updates das Image mit `ghcr.io/unddasnoch/spielhafen:latest` aktualisieren und den Container mit denselben Pfaden neu erstellen.
+Der Docker-Socket gibt Hostzugriff. Nur im geschützten LAN verwenden. Nur eigene Spielhafen-Ordner einbinden. Nach **Apply** den Einrichtungscode in `/data/SETUP-CODE.txt` im Container öffnen. Bei Updates das Image mit `ghcr.io/unddasnoch/spielhafen:latest` aktualisieren und den Container mit denselben Pfaden neu erstellen.
 
 ### CasaOS und Unraid: Docker Compose ohne Installationsskript
 
@@ -188,7 +188,7 @@ Für Linux x86-64 mit Docker. Die Vorlagen verwenden ein lokal geladenes Image. 
 3. **CasaOS:** App Store → Benutzerdefinierte Installation → Importieren → Docker Compose. [compose.casaos.yml](deploy/compose.casaos.yml) einfügen → Speichern → Installieren. Daten: `/DATA/AppData/spielhafen`.
    **Unraid:** Apps → [Compose Manager Plus](https://github.com/mstrhakr/compose_plugin) installieren → Docker → Compose → Add Stack → `spielhafen`. Im Reiter Compose den Inhalt von [compose.unraid.yml](deploy/compose.unraid.yml) einfügen, mit Strg+S speichern und „Compose Up“ wählen. Daten: `/mnt/user/appdata/spielhafen`.
    Alternativ direkt im Verzeichnis der YAML-Datei `docker compose -f compose.casaos.yml up -d --pull never` ausführen (Unraid: `compose.unraid.yml`). Diese Variante auch nutzen, wenn die Oberfläche ein lokales Image zwangsweise herunterladen will oder Compose-Optionen verwirft.
-4. `http://NAS-IP:3000` öffnen. Den Einrichtungscode im Containerprotokoll oder in `data/SETUP-CODE.txt` nachsehen.
+4. `http://NAS-IP:3000` öffnen. Den Einrichtungscode in `data/SETUP-CODE.txt` nachsehen.
 
 Nur **eine** Installation pro Datenverzeichnis betreiben. Vor einem Wechsel das bisherige Panel stoppen und `data` und `keys` zusammen sichern. Bestehende benannte Docker-Volumes werden nicht automatisch übernommen. Ausschließlich eigene Spielhafen-Verzeichnisse einbinden: der Start setzt deren Besitzer auf UID 1000 und die Rechte auf `0700`. Anschließend läuft das Panel als UID 1000 mit der Gruppe des Docker-Sockets. Für Updates das neue Image laden und den Stack mit der zugehörigen YAML-Datei und denselben Datenpfaden neu erstellen.
 
@@ -197,7 +197,7 @@ Nur **eine** Installation pro Datenverzeichnis betreiben. Vor einem Wechsel das 
 ```bash
 printf 'DOCKER_GID=%s\nPANEL_BIND=127.0.0.1\n' "$(stat -c '%g' /var/run/docker.sock)" > .env
 docker compose up -d --build
-docker compose logs panel | grep Einrichtungscode
+docker compose exec panel cat /data/SETUP-CODE.txt
 ```
 
 - `DOCKER_GID` muss zur Gruppe des Docker-Sockets passen (`stat -c '%g' /var/run/docker.sock`).
@@ -207,23 +207,13 @@ docker compose logs panel | grep Einrichtungscode
 
 ## Ersteinrichtung (First-Time-Setup)
 
-Beim ersten Start führt ein Assistent in vier Schritten durch die Einrichtung:
+1. **Konto:** Wähle Deutsch oder Englisch und öffne den Installationslink oder gib den Code aus `data/SETUP-CODE.txt` ein. Bewahre ihn vertraulich auf. Das Panel prüft ihn und entfernt das Linkfragment aus der Adresszeile. Wähle ein eigenes Admin-Passwort mit 12–256 Zeichen.
+2. **Modus:** Standard ist vorausgewählt. Alternativen sind ein privates Netzwerk (Tailscale oder ZeroTier), ein öffentlicher Tunnel (playit.gg), ein eigener VPS-Tunnel oder mehrere Installationen (Fleet).
+3. **Einrichtung:** Stelle den Zugriff passend zum gewählten Modus ein. Standard öffnet keine Routerports. Bereits eingerichtete Weiterleitungen und öffentliche Hosts separat prüfen.
+4. **Systemprüfung:** Prüfe Laufzeit, Speicher und Hinweise zur gewählten Verbindung.
+5. **Abschluss:** Speichere das Profil und prüfe offene Aufgaben. Das Speichern bestätigt keine externe Erreichbarkeit.
 
-1. **Konto:** Einrichtungscode (aus dem Link `#setup=CODE`, aus dem Startfenster/Log oder aus `data/SETUP-CODE.txt`) und Admin-Passwort (mindestens 12 Zeichen) festlegen. Passwort ändern, Zwei-Faktor-Authentifizierung und aktive Sitzungen findest du später unter **System → Sicherheit & Anmeldung**.
-2. **Dein Weg:** Drei große auswählbare Boxen mit Icon und Kurzbeschreibung – die passende ist bei erkannter Anschlussart mit „Passt zu dir“ markiert:
-   - **LOKAL** – Panel + Spiele auf diesem PC (Docker). Zugriff lokal oder im Heimnetz.
-   - **VPS-PANEL** – Ein VPS stellt HTTPS bereit. Panel und Spiele bleiben auf dem Heimserver.
-   - **LTE / 5G · CGNAT** – Der VPS leitet die ausgewählten Spielports an den Heimserver weiter. HTTPS für das Panel ist optional.
-   Eine von außen ermittelte IPv4 allein schließt CGNAT nicht aus. Wähle CGNAT, wenn dein Router keine eigene öffentliche IPv4 hat.
-
-   Darunter: **„Weitere Optionen anzeigen“** mit fünf zusätzlichen Wegen:
-   - **EIGENE IPv4** – Panel + Spiele bleiben hier; eigene öffentliche IPv4 nötig (CGNAT blockiert), Router-Portfreigabe-Anleitung mit LAN-/öffentlicher IP, DynDNS-Tipp.
-   - **ALLES AUF DEM SERVER** – Panel + Spiele auf VPS/Root-Server: fertiger Installationsbefehl (`./install.sh --public-host …`) zum Kopieren, Server-Adresse/Domain werden geprüft.
-   - **PRIVATES VPN** – Tailscale oder ZeroTier, nur für Freunde, kein Portforwarding: Tailscale-Container automatisch verbinden/trennen (Linux) oder Anleitung/Adressfeld; Panel und Spiele über die VPN-Adresse.
-   - **RELAY-HOST (PLAYIT.GG)** – Tunnel-Dienst ohne VPS: Agent-Secret verschlüsselt speichern, Relay-Agent-Container starten/stoppen (mit Bestätigungsdialog), Logs ansehen, Tunnel im playit.gg-Dashboard anlegen. Drittanbieter mit Free-Tarif/Limits.
-   - **NODE-FLOTTE** – Ein Panel, viele Spielhosts (Pterodactyl-Stil): ausdrücklich in Vorbereitung (Etappe 3); Weg wird als Interesse gespeichert.
-3. **Systemcheck & Zugriff:** Der Check sortiert live in **„Das fehlt“**, **„Das wird empfohlen“** und **„Das ist da“** – mit konkretem Hinweis, was zu tun ist (z. B. Docker starten, Speicher freigeben, Panel auf `0.0.0.0` binden). Je nach Weg werden Docker, x86_64, Datenordner, RAM, freier Speicher, LAN-Bindung, Domain/HTTPS, Server-/VPS-Adresse (DNS), öffentliche IPv4 (CGNAT-Blocker), VPN-Adresse sowie playit.gg-Secret/Agent geprüft. Beim lokalen Weg und bei eigener IPv4 wird der Zugriff gewählt (Nur dieser PC / Heimnetz LAN / Domain mit HTTPS); bei Server-/VPS-Wegen können Adresse und Domain hinterlegt und geprüft werden.
-4. **Fertig:** Zusammenfassung mit Weg, erreichbaren Adressen, offenen Punkten und den nächsten Schritten für den gewählten Weg.
+Nach der Kontoerstellung kannst du dich wieder anmelden und die Einrichtung fortsetzen. Der Entwurf enthält keine Passwörter oder Zugangsschlüssel. Nach Abschluss wird er entfernt. Die bisherigen Wege bleiben unter System erreichbar.
 
 ### VPS-Tunnel einrichten
 
@@ -258,7 +248,7 @@ Bestehende Installationen (Admin vorhanden, ohne gespeichertes Setup-Profil) gel
 ### Fehler und Reparatur-Aktionen
 
 - Fehler nennen immer **Ursache**, **„So geht’s“** (was zu tun ist) und – falls sinnvoll – **„Lösung“** (konkreter Befehl) sowie die fehlgeschlagene Anfrage. Die vollständige Übersicht steht in [`SETUP-INTERNALS.md`](SETUP-INTERNALS.md).
-- Abgelaufener Einrichtungscode: Im Konto-Schritt erscheint „Neuen Code erzeugen“ (mit Bestätigungsdialog; der neue Code wird nur in `data/SETUP-CODE.txt`/Log geschrieben, nicht im Browser angezeigt).
+- Abgelaufener Einrichtungscode: Unter „Konto“ auf „Neuen Code erzeugen“ klicken und den neuen Code aus `data/SETUP-CODE.txt` übernehmen.
 - Fehlt Docker auf einem nativen Panel (Windows/Linux), bietet der Check „Docker Desktop starten“ bzw. „Docker starten“ an – nach Bestätigung mit kurzer Erklärung, was ausgeführt wird.
 - Tailscale verbinden/trennen und Relay-Agent starten/stoppen laufen ebenfalls über Bestätigungsdialoge, die Voraussetzungen und Folgen nennen.
 

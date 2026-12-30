@@ -9,7 +9,7 @@ import {worldFile,checkWorld,worldHash,worldLimit,publishWorld,claimWorld,discar
 import {consoleAction,nodeCommands,remoteLog} from "../../../packages/system/node-console.ts";
 import {documentChoices,documentFrame,documentText,prepareDocument,writeDocument,type SharedDocument} from "../../../packages/system/node-file.ts";
 import { argon2Sync, createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statfsSync, writeFileSync } from "node:fs";
 import {networkInterfaces, totalmem, freemem, availableParallelism} from "node:os";
 import {execFile,spawn} from "node:child_process";
 import {promisify} from "node:util";
@@ -129,11 +129,16 @@ const origin = `http://${host}`;
 const setupCodeFile = `${data}/SETUP-CODE.txt`;
 function writeSetupCodeFile() {
   if (get("admin")) { try { rmSync(setupCodeFile,{force:true}); } catch {} return; }
+  const tmp=`${setupCodeFile}.${token()}`;
   try {
     const lan = listenHost === "0.0.0.0" || listenHost === "::" ? lanAddresses()[0] : undefined;
     const base = process.env.PANEL_PUBLIC_HOST || (lan ? `${lan}:${port}` : `${listenHost}:${port}`);
-    writeFileSync(setupCodeFile, setupFileContent(code, `http://${base}/#setup=${code}`), {mode:0o600});
-  } catch (e) { console.error("Einrichtungsdatei konnte nicht geschrieben werden:", e instanceof Error ? e.message : String(e)); }
+    writeFileSync(tmp, setupFileContent(code, `http://${base}/#setup=${code}`), {mode:0o600,flag:"wx"});
+    renameSync(tmp,setupCodeFile);
+  } catch {
+    expires=0;
+    throw Error("Einrichtungsdatei konnte nicht geschrieben werden. Schreibrechte prüfen.");
+  } finally {rmSync(tmp,{force:true});}
 }
 function issueSetupCode(){
   code = token().slice(0,16);
@@ -142,12 +147,12 @@ function issueSetupCode(){
 }
 if (!get("admin")) {
   const minutes=Math.max(1,Math.round(setupCodeTtlMs/60000));
-  console.log(`Einrichtungscode (${minutes} Minuten): ${code}`);
   writeSetupCodeFile();
+  console.log(`Einrichtungscode in data/SETUP-CODE.txt (${minutes} Minuten gültig).`);
 } else {
   try { rmSync(setupCodeFile,{force:true}); } catch {}
   // Bestehende Installationen (Admin vorhanden, aber noch kein Setup-Profil) gelten automatisch als eingerichtet.
-  if (!get<SetupProfile>("setup")) {
+  if (!get<SetupProfile>("setup")&&!get("setupPending")) {
     const legacyProfile:SetupProfile = {path:"local",access:"local",completed:true,completedAt:new Date().toISOString(),migrated:true};
     set("setup",legacyProfile);
   }
@@ -305,22 +310,31 @@ function verifySecondFactor(record:TwoFactorRecord, input:string, memberId?:stri
   matched.usedAt = Date.now();
   return {ok:true,recovery:true};
 }
-function createAdmin(password:string, codeInput?:string) {
+function verifySetupCode(codeInput?:string) {
   if (get("admin")) throw userError("Panel ist bereits eingerichtet. Bitte anmelden.",{hint:"Melde dich mit deinem Admin-Passwort an."});
-  if (Date.now() > expires) throw userError("Der Einrichtungscode ist abgelaufen.",{hint:"Klicke unter „Konto“ auf „Neuen Code erzeugen“ oder führe ./install.sh erneut aus – dann neuen Code aus data/SETUP-CODE.txt bzw. dem Startfenster eintragen."});
-  if (codeInput !== code) throw userError("Einrichtungscode falsch.",{hint:"Der Code steht im Link vom Installationsskript, im Startfenster/Log des Panels und in der Datei data/SETUP-CODE.txt (im Container: /data/SETUP-CODE.txt)."});
-  set("admin",credential(password));
+  if (Date.now() > expires) throw userError("Der Einrichtungscode ist abgelaufen.",{hint:"Neuen Code erzeugen und aus data/SETUP-CODE.txt übernehmen."});
+  if (codeInput !== code) throw userError("Einrichtungscode falsch.",{hint:"Den aktuellen Code aus data/SETUP-CODE.txt verwenden."});
+}
+function createAdmin(password:string,codeInput?:string,language?:"de"|"en"){
+  verifySetupCode(codeInput);
+  db.exec("BEGIN IMMEDIATE");
+  try{
+    set("admin",credential(password));
+    if(!storedProfile()?.completed)set("setupPending",true);
+    if(language)set("language",language);
+    db.exec("COMMIT");
+  }catch(e){db.exec("ROLLBACK");throw e;}
   code = ""; expires = 0;
   try { rmSync(setupCodeFile,{force:true}); } catch {}
 }
 function allowedHostSet() {
   const profile = get<SetupProfile>("setup");
   return allowedHosts({port, listenHost, configuredHost:process.env.PANEL_PUBLIC_HOST, lanIps:lanAddresses(),
-    access:profile?.access ?? "local", setupMode:!get("admin"), publicHost:profile?.publicHost, vpnAddress:profile?.details?.vpnAddress});
+    access:profile?.access ?? "local", setupMode:!get("admin")||!!get("setupPending"), publicHost:profile?.publicHost, vpnAddress:profile?.details?.vpnAddress});
 }
 const publicRoutes=new Set([
   "GET /","GET /app.js","GET /app.css","GET /favicon.ico","GET /api/auth","GET /api/setup",
-  "POST /api/login","POST /api/login/2fa","POST /api/setup/account","POST /api/setup/code/refresh"
+  "POST /api/login","POST /api/login/2fa","POST /api/setup/account","POST /api/setup/code/refresh","POST /api/setup/code/check"
 ]);
 const memberRoutes=new Set([
   "GET /api/member/servers","GET /api/account","POST /api/logout","POST /api/account/password",
@@ -425,17 +439,24 @@ app.get("/api/setup",async()=>{
 });
 app.post("/api/setup/code/refresh",async()=>{
   if(get("admin")) throw userError("Das Panel ist bereits eingerichtet.",{hint:"Melde dich mit deinem Admin-Passwort an."});
-  if(Date.now()<=expires) throw userError("Der Einrichtungscode ist noch gültig.",{hint:"Nutze den Code aus dem Installationslink, dem Startfenster oder data/SETUP-CODE.txt. Erst nach Ablauf kann ein neuer Code erzeugt werden."});
+  if(Date.now()<=expires) throw userError("Der Einrichtungscode ist noch gültig.",{hint:"Nutze data/SETUP-CODE.txt. Erst nach Ablauf kann ein neuer Code erzeugt werden."});
   issueSetupCode();
-  return {ok:true,expiresInSeconds:Math.max(1,Math.round(setupCodeTtlMs/1000)),hint:"Neuer Code steht in data/SETUP-CODE.txt (im Container /data/SETUP-CODE.txt) und im Startfenster/Log. Der alte Link ist ungültig."};
+  return {ok:true,expiresInSeconds:Math.max(1,Math.round(setupCodeTtlMs/1000)),hint:"Neuer Code steht in data/SETUP-CODE.txt (im Container /data/SETUP-CODE.txt). Der alte Link ist ungültig."};
+});
+app.post("/api/setup/code/check",async(req,reply)=>{
+  const keys=[`ip:${clientIp(req)}`],wait=throttleWait(keys);
+  if(wait)return tooManyAttempts(reply,wait);
+  try{verifySetupCode(z.strictObject({code:z.string().length(16)}).parse(req.body).code);}
+  catch(error){throttleFail(keys);throw error;}
+  return {valid:true,expiresInMs:Math.max(0,expires-Date.now())};
 });
 app.post("/api/setup/account",async(req,reply)=>{
   const keys=[`ip:${clientIp(req)}`];
   const wait=throttleWait(keys);
   if(wait) return tooManyAttempts(reply,wait);
   try {
-    const body=z.strictObject({code:z.string().min(1).max(64),password:z.string().min(12).max(256)}).parse(req.body);
-    createAdmin(body.password, body.code);
+    const body=z.strictObject({code:z.string().min(1).max(64),password:z.string().min(12).max(256),language:z.enum(["de","en"]).optional()}).parse(req.body);
+    createAdmin(body.password, body.code,body.language);
   } catch(error) { throttleFail(keys); throw error; }
   throttleClear(keys);
   startSession(req,reply);
@@ -946,6 +967,20 @@ async function checkDomainHost(host?:string):Promise<DomainCheck|undefined>{
   }
   return address?{host,resolved:true,address,https}:{host,resolved:false,https};
 }
+const setupDraftSchema=z.strictObject({
+  step:z.enum(["path","configure","check"]),path:z.enum(["local","vpn","relay","cgnat","fleet"]),
+  access:accessModeSchema,vpnProvider:vpnProviderSchema,vpnAddress:z.string().regex(/^[0-9.]{0,15}$/),
+  publicHost:z.string().regex(/^[a-zA-Z0-9.-]{0,255}$/),vpsHost:z.string().regex(/^[a-zA-Z0-9.-]{0,255}$/)
+});
+app.get("/api/setup/draft",async req=>({
+  draft:get("setupPending")?get("setupDraft"):null,detected:detectRequestAccess(req)
+}));
+app.post("/api/setup/draft",async req=>{
+  if(!get("setupPending")||storedProfile()?.completed)throw userError("Einrichtung bereits abgeschlossen.");
+  const draft=setupDraftSchema.parse(req.body);
+  set("setupDraft",draft);
+  return {ok:true};
+});
 app.get("/api/setup/profile",async()=>({
   profile:storedProfile()??null,
   relaySecretStored:Boolean(vault.read("playit-agent-secret","global")),
@@ -980,7 +1015,16 @@ app.post("/api/setup/profile",async req=>{
   }
   const profile:SetupProfile={path:body.path,access:body.access,...(publicHost?{publicHost}:{}),...(vpsHost?{vpsHost}:{}),
     ...(Object.keys(details).length?{details}:{}),completed:true,completedAt:previous?.completedAt??new Date().toISOString(),...(previous?.migrated?{migrated:true}:{})};
-  set("setup",profile);
+  db.exec("BEGIN IMMEDIATE");
+  try{
+    set("setup",profile);
+    const prior=get<{methods:string[];fleetRole:string}>("networkChoices");
+    const method=body.path==="vpn"?body.vpnProvider??"tailscale":body.path==="relay"?"playit":isVpsPath(body.path)?"frp":undefined;
+    set("networkChoices",{location:"panel-host",panelAccess:body.access,gameAccess:"per-server",
+      methods:[...new Set([...(prior?.methods??[]),...(method?[method]:[])])],
+      fleetRole:body.path==="fleet"?"undecided":prior?.fleetRole??"none"});
+    db.exec("DELETE FROM settings WHERE k IN ('setupDraft','setupPending'); COMMIT");
+  }catch(e){db.exec("ROLLBACK");throw e;}
   return {ok:true,profile};
 });
 function dockerFixAction(){
@@ -1000,7 +1044,7 @@ app.get("/api/setup/check",async req=>{
   const vpsHost=normalizeHost(q.vpsHost??profile?.vpsHost??"")??undefined;
   const vpnProvider:VpnProvider|undefined=q.vpnProvider??profile?.details?.vpnProvider;
   const vpnAddress=String(q.vpnAddress!==undefined?q.vpnAddress:(profile?.details?.vpnAddress??"")).trim()||undefined;
-  const [docker,publicIp,vpsCheck,domainCheck]=await Promise.all([dockerStatus(),detectPublicIp(),checkVpsHost(vpsHost),checkDomainHost(publicHost)]);
+  const [docker,publicIp,vpsCheck,domainCheck]=await Promise.all([dockerStatus(),path==="local"?null:detectPublicIp(),checkVpsHost(vpsHost),checkDomainHost(publicHost)]);
   const relaySecretStored=path==="relay"?Boolean(vault.read("playit-agent-secret","global")):undefined;
   const relayAgent=path==="relay"?await containerStatus(PLAYIT_CONTAINER):undefined;
   const tailscaleIp=path==="vpn"&&!vpnAddress?(await detectTailscaleIp(undefined))??undefined:undefined;

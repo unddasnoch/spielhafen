@@ -67,8 +67,8 @@ test("Setup-API: Konto, Wege, Systemcheck, Host-Filter und Persistenz",async t=>
     out+=chunk;
     if(out.includes(base)&&out.includes("Einrichtungscode")) break;
   }
-  const code=out.match(/Minuten\): (\w+)/)?.[1];
-  assert.ok(code&&code.length===16,"Einrichtungscode im Log");
+  const code=readFileSync(join(root,"SETUP-CODE.txt"),"utf8").match(/^Einrichtungscode: (\w+)$/m)?.[1];
+  assert.ok(code&&code.length===16&&!out.includes(code),"Code nur in Datei");
   const setupFile=join(root,"SETUP-CODE.txt");
   assert.ok(existsSync(setupFile),"SETUP-CODE.txt wird beim Erststart geschrieben");
   const fileText=readFileSync(setupFile,"utf8");
@@ -96,13 +96,20 @@ test("Setup-API: Konto, Wege, Systemcheck, Host-Filter und Persistenz",async t=>
   assert.match(r.body.hint??"",/SETUP-CODE\.txt/,"Fehler enthält einen Lösungshinweis");
   r=await call(port,"/api/setup/account",{method:"POST",body:{code,password:"short"}});
   assert.equal(r.status,400);
-  r=await call(port,"/api/setup/account",{method:"POST",body:{code,password}});
+  r=await call(port,"/api/setup/code/check",{method:"POST",body:{code}});
+  assert.ok(r.body.valid&&!JSON.stringify(r.body).includes(code));
+  assert.equal((await call(port,"/api/setup/draft")).status,401);
+  r=await call(port,"/api/setup/account",{method:"POST",body:{code,password,language:"de"}});
   assert.equal(r.status,200);
   assert.equal(r.body.authenticated,true);
   assert.equal(r.body.onboarded,false);
   let cookie=r.cookie;
   assert.ok(cookie?.startsWith("sid="));
   assert.equal(existsSync(setupFile),false,"Setup-Datei wird nach Kontoerstellung entfernt");
+  const draft={step:"configure",path:"vpn",access:"local",vpnProvider:"zerotier",vpnAddress:"10.0.0.1",publicHost:"",vpsHost:""};
+  assert.equal((await call(port,"/api/setup/draft",{method:"POST",cookie,body:{...draft,password}})).status,400);
+  assert.equal((await call(port,"/api/setup/draft",{method:"POST",cookie,body:draft})).status,200);
+  assert.deepEqual((await call(port,"/api/setup/draft",{cookie})).body.draft,draft);
 
   r=await call(port,"/api/auth",{cookie});
   assert.deepEqual(r.body,{setup:false,authenticated:true,onboarded:false});
@@ -146,6 +153,7 @@ test("Setup-API: Konto, Wege, Systemcheck, Host-Filter und Persistenz",async t=>
   r=await call(port,"/api/setup/profile",{method:"POST",cookie,body:{path:"local",access:"domain",publicHost:"Panel.Example.de"}});
   assert.equal(r.status,200);
   assert.deepEqual(r.body.profile,{...r.body.profile,path:"local",access:"domain",publicHost:"panel.example.de",completed:true});
+  assert.equal((await call(port,"/api/setup/draft",{cookie})).body.draft,null);
 
   r=await call(port,"/api/auth",{cookie});
   assert.deepEqual(r.body,{setup:false,authenticated:true,onboarded:true});
@@ -274,7 +282,7 @@ test("Setup-API: Code-Refresh, weitere Wege, VPN-/Relay-Geheimnisse und Fix-Hinw
     out+=chunk;
     if(out.includes(base)&&out.includes("Einrichtungscode")) break;
   }
-  const firstCode=out.match(/Minuten\): (\w+)/)?.[1];
+  const firstCode=readFileSync(join(root,"SETUP-CODE.txt"),"utf8").match(/^Einrichtungscode: (\w+)$/m)?.[1];
   assert.ok(firstCode);
   const file=join(root,"SETUP-CODE.txt");
   assert.ok(readFileSync(file,"utf8").includes(`Einrichtungscode: ${firstCode}`));

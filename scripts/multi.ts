@@ -56,7 +56,7 @@ try{
   }
   assert.ok(output.includes(origin));
   if(mode==="create"){
-    const code=output.match(/Minuten\): (\w+)/)?.[1];
+    const code=readFileSync(resolve(root,"SETUP-CODE.txt"),"utf8").match(/^Einrichtungscode: (\w+)$/m)?.[1];
     assert.ok(code);
     await api("login",{code,password:randomBytes(24).toString("hex")});
     await api("contact",{contact:"bad"},400);

@@ -1,6 +1,6 @@
 import { spawn, execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync,existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
@@ -23,7 +23,7 @@ async function ready(){
   let out="";
   for await (const chunk of server.stdout.iterator({destroyOnReturn:false})){
     out+=chunk;
-    if(out.includes(origin)) return out.match(/Minuten\): (\w+)/)?.[1];
+    if(out.includes(origin)) return existsSync(join(dir,"SETUP-CODE.txt"))?readFileSync(join(dir,"SETUP-CODE.txt"),"utf8").match(/^Einrichtungscode: (\w+)$/m)?.[1]:undefined;
   }
   throw Error("API nicht gestartet");
 }

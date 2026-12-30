@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {execFile,spawn,type ChildProcess} from "node:child_process";
 import {once} from "node:events";
-import {mkdtempSync,rmSync} from "node:fs";
+import {mkdtempSync,readFileSync,rmSync} from "node:fs";
 import {createServer} from "node:net";
 import {request as httpRequest} from "node:http";
 import {tmpdir} from "node:os";
@@ -73,8 +73,8 @@ test("Auth-API: Zweiter Faktor, Sitzungen, Passwortwechsel und persistente Anmel
     out+=chunk;
     if(out.includes(base)&&out.includes("Einrichtungscode")) break;
   }
-  const code=out.match(/Minuten\): (\w+)/)?.[1];
-  assert.ok(code,"Einrichtungscode im Log");
+  const code=readFileSync(join(root,"SETUP-CODE.txt"),"utf8").match(/^Einrichtungscode: (\w+)$/m)?.[1];
+  assert.ok(code&&!out.includes(code));
 
   // Konto anlegen
   let r=await call(port,"/api/setup/account",{body:{code,password},userAgent:"SetupBrowser/1.0"});
@@ -300,7 +300,8 @@ test("Auth-API: Delegierte Konten sind pro Server, Aktion und Sitzung getrennt",
     }
     return output;
   };
-  const output=await start(),code=output.match(/Minuten\): (\w+)/)?.[1];
+  await start();
+  const code=readFileSync(join(root,"SETUP-CODE.txt"),"utf8").match(/^Einrichtungscode: (\w+)$/m)?.[1];
   assert.ok(code);
   const admin=await call(port,"/api/setup/account",{body:{code,password:adminPassword}});
   assert.equal(admin.status,200);
@@ -367,7 +368,7 @@ test("Auth-API: Delegierte Konten sind pro Server, Aktion und Sitzung getrennt",
     startup+=chunk;
     if(startup.includes(centralOrigin))break;
   }
-  const controller=await call(centralPort,"/api/setup/account",{body:{code:startup.match(/Minuten\): (\w+)/)?.[1],password:adminPassword}});
+  const controller=await call(centralPort,"/api/setup/account",{body:{code:readFileSync(join(centralRoot,"SETUP-CODE.txt"),"utf8").match(/^Einrichtungscode: (\w+)$/m)?.[1],password:adminPassword}});
   assert.equal(controller.status,200);
   const remote=(path:string,body?:object)=>call(centralPort,"/api/nodes"+path,{cookie:controller.cookie,body});
   const invite=await remote("",{action:"invite",name:"Loopback",password:adminPassword});

@@ -1,0 +1,95 @@
+import {build} from "esbuild";
+import {createRequire} from "node:module";
+import {spawn} from "node:child_process";
+import {mkdtemp,readFile,rm} from "node:fs/promises";
+import {createServer} from "node:net";
+import {once} from "node:events";
+import {join} from "node:path";
+import {tmpdir} from "node:os";
+import {randomUUID} from "node:crypto";
+import assert from "node:assert/strict";
+
+const {chromium}=createRequire(import.meta.url)("playwright-core");
+const {outputFiles}=await build({entryPoints:["apps/panel/web/main.tsx"],bundle:true,minify:true,write:false,outfile:"app.js"});
+const browser=await chromium.launch({channel:"chrome"});
+try{for(const lang of ["de","en"]){
+  const tmp=await mkdtemp(join(tmpdir(),"first-run-"));
+  const probe=createServer().listen(0,"127.0.0.1");
+  await once(probe,"listening");
+  const port=probe.address().port,base=`http://127.0.0.1:${port}`;
+  probe.close();await once(probe,"close");
+  let proc,output="";
+  async function start(){
+    proc=spawn(process.execPath,["apps/panel/api/server.ts"],{env:{...process.env,PANEL_DATA:tmp,PANEL_KEY_FILE:join(tmp,"key"),PANEL_HOST:"127.0.0.1",PANEL_PORT:String(port),PANEL_SKIP_NET_CHECKS:"1",PANEL_SKIP_NETWORK_METRICS:"1"},stdio:["ignore","pipe","pipe"]});
+    let text="";
+    proc.stderr.on("data",chunk=>output+=chunk);
+    for await(const chunk of proc.stdout.iterator({destroyOnReturn:false})){
+      output+=chunk;text+=chunk;
+      if(text.includes(base))return;
+    }
+    throw Error("Panel startup failed");
+  }
+  async function stop(){if(proc?.exitCode===null){const exited=once(proc,"exit");proc.kill();await exited;}}
+  try{
+    await start();
+    const code=(await readFile(join(tmp,"SETUP-CODE.txt"),"utf8")).match(/^Einrichtungscode: (\w+)$/m)[1];
+    const password=randomUUID();
+    const page=await browser.newPage();
+    page.setDefaultTimeout(6000);
+    await page.route("**/app.*",route=>{
+      const path=new URL(route.request().url()).pathname;
+      const asset=outputFiles.find(f=>f.path.replaceAll("\\","/").endsWith(path));
+      return asset?route.fulfill({body:Buffer.from(asset.contents),contentType:path.endsWith(".js")?"application/javascript":"text/css"}):route.continue();
+    });
+    const widths=[360,390,768,1024,1366,1920,2560];
+    async function fit(){
+      for(const width of widths){
+        await page.setViewportSize({width,height:900});
+        await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`overflow ${lang} ${width}`);
+      }
+    }
+    await page.goto(base+(lang==="de"?`/#setup=${code}`:"/"));
+    await page.locator(`.first-languages [lang=${lang}]`).click();
+    assert(!page.url().includes(code));
+    if(lang==="en")await page.locator('[autocomplete="one-time-code"]').fill(code);
+    await page.locator(".first-account .state-good").waitFor();
+    await fit();
+    await page.locator("#new-admin").fill(password);
+    await page.locator("#repeat-admin").fill("mismatch");
+    const submit=page.locator('.first-account [type="submit"]');
+    assert(await submit.isDisabled());
+    await page.locator('[aria-controls="new-admin"]').click();
+    assert.equal(await page.locator("#repeat-admin").getAttribute("type"),"password");
+    await page.locator("#repeat-admin").fill(password);
+    await submit.click();
+    await page.locator(".first-cards").waitFor();
+    assert.equal(await page.locator("html").getAttribute("lang"),lang);
+    assert(await page.locator('.first-cards input[value=local]').isChecked());
+    for(const mode of ["local","vpn","relay","fleet","cgnat"]){
+      await page.locator(`.first-cards input[value=${mode}]`).check();
+      await fit();
+    }
+    await page.locator(".first-preview button").click();
+    const host=page.locator('.wizard-box input').first();
+    const saved=page.waitForResponse(r=>r.url().endsWith("/setup/draft")&&r.request().postData()?.includes("vps.example.org")&&r.ok());
+    await host.fill("vps.example.org");await saved;
+    await page.reload();assert.equal(await host.inputValue(),"vps.example.org");
+    await stop();await start();await page.reload();
+    await page.locator(".login,.wizard-box").first().waitFor();
+    if(await page.locator(".login").count()){
+      await page.locator('[name="password"]').fill(password);
+      await page.locator(".login form button").first().click();
+    }
+    assert.equal(await host.inputValue(),"vps.example.org");
+    await page.locator(".wizard>.section-actions button").first().click();
+    await page.locator('.first-cards input[value=local]').check();
+    await page.locator(".first-preview button").click();
+    await page.locator(".wizard>.section-actions button").last().click();
+    await page.locator(".wizard-footer button").last().click();
+    await page.locator(".wizard-success").waitFor();
+    assert(!output.includes(password)&&!output.includes(code));
+    await page.close();
+    console.log("OK",lang,"account, modes, reload, restart, Standard");
+  }finally{await stop();await rm(tmp,{recursive:true,force:true,maxRetries:3});}
+}}finally{await browser.close();}

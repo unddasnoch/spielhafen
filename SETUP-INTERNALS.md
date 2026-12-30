@@ -46,9 +46,10 @@ Schlüssel `setup` (`SetupProfile`):
 - Anmelde-Bremse: `settings.authThrottle` (Format aus `packages/auth/throttle.ts`). Schlüssel `ip:<clientIp>` und `account:admin`; 5 Fehlversuche in 15 min starten die nächste Sperrstufe (30/60/120/300/600/900 s), Erfolg löscht beide Schlüssel. Antwort 429 mit `Retry-After` und `retryAfterSeconds`. `/api/setup/account` nutzt nur den IP-Schlüssel.
 
 ### Setup-Code
-- 16 Hex-Zeichen; TTL `PANEL_SETUP_CODE_TTL_MS` (Default 900000 ms). Logzeile **muss** dem Muster `Einrichtungscode (<n> Minuten): <code>` folgen (Install-Skripte/Tests parsen `/Minuten\): (\w+)/`).
+- 16 Hex-Zeichen; TTL `PANEL_SETUP_CODE_TTL_MS` (Default 900000 ms). Nur aus der geschützten Datei lesen. Keine Codes in Logs. `POST /api/setup/code/check` prüft mit derselben IP-Bremse wie die Kontoerstellung.
 - Datei `data/SETUP-CODE.txt` (0600): Zeilen `Spielhafen – Ersteinrichtung`, `Einrichtungscode: <code>`, `Link: http://<host>:<port>/#setup=<code>`, `Gültig: …`.
-- Anlegen des Admins (`createAdmin`) löscht Code + Datei. `POST /api/setup/code/refresh` (public) geht **nur** ohne Admin und **nur** wenn abgelaufen; Antwort enthält **nie** den Code (sonst könnte jeder LAN-Rechner das Panel übernehmen). UI zeigt danach Hinweis auf Datei/Log.
+- Anlegen des Admins (`createAdmin`) löscht Code + Datei. `POST /api/setup/code/refresh` (public) geht **nur** ohne Admin und **nur** wenn abgelaufen; Antwort enthält **nie** den Code. UI zeigt danach Hinweis auf die Datei.
+- `setupPending` kennzeichnet neue Konten in der Einrichtung. `/api/setup/draft` ist nur für Administratoren verfügbar und akzeptiert ausschließlich Schritt, Modus, Panelzugriff, Hostnamen und VPN-Optionen. Abschluss löscht beide Schlüssel in derselben Transaktion wie das Speichern von Profil und `networkChoices`. Altinstallationen ohne Marker behalten die bisherige Migration.
 - Frontend liest `#setup=CODE` beim Laden, füllt das Feld vor und entfernt das Fragment per `history.replaceState`.
 
 ## 3. Wege-Matrix (8 Wege)

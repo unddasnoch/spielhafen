@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.18.0] - 2026-12-30
+
+### Added
+- Fünfstufige Ersteinrichtung mit Sprachwahl, Codeprüfung, Passwortanzeige, fünf Einstiegsmodi und gespeichertem Fortschritt.
+
+### Changed
+- Standard ist vorausgewählt und verzichtet bei der Systemprüfung auf die öffentliche IP-Abfrage. Einrichtungscodes stehen in der geschützten Setup-Datei statt im Panelprotokoll.
+
+### Fixed
+- Neue Konten behalten nach einem Neustart ihren Einrichtungsstand. Bestehende Installationen ohne Einrichtungsprofil bleiben eingerichtet.
+
+### Known issues
+- Zugangsdaten müssen nach Neuladen erneut eingegeben werden. Netzwerkdienste und externe Erreichbarkeit erfordern eigene Prüfungen.
+
 ## [1.17.0] - 2026-12-30
 
 ### Added
