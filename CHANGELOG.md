@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.12.2] - 2026-12-30
+
+### Added
+- `npm run audit:storage` misst Docker-Containerstarts für Verwaltungsaktionen in einem isolierten Enshrouded-Testbestand.
+
+### Changed
+- Der Test zählt Starts anhand der Docker-Ereignisse für das Testvolume und prüft die Wiederherstellung eines geänderten Werts.
+
+### Fixed
+- Keine Änderungen am laufenden Panel oder an bestehenden Spielserverdaten.
+
+### Known issues
+- Die Messung benötigt ein lokales `node:24-alpine` und eine synchronisierte Docker-Uhr. CPU und Speicher beziehen sich auf den Node-Testprozess.
+
 ## [1.12.1] - 2026-12-30
 
 ### Added

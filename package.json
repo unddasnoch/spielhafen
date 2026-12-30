@@ -1,6 +1,6 @@
 {
   "name": "gameserver-panel",
-  "version": "1.12.1",
+  "version": "1.12.2",
   "imports": {
     "#panel/jsx-runtime": "./apps/panel/web/jsx-runtime.ts"
   },
@@ -10,6 +10,7 @@
     "node": ">=24.7"
   },
   "scripts": {
+    "audit:storage": "node scripts/audit-storage.mjs",
     "start": "esbuild apps/panel/web/main.tsx --bundle --minify --outfile=dist/app.js && node apps/panel/api/server.ts",
     "live": "node scripts/live.ts",
     "check": "tsc --noEmit",
