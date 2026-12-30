@@ -20,6 +20,7 @@ const image=`spielhafen-openmp:${ompVersion}`;
 const checksum="0f7bfe70bb68ea780fe24a910b69412046e53d10feb65a9d4a9de8ff1f7f1329";
 const label="local.gameserverpanel.openmp";
 import {poolCommand} from "./storage-pool.ts";
+import {activeVolume} from "./volume-names.ts";
 async function docker(...args:string[]){
   const handled=await poolCommand(args);
   if(handled!==undefined)return handled;
@@ -87,7 +88,7 @@ export function checkAmx(data:Buffer){
 }
 export async function ompRunning(i:Omp){
   const [c]=JSON.parse(await docker("inspect","--type","container",i.container));
-  if(c.Id!==i.container||c.Config.Labels[label]!==i.owner||!c.Mounts.some((m:{Name:string;Destination:string})=>m.Name===`omp-${i.owner}`&&m.Destination==="/srv/Server"))throw Error("Fremde Serverinstanz.");
+  if(c.Id!==i.container||c.Config.Labels[label]!==i.owner||!c.Mounts.some((m:{Name:string;Destination:string})=>m.Name===activeVolume(`omp-${i.owner}`)&&m.Destination==="/srv/Server"))throw Error("Fremde Serverinstanz.");
   return Boolean(c.State.Running);
 }
 export async function ompControl(i:Omp,action:"stop"|"start"|"delete"){
@@ -96,7 +97,7 @@ export async function ompControl(i:Omp,action:"stop"|"start"|"delete"){
   if(action==="start"&&!running){await ensureOpenMpConsole(i.owner);await docker("start",i.container);}
   if(action==="delete"){
     if(running)throw Error("Server zuerst stoppen.");
-    const volume=`omp-${i.owner}`;
+    const volume=activeVolume(`omp-${i.owner}`);
     if(await docker("volume","inspect","--format",`{{index .Labels "${label}"}}`,volume)!==i.owner)throw Error("Fremdes Volume.");
     await docker("rm",i.container);await docker("volume","rm",volume);
   }
@@ -256,7 +257,7 @@ export async function configureOmpPackage(i:Omp,bytes:Buffer,rconPassword?:strin
 async function createContainer(i:Omp,name=`omp-${i.owner}`){
   return docker("create","--name",name,"--label",`${label}=${i.owner}`,"--user","1000:1000","--cap-drop","ALL",
     "--security-opt","no-new-privileges","--pids-limit","256","--memory","768m","--cpus","2","--log-opt","max-size=5m","--log-opt","max-file=2",
-    "-v",`omp-${i.owner}:/srv/Server`,"-p",portMapping(i.port,7777,"udp",i.exposure),image);
+    "-v",`${activeVolume(`omp-${i.owner}`)}:/srv/Server`,"-p",portMapping(i.port,7777,"udp",i.exposure),image);
 }
 export type OmpStart={mode:"gungame"|"custom"|"package";bytes?:Buffer};
 export async function installOmp(name:string,port:number,exposure?:Exposure,start:OmpStart={mode:"gungame"},rconPassword?:string){
@@ -314,7 +315,7 @@ export async function changeOmpPort(i:Omp,port:number){
 export async function discardOmp(i:Omp){
   await withoutInstallCancellation(async()=>{
     await ompRunning(i);
-    const volume=`omp-${i.owner}`;
+    const volume=activeVolume(`omp-${i.owner}`);
     if(await docker("volume","inspect","--format",`{{index .Labels "${label}"}}`,volume)!==i.owner)
       throw Error("Volume-Zuordnung ungültig; Installationsdaten bleiben erhalten.");
     await dockerCleanup("rm","-f",i.container);

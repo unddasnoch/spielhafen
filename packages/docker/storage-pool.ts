@@ -87,6 +87,14 @@ export async function poolPath(name:string){
   return p.dir;
 }
 
+export async function migrationSpace(){
+  const p=paths("migration-check");
+  if(!p)throw Error("Zuerst PANEL_STORAGE_ROOT einrichten.");
+  await ensureReady(p);
+  const space=await statfs(p.root);
+  return space.bavail*space.bsize;
+}
+
 // Preserve existing volume names, owner labels and game mount destinations.
 export async function poolCommand(args:string[]){
   if(args[0]!=="volume"||!["create","rm"].includes(args[1]))return;

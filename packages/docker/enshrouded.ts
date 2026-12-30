@@ -16,6 +16,8 @@ const csLabel="local.gameserverpanel.cs2";
 const exec=promisify(execFile);
 export type World={owner:string;container:string;port:number;game?:"cs2";exposure?:Exposure;name?:string};
 import {poolCommand} from "./storage-pool.ts";
+import {activeVolume} from "./volume-names.ts";
+const worldVolume=(w:World)=>activeVolume(`${w.game??"ens"}-${w.owner}`);
 async function docker(...args:string[]){
   const handled=await poolCommand(args);
   if(handled!==undefined)return handled;
@@ -66,7 +68,7 @@ async function createWorldContainer(w:World,name=`${w.game??"ens"}-${w.owner}`){
   const t=w.game?cs2:profile,image=`spielhafen-${t.id}:1`,tag=w.game?csLabel:label;
   const logs=w.game?["--log-driver","none","--tmpfs","/run/spielhafen:rw,noexec,nosuid,nodev,size=1m,uid=1000,gid=1000,mode=0700","--ulimit","core=0"]:
     ["--log-opt","max-size=5m","--log-opt","max-file=2"];
-  return docker("create","--init","--label",`${tag}=${w.owner}`,"--name",name,...guard,"-v",`${w.game??"ens"}-${w.owner}:/data`,
+  return docker("create","--init","--label",`${tag}=${w.owner}`,"--name",name,...guard,"-v",`${worldVolume(w)}:/data`,
     ...logs,"-p",portMapping(w.port,t.ports[0].container,"udp",w.exposure),image,"start");
 }
 export async function createWorld(port:number,progress:(s:string,t?:Transfer)=>void,game?:"cs2",owner:string=randomUUID(),exposure?:Exposure,name?:string){
@@ -130,7 +132,7 @@ export async function createWorld(port:number,progress:(s:string,t?:Transfer)=>v
 export async function updateWorld(w:World,progress:(s:string,t?:Transfer)=>void){
   const state=await worldStatus(w);
   if(state!=="exited"&&state!=="created")throw Error("Server zuerst stoppen.");
-  const t=w.game?cs2:profile,image=`spielhafen-${t.id}:1`,tag=w.game?csLabel:label,volume=`${w.game??"ens"}-${w.owner}`;
+  const t=w.game?cs2:profile,image=`spielhafen-${t.id}:1`,tag=w.game?csLabel:label,volume=worldVolume(w);
   if(await docker("volume","inspect","--format",`{{index .Labels "${tag}"}}`,volume)!==w.owner)throw Error("Volume-Zuordnung ungültig.");
   try{await docker("image","inspect",image);}catch{await docker("build","-q","-t",image,"images/"+t.id);}
   progress(`${t.name} · SteamCMD-Update laden und prüfen`);
@@ -152,7 +154,7 @@ export async function updateWorld(w:World,progress:(s:string,t?:Transfer)=>void)
 }
 export async function discardWorld(w:World){
   await withoutInstallCancellation(async()=>{
-    const volume=`${w.game??"ens"}-${w.owner}`;
+    const volume=worldVolume(w);
     await worldStatus(w);
     if(await docker("volume","inspect","--format",`{{index .Labels "${w.game?csLabel:label}"}}`,volume)!==w.owner)
       throw Error("Volume-Zuordnung ungültig; Installationsdaten bleiben erhalten.");
@@ -166,7 +168,7 @@ export async function changeWorldExposure(w:World,exposure:Exposure){
   if((w.exposure??"local")===exposure)return w;
   if(!await portFree(w.port,"udp"))throw Error("UDP-Port wird inzwischen verwendet.");
   const next={...w,exposure};
-  const volume=`${w.game??"ens"}-${w.owner}`;
+  const volume=worldVolume(w);
   const stage=await createWorldContainer(next,volume+"-network");
   let oldRenamed=false;
   try{
@@ -194,7 +196,7 @@ export async function changeWorldPort(w:World,port:number){
 export async function worldStatus(w:World){
   const [c]=JSON.parse(await docker("inspect","--type","container",w.container));
   if(c.Id!==w.container||c.Config.Labels[w.game?csLabel:label]!==w.owner||
-    !c.Mounts.some((m:{Name:string;Destination:string})=>m.Name===`${w.game??"ens"}-${w.owner}`&&m.Destination==="/data"))
+    !c.Mounts.some((m:{Name:string;Destination:string})=>m.Name===worldVolume(w)&&m.Destination==="/data"))
     throw Error("Fremde Serverinstanz.");
   return String(c.State.Status);
 }
@@ -223,7 +225,7 @@ export async function worldControl(w:World,action:"start"|"stop"|"delete",token?
   if(action==="stop"&&state==="running")await docker("stop","--time","90",w.container);
   if(action==="delete"){
     if(!["created","exited"].includes(state))throw Error("Server zuerst stoppen.");
-    const volume=`${w.game??"ens"}-${w.owner}`;
+    const volume=worldVolume(w);
     if(await docker("volume","inspect","--format",`{{index .Labels "${w.game?csLabel:label}"}}`,volume)!==w.owner)throw Error("Fremdes Volume.");
     await docker("rm",w.container);
     await docker("volume","rm",volume);

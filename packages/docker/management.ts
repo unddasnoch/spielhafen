@@ -1,6 +1,7 @@
 import {execFile,spawn} from "node:child_process";
 import {directMount,directFile} from "./direct-storage.ts";
 import {poolCommand,copyPool,poolPath} from "./storage-pool.ts";
+import {activeVolume} from "./volume-names.ts";
 import {promisify} from "node:util";
 import {randomUUID,createHash} from "node:crypto";
 import {readFileSync} from "node:fs";
@@ -33,6 +34,10 @@ export type ManagedBackup={id:string;at:number;volume:string;sql?:import("./data
 export type ManagedResourceUsage={cpuPercent:number;memoryUsage:string;memoryLimit:string;memoryPercent:number};
 
 export function managedVolume(kind:ManagedKind,owner:string){
+  const spec=originalVolume(kind,owner);
+  return {...spec,volume:activeVolume(spec.volume)};
+}
+export function originalVolume(kind:ManagedKind,owner:string){
   switch(kind){
     case "minecraft":return {owner,volume:`panel-${owner}`,root:"/game",label:"local.gameserverpanel.owner"};
     case "fivem":return {owner,volume:`fivem-${owner}`,root:"/data",label:"local.gameserverpanel.fivem"};
@@ -42,7 +47,7 @@ export function managedVolume(kind:ManagedKind,owner:string){
     case "terraria":return {owner,volume:`terraria-${owner}`,root:"/data",label:TERRARIA_LABEL};
     case "venice-unleashed":return {owner,volume:`venice-${owner}`,root:"/data",label:VENICE_LABEL};
     default:
-      if(isDirectGameId(kind))return {owner,volume:`${kind}-${owner}`,root:"/data",label:directLabel(kind)};
+      if(isDirectGameId(kind))return {owner,volume:`${kind}-${owner}`,root:kind==="windrose"?"/home/ue_user/app/R5/Saved":"/data",label:directLabel(kind)};
       return {owner,volume:`${kind}-${owner}`,root:"/data",label:gameLabel(kind)};
   }
 }

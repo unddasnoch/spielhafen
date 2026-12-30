@@ -46,7 +46,8 @@ async function removeOwnedVolume(name:string,owner:string){
   if(actual!==owner)throw Error("Installationsvolume gehört nicht zu diesem Auftrag; es bleibt erhalten.");
   try{await cleanup("volume","rm",name);}catch(e){if(!missingResource(e))throw e;}
 }
-const volumeOf=(w:Pick<DirectWorld,"owner">)=>`windrose-${w.owner}`;
+import {activeVolume} from "./volume-names.ts";
+const volumeOf=(w:Pick<DirectWorld,"owner">)=>activeVolume(`windrose-${w.owner}`);
 async function createContainer(w:DirectWorld,name=volumeOf(w)){
   return docker("create","--label",`${LABEL}=${w.owner}`,"--name",name,...guard,
     "-v",`${volumeOf(w)}:/home/ue_user/app/R5/Saved`,"--log-opt","max-size=5m","--log-opt","max-file=2",

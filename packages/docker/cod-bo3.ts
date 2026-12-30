@@ -49,7 +49,8 @@ async function removeOwnedVolume(name:string,owner:string){
   if(actual!==owner)throw Error("Installationsvolume gehört nicht zu diesem Auftrag; es bleibt erhalten.");
   try{await cleanup("volume","rm",name);}catch(e){if(!missingResource(e))throw e;}
 }
-const volumeOf=(w:Pick<DirectWorld,"owner">)=>`${ID}-${w.owner}`;
+import {activeVolume} from "./volume-names.ts";
+const volumeOf=(w:Pick<DirectWorld,"owner">)=>activeVolume(`${ID}-${w.owner}`);
 const buildLabel=(build:string|null|undefined)=>build?`Build ${build}`:"Build unbekannt";
 async function installedBuild(volume:string){
   try{return (await readSteamBuilds([{key:"bo3",volume,appId:APP_ID}]))["bo3"]??null;}catch{return null;}

@@ -24,6 +24,7 @@ export async function prepareConsoleBeforeStart(kind:string,volume:string){
   catch(error){console.warn(`Konsole für ${kind} konnte nicht vorbereitet werden: ${(error as Error).message.split(/\r?\n/)[0]}`);}
 }
 
+import {activeVolume} from "./volume-names.ts";
 export async function ensureOpenMpConsole(owner:string){
-  await prepareConsoleBeforeStart("openmp",`omp-${owner}`);
+  await prepareConsoleBeforeStart("openmp",activeVolume(`omp-${owner}`));
 }

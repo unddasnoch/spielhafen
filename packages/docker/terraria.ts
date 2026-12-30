@@ -141,7 +141,8 @@ async function removeOwnedVolume(name:string,owner:string){
   if(actual!==owner)throw Error("Installationsvolume gehört nicht zu diesem Auftrag; es bleibt erhalten.");
   try{await cleanup("volume","rm",name);}catch(e){if(!missingResource(e))throw e;}
 }
-const volumeOf=(w:Pick<TerrariaWorld,"owner">)=>`terraria-${w.owner}`;
+import {activeVolume} from "./volume-names.ts";
+const volumeOf=(w:Pick<TerrariaWorld,"owner">)=>activeVolume(`terraria-${w.owner}`);
 async function createContainer(w:TerrariaWorld,name=volumeOf(w)){
   return docker("create","--label",`${TERRARIA_LABEL}=${w.owner}`,"--name",name,...guard,
     "-v",`${volumeOf(w)}:/data`,"--log-opt","max-size=5m","--log-opt","max-file=2",

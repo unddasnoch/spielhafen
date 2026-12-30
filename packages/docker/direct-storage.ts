@@ -16,7 +16,8 @@ export async function directMount(s:Storage,id:string,inspect:Inspect,write:bool
   const pooled=await poolPath(s.volume);
   if(!pooled&&(process.env.PANEL_DIRECT_VOLUMES!=="1"||process.platform!=="linux"))return;
   const self=hostname();
-  if(!pooled&&!/^[a-f0-9]{12,64}$/.test(self)||!/^[a-z0-9-]+$/.test(s.volume)||!/^[a-f0-9]{64}$/.test(id))throw Error("Panel- oder Volume-ID ungültig.");
+  const named=s.label==="local.gameserverpanel.fivem"&&/^fivem-[a-z0-9-]+$/.test(id);
+  if(!pooled&&!/^[a-f0-9]{12,64}$/.test(self)||!/^[a-z0-9-]+$/.test(s.volume)||!named&&!/^[a-f0-9]{64}$/.test(id))throw Error("Panel- oder Volume-ID ungültig.");
   const base=pooled??`/srv/spielhafen-volumes/${s.volume}`;
   if(!pooled){
     const panel=JSON.parse(await inspect("inspect","--type","container","--format",
@@ -30,7 +31,7 @@ export async function directMount(s:Storage,id:string,inspect:Inspect,write:bool
   }
   const info=JSON.parse(await inspect("inspect","--type","container","--format",
     `{"id":{{json .Id}},"owner":{{json (index .Config.Labels "${s.label}")}},"state":{{json .State.Status}},"mounts":{{json .Mounts}},"configured":{{json (index .HostConfig "Mounts")}}}`,id));
-  if(info.id!==id||info.owner!==s.owner||!info.mounts.some((m:Mount)=>m.Type==="volume"&&m.Name===s.volume&&m.Destination===s.root)
+  if(!named&&info.id!==id||info.owner!==s.owner||!info.mounts.some((m:Mount)=>m.Type==="volume"&&m.Name===s.volume&&m.Destination===s.root)
     ||info.configured?.some((m:ConfiguredMount)=>m.Target===s.root&&m.VolumeOptions?.Subpath)
     ||!["created","exited","running"].includes(info.state)||write&&info.state==="running")
     throw Error("Speicherzuordnung, Schreibrechte oder Serverzustand ungültig.");

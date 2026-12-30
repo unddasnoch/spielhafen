@@ -81,7 +81,8 @@ export function checkGameSpace(bytes: number, game: GameId) {
     throw Error(`${t.name} benötigt mindestens ${min / 1024} GiB freien Speicher im Docker-Volume.`);
 }
 const guard = ["--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--pids-limit", "1024", "--memory", "8g"];
-const volumeOf = (w: Pick<GameWorld, "game" | "owner">) => `${w.game}-${w.owner}`;
+import {activeVolume} from "./volume-names.ts";
+const volumeOf = (w: Pick<GameWorld, "game" | "owner">) => activeVolume(`${w.game}-${w.owner}`);
 async function buildGameImage(game:GameId,image:string){
   if(!isKit(game))return docker("build","-q","-t",image,"images/"+game);
   const target=game==="hytale"?"java":gameTemplate(game).runtime==="wine"?"wine":"linux";

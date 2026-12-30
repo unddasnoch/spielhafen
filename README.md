@@ -318,6 +318,14 @@ volumes:
 - Bestehende Volumes, gemischte Speicherwege, einzelne Installations- und Spezialfunktionen sowie isolierte Zugriffe bei laufenden Spielen können weiterhin Hilfscontainer benötigen. Nicht auf einem fremden Docker-Host ohne gemeinsam zugänglichen Speicher aktivieren. Podman und NAS vor Einsatz separat prüfen.
 - `npm run audit:storage -- --pool` prüft den Speicherweg mit temporären Daten im Projektordner. `--linux-pool` verwendet zusätzlich ein **vertrauenswürdiges lokales** Panel-Image aus `AUDIT_PANEL_IMAGE` mit Docker-Socket. Beide Tests verwenden künstliche Daten und starten kein Spiel.
 
+### Bestehenden Server umstellen
+
+Nach Einrichtung des Speicherorts **Meine Server → Backups → Speicher prüfen** öffnen. Erst „Speicher wechseln“ unterbricht einen laufenden Server. Die Schätzung reserviert rechnerisch zwei Kopien plus Zuschlag. Für die zusätzliche Sicherung verwendet Spielhafen ein klassisches lokales Docker-Volume. Vorher eine unabhängige Sicherung einschließlich externer Datenbanken anlegen. Nur auf einer lokalen Engine mit einem verwaltenden Panel arbeiten und parallele Änderungen über Docker oder andere Programme ausschließen.
+
+Für die Übertragung aus dem bisherigen Volume laufen isolierte Prüf- und Kopiercontainer. Die Originaldaten werden schreibgeschützt eingehängt. Links, Spezialdateien, zusätzliche Netzwerke sowie abweichende Eigentümer oder Rechte können die Übertragung verhindern. Unter Windows können NTFS-Bind-Mounts Linux-Rechte abweichend abbilden. Bei einem Fehler die Rechte prüfen und das Original beibehalten.
+
+Vor „Kopie behalten“ Welt, Start und Logs prüfen. „Zurück zum Original“ verwendet den alten Datenstand. Spätere Änderungen bleiben in der getrennten Kopie und werden nicht zusammengeführt. Externe Datenbanken wechseln nicht mit. Nach Bestätigung endet die direkte Rückkehr. Alte Container, Volumes und Sicherheitskopien bleiben erhalten. Bei einer Unterbrechung unter Backups den Status prüfen. Während der Prüfung keine Container manuell starten, umbenennen oder löschen.
+
 ### Paneldaten
 
 Docker Compose legt zwei persistente Volumes an:

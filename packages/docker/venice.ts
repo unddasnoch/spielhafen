@@ -67,7 +67,8 @@ function dockerInput(args:string[],input:Buffer|string,timeout=20000){
     child.stdin?.end(input);
   });
 }
-const volumeOf=(w:Pick<VeniceWorld,"owner">)=>`venice-${w.owner}`;
+import {activeVolume} from "./volume-names.ts";
+const volumeOf=(w:Pick<VeniceWorld,"owner">)=>activeVolume(`venice-${w.owner}`);
 
 export async function veniceAgreements(){
   const response=await fetch(EA_AGREEMENT,{redirect:"error",signal:timeoutSignal(25000),headers:{"User-Agent":"Spielhafen/0.21 (Venice Unleashed setup)"}});

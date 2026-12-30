@@ -2,6 +2,20 @@
 
 Alle wichtigen Änderungen werden hier dokumentiert. Das Projekt folgt `Major.Minor.Patch`.
 
+## [1.15.0] - 2026-12-30
+
+### Added
+- Freiwilliger Speicherwechsel unter Backups mit Platzprüfung, Sicherung, SHA-256-Vergleich und Rückkehr zum Original.
+
+### Changed
+- Spieladapter berücksichtigen die in SQLite gespeicherte Volume-Zuordnung.
+
+### Fixed
+- Die Dateiverwaltung berücksichtigt das abweichende Windrose-Mountziel und benannte FiveM-Container.
+
+### Known issues
+- Lokale Docker Engine erforderlich. Sondernetzwerke, Links und abweichende Rechte können den Wechsel verhindern. Externe Datenbanken bleiben separat. Alte Container, Volumes und Sicherheitskopien belegen weiter Platz.
+
 ## [1.14.0] - 2026-12-30
 
 ### Added

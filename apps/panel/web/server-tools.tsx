@@ -1,4 +1,5 @@
 import {Switch} from "./ui.tsx";
+import {StorageMove} from "./storage-move.tsx";
 import {useEffect,useState} from "react";
 import {api} from "./main.tsx";
 import {english,locale} from "./language.ts";
@@ -202,6 +203,7 @@ export function BackupsTab({kind,owner,state,locked,run}:Props&{run:(fn:()=>Prom
   }
   const canCreate=state==="stopped"&&!locked&&!loading;
   return <section className="server-tab-panel">
+    <StorageMove key={`${kind}:${owner}`} path={route(kind,owner,"storage")} locked={locked}/>
     <TabHeader title="Backups" description="Vollständige Docker-Volume-Kopien mit anschließendem Dateivergleich. Für konsistente Daten muss der Server gestoppt sein." aside={
       <button disabled={!canCreate} onClick={()=>void create()}>{loading?"Backups werden geladen …":"Backup erstellen"}</button>
     }/>

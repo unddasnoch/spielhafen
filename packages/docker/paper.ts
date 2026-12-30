@@ -22,6 +22,8 @@ import {installSignal,nextInstallContainerName,registerInstallCleanup,withoutIns
 const exec = promisify(execFile);
 import {poolCommand,copyPool} from "./storage-pool.ts";
 import {storageTask} from "./storage-task.ts";
+import {activeVolume} from "./volume-names.ts";
+const javaVolume=(i:Instance)=>activeVolume(`panel-${i.owner}`);
 async function docker(...args: string[]) {
   const handled=await poolCommand(args);
   if(handled!==undefined)return handled;
@@ -100,7 +102,7 @@ export type Instance = { owner: string; container: string; release: Release; hea
 export async function inspect(i: Instance) {
   const result = JSON.parse(await docker("inspect","--type","container","--format","{{json .}}",i.container));
   if (result.Id !== i.container || result.Config.Labels[label] !== i.owner ||
-      !result.Mounts.some((m:{Name:string;Destination:string})=>m.Name===`panel-${i.owner}`&&m.Destination==="/game"))
+      !result.Mounts.some((m:{Name:string;Destination:string})=>m.Name===javaVolume(i)&&m.Destination==="/game"))
     throw Error("Containerzuordnung ungültig. Docker-Konfiguration prüfen.");
   return Boolean(result.State.Running);
 }
@@ -132,7 +134,7 @@ export function minecraftArgs(t:Template,i:Instance){
 }
 async function create(t:Template,i:Instance,defaults=false,name=`panel-${i.owner}-${randomUUID().slice(0,8)}`,settings?:ResourceSettings){
   const image=`eclipse-temurin:${i.release.java}-jre`;
-  const volume=`panel-${i.owner}`;
+  const volume=javaVolume(i);
   const memory=settings===undefined?i.heap+1024:settings.memoryMiB;
   const cpu=settings===undefined?2:settings.cpuCores;
   const args=["create","--name",name,"--label",`${label}=${i.owner}`,
@@ -254,7 +256,7 @@ function input(args:string[],data:string|Buffer){
 }
 function helper(i:Instance,write=false){
   return ["run","--rm","-i","--network","none","--cap-drop","ALL","--security-opt","no-new-privileges",
-    "--user","1000:1000","-v",`panel-${i.owner}:/game${write?"":":ro"}`,"node:24-alpine","node","-e"];
+    "--user","1000:1000","-v",`${javaVolume(i)}:/game${write?"":":ro"}`,"node:24-alpine","node","-e"];
 }
 type Plan={pack:Pack;files:Item[]};
 export async function packSpace(bytes:number){
@@ -328,14 +330,14 @@ function validModName(name:string){
 export async function mods(i:Instance,name?:string,data?:Buffer):Promise<ModEntry[]>{
   const {folder}=minecraftModContext(i);
   const running=await inspect(i);
-  const list=async()=>JSON.parse((running?undefined:await storageTask(`panel-${i.owner}`,modScript,[folder,"list"]))??
+  const list=async()=>JSON.parse((running?undefined:await storageTask(javaVolume(i),modScript,[folder,"list"]))??
     await docker(...helper(i),modScript,folder,"list")) as ModEntry[];
   if(!name)return list();
   if(running)throw Error("Server zuerst stoppen.");
   if(data&&folder==="mods"&&await clientJar(data))throw Error("Diese Mod ist nur für Clients vorgesehen.");
   if(!validModName(name)||data&&(data.length<4||data.readUInt32LE(0)!==0x04034b50))throw Error("Ungültige Mod-Datei.");
   const args=[folder,"add",name,data?sha(data):""];
-  if(await storageTask(`panel-${i.owner}`,modScript,args,data??"")===undefined)
+  if(await storageTask(javaVolume(i),modScript,args,data??"")===undefined)
     await dockerInputDetailed([...helper(i,true),modScript,...args],data??"");
   return list();
 }
@@ -343,14 +345,14 @@ export async function removeMod(i:Instance,name:string){
   const {folder}=minecraftModContext(i);
   if(await inspect(i))throw Error("Server zuerst stoppen.");
   if(!validModName(name))throw Error("Ungültiger Mod-Dateiname.");
-  if(await storageTask(`panel-${i.owner}`,modScript,[folder,"remove",name],"")===undefined)
+  if(await storageTask(javaVolume(i),modScript,[folder,"remove",name],"")===undefined)
     await dockerInputDetailed([...helper(i,true),modScript,folder,"remove",name],"");
 }
 export async function toggleMod(i:Instance,name:string,enabled:boolean){
   const {folder}=minecraftModContext(i);
   if(await inspect(i))throw Error("Server zuerst stoppen.");
   if(!validModName(name))throw Error("Ungültiger Mod-Dateiname.");
-  if(await storageTask(`panel-${i.owner}`,modScript,[folder,"toggle",name,enabled?"true":"false"],"")===undefined)
+  if(await storageTask(javaVolume(i),modScript,[folder,"toggle",name,enabled?"true":"false"],"")===undefined)
     await dockerInputDetailed([...helper(i,true),modScript,folder,"toggle",name,enabled?"true":"false"],"");
 }
 export function mergePackText(path:string,old:string,mine:string,next:string){
@@ -384,7 +386,7 @@ export async function applyPack(i:Instance,p:Plan,uploads:Map<string,Buffer>,pro
     }
     progress("Mods und Konfiguration zusammenführen");
     const args=helper(i,true);
-    args.splice(2,0,"-v",`${dir}:/incoming:ro`,...(runtime?["-v",`panel-${runtime.owner}:/runtime:ro`]:[]));
+    args.splice(2,0,"-v",`${dir}:/incoming:ro`,...(runtime?["-v",`${activeVolume(`panel-${runtime.owner}`)}:/runtime:ro`]:[]));
     const current=runtime?JSON.parse(await docker(...helper(i),`
       const fs=require("fs"),root="/game/",base=root+".panel-pack/";
       const out=[];
@@ -519,7 +521,7 @@ export async function files(i:Instance){
   const source=readSource+`
     function names(file){return fs.existsSync("/game/"+file)?JSON.parse(read(file)).map(p=>p.name):[]}
     console.log(JSON.stringify({raw:read("server.properties"),ops:names("ops.json"),whitelist:names("whitelist.json"),bans:names("banned-players.json")}));`;
-  const result=(running?undefined:await storageTask(`panel-${i.owner}`,source,[]))??await docker(...helper(i),source);
+  const result=(running?undefined:await storageTask(javaVolume(i),source,[]))??await docker(...helper(i),source);
   const data=JSON.parse(result) as {raw:string;ops:string[];whitelist:string[];bans:string[]};
   return {...data,hash:sha(data.raw),values:properties(data.raw).values};
 }
@@ -530,7 +532,7 @@ async function replace(i:Instance,file:"server.properties"|"server.jar",bytes:Bu
     if(require("crypto").createHash("sha256").update(data).digest("hex")!==process.argv[2])throw Error();
     fs.writeFileSync(tmp,data,{flag:"wx"});fs.renameSync(tmp,"/game/"+process.argv[1]);`;
   if(process.env.PANEL_STORAGE_ROOT&&await inspect(i))throw Error("Server zuerst stoppen.");
-  if(await storageTask(`panel-${i.owner}`,source,[file,sha(bytes)],bytes)===undefined)
+  if(await storageTask(javaVolume(i),source,[file,sha(bytes)],bytes)===undefined)
     await input([...helper(i,true),source,file,sha(bytes)],bytes);
 }
 export type Backup={name:string;at:number;reason:"manual"|"scheduled"|"upgrade";release:Release;hash:string;worldVersion?:string;sql?:import("./database.ts").SqlBackup};
@@ -554,7 +556,7 @@ export async function snapshot(i:Instance,reason:Backup["reason"]){
   const name=`backup-${i.owner}-${Date.now()}`;
   await docker("volume","create","--label",`${label}=${i.owner}`,name);
   try{
-    await copyVolume(`panel-${i.owner}`,name);
+    await copyVolume(javaVolume(i),name);
     return {name,at:Date.now(),reason,release:i.release,hash,worldVersion:i.worldVersion};
   }catch(e){await docker("volume","rm",name).catch(()=>{});throw e;}
 }
@@ -579,7 +581,7 @@ export async function rollback(t:Template,i:Instance,b:Backup,settings?:Resource
   try{
     // Both files are staged and verified before either is switched. Never mount a world as a restore target.
     await docker("run","--rm","--network","none","--user","1000:1000","--cap-drop","ALL",
-      "-v",`${b.name}:/src:ro`,"-v",`panel-${i.owner}:/game`,"node:24-alpine","node","-e",`
+      "-v",`${b.name}:/src:ro`,"-v",`${javaVolume(i)}:/game`,"node:24-alpine","node","-e",`
       const fs=require("fs"),crypto=require("crypto"),id=crypto.randomUUID();
       const stage=[process.argv[3],"server.properties"].map((file,n)=>{
         const path="/src/"+file, dest="/game/"+file, tmp="/game/."+id+n;
@@ -635,7 +637,7 @@ export async function updateInstance(t:Template,i:Instance,release:Release,step:
   const unchanged=release.version===i.release.version&&(release.build??0)===(i.release.build??0)&&
     release.checksums.sha256===i.release.checksums.sha256&&(release.loader??"")===(i.release.loader??"");
   if(unchanged)throw Error("Diese Version ist bereits installiert.");
-  const volume=`panel-${i.owner}`,image=`eclipse-temurin:${release.java}-jre`,dir=await mkdtemp(join(tmpdir(),"panel-update-"));
+  const volume=javaVolume(i),image=`eclipse-temurin:${release.java}-jre`,dir=await mkdtemp(join(tmpdir(),"panel-update-"));
   try{
     step("Neue Serverdatei herunterladen und prüfen");
     const source=sourceFile(release);
@@ -670,7 +672,7 @@ export async function updateInstance(t:Template,i:Instance,release:Release,step:
 export const compare=(a:string,b:string)=>a.localeCompare(b,"en",{numeric:true});
 export async function retire(i:Instance,erase=false){
   if(await inspect(i))throw Error("Server zuerst stoppen.");
-  const volume=`panel-${i.owner}`;
+  const volume=javaVolume(i);
   const v=JSON.parse(await docker("volume","inspect",volume))[0];
   if(v.Labels[label]!==i.owner)throw Error("Volume-Zuordnung ungültig.");
   await docker("rm",i.container);
@@ -679,7 +681,7 @@ export async function retire(i:Instance,erase=false){
 export async function discardInstance(i:Instance){
   await withoutInstallCancellation(async()=>{
     await inspect(i);
-    const volume=`panel-${i.owner}`;
+    const volume=javaVolume(i);
     const [v]=JSON.parse(await docker("volume","inspect",volume));
     if(v.Labels[label]!==i.owner)throw Error("Volume-Zuordnung ungültig; Installationsdaten bleiben erhalten.");
     await dockerCleanup("rm","-f",i.container);

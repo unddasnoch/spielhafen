@@ -68,7 +68,8 @@ async function removeOwnedVolume(id:CodProfileId,name:string,owner:string){
   if(actual!==owner)throw Error("Installationsvolume gehört nicht zu diesem Auftrag; es bleibt erhalten.");
   try{await cleanup(id,"volume","rm",name);}catch(e){if(!missingResource(e))throw e;}
 }
-const volumeOf=(id:CodProfileId,w:Pick<DirectWorld,"owner">)=>`${id}-${w.owner}`;
+import {activeVolume} from "./volume-names.ts";
+const volumeOf=(id:CodProfileId,w:Pick<DirectWorld,"owner">)=>activeVolume(`${id}-${w.owner}`);
 
 /** Erzeugt einen DirectAdapter für ein klassisches Call-of-Duty-Profil (LinuxGSM-Serverpaket, FIFO-Konsole). */
 export function makeCodAdapter(id:CodProfileId):DirectAdapter{

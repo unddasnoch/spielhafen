@@ -92,6 +92,19 @@ function set(key:string,value:unknown) {
   db.prepare("INSERT OR REPLACE INTO settings VALUES(?,?)").run(key,JSON.stringify(value));
 }
 const token = () => randomBytes(24).toString("hex");
+import {migrationPlan,moveStorage,revertStorage,type Move} from "../../../packages/docker/migration.ts";
+import {originalVolume} from "../../../packages/docker/management.ts";
+import {selectVolume} from "../../../packages/docker/volume-names.ts";
+const moveKey=(kind:string,owner:string)=>`storageMove:${kind}:${owner}`;
+for(const row of db.prepare("SELECT k,v FROM settings WHERE k LIKE 'storageMove:%'").all()){
+  const [,kind,owner]=String(row.k).split(":");
+  const m:Move=JSON.parse(String(row.v));
+  if(m.phase==="review"||m.phase==="confirmed")selectVolume(originalVolume(kind as ManagedKind,owner).volume,m.destination);
+}
+let moving=false;
+const pendingMove=(kind:string,owner:string)=>["review","copying","staged"].includes(get<Move>(moveKey(kind,owner))?.phase??"");
+const writers=new WeakSet<object>();
+let writerCount=0;
 /** Einrichtungscode-Lebensdauer; per Umgebungsvariable justierbar (nur für Tests gedacht). */
 const setupCodeTtlMs = Number(process.env.PANEL_SETUP_CODE_TTL_MS || 900000);
 let code = token().slice(0,16);
@@ -317,7 +330,17 @@ const memberRoutes=new Set([
 function forbidden(reply:FastifyReply){
   return reply.code(403).send({error:"Für diese Aktion fehlt die Berechtigung."});
 }
+app.addHook("preHandler",async(req,reply)=>{
+  if(["GET","HEAD","OPTIONS"].includes(req.method))return;
+  const {kind,owner}=(req.params??{}) as {kind?:string;owner?:string};
+  if(moving||kind&&owner&&!req.routeOptions.url?.endsWith("/storage")&&pendingMove(kind,owner))
+    return reply.code(409).send({error:"Speicherwechsel unter Backups zuerst abschließen."});
+  writers.add(req);writerCount++;
+});
+app.addHook("onResponse",async req=>{if(writers.delete(req))writerCount--;});
+app.addHook("onRequestAbort",async req=>{if(writers.delete(req))writerCount--;});
 app.addHook("onRequest",async(req,reply)=>{
+  if(moving&&req.method!=="GET")return reply.code(409).send({error:"Speicherwechsel läuft. Bitte warten."});
   reply.header("Cache-Control","no-store").header("Content-Security-Policy",
     "default-src 'self'; script-src 'self'; img-src 'self' https://cdn.modrinth.com https://media.forgecdn.net; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
   const allowed = allowedHostSet();
@@ -1972,7 +1995,7 @@ async function performMinecraftUpdate(owner:string,progress:(s:string)=>void,was
   try{updated=await updateInstance(template,i,plan.release,progress,prepared.settings);}
   catch(error){
     let restored=true;
-    try{await replaceVolume(b.name,`panel-${i.owner}`);}catch{restored=false;}
+    try{await replaceVolume(b.name,managedVolume("minecraft",i.owner).volume);}catch{restored=false;}
     const reason=error instanceof Error?error.message:"";
     throw Error(restored?`Update fehlgeschlagen; vorheriger Stand wurde wiederhergestellt. ${reason}`.trim():`Update fehlgeschlagen und Wiederherstellung nicht bestätigt. Bitte Sicherung unter Backups prüfen. ${reason}`.trim());
   }
@@ -1986,7 +2009,7 @@ async function performMinecraftUpdate(owner:string,progress:(s:string)=>void,was
     }catch(startError){
       try{
         await control(updated,"stop").catch(()=>{});
-        await replaceVolume(b.name,`panel-${i.owner}`);
+        await replaceVolume(b.name,managedVolume("minecraft",i.owner).volume);
         await retire(updated).catch(()=>{});
         const container=await createInstanceContainer(template,{...i,container:""},prepared.settings);
         store({...i,container});
@@ -2074,11 +2097,13 @@ function autoUpdateReady(check:StoredUpdateCheck|undefined,state:AutoUpdateState
 }
 let autoUpdateBusy=false;
 async function runAutoUpdates(){
+  if(moving)return;
   if(autoUpdateBusy||step||automationBusy)return;
   const checks=updateChecks();
   for(const target of allManagedTargets()){
     const key=updateCheckKey(target.kind,target.server.owner);
     if(!autoUpdateEnabled(target.kind,target.server.owner))continue;
+    if(pendingMove(target.kind,target.server.owner))continue;
     const check=checks[key],state=get<AutoUpdateState>("autoState:"+key)??undefined;
     if(!autoUpdateReady(check,state))continue;
     const targetName=check!.latest??target.kind;
@@ -3004,9 +3029,10 @@ async function performAutomationTask(task:ScheduledTask,scheduled:boolean){
 }
 let automationBusy=false;
 async function runAutomationDue(){
+  if(moving)return;
   if(automationBusy||step)return;
   const now=Date.now();
-  const due=allTasks().filter(task=>isTaskDue(task,now)).sort((a,b)=>(a.nextRun??0)-(b.nextRun??0))[0];
+  const due=allTasks().filter(task=>isTaskDue(task,now)&&!pendingMove(task.kind,task.owner)).sort((a,b)=>(a.nextRun??0)-(b.nextRun??0))[0];
   if(!due)return;
   automationBusy=true;step=`Geplante Aktion · ${due.label}`;
   try{await performAutomationTask(due,true);}finally{step="";automationBusy=false;}
@@ -3391,6 +3417,59 @@ app.post("/api/my-servers/:kind/:owner/players",async req=>{
   try{
     return await manageManagedPlayer(managedServer(kind as ManagedKind,owner),body.action,body.id,body.reason);
   }finally{step="";}
+});
+const moveRoute="/api/my-servers/:kind/:owner/storage";
+app.get(moveRoute,async req=>{
+  const {kind,owner}=managedParams(req);
+  managedServer(kind,owner);
+  const m=get<Move>(moveKey(kind,owner));
+  return {enabled:!!process.env.PANEL_STORAGE_ROOT,phase:m?.phase,busy:moving,progress:moving?step:undefined};
+});
+app.post(moveRoute,async req=>{
+  const {kind,owner}=managedParams(req),key=moveKey(kind,owner);
+  const {action,id}=z.strictObject({action:z.enum(["plan","move","confirm","rollback","recover"]),id:z.string().optional()}).parse(req.body);
+  const target=managedServer(kind,owner),s=originalVolume(kind,owner),previous=get<Move>(key);
+  if(step||moving||writerCount>1||draft())throw Error("Anderen Vorgang zuerst abschließen.");
+  moving=true;step="Speicher prüfen";
+  const hooks={
+    progress:(text:string)=>{step=text;},
+    control:(action:"start"|"stop")=>controlManaged(kind,owner,action),
+    save(m:Move,activate?:boolean){
+      db.exec("BEGIN IMMEDIATE");
+      try{
+        if(activate!==undefined){
+          if(managedServer(kind,owner).server.container!==(activate?m.old:m.next))throw Error("Server geändert.");
+          persistContainerId(kind,owner,activate?m.next:m.old);
+        }
+        set(key,m);
+        db.exec("COMMIT");
+      }catch(e){db.exec("ROLLBACK");throw e;}
+      if(activate!==undefined)selectVolume(s.volume,activate?m.destination:undefined);
+    }
+  };
+  try{
+    if(previous?.phase==="review"){
+      if(action==="rollback")await revertStorage(target,previous,hooks);
+      else if(action==="confirm"&&target.server.container===previous.next&&
+        await managedRunningState(target)===(previous.running?"running":"stopped"))
+        hooks.save({...previous,phase:"confirmed"});
+      else throw Error("Status prüfen.");
+    }else if(previous?.phase==="copying"||previous?.phase==="staged"){
+      if(action!=="recover"||previous.old!==target.server.container)throw Error("Original prüfen.");
+      const state=await managedRunningState(target);
+      if(state==="unknown")throw Error("Status unbekannt.");
+      if(previous.running&&state==="stopped")await hooks.control("start");
+      hooks.save({...previous,phase:"failed"});
+    }else if(action==="plan")return await migrationPlan(target);
+    else if(action==="move"&&id){
+      if(previous)set(`${key}:${previous.started}`,previous);
+      await moveStorage(target,id,hooks);
+    }else throw Error("Aktion ungültig.");
+    return {ok:true};
+  }catch(e){
+    if(e instanceof Error&&!("cmd" in e)&&!e.message.includes("\n")&&e.message.length<160)throw e;
+    throw Error("Speicherwechsel fehlgeschlagen. Docker und Serverstatus prüfen.");
+  }finally{moving=false;step="";}
 });
 app.get("/api/my-servers/:kind/:owner/backups",async req=>{
   const {kind,owner}=managedParams(req);
@@ -4454,8 +4533,10 @@ app.post("/api/:id/backups",async req=>{
   }finally{step="";}
 });
 async function runDue(){
+  if(moving)return;
   if(step)return;
   for(const i of servers()){
+    if(pendingMove("minecraft",i.owner))continue;
     const p=policy(i);
     if(!p.hours||p.due>Date.now())continue;
     step="Geplante Sicherung";

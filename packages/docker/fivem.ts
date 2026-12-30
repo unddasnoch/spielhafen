@@ -20,6 +20,7 @@ export type Edition=keyof typeof releases;
 export type FiveM={owner:string;container:string;name:string;port:number;edition:Edition;build:string;exposure?:Exposure;maxClients?:number};
 const image=(edition:Edition)=>`spielhafen-fivem:${edition}-${releases[edition].build}`;
 import {poolCommand} from "./storage-pool.ts";
+import {activeVolume} from "./volume-names.ts";
 async function docker(...args:string[]){
   const handled=await poolCommand(args);
   if(handled!==undefined)return handled;
@@ -112,7 +113,7 @@ export async function buildFivem(edition:Edition,progress:(step:string)=>void){
 }
 export function validFivemContainer(container:{Name:string;Config:{Labels?:Record<string,string>};Mounts:Array<{Name:string;Destination:string}>},w:FiveM){
   return container.Name===`/${w.container}`&&container.Config.Labels?.[label]===w.owner&&
-    container.Mounts.some(m=>m.Name===`fivem-${w.owner}`&&m.Destination==="/data");
+    container.Mounts.some(m=>m.Name===activeVolume(`fivem-${w.owner}`)&&m.Destination==="/data");
 }
 function cfgString(value:string){return `"${value.replaceAll("\\","\\\\").replaceAll('"','\\"')}"`;}
 export function fivemConfig(w:FiveM,key:string,resources:string[]=[],sqlPassword?:string){
@@ -136,7 +137,7 @@ async function createContainer(w:FiveM,name=w.container){
     "--cap-drop","ALL","--security-opt","no-new-privileges","--pids-limit","1024","--memory","4g","--cpus","4",
     "--log-opt","max-size=5m","--log-opt","max-file=2",
     "--tmpfs","/run/fivem:rw,noexec,nosuid,nodev,size=64k,uid=1000,gid=1000,mode=0700",
-    "-v",`fivem-${w.owner}:/data`,"-p",portMapping(w.port,30120,"tcp",w.exposure),"-p",portMapping(w.port,30120,"udp",w.exposure),image(w.edition));
+    "-v",`${activeVolume(`fivem-${w.owner}`)}:/data`,"-p",portMapping(w.port,30120,"tcp",w.exposure),"-p",portMapping(w.port,30120,"udp",w.exposure),image(w.edition));
 }
 async function provideConfig(w:FiveM,key:string,sqlPassword?:string){
   const {fivemResources}=await import("./mods.ts");
@@ -225,7 +226,7 @@ export async function fivemControl(w:FiveM,action:"start"|"stop"|"delete",key?:s
   if(action==="delete"){
     if(status.running)throw Error("FiveM zuerst stoppen.");
     await removeOwnedContainer(w.container,w.owner);
-    await removeOwnedVolume(`fivem-${w.owner}`,w.owner);
+    await removeOwnedVolume(activeVolume(`fivem-${w.owner}`),w.owner);
   }
 }
 export async function changeFivemPort(w:FiveM,port:number){
