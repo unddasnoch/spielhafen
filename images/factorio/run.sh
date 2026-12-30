@@ -31,14 +31,23 @@ start)
   RCON_PASS="$(cat /data/.panel-rcon)"
   export HOME=/data
   cd /data
-  if [ ! -s /data/saves/world.zip ]; then
-    /data/factorio/bin/x64/factorio --create /data/saves/world.zip \
+  if [ ! -e /data/saves/world.zip ]; then
+    test -s /data/config/map-gen-settings.json && test -s /data/config/map-settings.json || exit 42
+    staging="$(mktemp -d /data/saves/.create-XXXXXX)"
+    trap 'rm -rf "$staging"' EXIT
+    /data/factorio/bin/x64/factorio --create "$staging/world.zip" \
       --map-gen-settings /data/config/map-gen-settings.json \
       --map-settings /data/config/map-settings.json > /data/saves/create.log 2>&1 || {
-      tail -n 20 /data/saves/create.log >&2
+      echo 'Kartenerstellung fehlgeschlagen. Karteneinstellungen prüfen.' >&2
       exit 43
     }
+    test -s "$staging/world.zip" || exit 43
+    mv -n "$staging/world.zip" /data/saves/world.zip
+    test ! -e "$staging/world.zip" || exit 43
+    rm -rf "$staging"
+    trap - EXIT
   fi
+  test -s /data/saves/world.zip || { echo 'Leere Weltdatei. Sicherung prüfen.' >&2; exit 43; }
   exec /data/factorio/bin/x64/factorio --start-server /data/saves/world.zip \
     --server-settings /data/config/server-settings.json --port 34197 \
     --rcon-bind 127.0.0.1:27015 --rcon-password "$RCON_PASS"

@@ -1,4 +1,5 @@
 import {Switch} from "./ui.tsx";
+import {SetupReview} from "./setup-review.tsx";
 import {useEffect,useState} from "react";
 import {useGameDraft} from "./creation-tools.tsx";
 import {api} from "./main.tsx";
@@ -90,6 +91,10 @@ export function DuneSetup({compact=false}:{compact?:boolean}){
         </div></div>
         {draft.form}
         {host?.ready&&<div className="setup-block">{secret}</div>}
+        <SetupReview exposure="network" ports="UDP 7777–7801 · TCP 31982" resources={{cpuCores:config.cpus,memoryMiB:config.ram*1024}}>
+          <div><dt>IPv4</dt><dd>{config.address}</dd></div>
+          <div><dt>Backups</dt><dd>{config.hours} h · {config.keep} {t("behalten","retained")}</dd></div>
+        </SetupReview>
         {terms&&<>
           <a target="_blank" rel="noreferrer" href={terms.url}>Steam Subscriber Agreement ↗</a>
           <label className="check-option"><Switch help={["Bestätigt den verlinkten Steam-Vertrag für die Installation.","Accepts the linked Steam agreement for installation."]} checked={consent} onChange={e=>agree(e.target.checked)}/>{t("Ich akzeptiere den Steam-Vertrag.","I accept the Steam agreement.")}</label>

@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.23.0] - 2026-12-30
+
+### Added
+- 18 Factorio-Rohstoffoptionen, eigener Bereich für Weltgenerierung, Übersicht gewählter Einstellungen und Beitrittshinweise für 39 Servertypen.
+
+### Changed
+- Installationsanzeige mit letzter Aktivität und gemessener Downloadrate. Containerzustand, Spielbereitschaft und ungeprüfte Beitritte getrennt anzeigen.
+
+### Fixed
+- Factorio übernimmt neue Weltdateien erst nach erfolgreicher Erstellung. Befehlsrechte als Boolean oder admins-only speichern. Bedrock-Weltnamen prüfen und 7-Days-Zufallskartenwerte an RWG binden.
+
+### Known issues
+- Herstellerabgleich, Live-Installationen und echte Beitritte sind unvollständig. Keine automatische externe Erreichbarkeitsprüfung.
+
 ## [1.22.0] - 2026-12-30
 
 ### Added

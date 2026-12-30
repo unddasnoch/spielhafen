@@ -5,6 +5,26 @@ import {MANAGED_KINDS,managedConfigSpecs} from "../packages/docker/management.ts
 import {applyConfigChanges,optionId,verifyConfig,type ConfigSpec} from "../packages/config/managed.ts";
 import {initialProperties,properties} from "../packages/config/properties.ts";
 import {parseDraft} from "../packages/config/creation-draft.ts";
+import {creationChanges} from "../packages/config/creation.ts";
+import {joinGuide} from "../packages/config/join.ts";
+
+test("Jeder verwaltete Typ hat Beitrittshinweise in beiden Sprachen",()=>{
+  for(const kind of MANAGED_KINDS){
+    for(const en of [false,true]){
+      const guide=joinGuide(kind,en,"127.0.0.1:23456");
+      assert.ok(guide&&!guide.includes("HOST:PORT"),kind);
+    }
+  }
+});
+
+test("Bedrock: Welt bleibt im Weltenordner; 7 Days: Seed nur für RWG",()=>{
+  const bedrock=managedConfigSpecs("bedrock");
+  for(const name of ["..","../world","C:\\world","CON","a/b","test."])
+    assert.throws(()=>creationChanges("bedrock",bedrock,{"level-name":name}));
+  const specs=managedConfigSpecs("seven-days-to-die");
+  for(const GameWorld of ["Navezgane",undefined])
+    assert.throws(()=>creationChanges("seven-days-to-die",specs,{...GameWorld?{GameWorld}:{},WorldGenSeed:"seed"}),/RWG/);
+});
 
 function fixture(kind:string,spec:ConfigSpec){
   if(kind==="enshrouded")return readFileSync("images/enshrouded/run.sh","utf8").split("<<'JSON'")[1].split("\nJSON")[0].trim();

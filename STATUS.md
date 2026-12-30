@@ -1,4 +1,10 @@
-# Arbeitsstand 1.22.0 – 30.12.2026
+# Arbeitsstand 1.23.0 – 30.12.2026
+
+Etappen 10/11: Weltoptionen und Abhängigkeiten, Factorio-Kartenerstellung, Zusammenfassung, Fortschritt, getrennte Statusangaben und Beitrittshinweise. Testskript scripts/check-factorio-start.sh verwendet einen Ersatzprozess ohne Spieldownload.
+
+Offen: vollständiger Herstellerabgleich und Versionsvorgaben, echte Weltstarts, Installationsabbrüche und Clientbeitritte je Variante. Für den Minecraft-Livetest fehlen PAPER_CONTACT und TEST_EULA_REVISION. Keine Lizenzannahme oder Änderung der laufenden Installation.
+
+## Vorheriger Stand 1.22.0
 
 Etappe 10, Teilstand: Rücklesen nach dem Schreiben, Minecraft-Initialisierung, FiveM-Startreihenfolge, Palworld-RCON und Bedrock-Passcode. Chrome DE/EN: 52 Zugangsfelder. Docker: Enshrouded vor dem Start. Formatprüfungen mit Testdaten für 37 Spieltypen und Minecraft Java.
 

@@ -53,7 +53,7 @@ export function NetworkChoice({value,onChange,disabled,label="Spielzugriff"}:Pro
       <option value="network">Netzwerkgeräte zulassen</option>
     </select></label>
     {value==="network"&&<div className="network-warning" role="status">
-      <b>An allen IPv4-Netzwerkschnittstellen erreichbar</b>
+      <b>Bindung an alle IPv4-Netzwerkschnittstellen vorgesehen</b>
       {info?.addresses.length?<p>Hostadressen: {info.addresses.map(ip=><AddressBox key={ip} address={ip}/>)} · den Spielport aus der Serverkarte verwenden.</p>:<p>Keine private IPv4-Adresse gefunden. Host-IP später mit ipconfig bzw. ip addr ermitteln.</p>}
       <p>{info?.warning??"Firewall prüfen. Keine Router-Portweiterleitung einrichten."}</p>
     </div>}

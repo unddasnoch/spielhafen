@@ -4397,7 +4397,9 @@ type DirectDraft={name:string;owner:string;port:number;exposure?:Exposure;versio
 class CreationWriteError extends Error{}
 async function applyManagedCreationOptions(kind:ManagedKind,server:{owner:string;container:string},files:Map<string,Record<string,string>>){
   const target={kind,server} as ManagedServer;
+  let index=0;
   for(const [path,changes] of files){
+    reportStep(`Spieleinstellungen schreiben und prüfen: ${++index} / ${files.size}`);
     try{
       const config=await readManagedConfig(target,path);
       await writeManagedConfig(target,path,changes,config.hash);

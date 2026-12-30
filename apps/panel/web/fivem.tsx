@@ -92,7 +92,9 @@ export function FiveMPanel({locked,error,run,onNavigate=()=>{}}:{locked:boolean;
         {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={busy||!status}/>
           :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
         {draft.form}
-        <SetupReview version={edition==="legacy"?"Legacy":"Enhanced"} exposure={exposure} ports={portSummary(portCheck,port+" TCP/UDP")} resources={resources}/>
+        <SetupReview version={edition==="legacy"?"Legacy":"Enhanced"} exposure={exposure} ports={portSummary(portCheck,port+" TCP/UDP")} resources={resources}>
+          <div><dt>Spielerlimit</dt><dd>{slots}</dd></div>
+        </SetupReview>
         <SetupAction reason={(busy||!status?"Ein anderer Vorgang läuft oder die Daten werden geladen.":"")||(!name.trim()?"Gib einen Namen für den Server ein.":"")||setupPortBlocker(portCheck)||(!validResourceChoice(resources)?"Prüfe CPU und RAM.":"")} onClick={()=>void prepare()}>{pending?"Einrichtung fortsetzen":"Weiter zu Schlüssel und Lizenz"}</SetupAction>
       </fieldset>
     </section>

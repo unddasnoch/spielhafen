@@ -16,7 +16,8 @@ export function BooleanSetting({value,onChange}:{value?:string;onChange:(value:s
   return <Switch help={["Übernimmt die Änderung beim Speichern.","Applies the change on save."]} checked={value==="true"} onChange={e=>onChange(String(e.target.checked))}/>;
 }
 
-export function OptionField({label,type,value,initial,choices,min,max,maxLength,onChange}:{
+export function OptionField({label,type,value,initial,choices,min,max,maxLength,onChange,help}:{
+  help?:string;
   label:string;type:string;value?:string;initial?:string;choices?:readonly string[];
   min?:number;max?:number;maxLength?:number;onChange:(value?:string)=>void;
 }){
@@ -31,6 +32,7 @@ export function OptionField({label,type,value,initial,choices,min,max,maxLength,
         <option value="">{hint}</option>{selected.map(([key,text])=><option key={key} value={key}>{text}</option>)}</select>:
         <input type={numeric?"number":"text"} min={min} max={max} maxLength={maxLength} step={numeric?type==="integer"?1:"any":undefined}
           placeholder={hint} value={value??""} onChange={e=>onChange(e.target.value||undefined)}/>}</label>}
+    {help&&<small className="setting-note">{help}</small>}
     {value!==initial&&<button type="button" className="quiet field-reset" aria-label={`${label}: ${reset}`} onClick={()=>onChange(initial)}>
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/></svg>
     </button>}

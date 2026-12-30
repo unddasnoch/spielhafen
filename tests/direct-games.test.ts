@@ -40,6 +40,12 @@ test("Factorio: JSON-Zahlen, verschachtelte Schlüssel und unbekannte Werte",()=
   const t=template("factorio");
   assert.equal(t.source.kind,"factorio");assert.equal(t.ports[0].container,34197);assert.equal(t.configs.length,3);
   const settings=t.configs[0];
+  for(const value of ["admins-only","true","false"]){
+    const config=JSON.parse(applyConfigChanges("json","{}",settings.options,{allow_commands:value}));
+    assert.equal(config.allow_commands,value==="admins-only"?value:value==="true");
+  }
+  const generated=JSON.parse(applyConfigChanges("json",'{"autoplace_controls":{"iron-ore":{"size":2}}}',t.configs[1].options,{"autoplace_controls.iron-ore.richness":"1.5"}));
+  assert.deepEqual(generated.autoplace_controls["iron-ore"],{size:2,richness:1.5});
   const raw=JSON.stringify({name:"Alt",max_players:0,visibility:{public:false,lan:true},game_password:"x",unknown:42});
   const values=configValues("json",raw,settings.options);
   assert.equal(values.name,"Alt");assert.equal(values["visibility.public"],"false");

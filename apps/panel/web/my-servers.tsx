@@ -21,6 +21,7 @@ import {kits} from "../../../packages/templates/server-kits.ts";
 import {DuneSetup} from "./dune.tsx";
 import {SoftwareCard} from "./software.tsx";
 import {english,locale} from "./language.ts";
+import {joinGuide} from "../../../packages/config/join.ts";
 import {confirmDialog} from "./confirm.tsx";
 import {HeapField,ResourceFields,formatCpuLimit,formatMemoryLimit,useResourceHost,validResourceChoice,type ResourceChoice} from "./resources.tsx";
 import {javaHeapDefault,isJavaGame} from "../../../packages/templates/java-games.ts";
@@ -299,7 +300,7 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
       setOmpRcon("");setOmpRconMsg("RCON-Passwort geändert. Es gilt nach dem nächsten Serverstart.");
     });
   }
-  const statusLabel=unknown?"Unbekannt":isRunning?"Online":"Gestoppt";
+  const statusLabel=serverStateLabel(item);
   const exposedLabel=item.exposure==="network"?"LAN / Netzwerk":"Nur dieser PC";
   return <><div className="server-detail-heading"><div><small>{item.game} · SERVERDETAILS</small><h1 translate="no">{item.name}</h1></div>
       <div className="server-detail-controls">
@@ -323,12 +324,14 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
       <TabHeader title="Übersicht" description="Status, Erreichbarkeit und zentrale Serverdaten auf einen Blick."/>
       {unknown&&<p role="status">Serverstatus ist unbekannt. Änderungen sind vorsorglich gesperrt.</p>}
       <div className="info-grid">
-        <InfoTile label="Status" value={statusLabel} hint={item.details?.[0]} tone={isRunning?"ok":unknown?"warn":"muted"}/>
+        <InfoTile label="Container" value={unknown?"Unbekannt":isRunning?"Läuft":"Gestoppt"} hint={item.details?.[0]} tone={isRunning?"ok":unknown?"warn":"muted"}/>
+        <InfoTile label={english?"Game readiness":"Spielbereitschaft"} value={unknown?"Unbekannt":!isRunning?"Gestoppt":item.readiness??(item.players?"Spielabfrage beantwortet":"Ungeprüft")} hint={item.version||"Version unbekannt"}/>
         <InfoTile label="Spieler" value={item.players?`${item.players.online} / ${item.players.max}`:"Nicht verfügbar"} hint={item.players?"Aktuell verbunden":"Keine Live-Spielerzahl"}/>
         <InfoTile label="Spielport" value={`${item.port}`} hint={groupedPorts(item.ports).join(" · ")}/>
-        <InfoTile label="Netzwerk" value={exposedLabel} hint={item.exposure==="network"?"Alle privaten IPv4-Schnittstellen":"Standardmäßig geschützt"}/>
+        <InfoTile label="Netzwerk" value={exposedLabel} hint={item.exposure==="network"?"Alle IPv4-Schnittstellen":"Lokale Bindung"}/>
       </div>
-      <SettingCard title="Verbindungsadressen" description="Diese Adressen im Spielclient verwenden. Der Kopierknopf bestätigt den Vorgang per Toast.">
+      <SettingCard title="Verbindungsadressen" description={joinGuide(item.kind,english,addressList[0])}>
+        <p>{english?"Local client join: unverified · External client join: unverified":"Lokaler Beitritt: ungeprüft · Externer Beitritt: ungeprüft"}</p>
         {addressList.length?<div className="address-list">{addressList.map(address=><AddressBox key={address} address={address}/>)}</div>:<p role="status">LAN-IP nicht gefunden. Prüfe die Netzwerkkonfiguration des Hosts.</p>}
       </SettingCard>
       {(item.details??[]).length>0&&<SettingCard title="Serverdetails" description="Version, Laufzeit und technische Zusatzinformationen.">

@@ -6,10 +6,13 @@ import {useEffect,useState} from "react";
 import {api} from "./main.tsx";
 import {english,translate} from "./language.ts";
 import {fields} from "../../../packages/config/properties.ts";
-import {optionId,validateOptionValue,type ConfigOption} from "../../../packages/config/managed.ts";
+import {optionId,validateOptionValue,worldConflict,type ConfigOption} from "../../../packages/config/managed.ts";
 
 const mc=Object.entries(fields).map(([key,f])=>({...f,key:[key],label:{de:f.label},type:f.type==="int"?"integer":f.type,values:f.choices&&Object.keys(f.choices),maxLength:128} as ConfigOption));
 const t=(de:string,en:string)=>english?en:de;
+function optionLabel(o:ConfigOption){
+  return translate(o.label.de);
+}
 export function useCreation(id:string,kit=false,draft?:{variant?:string;input:Omit<CreationDraft,"values"|"enabled">;restore:(d:CreationDraft)=>void;kitValues?:Record<string,string>}){
   const [options,set]=useState<ConfigOption[]>(),[values,edit]=useState<Record<string,string>>({}),[error,fail]=useState(false);
   useEffect(()=>{
@@ -36,8 +39,9 @@ export function useCreation(id:string,kit=false,draft?:{variant?:string;input:Om
       if(o.type==="password")validateGameAccess(id,key,value);
     }catch{reason=translate(o.label.de)+t(": Bitte gültigen Wert eingeben.",": Enter a valid value.");break;}
   }
+  if(worldConflict(id,values))reason=t("Für Weltseed oder Kartengröße die Spielwelt RWG wählen.","Select RWG to use a custom seed or map size.");
   function field(o:ConfigOption){
-    const key=optionId(o),label=translate(o.label.de),value=values[key],required=id==="valheim"&&key==="password";
+    const key=optionId(o),label=optionLabel(o),value=values[key],required=id==="valheim"&&key==="password";
     function update(v?:string){
       const next={...values};
       if(v===undefined)delete next[key];else next[key]=v;
@@ -54,6 +58,7 @@ export function useCreation(id:string,kit=false,draft?:{variant?:string;input:Om
       {(required||value!==undefined)&&<GamePassword label={label} required maxLength={o.maxLength} value={value??""} update={update} token={/token/i.test(key)}/>}
     </div>;
     return <OptionField key={key} label={label} type={o.type} value={value} onChange={update}
+      help={id==="minecraft"?translate(fields[key].help):undefined}
       choices={o.type==="choice"?o.values:undefined} maxLength={o.type==="text"?o.maxLength:undefined}
       min={"min" in o?o.min:undefined} max={"max" in o?o.max:undefined}/>;
   }
@@ -66,13 +71,40 @@ export function useCreation(id:string,kit=false,draft?:{variant?:string;input:Om
       <div className="setup-fields">{passwords.map(field)}</div></>}
     {id==="minecraft"&&<p>{t("Zutritt über die Whitelist regeln. Minecraft Java hat kein Beitrittspasswort.","Use the whitelist to control access. Minecraft Java has no join password.")}</p>}
     {reason&&<p role="status">{reason}</p>}
-    {["fields","switches"].map(group=>{
-      const options=list?.filter(o=>(o.type==="boolean")===(group==="switches")&&o.type!=="password"&&optionId(o)!=="ServerDescription_Persistent.IsPasswordProtected"&&!["HeapMiB","HeapGiB"].includes(optionId(o)));
+    {id==="seven-days-to-die"&&<p className="setting-note">{t("RWG erzeugt eine Zufallskarte aus Seed und Größe. Navezgane verwendet eine feste Karte.","RWG generates a map using the seed and size. Navezgane uses a fixed map.")}</p>}
+    {id==="factorio"&&<details className="game-option-group">
+      <summary>{t("Erzfelder und Rohstoffe der neuen Karte","Ore patches and resources on the new map")}</summary>
+      <p className="setting-note">{t("Panelbereich 0–6. 1 entspricht dem normalen Faktor. Häufigkeit steuert die Anzahl der Felder, Größe ihre Fläche und Ergiebigkeit die Menge pro Feld. Nur bei der Kartenerstellung.","Panel range 0–6. 1 is the normal multiplier. Frequency controls how often patches occur, size their area and richness the amount of resources. Only applied during map creation.")}</p>
+      <div className="setup-fields game-options">{list?.filter(o=>o.key[0]==="autoplace_controls").map(field)}</div>
+    </details>}
+    {["world","fields","switches"].map(group=>{
+      const options=list?.filter(o=>{
+        const key=optionId(o);
+        if(o.type==="password"||id==="factorio"&&o.key[0]==="autoplace_controls"||["ServerDescription_Persistent.IsPasswordProtected","HeapMiB","HeapGiB"].includes(key))return false;
+        const world=/seed|^level-name$|^worldname$|^autocreate$|^GameWorld$|^WorldGen|^generate-structures$|^hardcore$/i.test(key)||
+          id==="factorio"&&/^(width|height|starting_area|peaceful_mode|cliff_settings\.)/.test(key)||id==="terraria"&&key==="difficulty";
+        return group===(world?"world":o.type==="boolean"?"switches":"fields");
+      });
       return options?.length?<div key={group} className="game-option-group">
+        {group==="world"&&<><h4>{t("Weltgenerierung","World generation")}</h4>
+          <p className="setting-note">{t("Vor dem ersten Start festlegen. Ein neuer Seed erzeugt bestehende Gebiete nicht neu.","Set before first start. Changing the seed does not regenerate existing terrain.")}</p></>}
+        {group==="fields"&&<h4>{t("Weitere Spieleinstellungen","Other game settings")}</h4>}
         {group==="switches"&&<p className="setting-note">{t("„Spielstandard“ lässt die Vorgabe unverändert. Wähle „Ein“ oder „Aus“, um den Wert beim ersten Start festzulegen.","Game default keeps the original setting. Choose On or Off to set it for the first start.")}</p>}
         <div className="setup-fields game-options">{options.map(field)}</div>
       </div>:null;
     })}
   </div>;
-  return {form:<>{form}{settings.form}</>,reason,values,clear:async()=>{edit({});await settings.clear();}};
+  const selected=kitValues??ordinary;
+  const review=(kit?options:list)?.filter(o=>o.type==="password"?enabled.includes(optionId(o)):Object.hasOwn(selected,optionId(o)))??[];
+  return {form:<>{form}{settings.form}
+    {!!id&&!!review.length&&<div className="setup-review" data-game-review="">
+      <h3>{t("Ausgewählte Spieleinstellungen","Selected game settings")}</h3>
+      <dl>{review.map(o=>{
+        const key=optionId(o),value=selected[key];
+        const display=o.type==="password"?t("Eigene Eingabe erforderlich","Custom entry required"):
+          o.type==="boolean"?(value==="true"?t("Ein","On"):t("Aus","Off")):value;
+        return <div key={key}><dt>{optionLabel(o)}</dt><dd translate="no">{o.type==="password"&&values[key]?t("Eingegeben","Entered"):display}</dd></div>;
+      })}</dl>
+    </div>}
+  </>,reason,values,clear:async()=>{edit({});await settings.clear();}};
 }

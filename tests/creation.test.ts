@@ -41,6 +41,7 @@ test("Erstellung: jede Vorlagenoption wird genau ihrer Datei zugeordnet",()=>{
       const value=o.type==="boolean"?"false":o.type==="choice"?o.values[0]:o.type==="number"||o.type==="integer"?String(o.min??0):o.type==="password"?"Demo123":"A";
       const values:Record<string,string>=kind==="valheim"?{password:"Demo123"}:{};
       values[key]=value;
+      if(kind==="seven-days-to-die"&&key.startsWith("WorldGen"))values.GameWorld="RWG";
       const result=creationChanges(kind,specs,values);
       assert.equal(result.get(spec.path)?.[key],value,kind+":"+key);
     }

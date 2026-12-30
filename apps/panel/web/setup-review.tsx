@@ -4,15 +4,16 @@ import {formatCpuLimit,formatMemoryLimit,type ResourceChoice} from "./resources.
 import {portFeedback,type usePortCheck} from "./port-check.tsx";
 import type {Exposure} from "./network.tsx";
 
-export function SetupReview({version,exposure,ports,resources}:{version?:string;exposure:Exposure;ports:string;resources?:ResourceChoice}){
+export function SetupReview({version,exposure,ports,resources,children}:{version?:string;exposure:Exposure;ports:string;resources?:ResourceChoice;children?:ReactNode}){
   return <div className="setup-review">
     <h3>Vor der Installation prüfen</h3>
     <dl>
       <div><dt>Version</dt><dd>{version||"Wird bei der Installation ermittelt"}</dd></div>
-      <div><dt>Zugriff</dt><dd>{exposure==="network"?"Lokales Netzwerk":"Nur dieser PC"}</dd></div>
+      <div><dt>Zugriff</dt><dd>{exposure==="network"?"Alle IPv4-Schnittstellen · Firewall prüfen":"Nur dieser PC"}</dd></div>
       <div><dt>Ports</dt><dd>{ports}</dd></div>
       <div><dt>CPU</dt><dd>{resources?formatCpuLimit(resources.cpuCores):"Wird geladen"}</dd></div>
       <div><dt>RAM</dt><dd>{resources?formatMemoryLimit(resources.memoryMiB):"Wird geladen"}</dd></div>
+      {children}
     </dl>
   </div>;
 }

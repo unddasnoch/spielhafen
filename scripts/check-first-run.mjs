@@ -159,6 +159,9 @@ try{for(const lang of ["de","en"]){
     await toggle.check();
     assert.equal(await secret.inputValue(),"");
     await secret.fill(generated);
+    const review=page.locator("[data-game-review]");
+    await review.waitFor();
+    assert(!(await review.innerText()).includes(generated));
     await fit();
     const request=page.waitForRequest(r=>r.url().endsWith("/creation-draft")&&r.postData()?.includes("Testwelt"));
     await draftButtons.first().click();

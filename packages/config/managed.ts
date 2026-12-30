@@ -4,8 +4,15 @@ export type ConfigSpec = Template["configs"][number];
 export type ConfigOption = ConfigSpec["options"][number];
 export const optionId = (o: ConfigOption) => o.key.join(".");
 
+export function worldConflict(kind:string,values:Record<string,string>){
+  return kind==="seven-days-to-die"&&values.GameWorld!=="RWG"&&
+    (Object.hasOwn(values,"WorldGenSize")||Object.hasOwn(values,"WorldGenSeed"));
+}
+
 export function validateOptionValue(o: ConfigOption, value: string) {
   if (typeof value !== "string") throw Error("Ungültiger Wert.");
+  if(optionId(o)==="level-name"&&(!value.trim()||/[\\/:*?"<>|]|[. ]$/.test(value)||/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(value)))
+    throw Error("Weltname muss ein gültiger einzelner Ordnername sein.");
   if (o.type === "boolean") {
     if (value !== "true" && value !== "false") throw Error(`Ungültiger Wahrheitswert für ${o.label.de}.`);
     return;
@@ -77,6 +84,7 @@ function displayValue(value: unknown) {
   return undefined;
 }
 function jsonValue(o: ConfigOption, value: string): unknown {
+  if(optionId(o)==="allow_commands"&&value!=="admins-only")return value==="true";
   if (o.type === "boolean") return value === "true";
   if (o.type === "integer" || o.type === "number") return Number(value);
   return value;

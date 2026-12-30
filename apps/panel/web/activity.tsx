@@ -7,7 +7,7 @@ const clock=(ms:number)=>{
   const s=Math.floor(ms/1000);
   return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(n=>String(n).padStart(2,"0")).join(":");
 };
-import {locale} from "./language.ts";
+import {english,locale} from "./language.ts";
 const num=(n:number)=>n.toLocaleString(locale,{maximumFractionDigits:2});
 function details(t:Transfer){
   const unit=t.total>=1024**3?3:t.total>=1024**2?2:t.total>=1024?1:0;
@@ -15,6 +15,7 @@ function details(t:Transfer){
 }
 export function ActivityBar({busy,authenticated,onCancel}:{busy:boolean;authenticated:boolean;onCancel:()=>Promise<void>}){
   const [activity,set]=useState<Activity>(),[offline,disconnect]=useState(false);
+  const [rate,setRate]=useState<number>();
   const [modal,target]=useState<Element|null>(null);
   const [local,track]=useState(0);
   const [task,describe]=useState("");
@@ -38,7 +39,8 @@ export function ActivityBar({busy,authenticated,onCancel}:{busy:boolean;authenti
   },[pending]);
   useEffect(()=>{
     if(!authenticated){set(undefined);disconnect(false);return;}
-    let active=true,timer:ReturnType<typeof setTimeout>;
+    let active=true,timer:ReturnType<typeof setTimeout>,previous:Activity|undefined;
+    setRate(undefined);
     async function read(){
       let delay=busy?1000:3000;
       try{
@@ -47,8 +49,12 @@ export function ActivityBar({busy,authenticated,onCancel}:{busy:boolean;authenti
         const data:Activity=await res.json();
         if(!active)return;
         if(data.step)delay=1000;
+        const a=previous?.transfer,b=data.transfer,dt=data.elapsed-(previous?.elapsed??0);
+        setRate(a&&b&&b.phase==="Download"&&a.phase===b.phase&&a.total===b.total&&
+          previous?.step===data.step&&b.done>a.done&&dt>=500&&dt<=10000?(b.done-a.done)*1000/dt:undefined);
+        previous=data;
         set(data);disconnect(false);
-      }catch{if(active)disconnect(true);}
+      }catch{if(active){disconnect(true);previous=undefined;setRate(undefined);}}
       finally{if(active)timer=setTimeout(read,delay);}
     }
     void read();
@@ -69,7 +75,7 @@ export function ActivityBar({busy,authenticated,onCancel}:{busy:boolean;authenti
   },[visible]);
   if(!visible)return null;
   const title=activity?.step||task||"Anfrage wird bearbeitet";
-  const t=activity?.transfer;
+  const t=activity?.transfer&&activity.transfer.total>0?activity.transfer:undefined;
   const count=/:\s*(\d+) \/ (\d+)$/.exec(title);
   const percentage=t?.percent??(count&&+count[2]>0?100*Math.max(0,+count[1]-1)/+count[2]:undefined);
   const idle=activity?.unchanged??0;
@@ -78,6 +84,8 @@ export function ActivityBar({busy,authenticated,onCancel}:{busy:boolean;authenti
     <progress aria-label={title} max={100} value={percentage}/>
     <div><span>{t?details(t):percentage===undefined?"In Arbeit …":"Dateien werden verarbeitet"}</span>
       <time>Laufzeit {clock(Math.max(local,activity?.elapsed??0))}</time></div>
+    {!offline&&activity?.step&&<div><span>{english?"Last activity ":"Letzte Aktivität "}{clock(idle)} {english?"ago":"zuvor"}</span>
+      {rate!==undefined&&<span>{num(rate/1024**2)} MiB/s</span>}</div>}
     {activity?.cancelling&&<p>Abbruch läuft · Temporäre Daten werden aufgeräumt; der Entwurf bleibt zur Fortsetzung erhalten.</p>}
     {activity?.cancelable&&<button className="danger" disabled={canceling} onClick={()=>{
       requestCancel(true);showCancelError("");

@@ -321,7 +321,8 @@ function App(){
             {resourceDefaults&&mcCpu?<ResourceFields cpuOnly defaults={resourceDefaults} value={mcCpu} onChange={setMcCpu} disabled={busy}
               leading={<HeapField value={ram} onChange={edit} disabled={busy} recommendedMiB={s?.heap.default}/>}/>
               :<div className="resource-fields"><HeapField value={ram} onChange={edit} disabled={busy} recommendedMiB={s?.heap.default}/><p className="setting-note">{resourceError||"CPU-Auswahl wird geladen …"}</p></div>}
-            {exposure==="network"&&<p className="setting-note">Der Spielport ist aus dem lokalen Netzwerk erreichbar. Host-Firewall prüfen; keine Router-Portweiterleitung einrichten.</p>}
+            {!d.update&&<SetupReview version={version||d.release.version} exposure={exposure} ports="TCP · Freier Hostport wird bei Installation gewählt" resources={mcCpu&&{...mcCpu,memoryMiB:ram+1024}}/>}
+            {exposure==="network"&&<p className="setting-note">Der Spielport wird an alle IPv4-Schnittstellen gebunden. Firewall prüfen. Erreichbarkeit ungeprüft.</p>}
             {(d.release.kind==="forge"||d.release.kind==="neoforge")&&!d.update&&(!pack||pack.source==="Import")&&<div className="overlay-box">
               <div className="overlay-head"><div><h3>Optional: Modpack-Auswahl</h3>
                 <p>Das Panel installiert einen vollständigen Standard-{d.release.kind==="forge"?"Forge":"NeoForge"}-Server für Minecraft {d.release.version} und verschmilzt ihn mit deinem Modpack. Du musst keinen kompletten Server hochladen: Es werden nur <code>mods/</code>, <code>config/</code>, <code>defaultconfigs/</code>, <code>kubejs/</code>, <code>scripts/</code>, <code>serverconfig/</code>, <code>global_packs/</code>, <code>openloader/</code> und <code>datapacks/</code> übernommen. Alles andere wird verworfen. ZIP bis 512 MiB.</p></div>

@@ -70,7 +70,7 @@ export function TerrariaPanel({locked,run,onNavigate,edition="vanilla"}:{locked:
         {creation.form}
         {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={locked||installing}/>
           :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
-        <SetupReview exposure={exposure} ports={portSummary(portCheck,port+" TCP")} resources={resources}/>
+        <SetupReview version={label} exposure={exposure} ports={portSummary(portCheck,port+" TCP")} resources={resources}/>
         <SetupAction reason={creation.reason||(locked||installing?"Ein anderer Vorgang läuft oder die Daten werden geladen.":"")||(!name.trim()?"Gib einen Namen für den Server ein.":"")||setupPortBlocker(portCheck)||(!validResourceChoice(resources)?"Prüfe CPU und RAM.":"")} onClick={()=>void install()}>{installing?"Wird installiert und gestartet …":"Installieren und starten"}</SetupAction>
       </fieldset>
     </section>

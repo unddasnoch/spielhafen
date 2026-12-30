@@ -123,7 +123,11 @@ export function OpenMP({busy,step,run,onNavigate}:{busy:boolean;step?:string;run
         </div>}
         {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={busy||!!step||installing}/>
           :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
-        <SetupReview version={status?.version} exposure={exposure} ports={portSummary(portCheck,port+" UDP")} resources={resources}/>
+        <SetupReview version={status?.version} exposure={exposure} ports={portSummary(portCheck,port+" UDP")} resources={resources}>
+          <div><dt>Gamemode</dt><dd>{startMode}</dd></div>
+          <div><dt>Beitrittspasswort</dt><dd>{join===undefined?"Aus":join?"Eingegeben":"Fehlt"}</dd></div>
+          <div><dt>RCON</dt><dd>{rconValid?"Eingegeben":"Pflichtfeld prüfen"}</dd></div>
+        </SetupReview>
         <SetupAction reason={(join!==undefined&&!/^[A-Za-z0-9_.@!-]{1,32}$/.test(join)?"Beitrittspasswort: A–Z, a–z, 0–9, _.@!-":"")||(busy||!!step||installing?"Ein anderer Vorgang läuft oder die Daten werden geladen.":"")||(!name.trim()?"Gib einen Namen für den Server ein.":"")||setupPortBlocker(portCheck)||(!fileOk?"Wähle die erforderliche Datei für diese Startoption.":"")||(!rconValid?"Gib ein gültiges RCON-Passwort ein.":"")||(!validResourceChoice(resources)?"Prüfe CPU und RAM.":"")} onClick={()=>void install()}>{installing?"Wird installiert und gestartet …":"Installieren und starten"}</SetupAction>
       </fieldset>
     </section>
