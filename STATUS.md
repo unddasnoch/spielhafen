@@ -1,4 +1,10 @@
-# Arbeitsstand 1.23.10 – 30.12.2026
+# Arbeitsstand 1.23.11 – 30.12.2026
+
+Reihenfolge: Etappen 1–9 abgeschlossen. Etappe 10 in Arbeit. Etappen 11 und 12 warten auf den Abschluss der vorherigen Etappe. Frühere Einzeltests bleiben als Nachweise erhalten.
+
+Etappe 10: INI-Abschnitte, Rückleseprüfung, ARK SE, Valheim und Soulmask überarbeitet. Steam-Livetests erst nach persönlicher Freigabe. Vollständiger Herstellerabgleich und Nachweis der tatsächlichen Spielwirkung pro Variante stehen aus.
+
+## Vorheriger Stand 1.23.10
 
 Etappe 12 offen. Windrose mit offizieller Linux-Version ohne Netzwerk gestartet. TCP- und UDP-Sockets auf 7777 im Container, gespeicherte Daten, gleiche WorldIslandId nach Neustart, Passwortschalter ein/aus und sechs Plätze in der Konfiguration bestätigt. Einladungscode nur über gesonderten Zugriff ausgelesen. Im Offlinebetrieb Meldungen zu LogNet, LogStreaming und LogStringTable. Kein Clientbeitritt oder externer Zugriff geprüft. Chrome DE/EN: je 53 Zugangsfelder und 266 Formularlayouts. Nächste Schritte: Steam-Spiele nach Lizenzfreigabe.
 

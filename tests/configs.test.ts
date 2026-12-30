@@ -50,10 +50,12 @@ test("Properties und INI: bestehende Werte, Kommentare und fremde Schlüssel ble
   assert.match(pnext,/^name=Neu$/m);assert.match(pnext,/^public=false$/m);assert.match(pnext,/^password=geheim$/m);assert.match(pnext,/^fremd=bleibt$/m);
 
   const ark=parseTemplate(readFileSync("templates/ark-se.yaml","utf8")).configs[0];
-  const ini='[ServerSettings]\nServerName=Alt\nMaxPlayers=10\nUnknown=1\n[Other]\nMaxPlayers=99\n';
-  assert.equal(configValues("ini",ini,ark.options)["ServerSettings.MaxPlayers"],"10");
-  const inext=applyConfigChanges("ini",ini,ark.options,{"ServerSettings.ServerName":"Neu","ServerSettings.MaxPlayers":"20"});
-  assert.match(inext,/\[ServerSettings\][\s\S]*ServerName=Neu[\s\S]*MaxPlayers=20/);
+  const ini='[SessionSettings]\nSessionName=Alt\n[/Script/Engine.GameSession]\nMaxPlayers=10\n[ServerSettings]\nUnknown=1\n[Other]\nMaxPlayers=99\n';
+  assert.equal(configValues("ini",ini,ark.options)["/Script/Engine.GameSession.MaxPlayers"],"10");
+  const inext=applyConfigChanges("ini",ini,ark.options,{"SessionSettings.SessionName":"Neu","/Script/Engine.GameSession.MaxPlayers":"20","ServerSettings.XPMultiplier":"2.5"});
+  assert.match(inext,/\[SessionSettings\]\nSessionName=Neu\n\[\/Script\/Engine.GameSession\]\nMaxPlayers=20/);
+  assert.match(inext,/\[ServerSettings\]\nUnknown=1\nXPMultiplier=2\.5\n\[Other\]/);
+  assert.throws(()=>applyConfigChanges("ini",ini,ark.options,{"ServerSettings.DifficultyOffset":"2"}));
   assert.match(inext,/\[Other\]\nMaxPlayers=99/);
   assert.match(inext,/Unknown=1/);
 });

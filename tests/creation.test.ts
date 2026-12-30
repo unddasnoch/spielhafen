@@ -3,6 +3,10 @@ import assert from "node:assert/strict";
 import {MANAGED_KINDS,managedConfigSpecs} from "../packages/docker/management.ts";
 import {creationChanges} from "../packages/config/creation.ts";
 import {parseDraft,readStoredDraft} from "../packages/config/creation-draft.ts";
+test("ARK: Name und Plätze aus älterem Entwurf übernehmen",()=>{
+  const draft=readStoredDraft("ark-se",managedConfigSpecs("ark-se")[0].options,{name:"Test",values:{"ServerSettings.ServerName":"Hafen","ServerSettings.MaxPlayers":"17"}});
+  assert.deepEqual(draft.values,{"SessionSettings.SessionName":"Hafen","/Script/Engine.GameSession.MaxPlayers":"17"});
+});
 test("Windrose: alten Einladungscode beim Fortsetzen auslassen, neue Klartextentwürfe ablehnen",()=>{
   const specs=managedConfigSpecs("windrose"),options=specs[0].options,key="ServerDescription_Persistent.InviteCode";
   const input={name:"Hafen",values:{[key]:"Example123","ServerDescription_Persistent.MaxPlayerCount":"6"}};

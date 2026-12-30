@@ -21,14 +21,14 @@ configs:
   - path: ShooterGame/Saved/Config/LinuxServer/GameUserSettings.ini
     format: ini
     options:
-      - {key: [ServerSettings, ServerName], type: text, maxLength: 64, label: {de: Servername}}
-      - {key: [ServerSettings, MaxPlayers], type: integer, min: 1, max: 100, label: {de: Maximale Spielerzahl}}
+      - {key: [SessionSettings, SessionName], type: text, maxLength: 64, label: {de: Servername, en: Server name}}
+      - {key: [/Script/Engine.GameSession, MaxPlayers], type: integer, min: 1, max: 100, label: {de: Maximale Spielerzahl, en: Maximum players}}
       - {key: [ServerSettings, ServerPassword], type: password, maxLength: 64, label: {de: Beitrittspasswort}}
       - {key: [ServerSettings, ServerAdminPassword], type: password, maxLength: 64, label: {de: Admin-Passwort}}
-      - {key: [ServerSettings, DifficultyOffset], type: text, maxLength: 8, label: {de: Schwierigkeit (0.0 bis 1.0)}}
-      - {key: [ServerSettings, TamingSpeedMultiplier], type: text, maxLength: 8, label: {de: Zähmgeschwindigkeit}}
-      - {key: [ServerSettings, XPMultiplier], type: text, maxLength: 8, label: {de: XP-Multiplikator}}
-      - {key: [ServerSettings, HarvestAmountMultiplier], type: text, maxLength: 8, label: {de: Erntemultiplikator}}
+      - {key: [ServerSettings, DifficultyOffset], type: number, min: 0, max: 1, label: {de: Schwierigkeit (0.0 bis 1.0), en: Difficulty offset (0.0 to 1.0)}}
+      - {key: [ServerSettings, TamingSpeedMultiplier], type: number, min: 0, max: 10000, label: {de: Zähmgeschwindigkeit, en: Taming speed multiplier}}
+      - {key: [ServerSettings, XPMultiplier], type: number, min: 0, max: 10000, label: {de: XP-Multiplikator, en: XP multiplier}}
+      - {key: [ServerSettings, HarvestAmountMultiplier], type: number, min: 0, max: 10000, label: {de: Erntemultiplikator, en: Harvest amount multiplier}}
       - {key: [ServerSettings, ServerPVE], type: boolean, label: {de: PvE-Modus}}
       - {key: [ServerSettings, ServerHardcore], type: boolean, label: {de: Hardcore-Modus}}
       - {key: [ServerSettings, AllowThirdPersonPlayer], type: boolean, label: {de: Third-Person-Ansicht erlauben}}

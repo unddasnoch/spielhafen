@@ -33,6 +33,25 @@ function fixture(kind:string,spec:ConfigSpec){
   if(spec.format==="json")return '{"unmanaged":"keep"}';
   return "";
 }
+test("Erste Welt: ungültige Schalter nicht als ausgeschaltet bestätigen",()=>{
+  const spec=managedConfigSpecs("valheim")[0];
+  for(const value of ["","unknown","2","fals"])assert.throws(()=>verifyConfig(spec,`public=${value}`,{public:"false"}));
+  for(const value of ["False","0"])verifyConfig(spec,`public=${value}`,{public:"false"});
+});
+test("INI: fehlende Werte auch bei nachfolgenden fremden Abschnitten korrekt einfügen",()=>{
+  for(const kind of MANAGED_KINDS)for(const spec of managedConfigSpecs(kind)){
+    if(spec.format!=="ini")continue;
+    const sections=[...new Set(spec.options.map(o=>o.key[0]))];
+    const source=sections.map(name=>`[${name}]\n; keep`).join("\n")+"\n[Other]\nKeep=1\n";
+    for(const o of spec.options){
+      const value=o.type==="boolean"?"true":o.type==="choice"?o.values[0]:o.type==="number"||o.type==="integer"?String(o.min??1):"Test123";
+      const changes={[optionId(o)]:value};
+      const written=applyConfigChanges("ini",source,spec.options,changes);
+      verifyConfig(spec,written,changes);
+      assert(written.endsWith("[Other]\nKeep=1\n"));
+    }
+  }
+});
 for(const kind of MANAGED_KINDS){
   const specs=managedConfigSpecs(kind);
   if(!specs.length)continue;

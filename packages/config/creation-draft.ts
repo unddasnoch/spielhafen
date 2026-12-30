@@ -15,6 +15,16 @@ export const draftSchema=z.strictObject({
 });
 export type CreationDraft=z.infer<typeof draftSchema>;
 export function readStoredDraft(kind:string,options:ConfigOption[],input:unknown){
+  if(kind==="ark-se"){
+    const data=draftSchema.parse(input);
+    for(const [old,key] of [["ServerSettings.ServerName","SessionSettings.SessionName"],["ServerSettings.MaxPlayers","/Script/Engine.GameSession.MaxPlayers"]]){
+      if(Object.hasOwn(data.values,old)){
+        data.values[key]??=data.values[old];
+        delete data.values[old];
+      }
+    }
+    return parseDraft(kind,options,data);
+  }
   if(kind!=="windrose")return parseDraft(kind,options,input);
   const data=draftSchema.parse(input);
   const code="ServerDescription_Persistent.InviteCode";

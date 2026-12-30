@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.23.11] - 2026-12-30
+
+### Added
+- Offline-Prüfung der Startargumente für Valheim, Soulmask und Rust.
+
+### Changed
+- Neue Valheim-Konfigurationen starten ohne öffentlichen Listeneintrag. Der Start erfordert ein eigenes Passwort.
+- ARK: Survival Evolved verwendet SessionName und MaxPlayers in den jeweiligen INI-Abschnitten. Gespeicherte Formulare behalten Name und Plätze.
+
+### Fixed
+- Fehlende INI-Werte werden im richtigen Abschnitt ergänzt. Ungültige Schalterwerte bestehen die Rückleseprüfung für „aus“ nicht mehr.
+- Soulmask übergibt Passwörter mit Leerzeichen jeweils als ein Argument.
+
+### Known issues
+- Bereits erstellte Container behalten ihr Startskript. Bestehende ARK-Dateien werden nicht automatisch umgeschrieben. Die Wirkung im Spiel ist noch offen.
+
 ## [1.23.10] - 2026-12-30
 
 ### Added

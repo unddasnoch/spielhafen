@@ -89,7 +89,7 @@ install)
   chmod +x /data/ShooterGame/Binaries/Linux/ShooterGameServer
   mkdir -p "$CFG"
   if ! test -s "$CFG/GameUserSettings.ini"; then
-    printf '[ServerSettings]\nServerName=ARK Server\nMaxPlayers=10\nServerPassword=\nServerAdminPassword=change-me-admin\nDifficultyOffset=1.0\nTamingSpeedMultiplier=1.0\nXPMultiplier=1.0\nHarvestAmountMultiplier=1.0\nServerPVE=False\nServerHardcore=False\nAllowThirdPersonPlayer=True\nDisableStructureDecayPvE=False\nAutoSavePeriodMinutes=15\nActiveMods=\n' > "$CFG/GameUserSettings.ini"
+    printf '[SessionSettings]\nSessionName=ARK Server\n[/Script/Engine.GameSession]\nMaxPlayers=10\n[ServerSettings]\nServerPassword=\nServerAdminPassword=\nDifficultyOffset=1.0\nTamingSpeedMultiplier=1.0\nXPMultiplier=1.0\nHarvestAmountMultiplier=1.0\nServerPVE=False\nServerHardcore=False\nAllowThirdPersonPlayer=True\nDisableStructureDecayPvE=False\nAutoSavePeriodMinutes=15\nActiveMods=\n' > "$CFG/GameUserSettings.ini"
   fi
   prepare_mod_steamcmd
   ;;

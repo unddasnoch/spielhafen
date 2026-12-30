@@ -3,6 +3,11 @@ import type {Template} from "../templates/index.ts";
 export type ConfigSpec = Template["configs"][number];
 export type ConfigOption = ConfigSpec["options"][number];
 export const optionId = (o: ConfigOption) => o.key.join(".");
+function booleanValue(value:string){
+  if(/^(1|true)$/i.test(value))return "true";
+  if(/^(0|false)$/i.test(value))return "false";
+  return value;
+}
 
 export function worldConflict(kind:string,values:Record<string,string>){
   return kind==="seven-days-to-die"&&values.GameWorld!=="RWG"&&
@@ -124,7 +129,7 @@ function readSource(raw: string, options: ConfigOption[]) {
     if (!parsed) throw Error(`Einstellung ${m[1]} ist nicht eindeutig lesbar.`);
     const option = byKey.get(m[1])!, id = optionId(option);
     if (Object.hasOwn(values, id)) throw Error(`Mehrdeutige Einstellung: ${m[1]}`);
-    values[id] = option.type === "boolean" ? (parsed.value === "1" || parsed.value.toLowerCase() === "true" ? "true" : "false") : parsed.value;
+    values[id] = option.type === "boolean" ? booleanValue(parsed.value) : parsed.value;
   }
   return values;
 }
@@ -177,7 +182,7 @@ function readKeyValues(raw: string, options: ConfigOption[], ini: boolean) {
     const key = o.key.join(".");
     const value = values.get(key);
     if (value === undefined) continue;
-    result[optionId(o)] = o.type === "boolean" ? (value.toLowerCase() === "true" || value === "1" ? "true" : "false") : value;
+    result[optionId(o)] = o.type === "boolean" ? booleanValue(value) : value;
   }
   return result;
 }
@@ -210,7 +215,19 @@ function applyKeyValues(raw: string, options: ConfigOption[], changes: Record<st
     bucket.lines.push(`${key}=${encode(o, value)}`);
   }
   for (const bucket of extra) {
-    if (ini && bucket.section && !out.some(line => new RegExp(`^\\s*\\[${bucket.section.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\]\\s*$`).test(line))) out.push(`[${bucket.section}]`);
+    if(ini){
+      let end=bucket.section?-1:out.length;
+      let current="";
+      for(let i=0;i<out.length;i++){
+        const header=/^\s*\[([^\]]+)\]/.exec(out[i]);
+        if(!header)continue;
+        if(current===bucket.section)end=i;
+        current=header[1].trim();
+      }
+      if(current===bucket.section)end=out.length;
+      if(end>=0){out.splice(end,0,...bucket.lines);continue;}
+      out.push(`[${bucket.section}]`);
+    }
     out.push(...bucket.lines);
   }
   return out.join("\n") + "\n";
@@ -229,7 +246,7 @@ function readPropertyXml(raw: string, options: ConfigOption[]) {
   for (const o of options) {
     const value = values.get(o.key[0]);
     if (value === undefined) continue;
-    result[optionId(o)] = o.type === "boolean" ? (value.toLowerCase() === "true" ? "true" : "false") : value;
+    result[optionId(o)] = o.type === "boolean" ? booleanValue(value) : value;
   }
   return result;
 }
@@ -253,7 +270,7 @@ function readLines(raw: string, options: ConfigOption[]) {
     const m = /^([^\s]+)(?:\s+(.*))?$/.exec(trimmed);
     if (!m || !byKey.has(m[1])) continue;
     const o = byKey.get(m[1])!;
-    result[optionId(o)] = o.type === "boolean" ? String((m[2] ?? "").trim().toLowerCase() === "true") : (m[2] ?? "").trim();
+    result[optionId(o)] = o.type === "boolean" ? booleanValue((m[2]??"").trim()) : (m[2] ?? "").trim();
   }
   return result;
 }
@@ -328,7 +345,7 @@ function readVu(raw: string, options: ConfigOption[]) {
     const o = byKey.get(m[1])!, id = optionId(o);
     if (Object.hasOwn(values, id)) throw Error(`Mehrdeutige Einstellung: ${m[1]}`);
     const parsed = parseVuValue(m[2] ?? "");
-    values[id] = o.type === "boolean" ? (parsed === "1" || parsed.toLowerCase() === "true" ? "true" : "false") : parsed;
+    values[id] = o.type === "boolean" ? booleanValue(parsed) : parsed;
   }
   return values;
 }
@@ -395,7 +412,7 @@ function readCod(raw: string, options: ConfigOption[]) {
     const option = byKey.get(match[1].toLowerCase())!, id = optionId(option);
     if (Object.hasOwn(values, id)) throw Error(`Mehrdeutige Einstellung: ${match[1]}`);
     const parsed = parseCodValue(match[2] ?? "");
-    values[id] = option.type === "boolean" ? (parsed === "1" || parsed.toLowerCase() === "true" ? "true" : "false") : parsed;
+    values[id] = option.type === "boolean" ? booleanValue(parsed) : parsed;
   }
   return values;
 }
@@ -452,7 +469,7 @@ function readPalworld(raw: string, options: ConfigOption[]) {
     const value = values.get(o.key[0]);
     if (value === undefined) continue;
     const plain = unquotePal(value);
-    result[optionId(o)] = o.type === "boolean" ? (plain.toLowerCase() === "true" ? "true" : "false") : plain;
+    result[optionId(o)] = o.type === "boolean" ? booleanValue(plain) : plain;
   }
   return result;
 }
