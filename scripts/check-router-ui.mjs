@@ -5,6 +5,7 @@ const {chromium}=createRequire(import.meta.url)("playwright-core");
 const files=buildSync({stdin:{resolveDir:process.cwd(),loader:"jsx",contents:`
 import {createRoot} from "react-dom/client";
 import {RouterDialog} from "./frontend/router.tsx";
+import {RouteChoice} from "./frontend/routes.tsx";
 const en=document.documentElement.lang==="en";
 const request={fingerprint:"lab",game:"Minecraft",server:"Test",host:"192.168.97.2",network:"LAN",
  method:"PCP",seconds:600,renew:true,owner:true,supported:true,active:false,canVerify:true,
@@ -12,6 +13,9 @@ const request={fingerprint:"lab",game:"Minecraft",server:"Test",host:"192.168.97
 const root=createRoot(document.querySelector("main"));
 window.render=opts=>root.render(<RouterDialog en={en} request={{...request,...opts}} submit={async value=>{window.result=value}}/>);
 window.render({});
+window.routes=panel=>root.render(<RouteChoice en={en} target="Lab" panel={panel} options={[
+ {id:"1",way:"wireguard",network:"Friends"},{id:"2",way:"playit",network:"Lab",issue:"credential_expired"},{id:"3",way:"vps",network:"Lab"}
+]} review={id=>window.choice=id}/>);
 `},bundle:true,jsx:"automatic",jsxImportSource:"react",write:false,outdir:"dist"}).outputFiles;
 const browser=await chromium.launch({channel:"chrome"});
 try{
@@ -40,6 +44,18 @@ try{
   await p.evaluate(()=>window.render({fingerprint:"active",active:true}));
   await p.getByRole("button",{name:lang==="de"?"Widerrufen":"Revoke"}).click();
   assert.equal(await p.evaluate(()=>window.result.action),"revoke");
+  await p.evaluate(()=>window.routes(true));
+  await p.getByText(/WireGuard/).waitFor();
+  assert.equal(await p.locator("select").count(),0);
+  assert.equal(await p.getByText(/Playit/).count(),0);
+  await p.evaluate(()=>window.routes(false));
+  await p.locator("select").selectOption("open");
+  await p.getByText(/Playit/).click();
+  assert(await p.locator("button").isDisabled());
+  await p.getByText(/VPS/).click();
+  await p.locator("button").click();
+  assert.equal(await p.evaluate(()=>window.choice),"3");
+  assert(await p.locator("section.router-dialog").evaluate(d=>d.scrollWidth<=d.clientWidth+1));
   console.log("OK",lang,width);
   await p.close();
  }

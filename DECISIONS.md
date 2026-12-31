@@ -1,5 +1,11 @@
 # Entscheidungen
 
+## 2.0 · Etappe 11 · 31.12.2026
+
+Adaptername nur als Hinweis verwenden. Netzwerkkennung, Adapter, Anbieter und Adresse müssen zur bestätigten Auswahl passen. Separate Bindungen für Panel und Spiele. Beim Verlust der Vertrauensbasis die Bindung schließen; nach Widerruf keine Wiederverbindung.
+
+Playit und VPS verwenden im Prüfstand einen gemeinsamen, eigenen Steuervertrag über TLS 1.3. Kein direkter Anbieter-API-Aufruf. Die Gegenstelle muss für jede Route die vollständige Zuordnung und ihren Zustand quittieren. Nur freigegebene Spielports auf Loopback. Schlüssel als kurzlebige Kopie aus dem jeweiligen Serverkontext übergeben. Erneute Verbindungsversuche nur mit identischer Zuordnung. Kein stiller Anbieterwechsel, kein Containerstart. Ein Anbieteragent wäre nur erforderlich, wenn der gewählte Dienst lokal noch nicht bereitsteht.
+
 ## 2.0 · Etappe 10 · Hostabgleich · 31.12.2026
 
 `CheckedTable` verlangt einen exklusiven Routerbestand für beide Seiten der Zuordnung. Fehlende, mehrdeutige oder fremde Besitznachweise verhindern Erneuerung und Löschung. Die nachgelagerte Kontrolle liest nach Freigabe der Gerätesperre, damit sie dieselbe Sperre nicht erneut anfordert. `RunHost` gleicht das Journal beim Start, bei Ereignissen und alle zehn Sekunden ab. Geordnetes Beenden erlaubt 15 Sekunden für den Widerruf; offene Einträge bleiben gespeichert. Die Diagnoseanwendung startet diesen Dienst nicht.

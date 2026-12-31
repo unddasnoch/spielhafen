@@ -2,6 +2,9 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Added: Prüfstand für private Netzwerkbindungen, TLS-Tunnelsteuerung und getrennte Auswahl für Panel und Spiele.
+- Known issues: Anbieteranbindung und externe Spielverbindungen über Tunnel noch offen.
+
 - Changed: Manuelle Portanleitung nur mit bestätigter LAN-Adresse; veraltete Routerprüfung oder geänderte Ports entwerten den Erreichbarkeitsstatus.
 
 - Added: Eigentumsprüfung und ereignisgesteuerter Abgleich bestehender Freigaben im Routerprüfstand.

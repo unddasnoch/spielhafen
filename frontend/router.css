@@ -12,3 +12,4 @@
 .router-dialog button.quiet{background:transparent}
 .router-dialog button:disabled{opacity:.55}
 .router-dialog input{accent-color:#7aebce;margin:.6rem .5rem .6rem 0}
+.router-dialog select{display:block;width:100%;padding:.6rem;background:#193249;color:inherit;border:1px solid #587892;border-radius:.5rem;font:inherit}
