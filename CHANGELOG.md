@@ -2,6 +2,9 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Added: Isolierter Prüfstand für Routerzustimmung, Freigabejournal, Rücknahme und Erreichbarkeitsnachweise.
+- Known issues: Keine automatische Routerfreigabe aktiviert. Geräte- und externe Clientabnahme stehen aus.
+
 - Added: Serverbezogene Portgruppen, TCP-/UDP-Konfliktprüfung, getrennte Panelprofile und Bestätigungsfrist für Zugriffswechsel.
 
 - Added: Dauerhafte Aufträge, Fortschrittsmessung, begrenzte Wiederholungen und wiederaufnehmbare Speicherwechsel mit SQLite-Zuordnung.

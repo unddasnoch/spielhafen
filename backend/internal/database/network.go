@@ -75,6 +75,20 @@ func ReservePorts(ctx context.Context, db *sql.DB, b Bindings, probe Availabilit
 	if e = rows.Err(); e != nil {
 		return empty, e
 	}
+	rows, e = tx.Query("SELECT protocol,port FROM gateway_leases WHERE host=? AND state!='closed'", b.Host)
+	if e != nil {
+		return empty, e
+	}
+	for rows.Next() {
+		p := network.Port{Address: netip.IPv6Unspecified(), Dual: true}
+		if rows.Scan(&p.Protocol, &p.Host) != nil {
+			return empty, ErrInvalid
+		}
+		occupied = append(occupied, p)
+	}
+	if e = rows.Err(); e != nil {
+		return empty, e
+	}
 	for _, p := range occupied {
 		if !p.Address.IsValid() || p.Host < 1 || p.Host > 65535 || p.Protocol != "tcp" && p.Protocol != "udp" {
 			return empty, ErrInvalid

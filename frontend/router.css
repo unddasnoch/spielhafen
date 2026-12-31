@@ -1,0 +1,14 @@
+.router-dialog{box-sizing:border-box;width:min(36rem,94vw);max-height:90dvh;overflow:auto;overflow-wrap:anywhere;border:1px solid #587892;border-radius:1rem;background:#102234;color:#eef6ff;font:1rem/1.5 system-ui}
+.router-dialog::backdrop{background:#030e19bc}
+.router-dialog .setup-flow{min-width:0;border:0;padding:0}
+.router-dialog .status-box,.router-dialog .check-list li{display:flex;gap:.6rem;padding:.65rem;background:#193249;border-radius:.5rem;margin:.5rem 0}
+.router-dialog .check-list{padding:0}
+.router-dialog .check-list span,.router-dialog label{display:block}
+.router-dialog .check-list b{margin-left:auto}
+.router-dialog .state-good{color:#8ce9c7}
+.router-dialog .state-warning{color:#ffdc89}
+.router-dialog .state-bad{color:#ffaaa5}
+.router-dialog button{float:none;background:#28616c;border:1px solid #75b9bc;padding:.65rem;color:inherit;margin:.5rem .3rem 0 0;border-radius:.5rem}
+.router-dialog button.quiet{background:transparent}
+.router-dialog button:disabled{opacity:.55}
+.router-dialog input{accent-color:#7aebce;margin:.6rem .5rem .6rem 0}

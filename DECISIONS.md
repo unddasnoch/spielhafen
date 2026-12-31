@@ -1,5 +1,13 @@
 # Entscheidungen
 
+## 2.0 · Etappe 10 · Prüfstand · 31.12.2026
+
+Keine Routerunterstützung freigegeben. Der Adapter benötigt eine autorisierte, unabhängige Bestandsprüfung und exklusiv abgesicherte Änderungen. NAT-PMP besitzt keinen Besitz-Nonce. UPnP IGD kann beim Löschen keinen Besitzer atomar vergleichen. Eine passende Portnummer oder Beschreibung genügt daher nicht. Wenn diese Voraussetzungen fehlen, bleibt die Automatik aus. PCP fordert mit PREFER_FAILURE die genaue Zuordnung. Abweichende externe Ports erfordern einen neuen, geprüften Plan. Dauerregeln bleiben gesperrt.
+
+Zuerst freigegebene lokale Bindung, Reservierung und Spielantwort prüfen. Falls ein Spiel die externe Adresse vor dem Start benötigt, ausschließlich eine vorab separat bestätigte Adresse verwenden; andernfalls Einrichtung anhalten. Die Auswahl eines Netzwerkmodus darf keine Adresse extern ermitteln. Die optionale Gegenprobe akzeptiert bisher ausschließlich einen gespeicherten Minecraft-TCP-Spielendpunkt über einen vertrauenswürdigen Prüfadapter. Kein allgemeiner Portprüfer, keine freie Zieleingabe, kein Nachweis eines Clientbeitritts.
+
+Vor der ersten Routeränderung Absicht persistieren. Beim Neustart unvollständige Gruppen zurücknehmen, fremde Einträge sperren, keine neue Zuordnung bei Netzwechsel. Das Journal besteht unabhängig vom Server. Gesperrte Ports erst nach bestätigter Entfernung erneut vergeben. Integration in Hostdienst, laufende Serververwaltung und geschützte UI erst nach Abnahme der jeweiligen Adapter.
+
 ## 2.0 · G09 · 31.12.2026
 
 Standard beginnt auf `127.0.0.1`. Hostrolle, Panelprofil und Spielzugang sind getrennt. Nur bestätigte, frische Hostmessungen für LAN/VPN/IPv4 verwenden. VPN-Adapter anhand bekannter Namen sind Hinweise; Sonderrouten separat bestätigen. Firewallwirkung bleibt ohne Gegenprobe unbekannt. Bestehende Routerregeln und globales IPv6 können den Zugang erweitern. Keine Routeränderungen durch Reservierung.
