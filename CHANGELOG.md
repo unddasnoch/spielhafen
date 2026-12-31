@@ -2,6 +2,8 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Changed: „Mit playit.gg verbinden“ öffnet die Freigabe direkt in einem neuen Tab. Bei blockierten Pop-ups bleibt der Link verfügbar.
+
 - Changed: Minecraft Java zeigt zuerst die Lizenz und danach Name, TCP-Port, Spielerlimit und Whitelist. Portauswahl mit Prüfung und Entwurfsspeicherung.
 - Fixed: Ausstehende playit.gg-Adressen werden automatisch nachgeladen, auch bei Rückkehr zum Tab.
 

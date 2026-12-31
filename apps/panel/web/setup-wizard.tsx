@@ -483,12 +483,19 @@ function RelayBox({disabled,onChanged,onBusy,onReady}:{disabled:boolean;onChange
   const [claimLink,link]=useState(""),[claimError,failed]=useState(false),[manual,showManual]=useState(false);
   async function connect(begin:boolean){
     failed(false);
+    // Reserve the tab during the click, before the asynchronous claim request.
+    const tab=begin?window.open("about:blank","_blank"):null;
+    if(tab)tab.opener=null;
     if(begin)setBusy(true);
     try{
       const result=await api("relay/claim",{begin});
-      if(result.linked){link("");setSecret("");await load();onChanged();}
-      else if(result.url)link(result.url);
-    }catch{failed(true);link("");}
+      if(result.linked){tab?.close();link("");setSecret("");await load();onChanged();}
+      else if(begin){
+        if(!/^https:\/\/playit\.gg\/claim\/[a-f0-9]{16}$/i.test(result.url))throw Error("Invalid claim URL");
+        link(result.url);
+        if(tab&&!tab.closed)tab.location.replace(result.url);
+      }
+    }catch{tab?.close();failed(true);link("");}
     finally{if(begin)setBusy(false);}
   }
   useEffect(()=>{
@@ -555,7 +562,7 @@ function RelayBox({disabled,onChanged,onBusy,onReady}:{disabled:boolean;onChange
     {status&&!status.secretStored&&!status.running&&<div className="setup-block" translate="no">
       <strong>{t("1. Automatische Spieltunnel","1. Automatic game tunnels")}</strong>
       <p>{t("Verbinde Spielhafen einmal mit playit.gg. Für neue Server mit „Heimnetz + playit.gg“ fordert Spielhafen beim Start öffentliche Spielports an. Tunnel bleiben bei playit.gg bestehen, auch bei Portwechsel oder Löschung.","Link Spielhafen once. New servers using Home network + playit.gg request public game ports on startup. Tunnels persist at playit.gg after port changes or deletion.")}</p>
-      {claimLink?<><a href={claimLink} target="_blank" rel="noreferrer">{t("Verbindung bei playit.gg bestätigen ↗","Approve connection at playit.gg ↗")}</a>
+      {claimLink?<><a href={claimLink} target="_blank" rel="noreferrer">{t("Falls kein Tab geöffnet wurde: playit.gg öffnen ↗","If no tab opened, open playit.gg ↗")}</a>
         <p role="status">{t("Warte auf Bestätigung … Danach hier den Agenten starten.","Waiting for approval… Then start the agent here.")}</p></>:
         <ActionBar><button type="button" disabled={disabled||busy} onClick={()=>{showManual(false);setSecret("");void connect(true);}}>{t("Mit playit.gg verbinden","Connect to playit.gg")}</button>
         <button type="button" className="quiet" disabled={busy||disabled} onClick={()=>showManual(!manual)}>{t("Manueller Docker-Schlüssel","Manual Docker key")}</button></ActionBar>}
