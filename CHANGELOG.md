@@ -1,5 +1,9 @@
 # Changelog
 
+## [2.0.0-dev] - 2027-01-01
+
+- Added: A15.1 mit berechtigungsgefiltertem Serverinventar im Prüfstand und generiertem TypeScript-Client. Die Diagnose gibt ohne Sicherheitsanbindung keine Serverdaten aus.
+
 ## [1.25.0] - 2026-12-31
 
 ### Added

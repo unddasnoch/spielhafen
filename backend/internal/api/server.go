@@ -73,6 +73,10 @@ func (p *Panel) Refresh(ctx context.Context) {
 func (p *Panel) Stop() { p.state.Store("stopping") }
 
 func (p *Panel) Handler(assets fs.FS) http.Handler {
+	return p.WithCards(assets, nil)
+}
+
+func (p *Panel) WithCards(assets fs.FS, cards http.Handler) http.Handler {
 	files := http.FileServer(http.FS(assets))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var id [16]byte
@@ -95,6 +99,12 @@ func (p *Panel) Handler(assets fs.FS) http.Handler {
 		}
 		state := p.state.Load().(string)
 		switch r.URL.Path {
+		case "/api/v2/servers":
+			if cards == nil || state != "ready" {
+				send(503, "code", "unavailable")
+				return
+			}
+			cards.ServeHTTP(w, r)
 		case "/livez", "/api/v2/status":
 			send(200, "state", state)
 		case "/readyz":

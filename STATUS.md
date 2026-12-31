@@ -1,6 +1,8 @@
-# Spielhafen 2.0 · Etappe 15 · 31.12.2026
+# Spielhafen 2.0 · Etappe 15 · 01.01.2027
 
-GitHub-Release v1.25.0 (e16719d) öffentlich geprüft, main und GHCR unverändert. A15.1 begonnen: Serverkarten mit Cover, Status und Messwerten, Chrome DE/EN 320/1366 mit Testdaten. Die Go-API bietet bislang nur öffentliche Diagnose. Geschützte Inventar- und Messwertanbindung sowie G15 bleiben offen.
+GitHub-Release v1.25.0 (e16719d), legacy 7272a7d, main und GHCR latest 56771ce. Entwicklung auf v2.
+
+A15.1: Geschützter Inventarhandler für HTTPS-Sitzungen mit Rollenfilter, Backupzeit, OpenAPI und generiertem Client. Dockerfile.v2 mit Go-Race-Tests und migrierten Testdaten bestanden. Chrome DE/EN 320/1366 mit Testdaten; 200/403/503 simuliert. Laufzeit ohne eingebundene Sicherheitsinstanz antwortet mit 503. Offen: produktive Anmeldung und Datenbankanbindung, Live-Messwerte, Cover-Auslieferung und G15.
 
 Linux/NAS: Installersyntax, Compose-Konfigurationen, Unraid-XML und Codehilfe (Chrome, DE/EN, 320/1366) geprüft. Native Installationen und externe Erreichbarkeit bleiben offen.
 

@@ -53,6 +53,12 @@ func TestContract(t *testing.T) {
 		for path := range doc.Paths {
 			w := httptest.NewRecorder()
 			h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+			if path == "/api/v2/servers" {
+				if w.Code != 503 {
+					t.Fatal("inventory exposed without authenticated handler")
+				}
+				continue
+			}
 			want, field := 200, "state"
 			if path == "/readyz" && state != "ready" {
 				want, field = 503, "code"
