@@ -18,3 +18,10 @@ dialog.code-guide{width:min(640px,calc(100% - 24px));overflow:auto;overscroll-be
 .code-guide li{display:grid;grid-template-columns:26px 1fr;gap:10px;line-height:1.55;font-size:15px}
 .code-guide li:before{counter-increment:guide;content:counter(guide);background:#20424c;color:#a2f6e8;text-align:center;border-radius:50%;height:26px;line-height:26px;font-weight:700}
 @media(max-width:420px){.code-example svg{display:none}.code-guide figure{padding:9px}.code-guide .code-methods button{font-size:13px}}
+.code-guide .code-terminal{margin:16px 0;padding:12px;border:1px solid #365563;border-radius:10px;background:#0a161f}
+.code-terminal summary{cursor:pointer;color:#a7fff1;line-height:1.55;font-weight:600}
+.code-terminal p,.code-terminal label,.code-terminal small{font-size:14px;line-height:1.5}
+.code-terminal label{display:grid;gap:6px;min-width:0}
+.code-command{margin:14px 0;padding-top:12px;border-top:1px solid #365563}
+.code-command textarea{box-sizing:border-box;width:100%;min-width:0;min-height:4.5em;padding:8px;resize:vertical;font:14px/1.5 monospace;overflow-wrap:anywhere;white-space:pre-wrap;color:#d4fcf6;background:#10232d;border:1px solid #466171;border-radius:8px}
+.code-command button{margin:8px 8px 0 0}

@@ -2,6 +2,8 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Added: Optionale kopierbare Terminalbefehle in der Codehilfe mit geprüftem Containernamen und manueller Kopieralternative.
+
 - Added: Bebilderte Codehilfe im bisherigen Einrichtungsassistenten für Docker Desktop, Unraid/NAS, lokale Ordner und Installationslinks (DE/EN).
 
 - Fixed: open.mp verwendet beim Import den vollständigen Filterscript-Pfad. Neue TShock-Installationen übernehmen Spielerlimit und Passwort in die native Konfiguration.
