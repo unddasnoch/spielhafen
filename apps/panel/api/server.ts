@@ -441,7 +441,8 @@ app.get("/api/auth",async req=>{
 });
 app.get("/api/setup",async()=>{
   if(get("admin")) return {required:false,expired:false};
-  return {required:true,expired:Date.now()>expires};
+  const expiresInMs=Math.max(0,expires-Date.now());
+  return {required:true,expired:expiresInMs===0,expiresInMs,ttlMs:setupCodeTtlMs};
 });
 app.post("/api/setup/code/refresh",async()=>{
   if(get("admin")) throw userError("Das Panel ist bereits eingerichtet.",{hint:"Melde dich mit deinem Admin-Passwort an."});

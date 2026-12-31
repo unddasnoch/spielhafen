@@ -81,7 +81,8 @@ test("Setup-API: Konto, Wege, Systemcheck, Host-Filter und Persistenz",async t=>
   assert.equal(r.status,200);
   assert.deepEqual(r.body,{setup:true,authenticated:false,onboarded:false});
   r=await call(port,"/api/setup");
-  assert.deepEqual(r.body,{required:true,expired:false});
+  assert.ok(r.body.expiresInMs>0&&r.body.expiresInMs<=r.body.ttlMs);
+  assert.deepEqual(r.body,{required:true,expired:false,expiresInMs:r.body.expiresInMs,ttlMs:r.body.ttlMs});
   assert.equal((await call(port,"/api/setup/check")).status,401);
   assert.equal((await call(port,"/api/setup/network")).status,401);
   const blocked=await call(port,"/api/auth",{host:"evil.example"});
@@ -305,7 +306,7 @@ test("Setup-API: Code-Refresh, weitere Wege, VPN-/Relay-Geheimnisse und Fix-Hinw
   // Code läuft nach 2,5 s ab (nur Testkonfiguration) → Refresh erzeugt neuen Code, ohne ihn im Browser zu verraten.
   await new Promise(resolve=>setTimeout(resolve,3000));
   let r=await call(port,"/api/setup");
-  assert.deepEqual(r.body,{required:true,expired:true});
+  assert.deepEqual(r.body,{required:true,expired:true,expiresInMs:0,ttlMs:2500});
   r=await call(port,"/api/setup/code/refresh",{method:"POST",body:{}});
   assert.equal(r.status,200);
   assert.equal(r.body.ok,true);

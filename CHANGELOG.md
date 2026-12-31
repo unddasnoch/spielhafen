@@ -2,6 +2,8 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Changed: Dezenter Button am Einrichtungscode mit Restzeit vom Server, Countdown-Ring und Erneuerung nach Ablauf.
+
 - Fixed: Das Codefeld bleibt nach Ablauf editierbar und erkennt eine zwischenzeitliche Erneuerung bei Eingabe.
 
 - Changed: Docker Desktop unter Windows zeigt drei Schritte mit einem CMD-Befehl, der den Panel-Container über den lokalen Port findet.

@@ -533,6 +533,8 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
   const t=(de:string,eng:string)=>en?eng:de;
   const [step,setStep]=useState<Step>(auth.authenticated?"path":"account");
   const [expired,setExpired]=useState(false);
+  const [clock,setClock]=useState<{end:number;ttl:number}>();
+  const [remaining,tick]=useState<number>();
   const [code,setCode]=useState(takeSetupCode);
   const [fromLink,markLink]=useState(!!code);
   const [verification,verify]=useState<"idle"|"checking"|"valid"|"failed">("idle");
@@ -565,6 +567,35 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
 
   useEffect(()=>{ window.scrollTo(0,0); },[step]);
   useEffect(()=>{
+    if(auth.authenticated||codeBusy)return;
+    let active=true,request=0;
+    const sync=async()=>{
+      const current=++request;
+      const info=await api("setup").catch(()=>null);
+      if(!active||current!==request||!info?.required)return;
+      setExpired(info.expired);
+      if(Number.isFinite(info.expiresInMs)&&info.ttlMs>0){
+        tick(info.expiresInMs);
+        setClock({end:Date.now()+info.expiresInMs,ttl:info.ttlMs});
+      }
+    };
+    void sync();
+    window.addEventListener("focus",sync);
+    return ()=>{active=false;window.removeEventListener("focus",sync);};
+  },[auth.authenticated,expired,codeBusy]);
+  useEffect(()=>{
+    if(!clock||auth.authenticated||expired||codeBusy)return;
+    let timer:number;
+    function update(){
+      const ms=Math.max(0,clock!.end-Date.now());
+      tick(ms);
+      if(ms===0){setExpired(true);setCodeNotice("");return;}
+      timer=window.setTimeout(update,ms%1000||1000);
+    }
+    update();
+    return ()=>clearTimeout(timer);
+  },[clock,auth.authenticated,expired,codeBusy]);
+  useEffect(()=>{
     if(auth.authenticated)return;
     let active=true,timer:number|undefined;
     verify("idle");
@@ -585,7 +616,7 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
           if(active&&info?.expired)setExpired(true);
         }
       },350);
-    }else void api("setup").then(data=>{if(active&&data.required)setExpired(data.expired);}).catch(()=>{});
+    }
     return ()=>{active=false;clearTimeout(timer);};
   },[auth.authenticated,code,expired]);
 
@@ -671,10 +702,10 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
   async function refreshCode(){
     setCodeBusy(true); setCodeDialogError("");
     try{
-      const result:any=await api("setup/code/refresh",{});
-      setCodeDialog(false); setExpired(false); setCode(""); verify("idle");
+      await api("setup/code/refresh",{});
+      setClock(undefined);tick(undefined);setCodeDialog(false); setExpired(false); setCode(""); verify("idle");
       markLink(false);setError("");
-      setCodeNotice(t("Neuen Code aus data/SETUP-CODE.txt eingeben.","Enter the new code from data/SETUP-CODE.txt.")+` (${Math.ceil(result.expiresInSeconds/60)} min)`);
+      setCodeNotice(t("Neuer Code erstellt. Bitte erneut abrufen.","New code generated. Retrieve it again."));
     }catch(e){ setCodeDialogError(errorText(e)); }
     finally{ setCodeBusy(false); }
   }
@@ -708,6 +739,8 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
     outcome==="local"?t("Dein System ist lokal einsatzbereit","Your system is ready for local use"):
     outcome==="fleet"?t("Fleet ist verbunden","Fleet is connected"):
     t("Deine Einstellungen wurden gespeichert","Your settings have been saved");
+  const seconds=Math.ceil((remaining??0)/1000);
+  const countdown=remaining===undefined?"--:--":`${String(Math.floor(seconds/60)).padStart(2,"0")}:${String(seconds%60).padStart(2,"0")}`;
   const blocker=expired?t("Neuen Code anfordern.","Request a new code."):verification!=="valid"?t("Gültigen Einrichtungscode eingeben.","Enter a valid setup code."):
     password.length<12||password.length>256?t("12 bis 256 Zeichen verwenden.","Use 12 to 256 characters."):password!==repeat?t("Beide Passwörter müssen übereinstimmen.","Passwords must match."):"";
   if(auth.authenticated&&!loaded)return <StatusBox tone={error?"bad":"neutral"} title={error||t("Lade Fortschritt …","Loading progress…")}/>;
@@ -747,12 +780,25 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
         <button type="button" className="quiet" lang="de" aria-pressed={!en} onClick={()=>language(false)}>Deutsch</button>
         <button type="button" className="quiet" lang="en" aria-pressed={en} onClick={()=>language(true)}>English</button>
       </div>
-      {expired&&<StatusBox tone="warning" title={t("Einrichtungscode abgelaufen","Setup code expired")} action={
-        <button type="button" className="quiet" disabled={codeBusy} onClick={()=>{setCodeDialogError("");setCodeDialog(true);}}>{t("Neuen Code erzeugen","Generate new code")}</button>}/>}
-      {codeNotice&&<p role="status" className="inline-success">{codeNotice}</p>}
-      <label>{t("Einrichtungscode","Setup code")}
-        <input type="password" value={code} onChange={e=>{verify("idle");markLink(false);setCode(e.target.value.trim());}} required autoComplete="one-time-code" spellCheck={false} maxLength={16} placeholder={t("16 Zeichen","16 characters")}/>
-      </label>
+      <div className="setup-code-entry">
+        <div className="setup-code-row">
+          <label htmlFor="first-code" translate="no">{t("Einrichtungscode","Setup code")}</label>
+          <button type="button" className="quiet setup-code-timer" disabled={!expired||codeBusy}
+            title={expired?t("Neuen Code erzeugen","Generate new code"):t("Nach Ablauf kannst du einen neuen Code erzeugen.","You can generate a new code when this one expires.")}
+            onClick={()=>{setCodeDialogError("");setCodeDialog(true);}} translate="no">
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              {expired?<path d="M17 9a7 7 0 1 0-1 5M17 3v6h-6"/>:<>
+                <circle cx="10" cy="10" r="8" opacity=".22"/>
+                <circle cx="10" cy="10" r="8" transform="rotate(-90 10 10)" pathLength="100" strokeDasharray="100" strokeDashoffset={100-100*Math.min(1,(remaining??0)/(clock?.ttl||1))}/>
+              </>}
+            </svg>
+            {expired?t("Neuen Code erzeugen","Generate new code"):t("Neuer Code in","New code in")}
+            {!expired&&<span role="timer">{countdown}</span>}
+          </button>
+        </div>
+        <input id="first-code" type="password" value={code} onChange={e=>{verify("idle");markLink(false);setCodeNotice("");setCode(e.target.value.trim());}} required autoComplete="one-time-code" spellCheck={false} maxLength={16} placeholder={t("16 Zeichen","16 characters")}/>
+        {expired?<small role="status">{t("Code abgelaufen. Bitte einen neuen erzeugen.","Code expired. Generate a new one.")}</small>:codeNotice&&<small role="status" className="inline-success">{codeNotice}</small>}
+      </div>
       <SetupCodeHelp en={en} expired={expired}/>
       {!expired&&code.length===16&&<StatusBox tone={verification==="valid"?"good":verification==="failed"?"bad":"neutral"} title={
         verification==="valid"?t("Code geprüft","Code verified"):verification==="failed"?t("Prüfung fehlgeschlagen. Aktuellen Code prüfen und erneut eingeben.","Verification failed. Check and re-enter the current code."):

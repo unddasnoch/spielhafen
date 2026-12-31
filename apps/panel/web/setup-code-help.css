@@ -29,3 +29,10 @@ dialog.code-guide{width:min(640px,calc(100% - 24px));overflow:auto;overscroll-be
 .cmd-preview{margin-top:8px;background:#080f16;color:#bfdae7;font:14px/1.6 monospace;padding:8px 10px;border-radius:8px}
 .cmd-preview mark{color:#a7fff1;background:#174942;padding:2px 4px}
 @media(max-width:560px){.code-command>div{flex-direction:column;align-items:stretch}}
+.setup-code-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;margin-bottom:6px}
+.setup-code-row label{margin:0}
+.setup-code-entry .setup-code-row button.setup-code-timer{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;min-height:34px;width:auto;font-size:13px;border-radius:20px;text-transform:none;letter-spacing:normal;color:#a7fff1;border:1px solid #417775;background:#153e42}
+.setup-code-entry .setup-code-row button.setup-code-timer:disabled{opacity:1;color:#acc4d0;background:#10232d;border-color:#314956;cursor:default}
+.setup-code-timer span{font-variant-numeric:tabular-nums;color:#d4fcf6}
+.setup-code-timer svg{color:#78dfcf}
+.setup-code-entry>small{display:block;margin-top:6px}
