@@ -1,5 +1,11 @@
 # Entscheidungen
 
+## 2.0 · G07 · 31.12.2026
+
+Direkter Dateizugriff ausschließlich unter bestehender, zugeordneter Wurzel bei gestopptem Server. `StorageVerifier` prüft die beiden Container-IDs und Mounts sowie das Volume per Moby. Bind-Pools benötigen zusätzlich die bekannte Besitzerkennung neben dem Volume. Keine stillen Ersatzverzeichnisse. Abweichende Mehrfachmounts bleiben gesperrt. Schlüssel außerhalb von Spiel- und Sicherungswurzeln, unter Linux nur für die Laufzeit-UID. Windows ist Vergleichsplattform für Dateioperationen; NTFS-ACLs werden nicht als POSIX-Rechte interpretiert.
+
+Für den Wechsel den Plan vor der Kopie im vertrauenswürdigen Auftrag sichern. Bei Wiederaufnahme nur vollständige, geprüfte Dateien übernehmen. Unbekannte Reste nach hartem Abbruch sperren das Ziel; Original behalten und frisches, geprüftes Ziel wählen. Verzeichniszeitstempel werden gesetzt, aber wegen beobachteter NTFS-Abweichungen nicht zur Identifikation verwendet. Dateiinhalt, Dateizeit, Namen und Berechtigungen bleiben im Vergleich. Aktivierung und Rückkehr nur nach erneuter Prüfung und über transaktionalen Zeigerwechsel des Aufrufers. Externe Schreiber müssen währenddessen ausgeschlossen sein.
+
 ## 2.0 · G06 · 31.12.2026
 
 `/panel inspect-system` ist eine lokale Diagnose ohne öffentlichen HTTP-Endpunkt. Einträge enthalten Quelle, UTC-Zeit und Vertrauensgrad; unbekannte Werte sind `null`. Docker Desktop mit Linux-Engine lässt eine Linux-VM vermuten. Hostplattform ausdrücklich mit `PANEL_HOST_PLATFORM` bestätigen (`windows`, `macos`, `linux`, `unraid`, `synology`, `qnap`, `other`). Die Bestätigung ersetzt keine Hardwaremessung. Containergrenzen gelten ausschließlich für den gemessenen Prozess.

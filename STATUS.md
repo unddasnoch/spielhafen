@@ -1,11 +1,13 @@
-# Spielhafen 2.0 · Etappe 06 · 31.12.2026
+# Spielhafen 2.0 · Etappe 07 · 31.12.2026
 
-Branch `v2`, 1.x-Referenz `7272a7d`. G05 siehe `git show 3d4fc6e:STATUS.md`. Nach grüner CI und Freigabe: A07.1. Keine produktive Umschaltung oder langen Downloads.
+Branch `v2`, 1.x-Referenz `7272a7d`. G06 siehe `git show b770a16:STATUS.md`. Nach grüner CI und Freigabe: A08.1. Keine produktive Umschaltung oder langen Downloads.
 
-Lokale Diagnose `/panel inspect-system`, Planer unter `backend/internal/system`. Quellen und Grenzen siehe DECISIONS.md. Kein öffentlicher Diagnosezugang. Bestätigung über Umgebung, UI und dauerhafte Jobintegration folgen.
+`backend/internal/storage` und `engine.StorageVerifier`. Grenzen und Rückweg in DECISIONS.md. Nur isolierte Testdaten. Kein zusätzliches dauerhaftes Verwaltungsprogramm.
 
-- T06.1: Testdaten Host 32 GiB, Engine 8 GiB, Bedarf 12 GiB: Reservierung verweigert, Docker-Desktop-Hinweis. Von 16 gleichzeitigen Anfragen bei 5 GiB Rest und je 3 GiB Bedarf genau eine zugelassen.
-- T06.2: Docker Desktop Linux 29.10.2, Engine 16.728.842.240 Bytes, isolierter Panelprozess 256 MiB und 0,5 CPU. Host-RAM unbekannt, auch nach Plattformbestätigung. Fehlender Socket geprüft. ARM, fehlendes AVX2, Zeitversatz und veraltete Messwerte mit Testdaten geprüft.
-- T06.3: `docker build --target limits-test -f deploy/Dockerfile.v2 -t spielhafen-v2:g06-limits .` und `node scripts/check-limits.mjs`. Nur am Testcontainer Limit extern von 256 auf 512 MiB erhöht. Derselbe laufende Prozess aktualisierte die Entscheidung für 384 MiB von gesperrt auf möglich. Kein Spieldownload.
+- T07.1: Echtes Docker-Volume über SDK und UID 1000 geprüft, falsches Mountziel abgewiesen. Fehlendes NAS durch getrenntes Verzeichnis simuliert. Bind-Pfade mit Testmetadaten, kein physischer NAS-Test.
+- T07.2: UID 1000 auf 1-MiB-tmpfs und schreibgesperrtem Verzeichnis, Links, geschützte Dateien und Pfade, acht konkurrierende Schreibversuche bei einer Ausgangsversion. Nur eine Änderung zugelassen.
+- T07.3: Kopie abgebrochen, Ziel neu geöffnet, fortgesetzt und SHA-256 verifiziert. Wechsel und Rückkehr über Testzeiger, verfälschtes Ziel gesperrt. Dauerhafte Auftragsintegration folgt. Keine echte Welt umgeschaltet.
 
-Docker-Build mit Go vet/Race, check-v2, npm run check/templates, npm test (296 bestanden, 3 übersprungen). Keine physische NAS- oder ARM-Abnahme.
+Median von drei lokalen Läufen in ms, 1 MiB plus Konfiguration; Windows nativ / Linux-Container unter Docker Desktop: Lesen 3,71 / 0,21; Ersetzen 7,38 / 9,09; Plan und geprüfte Kopie 41,50 / 25,54; erneuter Vergleich 4,22 / 1,65. Verschiedene Dateisysteme; keine NAS-Prognose.
+
+Go vet/Race, Docker-Build, check-v2, check-storage, npm run check/templates, npm test (296 bestanden, 3 übersprungen). Native Windows-Schlüsselprüfung bleibt gesperrt. Keine allgemeine Docker-Bereinigung.

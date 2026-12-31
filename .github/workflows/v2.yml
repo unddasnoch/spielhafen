@@ -31,6 +31,12 @@ jobs:
           go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       - run: docker build -f deploy/Dockerfile.v2 -t spielhafen-v2:ci .
       - run: node scripts/check-v2.mjs spielhafen-v2:ci
+      - name: Isolated named volume
+        if: github.event_name == 'push' && runner.environment == 'github-hosted'
+        run: |
+          docker pull debian:bookworm-slim
+          (cd backend && CGO_ENABLED=0 go test -c -o "$RUNNER_TEMP/storage-test" ./internal/engine)
+          node scripts/check-storage.mjs "$RUNNER_TEMP/storage-test"
       - name: Live cgroup limits
         if: github.event_name == 'push' && runner.environment == 'github-hosted'
         run: |

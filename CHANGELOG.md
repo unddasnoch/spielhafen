@@ -2,6 +2,9 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Added: Geprüfter direkter Volume-Zugriff, Versionsvergleich beim Speichern und wiederaufnehmbare Speicherkopie.
+- Fixed: Abweichende Verzeichniszeiten auf Windows blockieren keine inhaltlich identische Kopie mehr.
+
 - Added: Getrennte Systemmessung und Ressourcenplanung mit Reservierungen und zweisprachigen Hinweisen.
 
 - Added: Isolierter Sicherheitsadapter mit Argon2id, MFA, Sitzungswiderruf und Tresorrotation.
