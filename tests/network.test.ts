@@ -2,7 +2,12 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {createServer} from "node:net";
 import {createSocket} from "node:dgram";
-import {bindAddress,isWildcardBind,parseDockerPortOutput,portFree,portMapping,privateIp} from "../packages/docker/network.ts";
+import {bindAddress,gameHostIp,isWildcardBind,parseDockerPortOutput,portFree,portMapping,privateIp} from "../packages/docker/network.ts";
+test("NAS: Spieladresse unabhängig vom WebUI-Port",()=>{
+  assert.equal(gameHostIp("","192.168.1.50:3100"),"192.168.1.50");
+  assert.equal(gameHostIp("10.0.0.2","192.168.1.50:3100"),"10.0.0.2");
+  assert.equal(gameHostIp("example.org:443","0.0.0.0","127.0.0.1"),undefined);
+});
 
 test("Netzwerkbindung: Standard nur lokal, LAN explizit auf IPv4-Wildcard",()=>{
   assert.equal(bindAddress(undefined),"127.0.0.1");

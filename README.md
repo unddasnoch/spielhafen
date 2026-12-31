@@ -207,6 +207,10 @@ Einrichtungscode manuell anzeigen (falls das Panel bereits läuft):
 docker compose exec panel cat /data/SETUP-CODE.txt
 ```
 
+### Spieladressen unter Debian, Ubuntu, CasaOS und Unraid
+
+Der Installer ermittelt die private IPv4 über die Routingtabelle. Bei VPN, mehreren Netzwerkkarten oder VLANs die angezeigte Adresse prüfen. Für Compose in der .env, für CasaOS in den App-Einstellungen und für Unraid unter Docker → Spielhafen → Edit bei GAME_LAN_IP die Heimnetz-IP des Hosts ohne Port eintragen. Bei einer privaten PANEL_PUBLIC_HOST-Adresse mit Port kann das Feld leer bleiben. Änderungen erfordern eine Neuerstellung des Panel-Containers mit denselben Daten- und Schlüsselpfaden.
+
 ### Unraid: Docker → Add Container
 
 Das Repository ist öffentlich. Das fertige Image wird automatisch nach [GitHub Container Registry](https://ghcr.io/unddasnoch/spielhafen) veröffentlicht:
@@ -232,7 +236,7 @@ Der Docker-Socket gibt Hostzugriff. Nur im geschützten LAN verwenden. Nur eigen
 
 Für Linux x86-64 mit Docker. Die Vorlagen verwenden ein lokal geladenes Image. **Nur im vertrauenswürdigen LAN starten:** Port 3000 wird auf allen Schnittstellen veröffentlicht. Der Docker-Socket gibt dem Panel weitreichende Kontrolle über den Host. Keine direkte Internetfreigabe einrichten.
 
-1. Das Image wie oben mit `docker load` importieren. Alternativ aus dem ausgecheckten Projekt (Tag `v1.3.1`): `docker build --target registry -t spielhafen:1.3.1 -f deploy/Dockerfile .`
+1. Für den Entwicklungsstand in der YAML-Datei `image: spielhafen:1.3.1` durch `image: spielhafen:v2-local` ersetzen und auf dem Docker-Host im Projekt bauen: `docker build --target registry -t spielhafen:v2-local -f deploy/Dockerfile .` Eigene leere Testordner für Daten und Schlüssel verwenden. Die Unraid-XML verwendet standardmäßig das stabile Image; zum Testen im Docker-Formular `spielhafen:v2-local` als Repository eintragen.
 2. In der passenden YAML-Datei `192.168.1.50:3000` durch die LAN-IP des NAS mit Port ersetzen. Bei einem anderen Port zusätzlich die linke Seite von `3000:3000`, `PANEL_PUBLIC_PORT` und bei CasaOS `port_map` anpassen.
 3. **CasaOS:** App Store → Benutzerdefinierte Installation → Importieren → Docker Compose. [compose.casaos.yml](deploy/compose.casaos.yml) einfügen → Speichern → Installieren. Daten: `/DATA/AppData/spielhafen`.
    **Unraid:** Apps → [Compose Manager Plus](https://github.com/mstrhakr/compose_plugin) installieren → Docker → Compose → Add Stack → `spielhafen`. Im Reiter Compose den Inhalt von [compose.unraid.yml](deploy/compose.unraid.yml) einfügen, mit Strg+S speichern und „Compose Up“ wählen. Daten: `/mnt/user/appdata/spielhafen`.

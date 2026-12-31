@@ -47,7 +47,7 @@ import {modsAdd,modsAddId,modsOverview,modsRemove,modsSupported,modsToggle,type 
 import {fetchCurseForgeMods,fetchSteamWorkshopDetails,type ModMetadata} from "../../../packages/sources/mod-metadata.ts";
 import {downloadModrinthFile,planModrinthInstall,searchModrinthMods} from "../../../packages/sources/modrinth-mods.ts";
 import {changeOmpExposure,changeOmpPort,changeOmpRconPassword,configureOmp,configureOmpPackage,discardOmp,installOmp,ompControl,ompPing,ompRunning,ompVersion,validateOmpRconPassword,type Omp,type OmpStart} from "../../../packages/docker/openmp.ts";
-import {exposureSchema,isWildcardBind,managementPort,parseDockerPortOutput,portFree,privateIp,type Exposure} from "../../../packages/docker/network.ts";
+import {exposureSchema,gameHostIp,isWildcardBind,managementPort,parseDockerPortOutput,portFree,privateIp,type Exposure} from "../../../packages/docker/network.ts";
 import {playitData,playitAddresses,claimStatus,exchangeClaim,publishGame} from "../../../packages/setup/playit.ts";
 import {cancellableInstall,cancelInstall,installCancelable,installCancelling,InstallCancelled,installSignal} from "../../../packages/docker/cancellation.ts";
 import {firstStart} from "../../../packages/docker/first-start.ts";
@@ -2043,8 +2043,8 @@ function lanAddresses(){
 function gameLanAddresses(){
   if(!inContainer())return lanAddresses();
   // The panel's bridge IP is not the Docker host's LAN address.
-  const host=process.env.GAME_LAN_IP||process.env.PANEL_PUBLIC_HOST||process.env.PANEL_PUBLIC_BIND||"";
-  return /^\d{1,3}(\.\d{1,3}){3}$/.test(host)&&privateIp(host)?[host]:[];
+  const host=gameHostIp(process.env.GAME_LAN_IP,process.env.PANEL_PUBLIC_HOST,process.env.PANEL_PUBLIC_BIND);
+  return host?[host]:[];
 }
 app.get("/api/network",async()=>({addresses:gameLanAddresses(),playit:storedProfile()?.path==="relay",warning:"Docker bindet an alle IPv4-Schnittstellen. Host-Firewall prüfen: je nach Netzwerk kann der Port auch außerhalb des LAN erreichbar sein. Für Internetzugriff nur Spielports weiterleiten."}));
 const resourceUsage=(target:ManagedServer,running:boolean)=>running?managedResourceUsage(target).catch(()=>null):Promise.resolve(null);

@@ -42,7 +42,7 @@ function TerminalHelp({en,index}:{en:boolean;index:number}){
 export function SetupCodeHelp({en,expired}:{en:boolean;expired:boolean}){
   const t=(de:string,eng:string)=>en?eng:de;
   const dialog=useRef<HTMLDialogElement>(null);
-  const [index,select]=useState(0);
+  const [index,select]=useState(()=>/Windows/i.test(navigator.userAgent)&&["localhost","127.0.0.1","[::1]"].includes(location.hostname)?0:4);
   const file="SETUP-CODE.txt";
   const title=t("Wo finde ich den Code?","Where do I find the code?");
   const windows=/Windows/i.test(navigator.userAgent);
@@ -55,7 +55,7 @@ export function SetupCodeHelp({en,expired}:{en:boolean;expired:boolean}){
       t("Klappe das Projekt auf und klicke auf den laufenden Panel-Container. Sein Name enthält meist „panel“.","Expand the project and open the running panel container. Its name usually includes “panel”."),
       t("Öffne „Files“, dann den Ordner „data“. Öffne SETUP-CODE.txt per Rechtsklick → „View file“ oder „Edit file“. Du musst nichts speichern.","Select “Files”, expand the “data” folder and right-click SETUP-CODE.txt. Choose “View file” or “Edit file”. No need to save changes.")
     ]},
-    {name:"Unraid / NAS",trail:["Docker","Spielhafen","/data"],steps:[
+    {name:"Unraid",trail:["Docker","Spielhafen","Edit","/data"],steps:[
       t("Öffne in Unraid „Docker“, klicke auf das Spielhafen-Symbol und wähle „Edit“. Auf anderen NAS öffnest du die Container-Einstellungen.","In Unraid, open “Docker”, click the Spielhafen icon and choose “Edit”. On other NAS devices, open the container settings."),
       t("Suche den Eintrag mit dem Container-Pfad /data. Merke dir den daneben angezeigten Ordner auf dem NAS. Ändere nichts.","Find the mapping for the container path /data. Note the corresponding folder on your NAS. Leave the settings unchanged."),
       t("Öffne diesen Ordner im Dateimanager des NAS und lies SETUP-CODE.txt. Ist es ein Docker-Volume, nutze die Dateiansicht des Containers unter /data.","Open that folder in the NAS file manager and read SETUP-CODE.txt. For a Docker volume, use the container file browser under /data.")
@@ -69,6 +69,16 @@ export function SetupCodeHelp({en,expired}:{en:boolean;expired:boolean}){
       t("Falls du bei der Installation einen persönlichen Einrichtungslink erhalten hast, öffne ihn im Browser.","If the installer gave you a personal setup link, open it in your browser."),
       t("Spielhafen übernimmt den Code automatisch und prüft ihn. Warte auf „Code geprüft“.","Spielhafen fills in and checks the code automatically. Wait for “Code verified”."),
       t("Bleibt das Feld leer oder wurde der Code erneuert? Wähle oben den Weg für deine Installation und öffne die aktuelle Datei.","If the field stays empty or the code was replaced, choose your installation method above and open the current file.")
+    ]},
+    {name:"Debian / Ubuntu",trail:["Docker Compose","panel","/data"],steps:[
+      t("Öffne auf dem Server ein Terminal oder verbinde dich per SSH.","Open a terminal on the server or connect via SSH."),
+      t("Wechsle in den Spielhafen-Ordner mit docker-compose.yml.","Go to the Spielhafen folder containing docker-compose.yml."),
+      t("Führe den folgenden Befehl mit Docker-Berechtigung aus. Er zeigt nur den Code.","Run this command with Docker access. It prints only the code.")
+    ]},
+    {name:"CasaOS",trail:["CasaOS","Spielhafen","Volumes","/data"],steps:[
+      t("Öffne auf dem CasaOS-Dashboard das Menü der Spielhafen-App und wähle Einstellungen.","On the CasaOS dashboard, open the Spielhafen app menu and select Settings."),
+      t("Suche unter Volumes den Host-Ordner für /data. Die CasaOS-Vorlage verwendet /DATA/AppData/spielhafen/data.","Under Volumes, find the host folder mapped to /data. The CasaOS template uses /DATA/AppData/spielhafen/data."),
+      t("Öffne diesen Ordner in Files und lies SETUP-CODE.txt. Bei fehlenden Leserechten nutze das Container-Terminal.","Open the folder in Files and read SETUP-CODE.txt. If access is denied, use the container terminal.")
     ]}
   ];
   const path=paths[index],link=index===3;
@@ -80,7 +90,7 @@ export function SetupCodeHelp({en,expired}:{en:boolean;expired:boolean}){
       <div className="code-heading"><h2 id="code-guide-title">{title}</h2><button className="quiet" type="button" aria-label={t("Schließen","Close")} onClick={()=>dialog.current?.close()}>×</button></div>
       <p>{t("Wähle aus, wie du Spielhafen installiert hast.","Choose how you installed Spielhafen.")}</p>
       <div className="code-methods" role="group" aria-label={t("Installationsweg","Installation method")}>
-        {paths.map((p,i)=><button type="button" className="quiet" key={i} aria-pressed={i===index} onClick={()=>select(i)}>{p.name}</button>)}
+        {[4,5,1,0,2,3].map(i=><button type="button" className="quiet" key={i} aria-pressed={i===index} onClick={()=>select(i)}>{paths[i].name}</button>)}
       </div>
       <div aria-live="polite">
         {desktop?<ol className="cmd-steps">
@@ -105,14 +115,15 @@ export function SetupCodeHelp({en,expired}:{en:boolean;expired:boolean}){
           <figcaption>{t("Beispiel · Dein Code bleibt privat.","Example · Your code stays private.")}</figcaption>
         </figure>
         <ol>{path.steps.map(s=><li key={s}>{s}</li>)}
-          {!link&&<li>{t("Kopiere nur die 16 Zeichen hinter „Einrichtungscode:“ und füge sie ins Codefeld ein.","Copy only the 16 characters after “Einrichtungscode:” and paste them into the setup code field.")}</li>}
+          {index===4&&<li><Command en={en} label="Docker Compose" value={`docker compose exec -T panel sed -n '2s/^.*: /Code: /p' /data/SETUP-CODE.txt`}/></li>}
+          {!link&&<li>{t("Kopiere nur die 16 Zeichen nach dem Doppelpunkt ins Codefeld.","Copy only the 16 characters after the colon into the setup code field.")}</li>}
         </ol>
         </>}
       </div>
       <StatusBox tone={expired?"warning":"neutral"} title={expired?t("Code abgelaufen","Code expired"):t("Code und Link geheim halten","Keep the code and link private")}>
         {expired?t("Schließe die Hilfe und wähle „Neuen Code erzeugen“. Öffne danach die Datei erneut.","Close this guide and choose “Generate new code”. Then reopen the file."):t("Mit dem Code lässt sich das erste Administratorkonto anlegen. Teile ihn mit niemandem.","The code lets someone create the first administrator account. Do not share it.")}
       </StatusBox>
-      {!link&&!desktop&&<TerminalHelp key={index} en={en} index={index}/>}
+      {!link&&!desktop&&index!==4&&<TerminalHelp key={index} en={en} index={index===5?1:index}/>}
       <ActionBar><button type="button" onClick={()=>dialog.current?.close()}>{t("Zurück zur Einrichtung","Back to setup")}</button></ActionBar>
     </dialog>,document.body)}
   </>;

@@ -1,5 +1,7 @@
 # Spielhafen 2.0 · Etappe 14 · 31.12.2026
 
+Linux/NAS: Installersyntax, Compose-Konfigurationen, Unraid-XML und Codehilfe (Chrome, DE/EN, 320/1366) geprüft. Native Installationen und externe Erreichbarkeit bleiben offen.
+
 Standard nutzt die bestehende IPv4-Bindung neuer Spielserver für LAN und manuelle Routerweiterleitung. Verwaltungsports sind von den Hinweisen im Portmanager ausgenommen. Keine Routeränderung oder externe Beitrittsprüfung.
 
 Netzwerkdiagramme: kontinuierliche Animation mit Pause, automatischer Unterbrechung außerhalb des Sichtbereichs und Unterstützung für reduzierte Bewegung.

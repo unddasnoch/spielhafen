@@ -13,6 +13,7 @@ services:
       - "3000:3000"
     environment:
       # IP des CasaOS-Rechners mit Port eintragen
+      GAME_LAN_IP: ""
       PANEL_PUBLIC_HOST: "192.168.1.50:3000"
       PANEL_PUBLIC_PORT: "3000"
       PANEL_PUBLIC_BIND: "0.0.0.0"
@@ -27,6 +28,10 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
     x-casaos:
       envs:
+        - container: GAME_LAN_IP
+          description:
+            en_us: "Optional LAN IPv4 for game addresses, without port"
+            de_de: "Optionale Heimnetz-IP für Spieladressen ohne Port"
         - container: PANEL_PUBLIC_HOST
           description:
             de_de: "Lokale IP des NAS mit Port, zum Beispiel 192.168.1.50:3000"

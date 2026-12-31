@@ -2,6 +2,8 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Debian/Ubuntu, CasaOS und Unraid: Einrichtungscode-Hilfe, Spieladressen und Docker-Vorlagen aktualisiert. Die README beschreibt die separate Image-Auswahl für den Entwicklungsstand.
+
 - Changed: Standard zeigt Heimnetz und Internet per manueller Portfreigabe. Der Portmanager zeigt die Weiterleitungsziele für Spielports.
 
 - Changed: Netzwerkdiagramme animieren den Datenfluss fortlaufend und bieten Pause und Fortsetzen.

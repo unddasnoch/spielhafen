@@ -4,6 +4,7 @@
   <Repository>ghcr.io/unddasnoch/spielhafen:latest</Repository>
   <Registry>https://ghcr.io</Registry>
   <Network>bridge</Network>
+  <Config Name="Heimnetz-IP für Spieladressen" Target="GAME_LAN_IP" Description="IPv4 des Hosts ohne Port" Type="Variable" Display="always" Required="false" Mask="false"></Config>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
   <Project>https://github.com/unddasnoch/spielhafen</Project>

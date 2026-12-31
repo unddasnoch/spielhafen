@@ -553,7 +553,8 @@ function RelayBox({disabled,onChanged,onBusy,onReady}:{disabled:boolean;onChange
       </details>
       </>}
       <strong translate="no">{t("2. Hier in Spielhafen starten","2. Start the agent here in Spielhafen")}</strong>
-      <p translate="no">{t("Docker Desktop ab 4.34: Für diesen Container muss „Settings → Resources → Network → Enable host networking“ aktiv sein. Ein Docker-Neustart unterbricht laufende Server.","Docker Desktop 4.34 or later: this container needs Settings → Resources → Network → Enable host networking. Restarting Docker interrupts running servers.")}</p>
+      <p translate="no">{t("Debian, Ubuntu, CasaOS und Unraid: Spielhafen startet den Agenten im Host-Netzwerk der Linux Docker Engine. Das Panel kann im Bridge-Netz bleiben.","Debian, Ubuntu, CasaOS and Unraid: Spielhafen starts the agent on the Linux Docker Engine host network. The panel can stay on its bridge network.")}</p>
+      <details translate="no"><summary>Docker Desktop (Windows / macOS)</summary><p>{t("Ab Version 4.34: Aktiviere „Settings → Resources → Network → Enable host networking“. Ein Docker-Neustart unterbricht laufende Server.","Version 4.34 or later: enable Settings → Resources → Network → Enable host networking. Restarting Docker interrupts running servers.")}</p></details>
     </div>
     <StatusBox tone={error?"bad":!status?.dockerReachable?"neutral":status.running?"good":"neutral"}
       title={error?t("Status erneut prüfen","Check status again"):!status?t("Status wird geprüft …","Checking status…"):!status.dockerReachable?t("Docker nicht erreichbar","Docker unavailable"):status.running?t("Agent-Container läuft","Agent container running"):status.container==="restarting"?t("Neustart – Schlüssel prüfen","Restarting – check key"):t("Agent-Container inaktiv","Agent container inactive")}>

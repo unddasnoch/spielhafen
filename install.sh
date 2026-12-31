@@ -268,7 +268,7 @@ firewall_kind(){
 firewall_hints(){
   step "Firewall und Docker"
   say "  Docker verwaltet veröffentlichte Ports mit eigenen Firewall-Regeln."
-  say "  Spielports bleiben mit „Nur dieser PC“ lokal. „LAN / Netzwerk“ bindet sie an das Netzwerk."
+  say "  Standard: Spielports lauschen auf allen IPv4-Schnittstellen. Prüfe Firewall und Routerfreigaben."
   case "$(firewall_kind)" in
     ufw)
       if run_priv ufw status 2>/dev/null | grep -qi 'Status: active'; then
@@ -332,6 +332,19 @@ apply_lan_firewall(){
     ok "Die IPv4-Regel ist aktiv. Für automatische Wiederherstellung --lan-firewall-persistent verwenden."
   fi
 }
+GAME_LAN_IP="${GAME_LAN_IP:-$(env_value GAME_LAN_IP)}"
+if [ -z "$GAME_LAN_IP" ] && have ip; then
+  # Local routing lookup, no packets sent.
+  candidate="$(ip -4 route get 192.0.2.1 2>/dev/null | awk '{for(i=1;i<NF;i++)if($i=="src"){print $(i+1);exit}}' || true)"
+  case "$candidate" in
+    10.*|192.168.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*) GAME_LAN_IP="$candidate" ;;
+  esac
+fi
+if [ -n "$GAME_LAN_IP" ]; then
+  [[ "$GAME_LAN_IP" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || die "GAME_LAN_IP: IPv4 ohne Port angeben."
+  say "  Spieladresse im Heimnetz: $GAME_LAN_IP (bei mehreren Netzen GAME_LAN_IP prüfen)"
+  export GAME_LAN_IP
+fi
 if [ "$LAN_FIREWALL" = 1 ] && [ "$CHECK_ONLY" != 1 ]; then apply_lan_firewall; fi
 
 if [ "$USE_PLAIN" = 1 ]; then
@@ -355,6 +368,7 @@ if [ "$USE_PLAIN" = 1 ]; then
     -e PANEL_HOST=0.0.0.0 -e PANEL_PORT=3000 -e "PANEL_PUBLIC_PORT=$PORT" -e "PANEL_PUBLIC_BIND=$BIND"
     -e PANEL_DATA=/data -e PANEL_KEY_FILE=/keys/panel.key -e PANEL_IN_CONTAINER=1
     -v "$DATA_DIR:/data" -v "$KEY_DIR:/keys" -v "$SOCKET_PATH:/var/run/docker.sock")
+  if [ -n "$GAME_LAN_IP" ]; then RUN_ARGS+=(-e "GAME_LAN_IP=$GAME_LAN_IP"); fi
   if [ -n "$PUBLIC_HOST" ]; then RUN_ARGS+=(-e "PANEL_PUBLIC_HOST=$PUBLIC_HOST"); fi
   $DOCKER "${RUN_ARGS[@]}" spielhafen-panel:local >/dev/null || die "Container konnte nicht gestartet werden."
 
@@ -367,6 +381,7 @@ if [ "$USE_PLAIN" = 1 ]; then
   <Repository>spielhafen-panel:local</Repository>
   <Registry/>
   <Network>bridge</Network>
+  <Config Name="Heimnetz-IP für Spieladressen" Target="GAME_LAN_IP" Description="IPv4 des Hosts ohne Port" Type="Variable" Display="always" Required="false" Mask="false">${GAME_LAN_IP}</Config>
   <MyIP/>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
@@ -404,6 +419,7 @@ else
   set_env DOCKER_GID "$SOCKET_GID"
   set_env PANEL_PORT "$PORT"
   set_env PANEL_BIND "$BIND"
+  if [ -n "$GAME_LAN_IP" ]; then set_env GAME_LAN_IP "$GAME_LAN_IP"; fi
   if [ -n "$PUBLIC_HOST" ]; then set_env PANEL_PUBLIC_HOST "$PUBLIC_HOST"; fi
 
   step "Baue Panel-Image und starte Container (docker compose up -d --build)"

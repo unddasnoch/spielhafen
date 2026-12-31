@@ -26,6 +26,12 @@ export async function portFree(port:number,protocol:"tcp"|"udp"){
     socket.bind(port,"0.0.0.0",()=>socket.close(()=>resolve(true)));
   });
 }
+export function gameHostIp(...values:(string|undefined)[]){
+  for(const value of values){
+    const ip=value?.match(/^(\d{1,3}(?:\.\d{1,3}){3})(?::\d{1,5})?$/)?.[1];
+    if(ip&&privateIp(ip))return ip;
+  }
+}
 export function privateIp(value:string){
   const a=value.split(".").map(Number);
   if(a.length!==4||a.some(x=>!Number.isInteger(x)||x<0||x>255))return false;

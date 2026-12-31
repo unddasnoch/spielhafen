@@ -13,6 +13,7 @@ services:
       - "3000:3000"
     environment:
       # IP des Unraid-Rechners mit Port eintragen
+      GAME_LAN_IP: ""
       PANEL_PUBLIC_HOST: "192.168.1.50:3000"
       PANEL_PUBLIC_PORT: "3000"
       PANEL_PUBLIC_BIND: "0.0.0.0"
