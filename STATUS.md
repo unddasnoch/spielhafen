@@ -1,10 +1,10 @@
-# Spielhafen 2.0 · Etappe 11 · Prüfstand · 31.12.2026
+# Spielhafen 2.0 · Etappe 12 · 31.12.2026
 
-`v2`, G10 siehe `git show 8d8f5cf:STATUS.md`. Geräte- und externe Clientabnahmen zurückgestellt. Keine Anbieteranmeldung, Netzänderung oder Spielinstallation. Vor Etappe 12 Freigabe abwarten.
+Branch `v2`, G11 siehe `git show 6f7c054:STATUS.md`. Vor A13.1 Freigabe abwarten. Keine Produktivmigration oder Spielserverdownloads.
 
-- T11.1: `TestVPNTrust` prüft Tailscale, ZeroTier und WireGuard mit Testprofilen und simulierten Listenern. Verbindungsverlust, falsches Netz, Wiederverbindung, unabhängiger Panelwiderruf. Lokale Schnittstelleninventur im Buildcontainer.
-- T11.2: `TestRouteControl` mit lokalem TLS-Testserver: ungültiges Zertifikat, abgelaufener Schlüssel, fehlende Protokollunterstützung, Ausfall, erneuter Verbindungsversuch, ausstehender und bestätigter Widerruf.
-- T11.3 Teilprüfung: zwei getrennte TCP/UDP-Zuordnungen im Steuerprotokoll; Widerruf einzeln bestätigt. Kein Spielverkehr über reale Anbieter.
-- `scripts/check-router-ui.mjs` Chrome DE/EN 320/1440: private Panelauswahl, Anbieterfehler und bewusste Auswahl. Go vet, dreimal Go Race Netzwerk, TypeScript und Vorlagen bestanden. npm test 296 bestanden, drei übersprungen.
+- A12.1/2: `backend/internal/registry/catalog.json`, Version 1, 40 Vorlagen, 911 Feldzuordnungen inklusive 54 Geheimnisfeldern. Quelle 1.x-Vorlagen. Unbekannte Angaben explizit offen. Englisch ersatzweise technischer Schlüssel und generische Dateihilfe. FiveM ohne YAML-Konfigurationsoptionen. Kein vollständiger Herstellerabgleich.
+- T12.1: 2.092 gemeinsame Testwerte, inklusive Grenzen und Auswahlwerten. Separat geprüft in React/Chrome (DE 320, EN 1440), Go-HTTP-Handler via httptest sowie temporären Dateien über TypeScript mit Rücklesen. Keine laufende Panel-API. Reproduktion: `SH_REGISTRY_VECTORS` auf temporären absoluten Dateinamen setzen, `node --test tests/registry.test.ts`, `node scripts/check-registry-ui.mjs` mit playwright-core und Chrome, in backend `go test -v ./internal/registry`. Testdatei danach entfernen.
+- T12.2: Fremde INI-Sektion, Unicode, verschachtelte JSON-Listen und Leerzeichen erhalten. Doppelte Schlüssel und defekte Testdateien abgelehnt.
+- T12.3: Pflicht- und optionale Zugänge, Tokenhinweis, alte ARK-Schlüssel, revisionsgesichertes Speichern und erneutes Öffnen in SQLite geprüft.
 
-Offen: Produktive Agenten für Playit/VPS, dauerhafte Zuordnung und Wiederanlauf nach Prozessende, Host-/Tresor-/UI-Anbindung, echte VPN- und Tunnelverbindungen und externer Beitritt. Keine Liveabnahme.
+Go vet/Race, Docker-Build, check-v2, npm run check/templates, npm test (298 bestanden, 3 übersprungen). Offen: produktive Integration der Komponenten, tatsächliche Spielwirkung und zurückgestellte Netzwerkabnahmen.

@@ -1,5 +1,11 @@
 # Entscheidungen
 
+## 2.0 · Etappe 12 · 31.12.2026
+
+Das versionierte Register entsteht mit `node scripts/registry.ts` aus den 40 vorhandenen Vorlagen und den gesonderten Java-Feldern. Beleg ist der jeweilige 1.x-Quellpfad. Unbekannte Herstellerangaben, Vorrang, Versionsbereiche und ungesicherte Vorgaben bleiben `null`. Die Prüfung der Dateidarstellung beweist keine Wirkung im Spiel. Minecraft Java und Paper bleiben separate Vorlageneinträge. Die 911 Feldzuordnungen sind daher keine Anzahl eindeutiger Spielmechaniken. Anbieterzugänge stehen separat unter requirements.
+
+Nur explizite Änderungen schreiben. Die vorhandenen TypeScript-Dateiadapter dienen als Vergleich für die spätere Spielanbindung. Go prüft per separatem HTTP-Handler ohne Rückgabe von Werten. Vor dem produktiven Einsatz müssen die geschützte API, serverseitige Abhängigkeiten und Schreibadapter angeschlossen werden. Entwürfe mit Konto, Spiel und Revision trennen; Passwortwerte verwerfen und fehlende Zugänge erneut erfragen. Keine Änderung importierter 1.x-Entwürfe.
+
 ## 2.0 · Etappe 11 · 31.12.2026
 
 Adaptername nur als Hinweis verwenden. Netzwerkkennung, Adapter, Anbieter und Adresse müssen zur bestätigten Auswahl passen. Separate Bindungen für Panel und Spiele. Beim Verlust der Vertrauensbasis die Bindung schließen; nach Widerruf keine Wiederverbindung.
