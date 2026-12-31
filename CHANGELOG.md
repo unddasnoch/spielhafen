@@ -2,6 +2,8 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Changed: Netzwerkdiagramme animieren den Datenfluss fortlaufend und bieten Pause und Fortsetzen.
+
 - Changed: Standard zeigt Gerät und Heimnetz. Netzwerkdiagramme trennen Panel, Heimnetz und externe Zugänge mit wiederholbarer Animation.
 - Added: Projektlizenz AGPL-3.0-only für eigenen Code, Lizenzdatei in den Panel-Images und Quellcode-Links.
 

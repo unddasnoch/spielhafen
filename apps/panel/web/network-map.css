@@ -23,21 +23,22 @@
 .map-solid{fill:#112b36}
 .map-wire,.map-arrow,.map-packet{stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .map-wire{stroke-opacity:.48}
-.map-signal{animation:map-pulse 1.4s ease-in-out 2}
+.map-signal{animation:map-pulse 1.5s ease-in-out infinite}
 .map-device{animation:map-arrive .22s ease-out both}
 .map-next{animation-delay:.15s}
 .map-later{animation-delay:.55s}
 .map-screen{fill:#26525b;animation:map-light .4s ease-out both}
-.map-lamp{fill:currentColor;animation:map-pulse 1.4s ease-in-out .75s 2}
+.map-lamp{fill:currentColor;animation:map-pulse 1.5s ease-in-out .75s infinite}
+.map-inactive .map-lamp{animation:none}
 .map-shackle{animation:map-close .36s ease-out .92s both}
-.map-packet{stroke-width:3.5;stroke-dasharray:14 110;opacity:0;animation:map-travel 1.5s linear .35s 2 both}
+.map-packet{stroke-width:3.5;stroke-dasharray:14 110;opacity:0;animation:map-travel 1.5s linear .35s infinite both}
 .map-second .map-packet{animation-delay:1.05s}
 @keyframes map-pulse{50%{opacity:.3}}
 @keyframes map-arrive{from{opacity:0}to{opacity:1}}
 @keyframes map-light{from{fill:#10252e}}
 @keyframes map-close{from{transform:translateY(-5px)}}
 @keyframes map-travel{0%{stroke-dashoffset:14;opacity:0}8%,40%{opacity:1}50%,100%{stroke-dashoffset:-100;opacity:0}}
-.network-map[data-paused=true] *{animation-play-state:paused}
+.network-map[data-paused=true] :is(.map-packet,.map-lamp,.map-signal){animation-play-state:paused}
 html[data-reduce-motion] .network-map *{animation:none!important}
 html[data-reduce-motion] .map-replay{display:none}
 @media(prefers-reduced-motion:reduce){.network-map *{animation:none!important}.map-replay{display:none}}

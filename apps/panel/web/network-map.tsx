@@ -42,7 +42,7 @@ export function NetworkMap({path,https=path==="vps-panel",games=path!=="server"&
   const fleet=path==="fleet",vpn=path==="vpn",relay=path==="relay",vps=path==="cgnat"||path==="vps-panel";
   const mode=fleet?"fleet":vpn?"vpn":relay?"relay":vps?"vps":"standard";
   const middle=width/2,left=52,right=width-left;
-  const [replay,repeat]=useState(0);
+  const [paused,pause]=useState(false);
   const player=t("Mitspieler","Players"),game=t("Spielserver","Game server");
   const title=fleet?"Fleet":vpn?t("Privates Netzwerk","Private network"):relay?t("Öffentlicher Tunnel","Public tunnel"):vps?t("Eigener VPS","Your VPS"):"Standard";
   const text=fleet?t("Die Zentrale verwaltet freigegebene Standorte. Die Spiele laufen am jeweiligen Standort.","The controller manages shared sites. Games run at their respective sites."):
@@ -71,9 +71,9 @@ export function NetworkMap({path,https=path==="vps-panel",games=path!=="server"&
     <path d={`M${a} ${y}H${b}`} pathLength="100" className="map-packet"/>
     <path d={`M${b-7} ${y-4}l6 4-6 4`} className="map-arrow"/>
   </g>;
-  return <figure className="network-map" ref={ref} data-mode={mode} data-paused={!visible} translate="no">
-    <div className="map-heading"><strong>{title}</strong><button type="button" className="quiet map-replay" onClick={()=>repeat(n=>n+1)}>{t("↻ Ablauf zeigen","↻ Replay")}</button></div>
-    <svg key={`${path}:${https}:${games}:${vpnPanel}:${agent}:${replay}`} viewBox={`0 0 ${width} ${height}`} width={width} role="img" aria-label={[title,...routes.map(r=>[r.title,r.from[1],r.via?.[1],r.to[1]].filter(Boolean).join(" → ")),text].join(". ")} focusable="false">
+  return <figure className="network-map" ref={ref} data-mode={mode} data-paused={!visible||paused} translate="no">
+    <div className="map-heading"><strong>{title}</strong><button type="button" className="quiet map-replay" onClick={()=>pause(v=>!v)}>{paused?t("▶ Fortsetzen","▶ Resume"):t("Ⅱ Pausieren","Ⅱ Pause")}</button></div>
+    <svg key={`${path}:${https}:${games}:${vpnPanel}:${agent}`} viewBox={`0 0 ${width} ${height}`} width={width} role="img" aria-label={[title,...routes.map(r=>[r.title,r.from[1],r.via?.[1],r.to[1]].filter(Boolean).join(" → ")),text].join(". ")} focusable="false">
       {routes.map(({title,from,via,to,external,inactive},i)=><g key={title} transform={`translate(0 ${i*114})`} className={`map-route ${external?'map-external':''} ${inactive?'map-inactive':''}`}>
         <rect className="map-lane" x="1" y="1" width={width-2} height="108" rx="14"/>
         <text className="map-label" x={middle} y="18">{title}</text>

@@ -43,7 +43,10 @@ try{
     await page.evaluate(()=>{for(let i=0;i<20;i++)window.draw({path:i%2?"relay":"fleet"});});
     assert.equal(await page.locator(".map-packet").count(),5);
     await page.locator(".map-replay").click();
-    assert(await page.evaluate(()=>document.getAnimations().length>0&&document.getAnimations().every(a=>a.effect.getComputedTiming().endTime<=4500)));
+    assert(await page.evaluate(()=>[...document.querySelectorAll(".map-packet")].every(el=>getComputedStyle(el).animationPlayState==="paused")));
+    await page.locator(".map-replay").click();
+    assert(await page.evaluate(()=>[...document.querySelectorAll(".map-packet,.map-lamp,.map-signal")].every(el=>
+      getComputedStyle(el).animationIterationCount==="infinite"&&getComputedStyle(el).animationPlayState==="running")));
     await draw({path:"relay",agent:"stopped"});
     assert.equal(await page.locator(".map-inactive .map-packet:visible").count(),0);
     await draw({path:"local"});
@@ -66,5 +69,5 @@ try{
     assert.match(await page.getByRole("status").innerText(),/ungeprüft|unverified/);
     await page.close();
   }
-  console.log("OK Chrome: 80 layouts, LAN, VPN, VPS, relay, replay, timing, visibility and both reduced motion settings");
+  console.log("OK Chrome: 80 layouts, LAN, VPN, VPS, relay, loop, pause, visibility and both reduced motion settings");
 }finally{await browser.close();}
