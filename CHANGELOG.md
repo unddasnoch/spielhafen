@@ -3,8 +3,9 @@
 ## [2.0.0-dev] - 2026-12-31
 
 - Changed: Minecraft Java zeigt die Option zum Trennen entfernter Spieler erst bei aktiver Whitelist. Neue Server bieten Heimnetz und Heimnetz + playit.gg.
-- Added: Automatischer Adressabgleich mit playit.gg in „Meine Server“ und „Ports“, Tunnelanfrage nach Bestätigung pro Spielport.
-- Known issues: Agentenschlüssel können die Tunnelanlage ablehnen. In diesem Fall Tunnel beim Anbieter anlegen. Externe Erreichbarkeit und echte Anbieterantworten ungeprüft.
+- Fixed: LAN und playit.gg stehen untereinander im selben Adressblock. Ohne Tunnel erscheinen Anbieterlink und lokales Ziel.
+- Added: Automatischer Adressabgleich mit playit.gg in „Meine Server“ und „Ports“.
+- Known issues: Der getestete Agentenschlüssel erlaubt nur Lesezugriff. Tunnel beim Anbieter anlegen. Externe Erreichbarkeit ungeprüft.
 
 - Changed: Neue Spielserver verwenden standardmäßig Heimnetz (alle IPv4-Schnittstellen). playit.gg ergänzt den direkten LAN-Zugang. Bestehende Entwürfe behalten ihre Auswahl. Separate RCON-Ports bleiben bei neuer Portbindung auf Loopback.
 

@@ -48,7 +48,7 @@ import {fetchCurseForgeMods,fetchSteamWorkshopDetails,type ModMetadata} from "..
 import {downloadModrinthFile,planModrinthInstall,searchModrinthMods} from "../../../packages/sources/modrinth-mods.ts";
 import {changeOmpExposure,changeOmpPort,changeOmpRconPassword,configureOmp,configureOmpPackage,discardOmp,installOmp,ompControl,ompPing,ompRunning,ompVersion,validateOmpRconPassword,type Omp,type OmpStart} from "../../../packages/docker/openmp.ts";
 import {exposureSchema,isWildcardBind,managementPort,parseDockerPortOutput,portFree,privateIp,type Exposure} from "../../../packages/docker/network.ts";
-import {playitData,playitAddresses,createPlayitTunnel} from "../../../packages/setup/playit.ts";
+import {playitData,playitAddresses} from "../../../packages/setup/playit.ts";
 import {cancellableInstall,cancelInstall,installCancelable,installCancelling,InstallCancelled} from "../../../packages/docker/cancellation.ts";
 import {changeFivemPort,fivemAgreements,fivemControl,fivemInspect,fivemPreflight,fivemState,installFivem,type Edition,type FiveM} from "../../../packages/docker/fivem.ts";
 import {createManagedBackup,deleteManagedBackup,exportManagedBackup,MANAGED_KINDS,managedConfigSpecs,managedFile,managedFiles,managedLogs,managedLogFiles,managedLogFile,managedResourceUsage,managedRunningState,managedVolume,readManagedConfig,replaceVolume,restoreManagedBackup,writeManagedConfig,writeManagedFile,type ManagedBackup,type ManagedKind,type ManagedServer} from "../../../packages/docker/management.ts";
@@ -3943,7 +3943,7 @@ function relayTargets(){
   return vpsGamePorts(panel.port).map(p=>({...p,selected:selected.has(p.id.split(":")[0]),address:addresses[p.id]??""}));
 }
 let relayCache:{until:number;agent:string;result:Promise<Awaited<ReturnType<typeof playitData>>|null>}|undefined;
-const creatingTunnels=new Set<string>();
+
 async function activeRelay(){
   if(storedProfile()?.path!=="relay")return;
   const agent=await networkService(PLAYIT_CONTAINER,PLAYIT_IMAGE).catch(()=>null);
@@ -3962,28 +3962,7 @@ app.get("/api/relay/targets",async()=>{
   return {enabled,agentState:active?"running":"unknown",synced:!!snapshot,pending:!!snapshot?.pending.length,
     ports:ports.map(p=>({...p,detected:snapshot&&p.selected?playitAddresses(snapshot,p,gameLanAddresses()):[]}))};
 });
-app.post("/api/relay/create",async req=>{
-  const {id}=z.strictObject({id:z.string().max(64),confirm:z.literal(true)}).parse(req.body);
-  const port=relayTargets().find(p=>p.id===id&&p.selected);
-  if(!port||port.address||creatingTunnels.has(id))throw userError("Spielport prüfen.");
-  creatingTunnels.add(id);
-  try{
-    const active=await activeRelay();
-    if(!active)throw userError("playit.gg-Agent prüfen.");
-    const snapshot=await playitData(active.secret).catch(()=>null);
-    if(!snapshot||snapshot.pending.length)throw userError("Tunnelstatus bei playit.gg prüfen.");
-    if(playitAddresses(snapshot,port,gameLanAddresses()).length)return {ok:true};
-    const target=allManagedTargets().find(t=>t.server.owner===id.split(":")[0]&&t.server.exposure==="playit");
-    if(!target||await managedRunningState(target)!=="running")throw userError("Spielserver zuerst starten.");
-    const bindings=await dockerCli(["port",target.server.container],{timeout:5000});
-    if(!parseDockerPortOutput(bindings.stdout).some(b=>b.protocol===port.protocol&&b.hostPort===port.port&&["0.0.0.0","127.0.0.1"].includes(b.hostIp))||
-      !relayTargets().some(p=>p.id===id&&p.selected))throw userError("Spielport nicht aktiv.");
-    const current=await activeRelay();
-    if(current?.agent!==active.agent||current.secret!==active.secret)throw userError("Agent geändert. Bitte erneut prüfen.");
-    await createPlayitTunnel(active.secret,snapshot,port).catch(()=>{throw userError("Tunnelanlage nicht bestätigt. Bitte bei playit.gg prüfen.");});
-    return {ok:true};
-  }finally{relayCache=undefined;creatingTunnels.delete(id);}
-});
+
 app.post("/api/relay/targets",async req=>{
   const {id,address}=z.strictObject({id:z.string().max(64),address:z.string().trim().max(255)}).parse(req.body);
   if(!relayTargets().some(p=>p.id===id))throw userError("Spielport nicht mehr verfügbar. Liste aktualisieren.");

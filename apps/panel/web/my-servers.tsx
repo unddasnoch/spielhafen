@@ -176,8 +176,9 @@ export function MyServers({locked,error,run,minecraft,listHeading,minecraftDetai
             </div>
             <div className="server-card-title-row"><h3 translate="no">{item.name}</h3>
               <div className="server-address-block"><span className="server-overline">ADRESSE</span>
-                <div className="server-addresses">{(item.addresses??[]).length?item.addresses!.map(address=><AddressBox key={address} address={`${address}:${item.port}`} compact/>):<span className="muted">Nicht verfügbar</span>}</div>
-                {item.exposure==="playit"&&<RelayAddresses ports={relay} owner={item.owner}/>}
+                <div className="server-addresses">{(item.addresses??[]).length?item.addresses!.map(address=><AddressBox key={address} address={`${address}:${item.port}`} compact/>):<span className="muted">Nicht verfügbar</span>}
+                  {item.exposure==="playit"&&<RelayAddresses ports={relay} owner={item.owner}/>}
+                </div>
               </div>
             </div>
             <div className="server-resource-grid" aria-label="Ressourcennutzung">
