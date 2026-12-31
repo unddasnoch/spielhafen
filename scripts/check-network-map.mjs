@@ -19,7 +19,7 @@ try{
     await page.addStyleTag({content:outputFiles.find(f=>f.path.endsWith(".css")).text});
     await page.addScriptTag({content:outputFiles.find(f=>f.path.endsWith(".js")).text});
     const draw=props=>page.evaluate(p=>window.draw(p),props);
-    for(const width of [360,390,768,1024,1366,1920,2560]){
+    for(const width of [320,360,390,768,1024,1366,1920,2560]){
       await page.setViewportSize({width,height:800});
       for(const path of ["local","vpn","relay","cgnat","fleet"]){
         await draw({path});
@@ -41,8 +41,17 @@ try{
     assert(!(await page.locator("svg text").allTextContents()).includes("HTTPS"));
     assert((await page.locator("svg text").allTextContents()).includes("VPS"));
     await page.evaluate(()=>{for(let i=0;i<20;i++)window.draw({path:i%2?"relay":"fleet"});});
-    assert.equal(await page.locator(".map-packet").count(),1);
-    assert(await page.evaluate(()=>document.getAnimations().length>0&&document.getAnimations().every(a=>a.effect.getComputedTiming().endTime<=1500)));
+    assert.equal(await page.locator(".map-packet").count(),5);
+    await page.locator(".map-replay").click();
+    assert(await page.evaluate(()=>document.getAnimations().length>0&&document.getAnimations().every(a=>a.effect.getComputedTiming().endTime<=4500)));
+    await draw({path:"relay",agent:"stopped"});
+    assert.equal(await page.locator(".map-inactive .map-packet:visible").count(),0);
+    await draw({path:"local"});
+    assert.equal(await page.locator(".map-route").count(),3);
+    assert.match(await page.locator("svg").textContent(),/127\.0\.0\.1/);
+    assert.match(await page.locator("svg").textContent(),/LAN/);
+    await draw({path:"vpn",vpnPanel:true});
+    assert.equal((await page.locator("svg text").allTextContents()).filter(v=>v==="VPN").length,2);
     await page.evaluate(()=>document.querySelector("main").style.marginTop="150vh");
     await page.waitForSelector('figure[data-paused="true"]',{state:"attached"});
     await page.evaluate(()=>document.querySelector("main").style.marginTop="0");
@@ -57,5 +66,5 @@ try{
     assert.match(await page.getByRole("status").innerText(),/ungeprüft|unverified/);
     await page.close();
   }
-  console.log("OK Chrome: 70 layouts, VPS branches, rapid changes, timing, visibility and both reduced motion settings");
+  console.log("OK Chrome: 80 layouts, LAN, VPN, VPS, relay, replay, timing, visibility and both reduced motion settings");
 }finally{await browser.close();}

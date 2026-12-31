@@ -1070,7 +1070,7 @@ function NetworkStatus({open}:{open:(tab:SystemTab)=>void}){
       <small>{t("GESPEICHERTES PROFIL","SAVED PROFILE")} · {new Date(data.at).toLocaleTimeString()}</small>
       <h3>{path in modes?modes[path as Mode].name:setupPathInfo(path)?.title}</h3>
       <p>{t("Die Grafik erklärt den Aufbau. Die Messwerte stehen darunter.","The diagram illustrates the setup. Measurements are listed below.")}</p>
-      <NetworkMap path={path} https={!!data.profile?.publicHost} agent={path==="relay"?data.relay==="running"?"running":["exited","created"].includes(data.relay)?"stopped":"unknown":undefined}/>
+      <NetworkMap path={path} vpnPanel={data.profile?.details?.vpnPanel??!!data.profile?.details?.vpnAddress} https={!!data.profile?.publicHost} agent={path==="relay"?data.relay==="running"?"running":["exited","created"].includes(data.relay)?"stopped":"unknown":undefined}/>
       <dl>
         <dt>{t("Panelzugriff","Panel access")}</dt><dd>{access==="domain"?data.profile?.publicHost:access==="lan"?"LAN":t("Lokal","Local")}
           {data.profile?.details?.vpnPanel!==false&&data.profile?.details?.vpnAddress&&` · VPN ${data.profile.details.vpnAddress}`}</dd>

@@ -10,6 +10,8 @@ COPY packages ./packages
 RUN ./node_modules/.bin/esbuild apps/panel/web/main.tsx --bundle --minify --outfile=dist/app.js
 
 FROM base AS runtime
+LABEL org.opencontainers.image.licenses="AGPL-3.0-only"
+COPY LICENSE /app/LICENSE
 COPY --from=docker:27-cli /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist

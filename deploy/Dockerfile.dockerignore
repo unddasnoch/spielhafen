@@ -4,6 +4,7 @@
 !package-lock.json
 !tsconfig.json
 !CHANGELOG.md
+!LICENSE
 !deploy/nas.mjs
 !apps/panel/api/server.ts
 !apps/panel/web/*.ts

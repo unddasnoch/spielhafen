@@ -1,5 +1,7 @@
 # Spielhafen 2.0 · Etappe 14 · 31.12.2026
 
+Standard: Auf diesem Gerät und im Heimnetz. Netzwerkdiagramme in 80 Chrome-Layouts DE/EN inklusive reduzierter Bewegung geprüft. Projektlizenz für eigenen Code: AGPL-3.0-only. Fremdmaterial separat prüfen; Quellcode-Link bei Veröffentlichung auf den ausgelieferten Stand setzen.
+
 System → Weg & Zugriff: Gemeinsame Modusauswahl, zusätzliche Hosting-Optionen, Relay-Startprüfung. Bestätigter Panel-Reset mit geprüfter SQLite-Kopie unter maintenance, erneuter Codeausgabe und Sitzungswiderruf. Reset nur in isolierter Testdatenbank geprüft. Chrome DE/EN 320/1366 mit Testantworten.
 
 playit.gg: Automatischer Freigabetab und Ersatzlink in Chrome mit simulierten Antworten und blockiertem Pop-up geprüft.

@@ -463,4 +463,8 @@ Weitere Projektdokumente:
 
 ## Lizenz
 
-Noch keine Lizenzdatei hinterlegt. Bis zur Auswahl einer Lizenz gelten alle Rechte beim Autor.
+Der eigene Quellcode von Spielhafen steht unter der [GNU Affero General Public License, Version 3](LICENSE) (`AGPL-3.0-only`). Die Software wird ohne Gewährleistung im Umfang der Lizenz bereitgestellt.
+
+Wer eine geänderte Fassung über ein Netzwerk betreibt, muss den Nutzern dieser Fassung gemäß Abschnitt 13 den zugehörigen Quellcode kostenlos zum Download anbieten. Passe dafür den Quellcode-Link im Panel an deinen veröffentlichten Stand an.
+
+Für Bibliotheken, eingebundene Fremdskripte, Spielcover, Logos und Spielserver-Software Dritter gelten deren jeweilige Nutzungsbedingungen. Die Projektlizenz erteilt keine zusätzlichen Rechte an diesen Inhalten.

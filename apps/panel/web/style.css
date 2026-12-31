@@ -28,6 +28,7 @@
 .omp{margin-top:20px}
 body{margin:0;background:radial-gradient(ellipse at 70% 0,#173239,transparent 58%),#0c141c;color:var(--color-text);font-family:var(--font-sans);font-size:var(--text-lead);line-height:1.5;min-height:100vh}
 main{width:min(1180px,94%);margin:0 auto;padding-bottom:80px}
+.project-license{margin:28px auto;text-align:center;color:#aac4d2;font-size:var(--text-sm);line-height:1.7}
 header,fieldset{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 header{justify-content:space-between;padding:24px 0;border-bottom:1px solid #30404a;margin-bottom:9vh}
 strong{font-weight:var(--weight-bold);letter-spacing:normal}

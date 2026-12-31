@@ -2,6 +2,9 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Changed: Standard zeigt Gerät und Heimnetz. Netzwerkdiagramme trennen Panel, Heimnetz und externe Zugänge mit wiederholbarer Animation.
+- Added: Projektlizenz AGPL-3.0-only für eigenen Code, Lizenzdatei in den Panel-Images und Quellcode-Links.
+
 - Changed: System → Weg & Zugriff verwendet die Modusauswahl der Ersteinrichtung. playit.gg erfordert auch beim Wechsel einen gestarteten Agenten.
 - Added: Auf Ersteinrichtung zurücksetzen mit Datenbanksicherung, Admin-Passwort, gegebenenfalls zweitem Faktor und RESET-Bestätigung. Entfernt Panel-Konten, Sitzungen und Zugriffsprofil. Spielserver, Welten, Spielzugangsdaten und externe Tunnel bleiben erhalten.
 

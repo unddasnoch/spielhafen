@@ -5,6 +5,7 @@ import "./network-map.css";
 
 const t=(de:string,en:string)=>english?en:de;
 const icons={
+  lan:<><rect x="-16" y="5" width="32" height="10" rx="3"/><path d="M-10 10h1m5 0h1m8 0h5"/><g className="map-signal"><path d="M-14-10Q0-22 14-10M-9-5Q0-13 9-5M-4 0Q0-4 4 0"/></g></>,
   panel:<><rect x="-16" y="-13" width="32" height="24" rx="4"/><path d="M-16-6H16M-11-9.5h1m4 0h1M-9 0h8M-9 5h4"/><path className="map-solid" d="M9-2 17 1v6q0 6-8 10-8-4-8-10V1Z"/><path d="M9 5v4"/></>,
   game:<><rect x="-15" y="-15" width="30" height="13" rx="3"/><rect x="-15" y="2" width="30" height="13" rx="3"/><path d="M-9-8h8M-9 9h8"/><g className="map-lamp"><circle cx="9" cy="-8" r="1.5"/><circle cx="9" cy="9" r="1.5"/></g></>,
   pc:<><rect className="map-screen" x="-17" y="-13" width="34" height="23" rx="3"/><path d="M0 10v5m-8 0H8M-10-6h10M-10-1h5"/></>,
@@ -25,8 +26,8 @@ function Device({x,y,icon,label,delay="",external=false}:{x:number;y:number;icon
     </g>
   </g>;
 }
-type Props={path:SetupPath;https?:boolean;games?:boolean;agent?:"running"|"stopped"|"unknown"};
-export function NetworkMap({path,https=path==="vps-panel",games=path!=="local"&&path!=="server"&&path!=="vps-panel",agent}:Props){
+type Props={path:SetupPath;https?:boolean;games?:boolean;vpnPanel?:boolean;agent?:"running"|"stopped"|"unknown"};
+export function NetworkMap({path,https=path==="vps-panel",games=path!=="server"&&path!=="vps-panel",vpnPanel=false,agent}:Props){
   const ref=useRef<HTMLElement>(null);
   const [width,resize]=useState(560),[visible,show]=useState(false);
   useEffect(()=>{
@@ -40,47 +41,48 @@ export function NetworkMap({path,https=path==="vps-panel",games=path!=="local"&&
   },[]);
   const fleet=path==="fleet",vpn=path==="vpn",relay=path==="relay",vps=path==="cgnat"||path==="vps-panel";
   const mode=fleet?"fleet":vpn?"vpn":relay?"relay":vps?"vps":"standard";
-  const middle=width/2,left=52,right=width-left,top=45,bottom=151;
+  const middle=width/2,left=52,right=width-left;
+  const [replay,repeat]=useState(0);
   const player=t("Mitspieler","Players"),game=t("Spielserver","Game server");
   const title=fleet?"Fleet":vpn?t("Privates Netzwerk","Private network"):relay?t("Öffentlicher Tunnel","Public tunnel"):vps?t("Eigener VPS","Your VPS"):"Standard";
   const text=fleet?t("Die Zentrale verwaltet freigegebene Standorte. Die Spiele laufen am jeweiligen Standort.","The controller manages shared sites. Games run at their respective sites."):
     vpn?t("Nur zugelassene Geräte nutzen den privaten Weg. Spielports und Panelzugriff werden getrennt geregelt.","Only approved devices use the private route. Game ports and panel access are separate."):
-    relay?t("Mitspieler erreichen freigegebene Spielports über playit.gg. Das Panel bleibt außerhalb des Tunnels.","Players reach published game ports through playit.gg. The panel stays outside the tunnel."):
+    relay?t("Der Agent auf deinem Host verbindet sich mit playit.gg. Über die öffentliche Adresse erreichen Mitspieler nur die zugeordneten Spielports. Der Panelzugriff bleibt getrennt.","The agent on your host connects to playit.gg. The public address routes players to the selected game ports. Panel access stays separate."):
     vps?[(games?t("Der VPS leitet gewählte Spielports zum Heimserver weiter.","The VPS forwards selected ports to your home server."):t("Keine Spielports ausgewählt.","No game ports selected.")),
       https?t("HTTPS führt zum Panel.","HTTPS routes to the panel."):t("Das Panel bleibt außerhalb des Tunnels.","The panel stays outside the tunnel.")].join(" "):
     path==="ipv4"?t("Mitspieler können über öffentliche IPv4 und freigegebene Spielports beitreten. Das Panel hat einen eigenen Zugang.","Players can join via public IPv4 and published ports. Panel access is separate."):
     path==="server"?t("Du verwaltest das Panel auf dem Server. Spielports werden getrennt freigegeben.","You manage the panel on the server. Game ports are published separately."):
-    t("Du verwaltest das Spiel lokal im Panel. Diese Auswahl öffnet keine Routerports.","Manage the game locally in the panel. This choice opens no router ports.");
-  const line=(d:string,delay="")=><path d={d} pathLength="1" className={`map-wire ${delay}`}/>;
-  const row=(y:number,hub?:Icon,label="",external=false)=><>
-    {hub?<>{line(`M${left+26} ${y}H${middle-26}`,vpn&&y===bottom?"map-next":"")}
-      {line(`M${middle+26} ${y}H${right-26}`,vpn&&y===top?"map-next":"map-later")}
-      <Device x={middle} y={y} label={label} icon={hub} external={external} delay="map-next"/></>:line(`M${left+26} ${y}H${right-26}`)}
-  </>;
+    t("Im Heimnetz genügt der Spielport, wenn die Host-Firewall ihn zulässt. Spielhafen richtet keine Portweiterleitung im Router ein.","On your network, the game port is enough if the host firewall allows it. Spielhafen does not set up router port forwarding.");
+  type Route={title:string;from:[Icon,string];via?:[Icon,string];to:[Icon,string];external?:boolean;inactive?:boolean};
+  const routes:Route[]=[];
+  if(fleet){
+    for(const site of ["A","B"])routes.push({title:t("Verwaltung","Management")+" · "+site,from:["panel",t("Zentrale","Controller")],via:["vpn",t("Freigabe","Permission")],to:[site==="A"?"nas":"game",t("Standort ","Site ")+site]});
+  }else{
+    routes.push({title:t('Panelzugriff','Panel access'),from:['pc',t('Browser','Browser')],to:['panel','Panel'],
+      via:vps&&https?['vps','HTTPS']:vpn&&vpnPanel?['vpn','VPN']:undefined,external:vps&&https});
+    if(games&&path==="local")routes.push({title:t("Spielen · Dieses Gerät","Play · This device"),from:["pc",t("Spiel","Game")],via:["game","127.0.0.1"],to:["game",game]});
+    if(games&&path!=="server")routes.push({title:t("Spielen · Heimnetz","Play · Home network"),from:["players",t("Heimgeräte","LAN players")],via:["lan",t("LAN / WLAN","LAN / Wi-Fi")],to:["game",game]});
+    if(games&&path!=="local"&&path!=="server")routes.push({title:vpn?t("Spielen · Privat","Play · Private"):t("Spielen · Internet","Play · Internet"),from:["players",vpn?t("Mitglieder","Members"):player],
+      via:vpn?['vpn','VPN']:relay?['tunnel','playit.gg']:vps?['vps','VPS']:['globe','IPv4'],to:['game',game],external:!vpn,inactive:relay&&agent!==undefined&&agent!=='running'});
+  }
+  const height=routes.length*114;
+  const wire=(a:number,b:number,y:number,second=false)=><g className={second?'map-second':''}>
+    <path d={`M${a} ${y}H${b}`} className="map-wire"/>
+    <path d={`M${a} ${y}H${b}`} pathLength="100" className="map-packet"/>
+    <path d={`M${b-7} ${y-4}l6 4-6 4`} className="map-arrow"/>
+  </g>;
   return <figure className="network-map" ref={ref} data-mode={mode} data-paused={!visible} translate="no">
-    <div className="map-heading"><strong>{title}</strong><span>{t("Funktionsprinzip","How it works")}</span></div>
-    <svg viewBox={`0 0 ${width} 208`} width={width} role="img" aria-label={`${title}: ${text}`} focusable="false">
-      <rect className="map-host" x="3" y="3" width="98" height="202" rx="20"/>
-      {fleet?<>{line(`M${left+26} ${top}H${right-26}`)}
-        {line(`M${middle} ${top}V131q0 20 20 20H${right-26}`,"map-later")}
-        <Device icon="nas" x={right} y={top} label={t("Standort A","Site A")} delay="map-next"/>
-        <Device icon="game" x={right} y={bottom} label={t("Standort B","Site B")} delay="map-later"/>
-      </>:<>
-        <g key={`${mode}:${https}`}>{vps&&https?row(top,"vps","HTTPS"):vpn?row(top,"vpn","VPN"):row(top)}</g>
-        <Device icon="pc" x={right} y={top} label={vps&&https?t("Browser","Browser"):t("Dein Gerät","Your device")}/>
-        <g key={`${path}:${games}:${https}`}>
-          {games&&<>
-            {vpn?row(bottom,"vpn","VPN"):relay?row(bottom,"tunnel","playit.gg",true):vps?row(bottom,"vps","VPS"):row(bottom,"globe","IPv4",true)}
-            <Device icon="players" x={right} y={bottom} label={player} delay="map-later"/>
-            {relay&&<svg x={left+26} y={bottom-5} width={middle-left-52} height="10" overflow="visible">
-              <circle className="map-packet" cy="5" r="3"/>
-            </svg>}
-          </>}
-        </g>
-      </>}
-      {line(`M${left} 97V125`)}
-      <Device icon="panel" x={left} y={top} label={fleet?t("Zentrale","Controller"):"Panel"}/>
-      <Device icon="game" x={left} y={bottom} label={game}/>
+    <div className="map-heading"><strong>{title}</strong><button type="button" className="quiet map-replay" onClick={()=>repeat(n=>n+1)}>{t("↻ Ablauf zeigen","↻ Replay")}</button></div>
+    <svg key={`${path}:${https}:${games}:${vpnPanel}:${agent}:${replay}`} viewBox={`0 0 ${width} ${height}`} width={width} role="img" aria-label={[title,...routes.map(r=>[r.title,r.from[1],r.via?.[1],r.to[1]].filter(Boolean).join(" → ")),text].join(". ")} focusable="false">
+      {routes.map(({title,from,via,to,external,inactive},i)=><g key={title} transform={`translate(0 ${i*114})`} className={`map-route ${external?'map-external':''} ${inactive?'map-inactive':''}`}>
+        <rect className="map-lane" x="1" y="1" width={width-2} height="108" rx="14"/>
+        <text className="map-label" x={middle} y="18">{title}</text>
+        {wire(left+26,(via?middle:right)-28,56)}
+        {via&&wire(middle+26,right-28,56,true)}
+        <Device x={left} y={56} icon={from[0]} label={from[1]}/>
+        {via&&<Device x={middle} y={56} icon={via[0]} label={via[1]} external={external} delay="map-next"/>}
+        <Device x={right} y={56} icon={to[0]} label={to[1]} delay="map-later"/>
+      </g>)}
     </svg>
     <figcaption>{text}</figcaption>
     {agent&&<small role="status">{agent==="running"?t("Agent läuft","Agent running"):agent==="stopped"?t("Agent gestoppt","Agent stopped"):t("Agentstatus unbekannt","Agent status unknown")} · {t("Externe Erreichbarkeit ungeprüft","External access unverified")}</small>}

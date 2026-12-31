@@ -367,6 +367,11 @@ function App(){
       </form></dialog>}
       </>}
     </>}
+    <footer className="project-license" translate="no">
+      <a href="https://github.com/unddasnoch/spielhafen/tree/v2" target="_blank" rel="noreferrer">{english?"Source code":"Quellcode"}</a>
+      {" · "}<a href="https://github.com/unddasnoch/spielhafen/blob/v2/LICENSE" target="_blank" rel="noreferrer">AGPL-3.0-only</a>
+      {" · "}{english?"No warranty":"Ohne Gewährleistung"}
+    </footer>
   </main>;
 }
 // Preserve HTML constraint checks and direct focus to the first invalid field.
