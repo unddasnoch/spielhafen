@@ -16,7 +16,7 @@ type Props={id:string;title:string;kicker:string;intro:string;notes?:string[];fa
 
 export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],defaultName,locked,run,onNavigate}:Props){
   const [status,set]=useState<State>(),[name,rename]=useState(defaultName??`Mein ${title}-Server`),[port,edit]=useState(0);
-  const [versionId,choose]=useState(""),[exposure,setExposure]=useState<Exposure>("local");
+  const [versionId,choose]=useState(""),[exposure,setExposure]=useState<Exposure>("network");
   const [installing,setInstalling]=useState(false),[error,warn]=useState("");
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults(id);
   const [resources,setResources]=useState<ResourceChoice>();
@@ -40,7 +40,7 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
       rename(next.pending?.name??defaultName??`Mein ${title}-Server`);
       edit(next.pending?.port??next.template.ports[0]?.container??0);
       choose(next.pending?.versionId??next.versions[0]?.id??"");
-       setExposure(next.pending?.exposure??"local");
+       if(next.pending)setExposure(next.pending.exposure??"local");
     }
     return next;
   }

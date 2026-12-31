@@ -99,7 +99,7 @@ function App(){
   const [ram,edit]=useState(2048);
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults("minecraft",!!auth?.authenticated&&!auth.member);
   const [mcCpu,setMcCpu]=useState<ResourceChoice>();
-  const [exposure,setExposure]=useState<Exposure>("local");
+  const [exposure,setExposure]=useState<Exposure>("network");
   const [name,rename]=useState("");
   const [version,choose]=useState("");
   const [versions,list]=useState<string[]>([]);

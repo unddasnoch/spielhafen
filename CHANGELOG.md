@@ -2,6 +2,8 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Changed: Neue Spielserver verwenden standardmäßig Heimnetz (alle IPv4-Schnittstellen). playit.gg ergänzt den direkten LAN-Zugang. Bestehende Entwürfe behalten ihre Auswahl. Separate RCON-Ports bleiben bei neuer Portbindung auf Loopback.
+
 - Fixed: In der playit.gg-Ersteinrichtung bleibt der Abschluss bis zum bestätigten Agentenstart gesperrt. Vor dem Speichern wird der Container erneut geprüft.
 
 - Changed: Eigener Abschluss für playit.gg mit Containerstatus und Link zur Onlineprüfung. „Meine Server“ zeigt passende Tunnelziele, Protokolle und kopierbare Spieladressen. Tunnel werden bei playit.gg angelegt.

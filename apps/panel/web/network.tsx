@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
 import {toast} from "./toast.tsx";
+import {english} from "./language.ts";
 export type Exposure="local"|"network";
 function copyTextFallback(text:string){
   const area=document.createElement("textarea");
@@ -45,17 +46,18 @@ export function AddressBox({address,compact=false}:{address:string;compact?:bool
 }
 type Props={value:Exposure;onChange:(value:Exposure)=>void;disabled?:boolean;label?:string};
 export function NetworkChoice({value,onChange,disabled,label="Spielzugriff"}:Props){
-  const [info,set]=useState<{addresses:string[];warning:string}>();
+  const [info,set]=useState<{addresses:string[];playit:boolean}>();
   useEffect(()=>{if(value==="network")api("network").then(set).catch(()=>set(undefined));},[value]);
   return <>
     <label>{label}<select value={value} disabled={disabled} onChange={e=>onChange(e.target.value as Exposure)}>
-      <option value="local">Nur dieser PC (empfohlen)</option>
-      <option value="network">Netzwerkgeräte zulassen</option>
+      <option value="network" translate="no">{english?"Home network (LAN)":"Heimnetz (LAN)"}</option>
+      <option value="local" translate="no">{english?"This PC only":"Nur dieser PC"}</option>
     </select></label>
     {value==="network"&&<div className="network-warning" role="status">
-      <b>Bindung an alle IPv4-Netzwerkschnittstellen vorgesehen</b>
-      {info?.addresses.length?<p>Hostadressen: {info.addresses.map(ip=><AddressBox key={ip} address={ip}/>)} · den Spielport aus der Serverkarte verwenden.</p>:<p>Keine private IPv4-Adresse gefunden. Host-IP später mit ipconfig bzw. ip addr ermitteln.</p>}
-      <p>{info?.warning??"Firewall prüfen. Keine Router-Portweiterleitung einrichten."}</p>
+      <b translate="no">{info?.playit?(english?"Home network + playit.gg tunnel setup":"Heimnetz + playit.gg-Tunneleinrichtung"):(english?"Play over Wi-Fi or Ethernet":"Über WLAN oder LAN spielen")}</b>
+      <p translate="no">{english?"Use the host’s LAN address and game port: ":"Nutze die Heimnetzadresse des Hosts mit dem Spielport: "}{info?.addresses.length?info.addresses.map(ip=><AddressBox key={ip} address={ip}/>):(english?"Find the host IP in your router.":"Die Host-IP findest du im Router.")}</p>
+      {info?.playit&&<p translate="no">{english?"For friends outside your network, set up the game tunnel under My Servers after installation.":"Für Freunde außerhalb des Heimnetzes richtest du nach der Installation unter „Meine Server“ den Spieltunnel ein."}</p>}
+      <p translate="no">{english?"Docker listens on all IPv4 interfaces. Check your firewall and existing port forwarding.":"Docker lauscht an allen IPv4-Schnittstellen. Prüfe Firewall und bestehende Portweiterleitungen."}</p>
     </div>}
   </>;
 }

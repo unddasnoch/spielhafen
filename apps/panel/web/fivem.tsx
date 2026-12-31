@@ -15,7 +15,7 @@ type Preflight={os:string;arch:string;port:number;artifactBytes:number;dataBytes
 export function FiveMPanel({locked,error,run,onNavigate=()=>{}}:{locked:boolean;error:string;run:(fn:()=>Promise<void>)=>Promise<void>;onNavigate?:(page:string)=>void}){
   const [status,setStatus]=useState<Status>(),[name,setName]=useState("Mein FiveM-Server"),[port,setPort]=useState(30120);
   const [slots,setSlots]=useState(8);
-  const [edition,setEdition]=useState<Edition>("legacy"),[exposure,setExposure]=useState<Exposure>("local"),[terms,setTerms]=useState<Terms>(),[preflight,setPreflight]=useState<Preflight>();
+  const [edition,setEdition]=useState<Edition>("legacy"),[exposure,setExposure]=useState<Exposure>("network"),[terms,setTerms]=useState<Terms>(),[preflight,setPreflight]=useState<Preflight>();
   const [installing,setInstalling]=useState(false),dialog=useRef<HTMLDialogElement>(null),reopened=useRef(false);
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults("fivem");
   const [resources,setResources]=useState<ResourceChoice>();

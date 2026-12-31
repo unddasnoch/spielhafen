@@ -165,7 +165,7 @@ async function createContainer(w:VeniceWorld,name=volumeOf(w)){
     "--log-opt","max-size=5m","--log-opt","max-file=2",
     "--tmpfs","/run/spielhafen:rw,noexec,nosuid,nodev,size=1m,uid=1000,gid=1000,mode=0700",
     "-v",`${volumeOf(w)}:/data`,"-v",`${w.bf3Path}:/bf3:ro`];
-  for(const p of veniceTemplate.ports)args.push("-p",portMapping(w.port+p.hostOffset,p.container,p.protocol,w.exposure));
+  for(const p of veniceTemplate.ports)args.push("-p",portMapping(w.port+p.hostOffset,p.container,p.protocol,w.exposure,p.id));
   args.push(VENICE_IMAGE,"start");
   return docker(...args);
 }

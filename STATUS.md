@@ -1,5 +1,7 @@
 # Spielhafen 2.0 · Etappe 14 · 31.12.2026
 
+Neue Spielserver: LAN als Standard, playit.gg zusätzlich. Docker-Panel nutzt optional GAME_LAN_IP zur Anzeige der Hostadresse. TCP-Prüfcontainer über Loopback und eigene LAN-IP erreicht, Browser mit simulierten Netzwerkdaten 320/1366 geprüft. Zweites Gerät und externer Beitritt offen.
+
 playit-Ersteinrichtung: Abschluss erfordert erfolgreichen Start und laufenden, zugeordneten Agenten. Chrome DE/EN 320/1366 mit simuliertem Start und Stopp geprüft. Anbieterstatus bleibt separat zu prüfen.
 
 playit.gg: eigener Abschluss und Spieltunnel unter „Meine Server“. Chrome 320/1366 mit Testantworten für Abschluss, Portfilter, Speichern und Kopieren. Anbieterstatus, Tunnelanlage und externer Beitritt manuell; die öffentliche API (https://docs.playit.gg/openapi.json) dokumentiert nur Firewalloperationen.

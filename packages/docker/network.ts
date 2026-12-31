@@ -5,10 +5,13 @@ import {z} from "zod";
 export const exposureSchema=z.enum(["local","network"]);
 export type Exposure="local"|"network";
 export function bindAddress(value:Exposure|undefined){return value==="network"?"0.0.0.0":"127.0.0.1";}
-export function portMapping(port:number,inside:number,protocol:"tcp"|"udp",exposure?:Exposure){
+export function managementPort(id?:string){
+  return /rcon|admin|dashboard|web|management|rest|console|api|http|telnet/i.test(id??"");
+}
+export function portMapping(port:number,inside:number,protocol:"tcp"|"udp",exposure?:Exposure,purpose?:string){
   if(!Number.isInteger(port)||port<1||port>65535||!Number.isInteger(inside)||inside<1||inside>65535)
     throw Error("Ungültiger Spielport.");
-  return `${bindAddress(exposure)}:${port}:${inside}/${protocol}`;
+  return `${bindAddress(managementPort(purpose)?"local":exposure)}:${port}:${inside}/${protocol}`;
 }
 export async function portFree(port:number,protocol:"tcp"|"udp"){
   if(!Number.isInteger(port)||port<1||port>65535)return false;

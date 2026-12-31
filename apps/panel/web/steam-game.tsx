@@ -49,7 +49,7 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
     const legacy=id==="hytale"?(values.HeapMiB?Number(values.HeapMiB):values.HeapGiB?Number(values.HeapGiB)*1024:undefined):undefined;
     return typeof legacy==="number"&&Number.isInteger(legacy)&&legacy>=1024?legacy:javaHeapDefault(id);
   });
-  const [exposure,setExposure]=useState<Exposure>("local"),[installing,setInstalling]=useState(false);
+  const [exposure,setExposure]=useState<Exposure>("network"),[installing,setInstalling]=useState(false);
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults(id);
   const [resources,setResources]=useState<ResourceChoice>();
   const creation=useCreation(id,!!kit,{variant:plan?.id,kitValues:kit?values:undefined,kitDefaults:kit?.options,input:{name,port,exposure,resources,heap:java?heap:undefined},restore:d=>{
@@ -77,7 +77,7 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
         const legacyHeap=id==="hytale"?(p?.options?.HeapMiB?Number(p.options.HeapMiB):p?.options?.HeapGiB?Number(p.options.HeapGiB)*1024:undefined):undefined;
         setHeap(p?.heap??(typeof legacyHeap==="number"&&Number.isInteger(legacyHeap)?legacyHeap:undefined)??javaHeapDefault(id));
       }
-      setExposure(p?.exposure??"local");});
+      setExposure(p?p.exposure??"local":"network");});
     const timer=setInterval(()=>refresh().catch(()=>set(undefined)),6000);
     return ()=>clearInterval(timer);
   },[]);
@@ -130,7 +130,7 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
       {title:"Installieren und starten",details:"Nach deiner Zustimmung wird der Server in Docker eingerichtet. Während des Vorgangs kannst du die Installation stoppen.",state:installing?"current":"waiting"},
     ]}/>
     <section><h2>Server einrichten</h2>
-      <p>{typeof disk!=="number"?"Speicherbedarf wird vom Anbieter ermittelt.":`${disk/1024} GiB freier Docker-Speicher. ${kit?`Empfohlen: ${kit.cpu} Kerne und ${kit.ram} GiB RAM.`:"Mindestens 8 GiB Docker-RAM erforderlich."}`} Standardmäßig nur lokal erreichbar.{csgo?" CS:GO Legacy benötigt einen Steam-GSLT.":wine?" "+wineNote:id==="palworld"?" Palworld empfiehlt Docker Desktop wegen möglicher Schreib-/Leseprobleme mit Spielständen nicht; vor dem Spielen Backups sichern.":""}</p>
+      <p>{typeof disk!=="number"?"Speicherbedarf wird vom Anbieter ermittelt.":`${disk/1024} GiB freier Docker-Speicher. ${kit?`Empfohlen: ${kit.cpu} Kerne und ${kit.ram} GiB RAM.`:"Mindestens 8 GiB Docker-RAM erforderlich."}`}{csgo?" CS:GO Legacy benötigt einen Steam-GSLT.":wine?" "+wineNote:id==="palworld"?" Palworld empfiehlt Docker Desktop wegen möglicher Schreib-/Leseprobleme mit Spielständen nicht; vor dem Spielen Backups sichern.":""}</p>
       {kit&&<p><a href={kit.url} target="_blank" rel="noreferrer">Serveranleitung ↗</a></p>}
       {sourceInfo}
       <fieldset className="setup-form" disabled={locked||!status}>

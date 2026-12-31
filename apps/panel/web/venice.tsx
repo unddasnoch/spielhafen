@@ -16,7 +16,7 @@ type Folder={path:string;parent:string|null;bf3:boolean;entries:{name:string;pat
 
 export function VenicePanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()=>Promise<void>)=>Promise<void>;onNavigate?:(page:string)=>void}){
   const [status,set]=useState<State>(),[name,rename]=useState("Mein Battlefield-3-Server"),[port,edit]=useState(25200);
-  const [exposure,setExposure]=useState<Exposure>("local"),[terms,showTerms]=useState<Term[]>([]);
+  const [exposure,setExposure]=useState<Exposure>("network"),[terms,showTerms]=useState<Term[]>([]);
   const [folder,setFolder]=useState<Folder>(),[browsing,setBrowsing]=useState(false);
   const [installing,setInstalling]=useState(false),[error,warn]=useState("");
   const {defaults:resourceDefaults,error:resourceError}=useResourceDefaults("venice-unleashed");
@@ -39,7 +39,7 @@ export function VenicePanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()=>
       loaded.current=true;
       edit(next.pending?.port??25200);
       rename(next.pending?.name??"Mein Battlefield-3-Server");
-      setExposure(next.pending?.exposure??"local");
+      if(next.pending)setExposure(next.pending.exposure??"local");
       if(!next.host.valid){setBrowsing(true);void loadFolders("");}
     }
     return next;

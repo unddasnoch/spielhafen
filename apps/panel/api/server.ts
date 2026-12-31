@@ -47,7 +47,7 @@ import {modsAdd,modsAddId,modsOverview,modsRemove,modsSupported,modsToggle,type 
 import {fetchCurseForgeMods,fetchSteamWorkshopDetails,type ModMetadata} from "../../../packages/sources/mod-metadata.ts";
 import {downloadModrinthFile,planModrinthInstall,searchModrinthMods} from "../../../packages/sources/modrinth-mods.ts";
 import {changeOmpExposure,changeOmpPort,changeOmpRconPassword,configureOmp,configureOmpPackage,discardOmp,installOmp,ompControl,ompPing,ompRunning,ompVersion,validateOmpRconPassword,type Omp,type OmpStart} from "../../../packages/docker/openmp.ts";
-import {exposureSchema,isWildcardBind,parseDockerPortOutput,portFree,privateIp,type Exposure} from "../../../packages/docker/network.ts";
+import {exposureSchema,isWildcardBind,managementPort,parseDockerPortOutput,portFree,privateIp,type Exposure} from "../../../packages/docker/network.ts";
 import {cancellableInstall,cancelInstall,installCancelable,installCancelling,InstallCancelled} from "../../../packages/docker/cancellation.ts";
 import {changeFivemPort,fivemAgreements,fivemControl,fivemInspect,fivemPreflight,fivemState,installFivem,type Edition,type FiveM} from "../../../packages/docker/fivem.ts";
 import {createManagedBackup,deleteManagedBackup,exportManagedBackup,MANAGED_KINDS,managedConfigSpecs,managedFile,managedFiles,managedLogs,managedLogFiles,managedLogFile,managedResourceUsage,managedRunningState,managedVolume,readManagedConfig,replaceVolume,restoreManagedBackup,writeManagedConfig,writeManagedFile,type ManagedBackup,type ManagedKind,type ManagedServer} from "../../../packages/docker/management.ts";
@@ -1628,7 +1628,7 @@ app.post("/api/pack",async req=>{
       throw Error("Andere Version mit gleichem Loader wählen. Minecraft-Downgrades sind gesperrt.");
     await packSpace(pack.space);
     archiveRequest="";
-    const d:Draft={release,update,scope:token(),accepted:false,revision:await revision(),name:i?.name??pack.title.slice(0,48),exposure:i?.exposure??"local",
+    const d:Draft={release,update,scope:token(),accepted:false,revision:await revision(),name:i?.name??pack.title.slice(0,48),exposure:i?i.exposure??"local":"network",
       heap:i?.heap??Math.max(template.heapMiB!.min,Math.min(template.heapMiB!.max,pack.ram??4096))};
     set("draft",d);
     return {ok:true};
@@ -1645,7 +1645,7 @@ app.post("/api/import",{bodyLimit:134217728},async req=>{
   try{
     const {release,pack}=await localPlan(req.body);
     await packSpace(pack.space);
-    const d:Draft={release,scope:token(),accepted:false,revision:await revision(),name:pack.title.slice(0,48),exposure:"local",
+    const d:Draft={release,scope:token(),accepted:false,revision:await revision(),name:pack.title.slice(0,48),exposure:"network",
       heap:Math.max(template.heapMiB!.min,Math.min(template.heapMiB!.max,pack.ram??4096))};
     db.prepare("INSERT OR REPLACE INTO local_import VALUES(1,?)").run(req.body);
     set("draft",d);
@@ -1931,7 +1931,13 @@ function lanAddresses(){
   return Object.values(networkInterfaces()).flatMap(list=>(list??[])
     .filter(i=>i.family==="IPv4"&&!i.internal&&privateIp(i.address)).map(i=>i.address));
 }
-app.get("/api/network",async()=>({addresses:lanAddresses(),warning:"Docker bindet an alle IPv4-Schnittstellen. Host-Firewall prüfen: je nach Netzwerk kann der Port auch außerhalb des LAN erreichbar sein. Keine Router-Portweiterleitung einrichten."}));
+function gameLanAddresses(){
+  if(!inContainer())return lanAddresses();
+  // The panel's bridge IP is not the Docker host's LAN address.
+  const host=process.env.GAME_LAN_IP||process.env.PANEL_PUBLIC_HOST||process.env.PANEL_PUBLIC_BIND||"";
+  return /^\d{1,3}(\.\d{1,3}){3}$/.test(host)&&privateIp(host)?[host]:[];
+}
+app.get("/api/network",async()=>({addresses:gameLanAddresses(),playit:storedProfile()?.path==="relay",warning:"Docker bindet an alle IPv4-Schnittstellen. Host-Firewall prüfen: je nach Netzwerk kann der Port auch außerhalb des LAN erreichbar sein. Keine Router-Portweiterleitung einrichten."}));
 const resourceUsage=(target:ManagedServer,running:boolean)=>running?managedResourceUsage(target).catch(()=>null):Promise.resolve(null);
 const UPDATE_CHECKS_KEY="updateChecks",UPDATE_LAST_KEY="updateChecksAt",UPDATE_INTERVAL=6*60*60*1000,AUTO_RETRY_COOLDOWN=6*60*60*1000;
 type AutoUpdateState={attemptAt:number;target:string;ok:boolean;error?:string};
@@ -2246,7 +2252,7 @@ app.post("/api/my-servers/:kind/:owner/update",async req=>{
   finally{step="";}
 });
 app.get("/api/my-servers",async()=>{
-  const addresses=(exposure?:Exposure)=>exposure==="network"?lanAddresses():["127.0.0.1"];
+  const addresses=(exposure?:Exposure)=>exposure==="network"?gameLanAddresses():["127.0.0.1"];
   const [minecraft,fivem,openmp,steamGroups,terraria,venice,directGroups,worldGroups]=await Promise.all([
     Promise.all(servers().map(async w=>{
       const running=await inspect(w).catch(()=>null);
@@ -2750,13 +2756,14 @@ async function consoleSnapshot(targets:ManagedServer[]){
   }catch{return;}
 }
 let offer:z.infer<typeof installOffer>|undefined;
+let offerExposure:Exposure="local";
 function activeOffer(){
   return offer&&offer.expires>Date.now()?offer:undefined;
 }
-async function provisionTerraria(link:NodeLink,job:string,plan:z.infer<typeof installPlan>,port:number){
+async function provisionTerraria(link:NodeLink,job:string,plan:z.infer<typeof installPlan>,port:number,exposure:Exposure){
   let ok=false;
   try{
-    const installed=await terrariaAction({action:"install",name:plan.name,edition:plan.edition,port,exposure:"local"});
+    const installed=await terrariaAction({action:"install",name:plan.name,edition:plan.edition,port,exposure});
     const current=localLink();
     if(current?.id===link.id&&"id" in installed&&installed.id){
       set("node-link",{...current,servers:[...current.servers,installed.id]});
@@ -2799,7 +2806,7 @@ async function exchange(link:NodeLink,key:string,code?:string){
         return;
       }
       offer=undefined;
-      void provisionTerraria(link,command.job,command.plan,allowed.port);
+      void provisionTerraria(link,command.job,command.plan,allowed.port,offerExposure);
       return;
     }
     const target=targets.find(t=>t.server.owner===command.server);
@@ -2915,7 +2922,7 @@ app.post("/api/nodes/link",async req=>{
     z.strictObject({action:z.literal("document"),server:z.uuid(),path:z.string().min(1).max(256),field:z.string().max(128).optional(),editable:z.boolean(),password}),
     z.strictObject({action:z.literal("close-document"),password}),
     z.strictObject({action:z.literal("console"),server:z.uuid().nullable(),commands:z.boolean(),password}),
-    z.strictObject({action:z.literal("offer"),port:installPort.nullable(),password}),
+    z.strictObject({action:z.literal("offer"),port:installPort.nullable(),password,exposure:exposureSchema.optional()}),
     z.strictObject({action:z.literal("connect"),password,origin:z.string().max(300),
       code:z.string().regex(/^[a-f0-9]{32}$/),servers:z.array(z.uuid()).max(32)})
   ]).parse(req.body);
@@ -2961,6 +2968,7 @@ app.post("/api/nodes/link",async req=>{
     if(step)throw Error("Ein Vorgang läuft bereits.");
     await requirePorts("terraria",body.port);
     if(localLink()?.id!==link.id||step)throw Error("Freigabe nicht möglich.");
+    offerExposure=body.exposure??"local";
     offer={grant:randomUUID(),port:body.port,expires:Date.now()+600000};
     return {ok:true};
   }
@@ -3891,7 +3899,7 @@ function vpsHomePanel(){
 function vpsGamePorts(panelPort?:number){
   return allManagedTargets().flatMap(target=>portCandidateDefs(target.kind).flatMap(def=>{
     const port=target.server.port+(def.hostOffset??0);
-    if(/rcon|admin|dashboard|web|management|rest|console|api|http|telnet/i.test(def.id??""))return [];
+    if(managementPort(def.id))return [];
     if(def.protocol!=="tcp"&&def.protocol!=="udp"||!usableGamePort(port,def.protocol,panelPort))return [];
     return [{id:`${target.server.owner}:${port}/${def.protocol}`,name:portServerName(target),
       game:portServerGameLabel(target),port,protocol:def.protocol as "tcp"|"udp",purpose:def.id}];
@@ -4894,7 +4902,7 @@ app.post("/api/action",async req=>{
       const profile=profiles.find(p=>p.id===current)!;
       step=`${profile.label}: kompatible Versionen ermitteln`;
       const [release,rev]=await cancellableInstall(()=>Promise.all([prev?.release ?? resolveRelease(current),revision()]));
-      set("draft",{update:prev?.update,scope:prev?.scope??token(),release,revision:rev,heap:prev?.heap??(profile.content==="mods"?3072:template.heapMiB!.default),name:prev?.name??`${profile.label} ${servers().length+1}`,exposure:prev?.exposure??"local",
+      set("draft",{update:prev?.update,scope:prev?.scope??token(),release,revision:rev,heap:prev?.heap??(profile.content==="mods"?3072:template.heapMiB!.default),name:prev?.name??`${profile.label} ${servers().length+1}`,exposure:prev?prev.exposure??"local":"network",
         cpuCores:prev?.cpuCores===undefined?2:prev.cpuCores,accepted:prev?.revision===rev && prev.accepted});
       return {ok:true};
     }

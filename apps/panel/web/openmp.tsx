@@ -14,7 +14,7 @@ type Status={list:(Omp&{running:boolean|null;players:number|null})[];version:str
 type StartMode="gungame"|"amx"|"package";
 const mib=(bytes:number)=>(bytes/1048576).toFixed(1)+" MiB";
 export function OpenMP({busy,step,run,onNavigate}:{busy:boolean;step?:string;run:(fn:()=>Promise<void>)=>Promise<void>;onNavigate?:(page:string)=>void}){
-  const [status,set]=useState<Status>(),[name,rename]=useState("Mein open.mp-Server"),[port,edit]=useState(7777),[exposure,setExposure]=useState<Exposure>("local"),[installing,setInstalling]=useState(false);
+  const [status,set]=useState<Status>(),[name,rename]=useState("Mein open.mp-Server"),[port,edit]=useState(7777),[exposure,setExposure]=useState<Exposure>("network"),[installing,setInstalling]=useState(false);
   const [join,setJoin]=useState<string>();
   const [slots,setSlots]=useState(32);
   const validSlots=Number.isInteger(slots)&&slots>=1&&slots<=1000;

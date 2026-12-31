@@ -234,12 +234,12 @@ export function Fleet(){
       </div>}
       {info.link&&info.link.servers.length<32&&<div>
         <h4>{t("Einmalige Installation","One-time installation")}</h4>
-        <p>{t("Die Zentrale darf innerhalb von 10 Minuten einen Terraria-Server (Vanilla, tModLoader oder TShock) installieren, starten und anschließend steuern. Nur lokale Portbindung.",
-          "The controller may install and start one Terraria server (Vanilla, tModLoader or TShock) within 10 minutes and control it afterwards. Local port binding only.")}</p>
+        <p>{t("Die Zentrale darf innerhalb von 10 Minuten einen Terraria-Server installieren, starten und anschließend steuern. Der Spielport wird fürs Heimnetz auf allen IPv4-Schnittstellen geöffnet. Firewall prüfen.",
+          "The controller may install and start one Terraria server within 10 minutes and control it afterwards. The game port binds to all IPv4 interfaces for LAN play. Check your firewall.")}</p>
         {info.offer?<p>TCP {info.offer.port} · {new Date(info.offer.expires).toLocaleTimeString()}</p>:
           <label>TCP <input type="number" min="1024" max="65535" value={port} onChange={e=>setPort(e.target.value)}/></label>}
         <button disabled={busy||!localPassword||!info.offer&&(!Number.isInteger(+port)||+port<1024||+port>65535)}
-          onClick={()=>void send("link",{action:"offer",port:info.offer?null:+port,password:localPassword})}>
+          onClick={()=>void send("link",{action:"offer",port:info.offer?null:+port,password:localPassword,exposure:"network"})}>
           {info.offer?t("Erlaubnis widerrufen","Revoke permission"):t("Eine Installation erlauben","Allow one installation")}</button>
       </div>}
       <button disabled={busy||!localPassword||!info.link&&(!origin||!code||selected.length>32)}
