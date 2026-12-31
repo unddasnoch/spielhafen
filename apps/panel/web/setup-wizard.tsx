@@ -401,33 +401,53 @@ function PanelVpn({value,change}:{value:boolean;change:(v:boolean)=>void}){
     help={["Erlaubt die VPN-Adresse im Hostfilter des Panels. Netzwerkbindung und Firewall separat prüfen.","Allow the VPN address in the panel host filter. Check the network binding and firewall separately."]}/>
     {english?"Also allow panel access via VPN":"Panel zusätzlich per VPN öffnen"}</label>;
 }
-type RelayPort={id:string;name:string;port:number;protocol:string;address:string};
-function RelayTargets(){
+type RelayPort={id:string;name:string;port:number;protocol:string;address:string;game?:string;purpose?:string};
+export function RelayTargets({servers=false,owner}:{servers?:boolean;owner?:string}){
+  const t=(de:string,en:string)=>english?en:de;
+  const [enabled,enable]=useState(false),[agent,setAgent]=useState("unknown");
+  const [copyStatus,copied]=useState("");
   const [ports,set]=useState<RelayPort[]>(),[error,fail]=useState(false),[busy,wait]=useState(false);
   const [edited,edit]=useState<Record<string,string>>({});
   async function load(port?:RelayPort){
-    wait(true);fail(false);
+    wait(true);fail(false);copied("");
     try{
       const result=await api("relay/targets",port?{id:port.id,address:edited[port.id]}:undefined);
+      if(!port){enable(result.enabled);setAgent(result.agentState);}
       set(result.ports);
       if(port)edit(prev=>{const next={...prev};delete next[port.id];return next;});
     }catch{fail(true);}finally{wait(false);}
   }
   useEffect(()=>{void load();},[]);
-  return <section className="setup-block">
-    <h3>{english?"Public game addresses":"Öffentliche Spieladressen"}</h3>
-    <p>{english?"Create the tunnel in playit.gg. Saving records the address without opening any ports.":"Tunnel in playit.gg anlegen. Speichern dokumentiert die Adresse und öffnet keine Ports."}</p>
-    {ports?.length===0&&<p>{english?"No eligible ports. Return to System after creating a server.":"Keine geeigneten Spielports. Nach der Servererstellung unter System erneut öffnen."}</p>}
-    {ports?.map(port=><div key={port.id}>
-      <label>{port.name} · {port.port}/{port.protocol.toUpperCase()}
-        <input placeholder="example.playit.gg:12345" disabled={busy} maxLength={255} value={edited[port.id]??port.address} onChange={e=>edit({...edited,[port.id]:e.target.value})}/>
+  if(servers&&!enabled)return null;
+  const targets=ports?.filter(p=>!owner||p.id.startsWith(owner+":"));
+  return <details className="setup-block relay-targets">
+    <summary translate="no">playit.gg · {t("Spieltunnel und Adressen","Game tunnels and addresses")} ({targets?.length??0})</summary>
+    {servers&&<p translate="no">{agent==="running"?t("Agent-Container läuft. Prüfe bei playit.gg, ob er online ist.","Agent container running. Check that it is online at playit.gg."):t("Agenten unter System → Netzwerk → playit.gg prüfen oder starten.","Check or start the agent under System → Network → playit.gg.")}</p>}
+    {targets?.length===0&&<p translate="no">{t("Noch kein geeigneter Spielport. Erstelle zuerst deinen Spielserver.","No eligible game port yet. Create your game server first.")}</p>}
+    {!!targets?.length&&<>
+      <p translate="no">{t("Starte den Server. Wähle bei playit.gg „New Tunnel“, deinen Agenten und das Spiel. Übernimm den passenden lokalen Port und das Protokoll. Nur Spielports veröffentlichen.","Start the server. In playit.gg choose New Tunnel, your agent and the game. Use the matching local port and protocol. Publish game ports only.")}</p>
+      <a href="https://playit.gg/account/tunnels" target="_blank" rel="noreferrer" translate="no">playit.gg → Tunnels ↗</a>
+      <p translate="no">{t("Trage danach die öffentliche Adresse von playit.gg ein. Speichern legt keinen Tunnel an.","Enter the public address assigned by playit.gg below. Saving does not create a tunnel.")}</p>
+    </>}
+    {targets?.map(port=><div className="setup-block" key={port.id}>
+      <strong translate="no">{port.name} · {port.game} {port.purpose}</strong>
+      <p translate="no">{t("Lokales Ziel im Hostnetz","Local target on host network")}: <code>127.0.0.1:{port.port}</code> · {port.protocol.toUpperCase()}</p>
+      <label translate="no">{t("Öffentliche Spieladresse","Public game address")}
+        <input autoComplete="off" placeholder="example.playit.gg:12345" disabled={busy} maxLength={255} value={edited[port.id]??port.address} onChange={e=>{copied("");edit({...edited,[port.id]:e.target.value});}}/>
       </label>
-      {port.address&&<p translate="no">{port.address} · {english?"unverified":"ungeprüft"}</p>}
-      <ActionBar><button type="button" className="quiet" disabled={busy||edited[port.id]===undefined} onClick={()=>void load(port)}>{english?"Save address":"Adresse speichern"}</button></ActionBar>
+      <ActionBar>
+        {edited[port.id]!==undefined&&<button type="button" disabled={busy} onClick={()=>void load(port)}>{edited[port.id].trim()?t("Adresse speichern","Save address"):t("Adresse entfernen","Remove address")}</button>}
+        {port.address&&edited[port.id]===undefined&&<button type="button" className="quiet" onClick={async()=>{
+          try{await navigator.clipboard.writeText(port.address);copied(t("Adresse kopiert","Address copied"));}
+          catch{copied(t("Bitte die Adresse im Feld markieren und kopieren.","Select and copy the address in the field."));}
+        }}>{t("Adresse kopieren","Copy address")}</button>}
+      </ActionBar>
+      {port.address&&edited[port.id]===undefined&&<small translate="no">{t("Beitritt ungeprüft. Teste diese Adresse im Spiel über ein anderes Netzwerk.","Join unverified. Test this address in the game from another network.")}</small>}
     </div>)}
+    {copyStatus&&<p role="status">{copyStatus}</p>}
     {error&&<StatusBox tone="bad" title={english?"Check game port and address":"Spielport und Adresse prüfen"}>Host:Port</StatusBox>}
     <button type="button" className="quiet" disabled={busy} onClick={()=>void load()}>{english?"Refresh game ports":"Spielports aktualisieren"}</button>
-  </section>;
+  </details>;
 }
 function SetupProgress({title,steps,current,back}:{title:string;steps:string[];current:number;back?:()=>void}){
   const ref=useRef<HTMLDialogElement>(null);
@@ -475,7 +495,7 @@ function RelayBox({disabled,onChanged,onBusy}:{disabled:boolean;onChanged:()=>vo
       await api("relay/start",secret.trim()?{secret:secret.trim()}:{});
       setStarting(1);
       setSecret(""); setDialog(null); await load(); onChanged();
-      toast("Relay-Agent gestartet – jetzt Tunnel im playit.gg-Dashboard anlegen");
+      toast(t("Agent gestartet. Prüfe den Online-Status bei playit.gg.","Agent started. Check its online status at playit.gg."));
     }catch(e){ setDialogError(errorText(e)); await load(); }
     finally{ setStarting(undefined);setBusy(false); }
   }
@@ -520,11 +540,11 @@ function RelayBox({disabled,onChanged,onBusy}:{disabled:boolean;onChanged:()=>vo
         : <button type="button" translate="no" disabled={disabled||busy||!canStart} onClick={()=>{setDialogError("");setDialog("start");}}>{t("Relay-Agent starten","Start relay agent")}</button>}
       <button type="button" className="quiet" disabled={disabled||busy} onClick={()=>void load()}><SetupIcon name="refresh" size={15}/> Status aktualisieren</button>
     </ActionBar>
-    <strong translate="no">{t("3. Bei playit.gg den Spieltunnel anlegen","3. Create the game tunnel at playit.gg")}</strong>
-    <p translate="no">{t("Prüfe, ob dein Agent bei playit.gg online ist. Wähle unter „Tunnels“ den Agenten, das Spiel und den lokalen Spielport mit dem richtigen Protokoll. Gib nur die öffentliche Spieladresse weiter. Keine Panel- oder Verwaltungsports freigeben.","Check that playit.gg shows the agent online. In Tunnels, choose the agent, game, local game port and protocol. Share only the public game address. Never expose panel or administration ports.")}</p>
-    <a href="https://playit.gg/account/tunnels" target="_blank" rel="noreferrer">playit.gg → Tunnels ↗</a>
+    <strong translate="no">{t("3. Agent bei playit.gg prüfen","3. Check your agent at playit.gg")}</strong>
+    <a href="https://playit.gg/account/agents" target="_blank" rel="noreferrer">playit.gg → Agents ↗</a>
+    <p translate="no">{t("Sobald du einen Spielserver erstellt hast, findest du seine Tunnelziele unter „Meine Server“.","After creating a game server, find its tunnel targets under My Servers.")}</p>
     <NetworkMap path="relay" agent={error||!status?.dockerReachable?"unknown":status.running?"running":status.container==="stopped"?"stopped":"unknown"}/>
-    <RelayTargets/>
+    {!onBusy&&<RelayTargets/>}
     {status?.logs&&<details className="container-logs"><summary>Logs des Relay-Agenten</summary><pre>{status.logs}</pre></details>}
     {starting!==undefined&&<SetupProgress title={t("playit.gg wird eingerichtet","Setting up playit.gg")} current={starting} steps={[t("Docker-Image bei Bedarf laden und Agent starten","Download image if needed and start agent"),t("Containerstatus abrufen","Read container status")]}/>}
     {dialog==="start"&&starting===undefined&&<ConsentDialog title="Relay-Agent (playit.gg) starten" intro={t("Ein zusätzlicher Container verbindet sich mit playit.gg. Bereits eingerichtete Tunnel können sofort öffentlich erreichbar werden. Docker-Administratoren können den Schlüssel in der Containerumgebung lesen.","An additional container connects to playit.gg. Existing tunnels may become public immediately. Docker administrators can read the key in the container environment.")} busy={busy} error={dialogError} confirmLabel="Relay-Agent starten"
@@ -556,10 +576,6 @@ function NextSteps({path,profile,check}:{path:SetupPath;profile?:Profile;check?:
       <p>Jeder Spieler braucht {profile?.details?.vpnProvider==="zerotier"?"ZeroTier":"Tailscale"} und eine Einladung in dein Netz. Spieler verbinden sich mit <code>{address}:Spielport</code>. Prüfe die Firewall und den Zugriff von einem zweiten Gerät.</p>
     </div>;
   }
-  if(path==="relay") return <div className="wizard-next">
-    <strong><SetupIcon name="broadcast" size={17}/> So geht’s weiter: Relay-Agent & Tunnel</strong>
-    <p translate="no">{english?"Check the agent’s online status at playit.gg. Once your game server is running, create a tunnel for its game port and test from another network. Manage the agent under System → Network → Network services → playit.gg.":"Prüfe bei playit.gg, ob der Agent online ist. Sobald der Spielserver läuft, erstelle einen Tunnel für seinen Spielport und teste den Beitritt aus einem anderen Netz. Den Agenten verwaltest du unter System → Netzwerk → Netzwerkdienste → playit.gg."}</p>
-  </div>;
   if(path==="fleet") return <div className="wizard-next">
     <strong><SetupIcon name="network" size={17}/> So geht’s weiter</strong>
     <p>Hosts unter System → Nodes koppeln. Für entfernte Hosts den bisherigen HTTPS-Zugriff beibehalten.</p>
@@ -786,8 +802,10 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
   const savedInfo=setupPathInfo(savedPath)!;
   const openPoints=check?[...check.missing,...check.recommended]:[];
   const outcome=check?setupOutcome(path,check):"blocked";
-  const canCreate=outcome==="ready"||outcome==="local";
+  const canCreate=outcome==="ready"||outcome==="local"||outcome==="relay";
+  const agentRunning=check?.ready.some(c=>c.id==="relayAgent");
   const summary=outcome==="blocked"?t("Einrichtung noch offen","Setup incomplete"):outcome==="ready"?t("Spielhafen ist bereit","Spielhafen is ready"):
+    outcome==="relay"?t("Spielhafen ist eingerichtet","Spielhafen is set up"):
     outcome==="local"?t("Dein System ist lokal einsatzbereit","Your system is ready for local use"):
     outcome==="fleet"?t("Fleet ist verbunden","Fleet is connected"):
     t("Deine Einstellungen wurden gespeichert","Your settings have been saved");
@@ -900,7 +918,7 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
       {phase==="confirm"&&<>
         <p translate="no">{modes[path].name} · {modes[path].short}</p>
         <p translate="no">{t("Spielhafen prüft dein System und speichert deine Einstellungen. Den Modus kannst du später unter „System“ ändern.","Spielhafen will check your system and save your settings. You can change modes later under System.")}</p>
-        {path!=="local"&&<p translate="no">{t("Du kannst lokal starten, auch wenn der externe Zugang noch ungeprüft ist.","You can start locally even if external access is unverified.")}</p>}
+        {path==="relay"?<p translate="no">{t("Dein Spieltunnel folgt nach der Servererstellung. Das Panel bleibt außerhalb des Tunnels.","Set up your game tunnel after creating a server. The panel stays outside the tunnel.")}</p>:path!=="local"&&<p translate="no">{t("Du kannst lokal starten, auch wenn der externe Zugang noch ungeprüft ist.","You can start locally even if external access is unverified.")}</p>}
         <ActionBar><button type="button" className="quiet" onClick={editSetup}>{t("Zurück","Back")}</button><button type="button" onClick={()=>void finish()}>{t("Ja, einrichten","Yes, finish setup")}</button></ActionBar>
       </>}
       {preparing&&<ol className="finish-list" aria-live="polite">
@@ -913,6 +931,17 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
         <ActionBar><button type="button" className="quiet" onClick={editSetup}>{t("Zurück","Back")}</button><button type="button" onClick={()=>void finish()}>{t("Erneut versuchen","Retry")}</button></ActionBar>
       </>}
     {phase==="done"&&<div className="wizard-success">
+      {outcome==="relay"?<>
+        <StatusBox tone="good" title={t("Panel eingerichtet · playit.gg ausgewählt","Panel set up · playit.gg selected")}/>
+        <StatusBox tone={agentRunning?"good":"neutral"} title={agentRunning?t("playit.gg-Container läuft","playit.gg container running"):t("Agentenstart nicht bestätigt","Agent startup unconfirmed")}>
+          {!agentRunning&&<p translate="no">{t("Den Agenten findest du unter System → Netzwerk → playit.gg. Bei der Windows-App prüfst du den Status direkt beim Anbieter.","Manage the agent under System → Network → playit.gg. For the Windows app, check the provider directly.")}</p>}
+          <a translate="no" href="https://playit.gg/account/agents" target="_blank" rel="noreferrer">{t("Online-Status bei playit.gg prüfen","Check online status at playit.gg")} ↗</a>
+        </StatusBox>
+        <StatusBox tone="neutral" title={t("Als Nächstes: Spielserver erstellen","Next: create a game server")}>
+          <p translate="no">{t("Unter „Meine Server“ zeigt Spielhafen dir dann Port und Protokoll für deinen playit.gg-Tunnel. Dort kannst du auch die öffentliche Spieladresse speichern und kopieren.","My Servers will show the port and protocol for your playit.gg tunnel. You can save and copy the public game address there.")}</p>
+        </StatusBox>
+        <details className="setup-block"><summary>{t("Panel-Prüfdetails","Panel check details")}</summary>{check&&<CheckReportView report={check}/>}</details>
+      </>:<>
       {outcome==="local"&&<StatusBox tone="warning" title={t("Externe Erreichbarkeit noch ungeprüft","External access is still unverified")}/>}
       <details className="setup-block" open={outcome==="blocked"||undefined}>
       <summary translate="no">{t("Zugriff und Prüfdetails","Access and check details")} · {openPoints.length} {t("offen","open")}</summary>
@@ -933,11 +962,12 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
       {outcome!=="blocked"&&<NextSteps path={savedPath} profile={profile} check={check}/>}
       {outcome!=="blocked"&&savedPath==="cgnat"&&<VpsTunnelBox path="cgnat"/>}
       {outcome==="pair"&&<Fleet/>}
+      </>}
       <div className="wizard-footer">
-        <p className="setting-note">Du kannst Weg und Zugriff jederzeit unter <b>System</b> ändern.</p>
+        {outcome!=="relay"&&<p className="setting-note" translate="no">{t("Modus und Zugriff kannst du unter System ändern.","You can change mode and access settings under System.")}</p>}
         <div className="wizard-actions">
           <button type="button" className={canCreate?"quiet":""} onClick={()=>onDone(false)}>{t("Zum Panel","Open panel")}</button>
-          {canCreate&&<button type="button" onClick={()=>onDone(true)}>Erstes Spiel einrichten <SetupIcon name="arrow" size={17}/></button>}
+          {canCreate&&<button type="button" translate="no" onClick={()=>onDone(true)}>{t("Ersten Spielserver erstellen","Create first game server")} <SetupIcon name="arrow" size={17}/></button>}
         </div>
       </div>
     </div>}

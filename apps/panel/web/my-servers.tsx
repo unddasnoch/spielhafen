@@ -1,4 +1,5 @@
 import {Switch} from "./ui.tsx";
+import {RelayTargets} from "./setup-wizard.tsx";
 ﻿import {useEffect,useRef,useState,type ReactNode} from "react";
 import {api} from "./main.tsx";
 import {PortList,usePortCheck} from "./port-check.tsx";
@@ -133,11 +134,13 @@ export function MyServers({locked,error,run,minecraft,listHeading,minecraftDetai
     const mc=selected.kind==="minecraft"?minecraft.find(server=>server.owner===selected.owner):undefined;
     return <div className="server-detail-view">
       <button type="button" className="quiet server-detail-back" onClick={()=>setDetailKey("")}>← Zurück zu Meine Server</button>
+      <RelayTargets servers owner={selected.owner} key={`${selected.owner}:${selected.port}`}/>
       {mc?minecraftDetails(mc):selected.kind==="minecraft"?<p role="status">Minecraft-Details werden geladen …</p>:<ServerSettings item={selected} locked={locked} error={error} run={run} refresh={refresh}
         toggle={()=>control(selected,selected.state==="running"?"stop":"start")} onBack={()=>setDetailKey("")}/>}
     </div>;
   }
   return <>{listHeading}{error&&<p role="alert">{error}</p>}
+    {list.length>0&&<RelayTargets servers key={list.map(i=>`${i.owner}:${i.port}`).join(",")}/>}
     <DuneSetup compact/>
     <SoftwareCard list/>
     {!inventory?<p>Serverliste wird geladen …</p>:!list.length?<section><p>Lege im Katalog einen Server an. Installierte Server erscheinen hier gesammelt.</p></section>:<>

@@ -2,6 +2,8 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Changed: Eigener Abschluss für playit.gg mit Containerstatus und Link zur Onlineprüfung. „Meine Server“ zeigt passende Tunnelziele, Protokolle und kopierbare Spieladressen. Tunnel werden bei playit.gg angelegt.
+
 - Fixed: Katalogsuche vom Login getrennt. Automatisch eingetragene Kontonamen werden beim Öffnen verworfen, Zurücksetzen leert auch den Feldinhalt.
 
 - Changed: Nur Konto, Modus und Einrichtung als Schritte. Bestätigung, Systemprüfung, Speichern und Ergebnis im selben Fenster. Bei blockierter Prüfung bleibt der Entwurf bearbeitbar.

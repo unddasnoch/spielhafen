@@ -1071,7 +1071,7 @@ app.get("/api/setup/check",async req=>{
   const engine=docker?.reachable?await inspect(["info","--format","{{.OSType}} {{.Architecture}} {{.MemTotal}}"]).catch(()=>""):"";
   const [engineOS,cpu,ram]=engine.split(" ");
   const relaySecretStored=path==="relay"?Boolean(vault.read("playit-agent-secret","global")):undefined;
-  const relayAgent=path==="relay"?await containerStatus(PLAYIT_CONTAINER):undefined;
+  const relayAgent=path==="relay"?await networkService(PLAYIT_CONTAINER,PLAYIT_IMAGE).catch(()=>undefined):undefined;
   const tailscaleIp=path==="vpn"&&vpnProvider!=="zerotier"?(await detectTailscaleIp(undefined))??undefined:undefined;
   const dataWritable=await writable(data);
   let freeDiskGiB:number|null=null;
@@ -3926,7 +3926,11 @@ function relayTargets(){
   const addresses=get<Record<string,string>>("relayAddresses")??{};
   return vpsGamePorts(panel.port).map(p=>({...p,address:addresses[p.id]??""}));
 }
-app.get("/api/relay/targets",async()=>({ports:relayTargets()}));
+app.get("/api/relay/targets",async()=>{
+  const enabled=storedProfile()?.path==="relay";
+  const agent=enabled?await networkService(PLAYIT_CONTAINER,PLAYIT_IMAGE).catch(()=>null):null;
+  return {ports:relayTargets(),enabled,agentState:agent?.state??"unknown"};
+});
 app.post("/api/relay/targets",async req=>{
   const {id,address}=z.strictObject({id:z.string().max(64),address:z.string().trim().max(255)}).parse(req.body);
   if(!relayTargets().some(p=>p.id===id))throw userError("Spielport nicht mehr verfügbar. Liste aktualisieren.");

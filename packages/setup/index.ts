@@ -416,6 +416,7 @@ export interface CheckReport {
 export function setupOutcome(path:SetupPath,report:CheckReport){
   const remote=new Set(["vpnAddress","vps","https","domain","publicHost","publicIpv4","lanBind"]);
   if(report.unverified||report.missing.some(item=>!remote.has(item.id)))return "blocked";
+  if(path==="relay")return "relay";
   if(path==="fleet")return report.info.some(i=>i.id==="fleet"&&i.tone==="ok")?"fleet":"pair";
   if(report.blocker||path!=="local")return "local";
   return "ready";

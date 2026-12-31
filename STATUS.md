@@ -1,5 +1,7 @@
 # Spielhafen 2.0 · Etappe 14 · 31.12.2026
 
+playit.gg: eigener Abschluss und Spieltunnel unter „Meine Server“. Chrome 320/1366 mit Testantworten für Abschluss, Portfilter, Speichern und Kopieren. Anbieterstatus, Tunnelanlage und externer Beitritt manuell; die öffentliche API (https://docs.playit.gg/openapi.json) dokumentiert nur Firewalloperationen.
+
 Katalogsuche: Chrome DE/EN 320/1366 mit simuliertem Eintrag „admin“ nach dem Assistenten geprüft. Löschen über ×, Escape, Zurücksetzen und Tastatur erfolgreich. Persönliches Passwortmanager-Profil nicht getestet.
 
 Verbindlich für jede persönliche Ersteinrichtungsprüfung: vorher Spielhafen-Testcontainer einschließlich Agenten und ihre Images entfernen, Panel neu bauen, neue leere Daten- und Schlüsselvolumes verwenden. Alte Daten getrennt erhalten, fremde Docker-Ressourcen unangetastet lassen. Kein automatischer Agentenstart.
