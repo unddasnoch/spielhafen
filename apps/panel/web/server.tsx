@@ -317,7 +317,6 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
             :<p className="setting-note">{english?"Detecting CPU and memory …":"CPU und Arbeitsspeicher werden erkannt …"}</p>}
         </div>
         <NetworkChoice value={form.exposure} onChange={exposure=>set({...form,exposure})} disabled={!stopped||busy||!data}/>
-        {form.exposure==="network"&&<p>Für andere Geräte Host-IP und Spielport verwenden. Windows-Firewall freigeben; keine Router-Portweiterleitung einrichten.</p>}
         {!paper&&<p>Für einen Versions- oder Serverartwechsel bitte einen neuen Server anlegen. Diese Instanz bleibt erhalten.</p>}
         {paper&&!contact&&<p>Für die Versionsauswahl zuerst den PaperMC-Kontakt hinterlegen.</p>}
         {paper&&form.version===i.release.version&&contact&&<label className="option">Auf neuesten stabilen Build dieser Version aktualisieren<Switch help={["Installiert beim Speichern den neuesten stabilen Build.","Installs the latest stable build on save."]} checked={updateBuild} onChange={e=>upgrade(e.target.checked)}/></label>}

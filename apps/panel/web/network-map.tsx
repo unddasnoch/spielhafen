@@ -5,6 +5,7 @@ import "./network-map.css";
 
 const t=(de:string,en:string)=>english?en:de;
 const icons={
+  router:<><rect x="-16" y="-3" width="32" height="16" rx="4"/><path d="M-12-3v-12M12-3v-12M-10 5h1m5 0h1M3 5h7m-3-3 3 3-3 3"/></>,
   lan:<><rect x="-16" y="5" width="32" height="10" rx="3"/><path d="M-10 10h1m5 0h1m8 0h5"/><g className="map-signal"><path d="M-14-10Q0-22 14-10M-9-5Q0-13 9-5M-4 0Q0-4 4 0"/></g></>,
   panel:<><rect x="-16" y="-13" width="32" height="24" rx="4"/><path d="M-16-6H16M-11-9.5h1m4 0h1M-9 0h8M-9 5h4"/><path className="map-solid" d="M9-2 17 1v6q0 6-8 10-8-4-8-10V1Z"/><path d="M9 5v4"/></>,
   game:<><rect x="-15" y="-15" width="30" height="13" rx="3"/><rect x="-15" y="2" width="30" height="13" rx="3"/><path d="M-9-8h8M-9 9h8"/><g className="map-lamp"><circle cx="9" cy="-8" r="1.5"/><circle cx="9" cy="9" r="1.5"/></g></>,
@@ -52,7 +53,7 @@ export function NetworkMap({path,https=path==="vps-panel",games=path!=="server"&
       https?t("HTTPS führt zum Panel.","HTTPS routes to the panel."):t("Das Panel bleibt außerhalb des Tunnels.","The panel stays outside the tunnel.")].join(" "):
     path==="ipv4"?t("Mitspieler können über öffentliche IPv4 und freigegebene Spielports beitreten. Das Panel hat einen eigenen Zugang.","Players can join via public IPv4 and published ports. Panel access is separate."):
     path==="server"?t("Du verwaltest das Panel auf dem Server. Spielports werden getrennt freigegeben.","You manage the panel on the server. Game ports are published separately."):
-    t("Im Heimnetz genügt der Spielport, wenn die Host-Firewall ihn zulässt. Spielhafen richtet keine Portweiterleitung im Router ein.","On your network, the game port is enough if the host firewall allows it. Spielhafen does not set up router port forwarding.");
+    t("Heimnetz: Host-IP und Spielport. Internet: öffentliche IPv4 und Spielport nach Freigabe im Router. Die Pfeile zeigen mögliche Wege, keinen Verbindungstest.","LAN: host IP and game port. Internet: public IPv4 and game port after router forwarding. Arrows illustrate possible routes, not a connection test.");
   type Route={title:string;from:[Icon,string];via?:[Icon,string];to:[Icon,string];external?:boolean;inactive?:boolean};
   const routes:Route[]=[];
   if(fleet){
@@ -60,9 +61,9 @@ export function NetworkMap({path,https=path==="vps-panel",games=path!=="server"&
   }else{
     routes.push({title:t('Panelzugriff','Panel access'),from:['pc',t('Browser','Browser')],to:['panel','Panel'],
       via:vps&&https?['vps','HTTPS']:vpn&&vpnPanel?['vpn','VPN']:undefined,external:vps&&https});
-    if(games&&path==="local")routes.push({title:t("Spielen · Dieses Gerät","Play · This device"),from:["pc",t("Spiel","Game")],via:["game","127.0.0.1"],to:["game",game]});
     if(games&&path!=="server")routes.push({title:t("Spielen · Heimnetz","Play · Home network"),from:["players",t("Heimgeräte","LAN players")],via:["lan",t("LAN / WLAN","LAN / Wi-Fi")],to:["game",game]});
-    if(games&&path!=="local"&&path!=="server")routes.push({title:vpn?t("Spielen · Privat","Play · Private"):t("Spielen · Internet","Play · Internet"),from:["players",vpn?t("Mitglieder","Members"):player],
+    if(games&&(path==="local"||path==="ipv4"))routes.push({title:t("Internet · mit Portfreigabe","Internet · with port forwarding"),from:["players",t("Extern","Internet")],via:["router","Router"],to:["game",game],external:true});
+    else if(games&&path!=="server")routes.push({title:vpn?t("Spielen · Privat","Play · Private"):t("Spielen · Internet","Play · Internet"),from:["players",vpn?t("Mitglieder","Members"):player],
       via:vpn?['vpn','VPN']:relay?['tunnel','playit.gg']:vps?['vps','VPS']:['globe','IPv4'],to:['game',game],external:!vpn,inactive:relay&&agent!==undefined&&agent!=='running'});
   }
   const height=routes.length*114;

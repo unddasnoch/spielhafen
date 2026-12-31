@@ -376,7 +376,6 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
         {item.kind!=="fivem"?<SettingCard title="Netzwerkzugriff" description="Standardmäßig ist der Server nur auf diesem PC erreichbar. Für andere Geräte im lokalen Netzwerk kannst du Netzwerkzugriff erlauben." disabled={isRunning||unknown}>
           <div className="current-value"><span>Aktueller Modus</span><code>{exposedLabel}</code></div>
           <NetworkChoice value={item.exposure??"local"} disabled={locked||unknown||isRunning} onChange={next=>void applyExposure(next)}/>
-          <p className="setting-note">Firewall des Hosts prüfen. Keine Router-Portweiterleitung einrichten.</p>
         </SettingCard>:<SettingCard title="Netzwerkzugriff" description="FiveM nutzt TCP und UDP auf demselben Port. Die Netzwerkbindung wird beim Anlegen des Servers festgelegt." disabled={isRunning||unknown}>
           <div className="current-value"><span>Aktueller Modus</span><code>{exposedLabel}</code></div>
         </SettingCard>}

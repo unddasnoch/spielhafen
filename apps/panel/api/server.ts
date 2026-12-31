@@ -2046,7 +2046,7 @@ function gameLanAddresses(){
   const host=process.env.GAME_LAN_IP||process.env.PANEL_PUBLIC_HOST||process.env.PANEL_PUBLIC_BIND||"";
   return /^\d{1,3}(\.\d{1,3}){3}$/.test(host)&&privateIp(host)?[host]:[];
 }
-app.get("/api/network",async()=>({addresses:gameLanAddresses(),playit:storedProfile()?.path==="relay",warning:"Docker bindet an alle IPv4-Schnittstellen. Host-Firewall prüfen: je nach Netzwerk kann der Port auch außerhalb des LAN erreichbar sein. Keine Router-Portweiterleitung einrichten."}));
+app.get("/api/network",async()=>({addresses:gameLanAddresses(),playit:storedProfile()?.path==="relay",warning:"Docker bindet an alle IPv4-Schnittstellen. Host-Firewall prüfen: je nach Netzwerk kann der Port auch außerhalb des LAN erreichbar sein. Für Internetzugriff nur Spielports weiterleiten."}));
 const resourceUsage=(target:ManagedServer,running:boolean)=>running?managedResourceUsage(target).catch(()=>null):Promise.resolve(null);
 const UPDATE_CHECKS_KEY="updateChecks",UPDATE_LAST_KEY="updateChecksAt",UPDATE_INTERVAL=6*60*60*1000,AUTO_RETRY_COOLDOWN=6*60*60*1000;
 type AutoUpdateState={attemptAt:number;target:string;ok:boolean;error?:string};
@@ -3910,7 +3910,7 @@ app.post("/api/port-check",async req=>{
   }
   return {...first,message:`${first.message} Kein freier Port im Suchbereich. Bitte wähle einen anderen Grundport.`};
 });
-type PortOverviewEntry={port:number;protocol:"tcp"|"udp";container?:number;label?:string;listeners:string[];free?:boolean|null;conflict?:string};
+type PortOverviewEntry={management:boolean;port:number;protocol:"tcp"|"udp";container?:number;label?:string;listeners:string[];free?:boolean|null;conflict?:string};
 type PortOverviewRow={owner:string;kind:string;game:string;name:string;basePort:number;exposure:Exposure;state:"running"|"stopped"|"unknown";ports:PortOverviewEntry[];warning?:string};
 function portServerGameLabel(target:ManagedServer):string{
   switch(target.kind){
@@ -3972,7 +3972,7 @@ async function portsOverview(){
       const protocol=String(def.protocol).toLowerCase() as "tcp"|"udp";
       const hostPort=target.server.port+(def.hostOffset??0),key=`${hostPort}/${protocol}`;
       const other=(occupants.get(key)??[]).filter(item=>item.id!==ownId);
-      const entry:PortOverviewEntry={port:hostPort,protocol,listeners:bindings.get(key)??[]};
+      const entry:PortOverviewEntry={management:managementPort(def.id),port:hostPort,protocol,listeners:bindings.get(key)??[]};
       if(def.container!==undefined)entry.container=def.container;
       if(def.id)entry.label=def.id;
       if(other.length){entry.conflict=other.map(item=>item.label).join(", ");conflicts++;}

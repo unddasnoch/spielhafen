@@ -88,7 +88,6 @@ export function FiveMPanel({locked,error,run,onNavigate=()=>{}}:{locked:boolean;
           <PortList check={portCheck} defs={[{protocol:"tcp"},{protocol:"udp"}]}/>
         </div>
         <p>Legacy und Enhanced verwenden verschiedene FXServer-Artefakte. Enhanced hat zusätzliche Änderungen und ist laut Cfx noch Early Access. Linux wird von Cfx als Courtesy-Port bereitgestellt.</p>
-        {exposure==="network"&&<p>Der Server wird im lokalen Netzwerk erreichbar. Firewall prüfen; keine Router-Portweiterleitung einrichten.</p>}
         {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={busy||!status}/>
           :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
         {draft.form}

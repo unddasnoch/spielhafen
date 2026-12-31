@@ -4,7 +4,7 @@ import {EmptyState,InfoTile,TabHeader} from "./ui.tsx";
 import {english,locale} from "./language.ts";
 import {RelayAddresses,useRelayAddresses,AddressBox,type Exposure} from "./network.tsx";
 
-type PortEntry={port:number;protocol:"tcp"|"udp";container?:number;label?:string;listeners:string[];free?:boolean|null;conflict?:string};
+type PortEntry={management:boolean;port:number;protocol:"tcp"|"udp";container?:number;label?:string;listeners:string[];free?:boolean|null;conflict?:string};
 type PortRow={owner:string;kind:string;game:string;name:string;basePort:number;exposure:Exposure;state:"running"|"stopped"|"unknown";ports:PortEntry[];warning?:string};
 type Data={at:number;panel:{port:number;bind:string;exposure:"local"|"network"};summary:{servers:number;ports:number;published:number;conflicts:number;warnings:number};servers:PortRow[]};
 
@@ -68,6 +68,12 @@ export function PortsOverview(){
               <span className={`port-exposure ${row.exposure}`}>{exposureText(row.exposure)}</span>
             </div>
           </header>
+          {row.exposure==="network"&&<div translate="no">
+            <strong>{english?"Router · optional internet access":"Router · optionaler Internetzugriff"}</strong>
+            <p>{english?"Forward each external port to the same host port using the protocol shown.":"Jeden externen Port mit dem angegebenen Protokoll an denselben Hostport weiterleiten."}</p>
+            {row.ports.filter(p=>!p.management&&!p.conflict&&p.free!==false&&row.state!=="unknown"&&(row.state==="stopped"||p.listeners.includes("0.0.0.0"))).map(p=>
+              <div key={p.protocol+p.port}><code>{p.protocol.toUpperCase()} {p.port} → {lan[0]||(english?"Host LAN IP":"Host-IP")}:{p.port}</code></div>)}
+          </div>}
           <ul className="port-rows">{row.ports.map(port=><li key={`${port.port}/${port.protocol}`} className={port.conflict||port.free===false?"is-bad":""}>
             <span className={`protocol-badge ${port.protocol}`} translate="no">{port.protocol.toUpperCase()}</span>
             <strong className="port-number" translate="no">:{port.port}</strong>

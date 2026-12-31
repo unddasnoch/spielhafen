@@ -2,6 +2,8 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Changed: Standard zeigt Heimnetz und Internet per manueller Portfreigabe. Der Portmanager zeigt die Weiterleitungsziele für Spielports.
+
 - Changed: Netzwerkdiagramme animieren den Datenfluss fortlaufend und bieten Pause und Fortsetzen.
 
 - Changed: Standard zeigt Gerät und Heimnetz. Netzwerkdiagramme trennen Panel, Heimnetz und externe Zugänge mit wiederholbarer Animation.

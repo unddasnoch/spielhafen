@@ -88,7 +88,7 @@ export function NetworkChoice({value,onChange,disabled,label="Spielzugriff"}:Pro
   return <>
     <label>{label}<select value={value} disabled={disabled} onChange={e=>onChange(e.target.value as Exposure)}>
       {value==="local"&&<option value="local" disabled translate="no">{english?"Existing loopback binding":"Bestehende Loopback-Bindung"}</option>}
-      <option value="network" translate="no">{english?"Home network":"Heimnetz"}</option>
+      <option value="network" translate="no">{english?"Standard · LAN + optional port forwarding":"Standard · Heimnetz + optionale Portfreigabe"}</option>
       <option value="playit" disabled={!info?.playit} translate="no">{english?"Home network + playit.gg":"Heimnetz + playit.gg"}</option>
     </select></label>
     {value!=="local"&&<div className="network-warning" role="status">
@@ -96,6 +96,7 @@ export function NetworkChoice({value,onChange,disabled,label="Spielzugriff"}:Pro
       {value==="playit"&&<p translate="no">{english?"With automatic linking, starting this server publishes game ports at playit.gg. Tunnels persist after deletion. Manual Docker keys require manual tunnel setup.":"Bei automatischer Verknüpfung veröffentlicht der Start die Spielports über playit.gg. Tunnel bleiben nach dem Löschen bestehen. Bei manuellem Docker-Schlüssel den Tunnel selbst anlegen."}</p>}
       {info?.playit&&value==="network"&&<small translate="no">{english?"Existing tunnels remain active until you disable them at playit.gg.":"Bestehende Tunnel bleiben aktiv, bis du sie bei playit.gg deaktivierst."}</small>}
       {info&&!info.playit&&<small translate="no">{english?"Enable playit.gg under System to use tunnels.":"Aktiviere playit.gg unter System, um Tunnel zu nutzen."}</small>}
+      {value==="network"&&<p translate="no">{english?"For internet players, forward the game ports listed under Ports to the host’s LAN IP. Leave panel and administration ports private.":"Für Internetspieler leite die unter Ports angegebenen Spielports an die Heimnetz-IP des Hosts weiter. Panel und Verwaltungsports bleiben privat."}</p>}
       <p translate="no">{english?"Docker listens on all IPv4 interfaces. Check your firewall and existing port forwarding.":"Docker lauscht an allen IPv4-Schnittstellen. Prüfe Firewall und bestehende Portweiterleitungen."}</p>
     </div>}
   </>;

@@ -51,7 +51,7 @@ try{
     assert.equal(await page.locator(".map-inactive .map-packet:visible").count(),0);
     await draw({path:"local"});
     assert.equal(await page.locator(".map-route").count(),3);
-    assert.match(await page.locator("svg").textContent(),/127\.0\.0\.1/);
+    assert.match(await page.locator("svg").textContent(),/Router/);
     assert.match(await page.locator("svg").textContent(),/LAN/);
     await draw({path:"vpn",vpnPanel:true});
     assert.equal((await page.locator("svg text").allTextContents()).filter(v=>v==="VPN").length,2);

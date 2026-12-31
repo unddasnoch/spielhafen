@@ -253,6 +253,13 @@ function ServerCommandBox({publicHost}:{publicHost:string}){
   </div>;
 }
 
+function StandardAccess(){
+  return <section translate="no">
+    <h3>{english?"Game access · Standard":"Spielzugriff · Standard"}</h3>
+    <p>{english?"Home network: players use the host’s LAN IP and game port. Spielhafen binds game ports automatically when a new server starts.":"Heimnetz: Mitspieler nutzen die Host-IP und den Spielport. Spielhafen bindet die Spielports beim Start neuer Server automatisch."}</p>
+    <p>{english?"Internet: forward the TCP/UDP ports shown under Ports to that IP in your router. Players use your public IPv4 and game port. Check the host firewall. Behind CGNAT, use a tunnel such as playit.gg.":"Internet: Leite im Router die unter Ports gezeigten TCP-/UDP-Spielports an diese IP weiter. Mitspieler nutzen deine öffentliche IPv4 und den Spielport. Prüfe die Host-Firewall. Bei CGNAT hilft ein Tunnel wie playit.gg."}</p>
+  </section>;
+}
 function PortForwardBox({check}:{check?:CheckResponse}){
   const lan=check?.lanIps?.[0];
   const publicIp=check?.info.find(i=>i.id==="connection")?.detail.match(/(\d{1,3}(?:\.\d{1,3}){3})/)?.[1];
@@ -834,7 +841,7 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
   const agentRunning=check?.ready.some(c=>c.id==="relayAgent");
   const summary=outcome==="blocked"?t("Einrichtung noch offen","Setup incomplete"):outcome==="ready"?t("Spielhafen ist bereit","Spielhafen is ready"):
     outcome==="relay"?t("Spielhafen ist eingerichtet","Spielhafen is set up"):
-    outcome==="local"?t("Dein System ist lokal einsatzbereit","Your system is ready for local use"):
+    outcome==="local"?t("Standard ist eingerichtet","Standard is set up"):
     outcome==="fleet"?t("Fleet ist verbunden","Fleet is connected"):
     t("Deine Einstellungen wurden gespeichert","Your settings have been saved");
   const seconds=Math.ceil((remaining??0)/1000);
@@ -928,6 +935,7 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
       {path==="vpn"&&<><VpnBox provider={vpnProvider} onProvider={v=>{if(v!==vpnProvider){setVpnAddress("");allowVpn(false);}setVpnProvider(v);}} vpnAddress={vpnAddress} onVpnAddress={setVpnAddress} disabled={busy} onChanged={()=>{}}/><PanelVpn value={vpnPanel} change={allowVpn}/></>}
       {path==="relay"&&<RelayBox disabled={busy} onBusy={setRelayBusy} onReady={setRelayReady} onChanged={()=>{}}/>}
       {path==="local"&&<div className="setup-block">
+        <StandardAccess/>
         <h3>{t("Zugriff auf das Panel","Panel access")}</h3>
         <p>{t("Spielports wählst du bei der Servererstellung. Bestehende Weiterleitungen, IPv6 und öffentliche Hosts können Zugriffe von außen ermöglichen.","Choose game ports during server creation. Existing forwarding, IPv6 and public hosts can allow external access.")}</p>
         <label>{t("Panel öffnen","Open the panel")}<select value={access} onChange={e=>setAccess(e.target.value as AccessMode)}>
@@ -1277,7 +1285,7 @@ export function SystemPage(){
         <ModePicker value={path in modes?path as Mode:undefined} choose={value=>{setPath(value);setSaved("");}} disabled={busy||relayBusy}/>
         <details open={!(path in modes)}>
           <summary>{english?"Additional hosting options":"Weitere Hosting-Optionen"}</summary>
-          <ActionBar>{[...MAIN_SETUP_PATHS,...MORE_SETUP_PATHS].filter(p=>!(p.id in modes)).map(p=>
+          <ActionBar>{[...MAIN_SETUP_PATHS,...MORE_SETUP_PATHS].filter(p=>!(p.id in modes)&&(p.id!=="ipv4"||path==="ipv4")).map(p=>
             <button key={p.id} type="button" disabled={busy||relayBusy} aria-pressed={path===p.id} className={path===p.id?"":"quiet"} onClick={()=>{setPath(p.id);setSaved("");}}>{p.title}</button>)}</ActionBar>
         </details>
       </section>
@@ -1298,6 +1306,7 @@ export function SystemPage(){
             <input value={publicHost} onChange={e=>setPublicHost(e.target.value)} placeholder="z. B. panel.meinedomain.de" autoComplete="off" spellCheck={false} disabled={busy}/>
           </label>}
         </>}
+        {path==="local"&&<StandardAccess/>}
         {path==="ipv4"&&<PortForwardBox check={check}/>}
         {path==="vpn"&&<VpnBox provider={vpnProvider} onProvider={v=>{if(v!==vpnProvider){setVpnAddress("");allowVpn(false);}setVpnProvider(v);setSaved("");}} vpnAddress={vpnAddress} onVpnAddress={value=>{setVpnAddress(value);setSaved("");}} disabled={busy} onChanged={()=>void refresh()}/>}
         {path==="vpn"&&<PanelVpn value={vpnPanel} change={allowVpn}/>}

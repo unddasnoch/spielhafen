@@ -1,5 +1,7 @@
 # Spielhafen 2.0 · Etappe 14 · 31.12.2026
 
+Standard nutzt die bestehende IPv4-Bindung neuer Spielserver für LAN und manuelle Routerweiterleitung. Verwaltungsports sind von den Hinweisen im Portmanager ausgenommen. Keine Routeränderung oder externe Beitrittsprüfung.
+
 Netzwerkdiagramme: kontinuierliche Animation mit Pause, automatischer Unterbrechung außerhalb des Sichtbereichs und Unterstützung für reduzierte Bewegung.
 
 Standard: Auf diesem Gerät und im Heimnetz. Netzwerkdiagramme in 80 Chrome-Layouts DE/EN inklusive reduzierter Bewegung geprüft. Projektlizenz für eigenen Code: AGPL-3.0-only. Fremdmaterial separat prüfen; Quellcode-Link bei Veröffentlichung auf den ausgelieferten Stand setzen.

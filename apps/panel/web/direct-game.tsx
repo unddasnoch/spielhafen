@@ -101,7 +101,6 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
         </div>
         {selectedVersion&&versions.length===1&&<p className="setting-note">Version: {selectedVersion.label}</p>}
         <PortList check={portCheck} defs={status?.template.ports}/>
-        {exposure==="network"&&<p className="setting-note">Der Server ist aus dem lokalen Netzwerk erreichbar. Host-Firewall prüfen; keine Router-Portweiterleitung einrichten.</p>}
         {creation.form}
         {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={locked||installing}/>
           :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
