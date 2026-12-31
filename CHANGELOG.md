@@ -2,7 +2,7 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
-- Added: Optionale kopierbare Terminalbefehle in der Codehilfe mit geprüftem Containernamen und manueller Kopieralternative.
+- Added: Ein kopierbarer Befehl pro Installationsweg ohne Eingabe des Containernamens. Beim Einrichtungslink wird der Code automatisch übernommen.
 
 - Added: Bebilderte Codehilfe im bisherigen Einrichtungsassistenten für Docker Desktop, Unraid/NAS, lokale Ordner und Installationslinks (DE/EN).
 

@@ -5,49 +5,38 @@ import {ActionBar,StatusBox} from "./ui.tsx";
 import "./setup-code-help.css";
 
 function Command({label,value,en}:{label:string;value:string;en:boolean}){
-  const field=useRef<HTMLTextAreaElement>(null);
+  const field=useRef<HTMLElement>(null);
   const [state,set]=useState<"idle"|"copied"|"manual">("idle");
   async function copy(){
     try{
       await navigator.clipboard.writeText(value);
       set("copied");
     }catch{
-      field.current?.focus();
-      field.current?.select();
+      if(field.current)window.getSelection()?.selectAllChildren(field.current);
       set("manual");
     }
   }
   return <div className="code-command">
-    <label>{label}<textarea readOnly ref={field} rows={2} spellCheck={false} value={value} onFocus={e=>e.currentTarget.select()}/></label>
-    <button className="quiet" type="button" onClick={copy}>{en?"Copy command":"Befehl kopieren"}</button>
-    <small role="status">{state==="copied"?(en?"Copied":"Kopiert"):state==="manual"?(en?"Selected. Press Ctrl+C or ⌘C, or choose Copy.":"Markiert. Drücke Strg+C oder ⌘C oder wähle „Kopieren“."):""}</small>
+    <p>{label}</p>
+    <div><code ref={field}>{value}</code>
+      <button className="quiet" type="button" onClick={copy} aria-live="polite">
+        {state==="copied"?(en?"✓ Copied":"✓ Kopiert"):(en?"Copy command":"Befehl kopieren")}
+      </button>
+    </div>
+    {state==="manual"&&<small role="status">{en?"Selected. Press Ctrl+C or ⌘C, or choose Copy.":"Markiert. Drücke Strg+C oder ⌘C oder wähle „Kopieren“."}</small>}
   </div>;
 }
 
 function TerminalHelp({en,index}:{en:boolean;index:number}){
   const t=(de:string,eng:string)=>en?eng:de;
-  const [name,change]=useState("");
-  const valid=/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(name);
-  const read="sed -n '2p' /data/SETUP-CODE.txt";
-  return <details className="code-terminal">
-    <summary>{t("Terminalbefehle zum Kopieren (optional)","Copy terminal commands (optional)")}</summary>
-    <p>{t("Führe den passenden Befehl auf dem Panel-Rechner aus. Die Ausgabe enthält deinen privaten Code. Kopiere nur die 16 Zeichen nach dem Doppelpunkt.","Run the matching command on the panel host. The output contains your private code. Copy only the 16 characters after the colon.")}</p>
-    {index!==2&&<>
-      <Command en={en} label={t("Im Panel-Container: Docker Desktop → Exec oder Unraid → Console","Inside the panel container: Docker Desktop → Exec or Unraid → Console")} value={read}/>
-      <Command en={en} label={t("Auf dem Host: laufende Container mit Namen und Ports anzeigen","On the host: list running containers with names and ports")} value="docker ps"/>
-      <label>{t("Panel-Container aus der Spalte NAMES","Panel container from the NAMES column")}
-        <input value={name} onChange={e=>change(e.target.value.trim())} placeholder="spielhafen-panel-1" autoComplete="off" spellCheck={false} maxLength={128}
-          onKeyDown={e=>{if(e.key==="Enter")e.preventDefault()}}/>
-      </label>
-      {valid?<Command key={name} en={en} label={t("Auf dem Host: Code aus diesem Container lesen","On the host: read the code from this container")} value={`docker exec ${name} ${read}`}/>:
-        <small>{name?t("Nur Buchstaben, Zahlen, Punkt, Bindestrich und Unterstrich verwenden.","Use letters, digits, dots, hyphens and underscores only."):t("Trage den Namen ein, um den passenden Befehl zu erhalten.","Enter the name to get the matching command.")}</small>}
-      <Command en={en} label={t("Docker Compose: im Projektordner mit Dienst „panel“","Docker Compose: in the project folder with service “panel”")} value={`docker compose exec panel ${read}`}/>
-    </>}
-    {(index===2||index===3)&&<>
-      <Command en={en} label={t("Windows PowerShell im Installationsordner","Windows PowerShell in the installation folder")} value="(Get-Content -LiteralPath .\\data\\SETUP-CODE.txt)[1]"/>
-      <Command en={en} label={t("Linux oder macOS im Installationsordner","Linux or macOS in the installation folder")} value="sed -n '2p' ./data/SETUP-CODE.txt"/>
-    </>}
-  </details>;
+  const label=[
+    t("Alternativ: Öffne im Panel-Container „Exec“ und füge diesen Befehl ein.","Alternatively, open “Exec” in the panel container and paste this command."),
+    t("Alternativ: Öffne die Konsole des Panel-Containers und füge diesen Befehl ein.","Alternatively, open the panel container’s console and paste this command."),
+    t("Alternativ: Öffne ein Terminal im Installationsordner und füge diesen Befehl ein.","Alternatively, open a terminal in the installation folder and paste this command.")
+  ][index];
+  return <Command en={en} label={label} value={index===2
+    ? `node -p "require('fs').readFileSync('data/SETUP-CODE.txt','utf8').split('\\n')[1].slice(-16)"`
+    : "sed -n '2s/^.*: //p' /data/SETUP-CODE.txt"}/>;
 }
 
 export function SetupCodeHelp({en,expired}:{en:boolean;expired:boolean}){
@@ -109,7 +98,7 @@ export function SetupCodeHelp({en,expired}:{en:boolean;expired:boolean}){
       <StatusBox tone={expired?"warning":"neutral"} title={expired?t("Code abgelaufen","Code expired"):t("Code und Link geheim halten","Keep the code and link private")}>
         {expired?t("Schließe die Hilfe und wähle „Neuen Code erzeugen“. Öffne danach die Datei erneut.","Close this guide and choose “Generate new code”. Then reopen the file."):t("Mit dem Code lässt sich das erste Administratorkonto anlegen. Teile ihn mit niemandem.","The code lets someone create the first administrator account. Do not share it.")}
       </StatusBox>
-      <TerminalHelp key={index} en={en} index={index}/>
+      {!link&&<TerminalHelp key={index} en={en} index={index}/>}
       <ActionBar><button type="button" onClick={()=>dialog.current?.close()}>{t("Zurück zur Einrichtung","Back to setup")}</button></ActionBar>
     </dialog>,document.body)}
   </>;
