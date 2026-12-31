@@ -63,7 +63,7 @@ export function OpenMP({busy,step,run,onNavigate}:{busy:boolean;step?:string;run
         }
         if(result.packageInfo){
           toast(`open.mp-Paket integriert: ${result.packageInfo.imported} Dateien übernommen, ${result.packageInfo.skipped} übersprungen.`);
-        }else if(startMode==="amx")toast("AMX-Gamemode integriert und Server gestartet.");
+        }else if(startMode==="amx")toast("AMX-Gamemode integriert. Server gestoppt.");
         await draft.clear();setRconPassword("");setJoin(undefined);onNavigate?.("Meine Server");
       }finally{setInstalling(false);}
     });
@@ -75,7 +75,7 @@ export function OpenMP({busy,step,run,onNavigate}:{busy:boolean;step?:string;run
     <SetupGuide steps={[
       {title:"Server einrichten",details:"Name, Port, Zugriff, RCON-Passwort und Startoption festlegen.",state:installing||startMode!=="gungame"?"done":"current"},
       ...(startMode!=="gungame"?[{title:startMode==="amx"?"AMX-Datei auswählen":"Serverpaket auswählen",details:"Die Datei auswählen. Das Panel prüft und übernimmt sie bei der Installation.",state:installing?"done" as const:"current" as const}]:[]),
-      {title:"Installieren und starten",details:"Das offizielle open.mp-Release wird mit Prüfsumme geladen und eingerichtet. Eine Lizenzbestätigung ist nicht erforderlich.",state:installing?"current":"waiting"},
+      {title:"Installieren",details:"Das offizielle open.mp-Release wird mit Prüfsumme geladen und eingerichtet. Eine Lizenzbestätigung ist nicht erforderlich.",state:installing?"current":"waiting"},
     ]}/>
     {error&&<p role="alert">{error}</p>}
     <section>
@@ -133,7 +133,7 @@ export function OpenMP({busy,step,run,onNavigate}:{busy:boolean;step?:string;run
           <div><dt>Beitrittspasswort</dt><dd>{join===undefined?"Aus":join?"Eingegeben":"Fehlt"}</dd></div>
           <div><dt>RCON</dt><dd>{rconValid?"Eingegeben":"Pflichtfeld prüfen"}</dd></div>
         </SetupReview>
-        <SetupAction reason={(!validSlots?"Maximale Spielerzahl: 1–1000":"")||(join!==undefined&&!/^[A-Za-z0-9_.@!-]{1,32}$/.test(join)?"Beitrittspasswort: A–Z, a–z, 0–9, _.@!-":"")||(busy||!!step||installing?"Ein anderer Vorgang läuft oder die Daten werden geladen.":"")||(!name.trim()?"Gib einen Namen für den Server ein.":"")||setupPortBlocker(portCheck)||(!fileOk?"Wähle die erforderliche Datei für diese Startoption.":"")||(!rconValid?"Gib ein gültiges RCON-Passwort ein.":"")||(!validResourceChoice(resources)?"Prüfe CPU und RAM.":"")} onClick={()=>void install()}>{installing?"Wird installiert und gestartet …":"Installieren und starten"}</SetupAction>
+        <SetupAction reason={(!validSlots?"Maximale Spielerzahl: 1–1000":"")||(join!==undefined&&!/^[A-Za-z0-9_.@!-]{1,32}$/.test(join)?"Beitrittspasswort: A–Z, a–z, 0–9, _.@!-":"")||(busy||!!step||installing?"Ein anderer Vorgang läuft oder die Daten werden geladen.":"")||(!name.trim()?"Gib einen Namen für den Server ein.":"")||setupPortBlocker(portCheck)||(!fileOk?"Wähle die erforderliche Datei für diese Startoption.":"")||(!rconValid?"Gib ein gültiges RCON-Passwort ein.":"")||(!validResourceChoice(resources)?"Prüfe CPU und RAM.":"")} onClick={()=>void install()}>{installing?"Wird installiert …":"Installieren"}</SetupAction>
       </fieldset>
     </section>
   </>;

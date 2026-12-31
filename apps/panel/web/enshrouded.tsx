@@ -55,7 +55,7 @@ export function SteamGame({title,locked,run,onNavigate}:{title:string;locked:boo
     <SetupGuide steps={[
       {title:"Voraussetzungen und Verbindung",details:"Servername, freien Speicher, Docker-RAM, Spielzugriff und UDP-Port prüfen.",state:status?.pending||installing?"done":"current"},
       {title:cs?"Steam-Token und Verträge":"Verträge bestätigen",details:cs?"GSLT für App 730 im eigenen Steam-Konto erstellen, im verschlüsselten Tresor speichern und Steam-Nutzungsvertrag lesen.":"Keen-Games-Lizenz und Steam-Nutzungsvertrag vor dem Download lesen.",state:installing?"done":status?.pending?"current":"waiting"},
-      {title:"Server installieren und starten",details:"Erst nach den Voraussetzungen und der ausdrücklichen Zustimmung startet SteamCMD. Während des Vorgangs kannst du die Installation stoppen.",state:installing?"current":"waiting"},
+      {title:"Server installieren",details:"Erst nach den Voraussetzungen und der ausdrücklichen Zustimmung startet SteamCMD. Während des Vorgangs kannst du die Installation stoppen.",state:installing?"current":"waiting"},
     ]}/>
     <section><h2>Server einrichten</h2>
       <p>{cs?100:30} GiB freier Docker-Speicher und 8 GiB Docker-RAM erforderlich. Der Server kann sich bei Steam anmelden und in der Serverliste erscheinen.</p>

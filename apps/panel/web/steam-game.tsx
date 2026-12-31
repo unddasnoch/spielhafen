@@ -127,7 +127,7 @@ export function KeylessSteamGame({id,title,locked,run,onNavigate,plan}:{id:strin
     <SetupGuide steps={[
       {title:"Speicher und Ports",details:"Servername, Speicher und benötigte Ports prüfen. Der Server bleibt zunächst lokal erreichbar.",state:status?.pending||installing?"done":"current"},
       {title:requiresToken?"Token und Verträge":"Verträge bestätigen",details:requiresToken?"Benötigte Tokens im Lizenzdialog speichern und die Bedingungen lesen.":"Lies die Bedingungen vor der Installation.",state:installing?"done":status?.pending?"current":"waiting"},
-      {title:"Installieren und starten",details:"Nach deiner Zustimmung wird der Server in Docker eingerichtet. Während des Vorgangs kannst du die Installation stoppen.",state:installing?"current":"waiting"},
+      {title:"Installieren",details:"Nach deiner Zustimmung wird der Server in Docker eingerichtet. Während des Vorgangs kannst du die Installation stoppen.",state:installing?"current":"waiting"},
     ]}/>
     <section><h2>Server einrichten</h2>
       <p>{typeof disk!=="number"?"Speicherbedarf wird vom Anbieter ermittelt.":`${disk/1024} GiB freier Docker-Speicher. ${kit?`Empfohlen: ${kit.cpu} Kerne und ${kit.ram} GiB RAM.`:"Mindestens 8 GiB Docker-RAM erforderlich."}`}{csgo?" CS:GO Legacy benötigt einen Steam-GSLT.":wine?" "+wineNote:id==="palworld"?" Palworld empfiehlt Docker Desktop wegen möglicher Schreib-/Leseprobleme mit Spielständen nicht; vor dem Spielen Backups sichern.":""}</p>

@@ -2,6 +2,9 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Changed: Neue Spielserver durchlaufen den Erststart und stoppen automatisch. Während der Initialisierung bleiben Serverdetails und Einstellungen gesperrt. Manuelle Starts bleiben unverändert.
+- Fixed: Das Windows-Testskript erkennt Spielcontainer auch über die gespeicherte Docker-ID.
+
 - Added: „Frisch starten.cmd“ für Windows-Testinstallationen. Öffnet die Ersteinrichtung erst nach Docker- und API-Prüfung. Alte Datenvolumes bleiben erhalten.
 
 - Added: playit.gg einmalig als selbstverwalteten Agenten verbinden und Tunnel für neue, ausdrücklich ausgewählte Server beim Start anfordern.

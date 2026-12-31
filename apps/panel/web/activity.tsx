@@ -74,7 +74,10 @@ export function ActivityBar({busy,authenticated,onCancel}:{busy:boolean;authenti
     return ()=>observer.disconnect();
   },[visible]);
   if(!visible)return null;
-  const title=activity?.step||task||"Anfrage wird bearbeitet";
+  const stage=activity?.step||task||"Anfrage wird bearbeitet";
+  const title=stage.startsWith("Installation · ")?(english?
+    (stage.includes("stoppen")?"Installing · Saving and stopping server":"Installing · First start and world generation"):
+    stage.replace("Installation · ","Wird installiert · ")):stage;
   const t=activity?.transfer&&activity.transfer.total>0?activity.transfer:undefined;
   const count=/:\s*(\d+) \/ (\d+)$/.exec(title);
   const percentage=t?.percent??(count&&+count[2]>0?100*Math.max(0,+count[1]-1)/+count[2]:undefined);

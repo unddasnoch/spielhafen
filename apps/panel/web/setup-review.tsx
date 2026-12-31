@@ -3,6 +3,7 @@ import {useId,type ReactNode} from "react";
 import {formatCpuLimit,formatMemoryLimit,type ResourceChoice} from "./resources.tsx";
 import {portFeedback,type usePortCheck} from "./port-check.tsx";
 import type {Exposure} from "./network.tsx";
+import {english} from "./language.ts";
 
 export function SetupReview({version,exposure,ports,resources,children}:{version?:string;exposure:Exposure;ports:string;resources?:ResourceChoice;children?:ReactNode}){
   return <div className="setup-review">
@@ -11,6 +12,7 @@ export function SetupReview({version,exposure,ports,resources,children}:{version
       <div><dt>Version</dt><dd>{version||"Wird bei der Installation ermittelt"}</dd></div>
       <div><dt>Zugriff</dt><dd>{exposure==="playit"?"LAN + playit.gg":exposure==="network"?"LAN":"Loopback"}</dd></div>
       <div><dt>Ports</dt><dd>{ports}</dd></div>
+      <div translate="no"><dt>{english?"After setup":"Nach der Einrichtung"}</dt><dd>{english?"Stops automatically after first start":"Automatischer Stopp nach dem Erststart"}</dd></div>
       <div><dt>CPU</dt><dd>{resources?formatCpuLimit(resources.cpuCores):"Wird geladen"}</dd></div>
       <div><dt>RAM</dt><dd>{resources?formatMemoryLimit(resources.memoryMiB):"Wird geladen"}</dd></div>
       {children}

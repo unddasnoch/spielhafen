@@ -73,7 +73,7 @@ export function FiveMPanel({locked,error,run,onNavigate=()=>{}}:{locked:boolean;
     <SetupGuide steps={[
       {title:"Legacy oder Enhanced wählen",details:"Die Auswahl muss zur GTA-V-Ausgabe deiner Mitspieler passen. Für den ersten Test ist Legacy vorausgewählt.",state:pending||installing?"done":"current"},
       {title:"Cfx-Schlüssel und Plattformlizenz",details:"Registrierungsschlüssel im Cfx Portal erstellen und im verschlüsselten Tresor speichern. Die Lizenz muss vor dem Download ausdrücklich angenommen werden.",state:installing?"done":pending?"current":"waiting"},
-      {title:"FXServer installieren und starten",details:"Nur Cfx-Serverartefakte werden geladen. Containerstatus, FXServer-Bereitschaft und Schlüsselanmeldung werden getrennt angezeigt.",state:installing?"current":"waiting"},
+      {title:"FXServer installieren",details:"Nur Cfx-Serverartefakte werden geladen. Containerstatus, FXServer-Bereitschaft und Schlüsselanmeldung werden getrennt angezeigt.",state:installing?"current":"waiting"},
     ]}/>
     <section><h2>Server einrichten</h2>
       <fieldset className="setup-form" disabled={busy||!status}>

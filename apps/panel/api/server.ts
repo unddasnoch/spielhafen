@@ -49,7 +49,8 @@ import {downloadModrinthFile,planModrinthInstall,searchModrinthMods} from "../..
 import {changeOmpExposure,changeOmpPort,changeOmpRconPassword,configureOmp,configureOmpPackage,discardOmp,installOmp,ompControl,ompPing,ompRunning,ompVersion,validateOmpRconPassword,type Omp,type OmpStart} from "../../../packages/docker/openmp.ts";
 import {exposureSchema,isWildcardBind,managementPort,parseDockerPortOutput,portFree,privateIp,type Exposure} from "../../../packages/docker/network.ts";
 import {playitData,playitAddresses,claimStatus,exchangeClaim,publishGame} from "../../../packages/setup/playit.ts";
-import {cancellableInstall,cancelInstall,installCancelable,installCancelling,InstallCancelled} from "../../../packages/docker/cancellation.ts";
+import {cancellableInstall,cancelInstall,installCancelable,installCancelling,InstallCancelled,installSignal} from "../../../packages/docker/cancellation.ts";
+import {firstStart} from "../../../packages/docker/first-start.ts";
 import {changeFivemPort,fivemAgreements,fivemControl,fivemInspect,fivemPreflight,fivemState,installFivem,type Edition,type FiveM} from "../../../packages/docker/fivem.ts";
 import {createManagedBackup,deleteManagedBackup,exportManagedBackup,MANAGED_KINDS,managedConfigSpecs,managedFile,managedFiles,managedLogs,managedLogFiles,managedLogFile,managedResourceUsage,managedRunningState,managedVolume,readManagedConfig,replaceVolume,restoreManagedBackup,writeManagedConfig,writeManagedFile,type ManagedBackup,type ManagedKind,type ManagedServer} from "../../../packages/docker/management.ts";
 import {changeGameExposure,changeGamePort,createGame,discardGame,GAME_IDS,gameAgreements,gameControl,gameDisplay,gameStatus,isGameId,templateForGame,updateGame,type GameId,type GameWorld} from "../../../packages/docker/steam-games.ts";
@@ -352,6 +353,12 @@ function forbidden(reply:FastifyReply){
   return reply.code(403).send({error:"Für diese Aktion fehlt die Berechtigung."});
 }
 app.addHook("preHandler",async(req,reply)=>{
+  if(initializing.size){
+    const params=Object.values(req.params??{});
+    const body=req.body as {id?:string;owner?:string;server?:string}|undefined;
+    if([...initializing].some(id=>params.includes(id)||body?.id===id||body?.owner===id||body?.server===id))
+      return reply.code(409).send({error:"Installation läuft. Bitte den automatischen Stopp abwarten."});
+  }
   if(["GET","HEAD","OPTIONS"].includes(req.method))return;
   const {kind,owner}=(req.params??{}) as {kind?:string;owner?:string};
   if(moving||kind&&owner&&!req.routeOptions.url?.endsWith("/storage")&&pendingMove(kind,owner))
@@ -756,7 +763,8 @@ app.post("/api/dune",async req=>{
         world.lastBackup=Date.now();
         set("dune",world);
       }catch(e){vault.forget(owner);await removeImageIfUnused("spielhafen-dune:2").catch(()=>{});throw e;}
-      await controlDune(world,"start",cmd.token);
+      try{await controlDune(world,"start",cmd.token);}
+      finally{await controlDune(world,"stop");}
     }else{
       if(!world)throw userError("Dune zuerst einrichten.");
       if(cmd.action==="token"){
@@ -1853,6 +1861,31 @@ app.post("/api/contact",async req=>{
   return {ok:true};
 });
 let step="";
+const initializing=new Set<string>();
+async function initializeGame(kind:ManagedKind,owner:string,launch:()=>Promise<void>){
+  const target=managedServer(kind,owner);
+  const container=target.server.container;
+  const ports=portCandidateDefs(kind).filter(p=>!managementPort(p.id)).map(p=>({
+    protocol:p.protocol,port:p.container??target.server.port+(p.hostOffset??0)
+  }));
+  initializing.add(owner);
+  reportStep("Installation · Erststart und Weltgenerierung");
+  try{
+    await firstStart(kind,{
+      start:launch,stop:()=>controlManaged(kind,owner,"stop"),
+      state:()=>managedRunningState(target),logs:()=>containerLogs(container,160),
+      stopping:()=>reportStep("Installation · Server speichern und stoppen"),
+      listening:async()=>{
+        const {stdout}=await dockerCli(["exec",container,"cat","/proc/net/tcp","/proc/net/tcp6","/proc/net/udp","/proc/net/udp6"],{timeout:5000}).catch(()=>({stdout:""}));
+        return stdout.split("\n").some(line=>{
+          const columns=line.trim().split(/\s+/);
+          const port=parseInt(columns[1]?.split(":")[1]??"",16);
+          return ports.some(p=>p.port===port&&columns[3]===(p.protocol==="tcp"?"0A":"07"));
+        });
+      }
+    },installSignal());
+  }finally{initializing.delete(owner);}
+}
 let started=0,changed=0,lastStep="",transfer:Transfer|undefined;
 let installAborting=false;
 function reportStep(title:string,next?:Transfer){
@@ -1926,9 +1959,9 @@ app.post("/api/fivem",async req=>{
         const limits=parseResourceLimits(pending.cpuCores,pending.memoryMiB,recommendedResources("fivem"));
         created=await installFivem(pending.name,pending.port,pending.edition,key,pending.exposure,reportStep,body.maxClients);
         created=await applyCreateResources("fivem",created.owner,created,limits);
-        reportStep("FiveM: Konfiguration prüfen und FXServer starten");
-        await fivemControl(created,"start",key);
-        set("fivem",[...fiveMList(),created]);set("fivemDraft",null);
+        set("fivem",[...fiveMList(),created]);
+        await initializeGame("fivem",created.owner,()=>fivemControl(created!,"start",key));
+        set("fivemDraft",null);
       });
       return {ok:true};
     }catch(error){
@@ -2358,6 +2391,7 @@ app.get("/api/my-servers",async()=>{
     const heap=item.kind==="minecraft"?servers().find(w=>w.owner===item.owner)?.heap:
       isJavaGame(item.kind)?((item as {heap?:number}).heap??javaHeapDefault(item.kind)):undefined;
     const ports=portCandidateDefs(item.kind).map(p=>({port:item.port+(p.hostOffset??0),protocol:p.protocol}));
+    if(initializing.has(item.owner))return {...item,ports,state:"installing",players:null,resources:null,update:null};
     return {...item,ports,update:checks[key]??null,autoUpdate:autoUpdateEnabled(item.kind,item.owner),modsSupported:modsKeys.has(key),limits:serverResourceSettings(item.kind,item.owner,heap),limitDefaults:recommendedResources(item.kind,heap)};
   }),updatesChecking:!!updateCheckPromise,lastCheck};
 });
@@ -3992,7 +4026,7 @@ async function publishSelected(){
     if(!active)return;
     for(const p of candidates){
       const target=allManagedTargets().find(t=>t.server.owner===p.id.split(":")[0]&&t.server.exposure==="playit");
-      if(!target||await managedRunningState(target)!=="running")continue;
+      if(!target||initializing.has(target.server.owner)||await managedRunningState(target)!=="running")continue;
       const snapshot=await playitData(active.secret);
       if(!snapshot.permissions?.is_self_managed||snapshot.agent_id!==config.id||snapshot.pending.length)return;
       const key=attemptKey(config.id,p.id);
@@ -4225,7 +4259,7 @@ app.post("/api/"+key,async req=>{
           db.exec("BEGIN");
           try{set(key,[...list,created]);set(key+"Draft",null);db.exec("COMMIT");}catch(e){db.exec("ROLLBACK");throw e;}
           reportStep((game?"Counter-Strike 2":"Enshrouded")+" · Server starten");
-          await worldControl(created,"start",gslt);
+          await initializeGame(key,created.owner,()=>worldControl(created!,"start",gslt));
           set(key,worlds().map(v=>v.owner===created!.owner?created!:v));
         });
       }catch(error){
@@ -4319,7 +4353,7 @@ app.post("/api/game/:id",async req=>{
           created=await applyCreateResources(id,pending.owner,created,limits);
           set(id,[...list(),created]);set(id+"Draft",null);
           reportStep(name+" · Server starten");
-          await gameControl(created,"start",gslt);
+          await initializeGame(id,created.owner,()=>gameControl(created!,"start",gslt));
         });
       }catch(error){
         if(created&&(error instanceof InstallCancelled||error instanceof CreationWriteError)){
@@ -4381,7 +4415,7 @@ async function terrariaAction(input:unknown){
           created=await applyCreateResources("terraria",created.owner,created,limits);
           set("terraria",[...list(),created]);
           reportStep(`${terrariaEditionLabel(created.edition)} · Server starten`);
-          await terrariaControl(created,"start");
+          await initializeGame("terraria",created.owner,()=>terrariaControl(created!,"start"));
         });
       }catch(error){
         if(created&&(error instanceof InstallCancelled||error instanceof CreationWriteError)){
@@ -4480,7 +4514,7 @@ app.post("/api/venice",async req=>{
           created=await applyCreateResources("venice-unleashed",pending.owner,created,limits);
           set("venice-unleashed",[...list(),created]);set("veniceDraft",null);
           reportStep("Battlefield 3 · Server starten");
-          await veniceControl(created,"start",{key:key!,token:token!});
+          await initializeGame("venice-unleashed",created.owner,()=>veniceControl(created!,"start",{key:key!,token:token!}));
         });
       }catch(error){
         if(created&&(error instanceof InstallCancelled||error instanceof CreationWriteError)){
@@ -4575,7 +4609,7 @@ for(const adapter of DIRECT_GAMES){
             created=await applyCreateResources(adapter.id,pending.owner,created,limits);
             set(listKey,[...list(),created]);set(draftKey,null);
             reportStep(adapter.label+" · Server starten");
-            await adapter.control(created,"start");
+            await initializeGame(adapter.id as ManagedKind,created.owner,()=>adapter.control(created!,"start"));
           });
         }catch(error){
           if(created&&(error instanceof InstallCancelled||error instanceof CreationWriteError)){
@@ -4641,7 +4675,7 @@ app.post("/api/openmp",{bodyLimit:134217728},async req=>{
           packageInfo=result.packageInfo;
           created=await applyCreateResources("openmp",result.server.owner,result.server,limits);
           set("openmp",[...ompList(),created]);
-          await ompControl(created,"start");
+          await initializeGame("openmp",created.owner,()=>ompControl(created!,"start"));
         });
       }catch(error){
         if(created&&(error instanceof InstallCancelled||error instanceof CreationWriteError)){
@@ -4865,7 +4899,7 @@ app.get("/api/changelog",async()=>{
   return {version:assetVersion,releases};
 });
 app.get("/api/status",async()=>{
-  const list=await Promise.all(servers().map(async i=>({...i,status:await state(i).catch(()=>"Docker nicht erreichbar"),
+  const list=await Promise.all(servers().map(async i=>({...i,status:initializing.has(i.owner)?"Wird installiert":await state(i).catch(()=>"Docker nicht erreichbar"),
     limits:serverResourceSettings("minecraft",i.owner,i.heap),limitDefaults:recommendedResources("minecraft",i.heap)})));
   const d=draft();
   return {profiles,draft:d?{...d,secrets:vault.requirements(template,d.scope)}:null,step,heap:template.heapMiB,termsUrl,servers:list,contact:get("contact")||"",
@@ -5062,8 +5096,7 @@ app.post("/api/action",async req=>{
         step="Minecraft-Einstellungen vor der Weltgenerierung prüfen";
         await initializeProperties(created,creation??{});
         set("servers",[...servers(),created]);
-        step="Server starten";
-        await start(created);
+        await initializeGame("minecraft",created.owner,()=>start(created!));
       });
     }catch(error){
       if(created){

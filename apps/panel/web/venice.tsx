@@ -94,7 +94,7 @@ export function VenicePanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()=>
   const steps:SetupStage[]=[
     {title:"BF3-Spielordner auf dem Host auswählen",details:"Nur ein vorhandener Battlefield-3-Installationsordner mit bf3.exe wird schreibgeschützt eingebunden. Kein Upload und keine Kopie der Spieldateien.",state:hostReady?"done":"current"},
     {title:"Server-Key und EA-Token hinterlegen",details:"Server-Key (server.key) und EA-Anmeldetoken werden verschlüsselt gespeichert und nur beim Start an den Container übergeben.",state:step2Done?"done":hostReady?"current":"waiting"},
-    {title:"Lizenz bestätigen und installieren",details:"Nach Zustimmung zur EA-Nutzungsvereinbarung lädt das Panel den offiziellen VU-Client, baut das Wine-Image und startet den Server.",state:installing||step2Done?"current":"waiting"},
+    {title:"Lizenz bestätigen und installieren",details:"Nach Zustimmung zur EA-Nutzungsvereinbarung lädt das Panel den offiziellen VU-Client, baut das Wine-Image und stoppt den Server nach dem Erststart.",state:installing||step2Done?"current":"waiting"},
   ];
   return <>
     <small>EXPERIMENTELL · WINE · HOST-ORDNER · VENICE UNLEASHED</small><h1>Battlefield 3 · Venice Unleashed</h1>
@@ -163,7 +163,7 @@ export function VenicePanel({locked,run,onNavigate}:{locked:boolean;run:(fn:()=>
             {!tokenReady&&<p className="setting-note">EA-Token fehlt noch.</p>}
             <div className="form-actions">
               <button className="quiet" disabled={locked||installing} onClick={()=>void decline()}>Ablehnen</button>
-              <button disabled={locked||installing||!keyReady||!tokenReady||pending.port!==port||portCheck.state!=="ok"} onClick={()=>void install()}>{installing?"Wird installiert und gestartet …":"Annehmen und installieren"}</button>
+              <button disabled={locked||installing||!keyReady||!tokenReady||pending.port!==port||portCheck.state!=="ok"} onClick={()=>void install()}>{installing?"Wird installiert …":"Annehmen und installieren"}</button>
             </div>
           </>}
       </div>}

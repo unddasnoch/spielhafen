@@ -341,7 +341,7 @@ function App(){
             <p className="setting-note">{invalid?`Bitte ${s.heap.min} bis ${s.heap.max} ganze MiB eingeben.`:"Docker benötigt zusätzlich 1024 MiB für die Laufzeit."}</p>
             <div className="form-actions">
               <button className="quiet" disabled={busy||invalid||!validResourceChoice(mcCpu)} onClick={()=>action("save")}>Fortschritt speichern</button>
-              <button disabled={!!mc.reason||busy||invalid||!validResourceChoice(mcCpu)||!name.trim()||pack?.missing.some(m=>!uploaded.includes(m.hash))||d.secrets.some(e=>e.status==="fehlt")} onClick={()=>action("install")}>{d.update?"Sichern und aktualisieren":"Installieren und starten"}</button>
+              <button disabled={!!mc.reason||busy||invalid||!validResourceChoice(mcCpu)||!name.trim()||pack?.missing.some(m=>!uploaded.includes(m.hash))||d.secrets.some(e=>e.status==="fehlt")} onClick={()=>action("install")}>{d.update?"Sichern und aktualisieren":"Installieren"}</button>
               <button className="danger" disabled={busy} onClick={()=>action("decline")}>Installation abbrechen</button>
             </div>
           </section>}

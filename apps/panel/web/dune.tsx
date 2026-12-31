@@ -100,7 +100,7 @@ export function DuneSetup({compact=false}:{compact?:boolean}){
           <label className="check-option"><Switch help={["Bestätigt den verlinkten Steam-Vertrag für die Installation.","Accepts the linked Steam agreement for installation."]} checked={consent} onChange={e=>agree(e.target.checked)}/>{t("Ich akzeptiere den Steam-Vertrag.","I accept the Steam agreement.")}</label>
         </>}
         <ActionBar align="between"><span className="setting-note">{!ready?t("Zuerst Systemprüfung abschließen","Complete system checks first"):!config.address||!token?t("IPv4-Adresse und Token eingeben","Enter IPv4 address and token"):""}</span>
-          <button disabled={!ready||!token||!config.address||!!terms&&!consent} onClick={()=>send(terms?"install":"terms")}>{terms?t("Installieren und starten","Install and start"):t("Lizenz prüfen","Review license")}</button>
+          <button disabled={!ready||!token||!config.address||!!terms&&!consent} onClick={()=>send(terms?"install":"terms")}>{terms?t("Installieren","Install"):t("Lizenz prüfen","Review license")}</button>
         </ActionBar>
       </>}
     </SetupFlow>

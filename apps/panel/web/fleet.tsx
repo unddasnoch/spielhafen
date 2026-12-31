@@ -37,9 +37,9 @@ function InstallGame({host,offer,disabled,onInstall}:{host:string;offer:Offer;di
     </select></label>
     <label>{t("Servername","Server name")}<input maxLength={48} value={name} onChange={e=>setName(e.target.value)}/></label>
     <button disabled={disabled||!name.trim()} onClick={async()=>{
-      if(await confirmDialog({title:t("Installieren und starten?","Install and start?"),message:`${host} · ${name} · Terraria ${edition} · ${offer.port} TCP`}))
+      if(await confirmDialog({title:t("Installieren?","Install?"),message:`${host} · ${name} · Terraria ${edition} · ${offer.port} TCP`}))
         onInstall(name.trim(),edition);
-    }}>{t("Installieren und starten","Install and start")}</button>
+    }}>{t("Installieren","Install")}</button>
   </div>;
 }
 
@@ -235,7 +235,7 @@ export function Fleet(){
       {info.link&&info.link.servers.length<32&&<div>
         <h4>{t("Einmalige Installation","One-time installation")}</h4>
         <p>{t("Die Zentrale darf innerhalb von 10 Minuten einen Terraria-Server installieren, starten und anschließend steuern. Der Spielport wird fürs Heimnetz auf allen IPv4-Schnittstellen geöffnet. Firewall prüfen.",
-          "The controller may install and start one Terraria server within 10 minutes and control it afterwards. The game port binds to all IPv4 interfaces for LAN play. Check your firewall.")}</p>
+          "The controller may install one Terraria server within 10 minutes and control it afterwards. The game port binds to all IPv4 interfaces for LAN play. Check your firewall.")}</p>
         {info.offer?<p>TCP {info.offer.port} · {new Date(info.offer.expires).toLocaleTimeString()}</p>:
           <label>TCP <input type="number" min="1024" max="65535" value={port} onChange={e=>setPort(e.target.value)}/></label>}
         <button disabled={busy||!localPassword||!info.offer&&(!Number.isInteger(+port)||+port<1024||+port>65535)}

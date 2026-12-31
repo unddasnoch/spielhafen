@@ -38,7 +38,7 @@ if(panel){
   for(const c of containers){
     const relay=c.Name==="/spielhafen-playit"&&label(c,"local.spielhafen.service")==="spielhafen-playit"&&
       owned.some(([key,id])=>key==="relay"&&id===c.Id);
-    const game=owned.some(([owner,name])=>"/"+name===c.Name&&Object.entries(c.Config.Labels??{}).some(
+    const game=owned.some(([owner,name])=>(name===c.Id||"/"+name===c.Name)&&Object.entries(c.Config.Labels??{}).some(
       ([k,v])=>k.startsWith("local.gameserverpanel.")&&v===owner));
     if(game||relay)remove.push(c.Id);
   }

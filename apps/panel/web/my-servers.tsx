@@ -33,7 +33,7 @@ const kindPath=(kind:string)=>kind==="venice-unleashed"?"venice":STEAM_GAME_KIND
 type UpdateInfo={at:number;available:boolean|null;current:string;latest?:string;canUpdate?:boolean;detail?:string;error?:string};
 type Item={owner:string;kind:string;game:string;brand?:string;name:string;port:number;
   generation?:number;
-  protocol:string;ports:{port:number;protocol:string}[];exposure?:Exposure;addresses?:string[];state:"running"|"stopped"|"unknown";players:{online:number;max:number}|null;
+  protocol:string;ports:{port:number;protocol:string}[];exposure?:Exposure;addresses?:string[];state:"running"|"stopped"|"unknown"|"installing";players:{online:number;max:number}|null;
   resources?:{cpuPercent:number;memoryUsage:string;memoryLimit:string;memoryPercent:number}|null;details?:string[];version?:string;readiness?:string;maxClients?:number;
   update?:UpdateInfo|null;autoUpdate?:boolean;modsSupported?:boolean;edition?:string;heap?:number;
   limits?:{cpuCores:number|null;memoryMiB:number|null;autoRestart:boolean};
@@ -132,7 +132,7 @@ export function MyServers({locked,error,run,minecraft,listHeading,minecraftDetai
     if(success)closeDelete();
   }
   const selected=list.find(item=>`${item.kind}:${item.owner}`===detailKey);
-  if(selected){
+  if(selected&&selected.state!=="installing"){
     const mc=selected.kind==="minecraft"?minecraft.find(server=>server.owner===selected.owner):undefined;
     return <div className="server-detail-view">
       <button type="button" className="quiet server-detail-back" onClick={()=>setDetailKey("")}>← Zurück zu Meine Server</button>
@@ -157,6 +157,15 @@ export function MyServers({locked,error,run,minecraft,listHeading,minecraftDetai
         </div>
       </div>
       <div className="cards server-list">{list.map(item=>{
+        if(item.state==="installing")return <article className="server-card" key={serverKey(item)} aria-busy="true">
+          <div className="server-card-content">
+            <div className="server-card-top"><span className="server-game-name">{item.game}</span>
+              <span className="server-state unknown" role="status" translate="no"><i/>{serverStateLabel(item)}</span></div>
+            <h3 translate="no">{item.name}</h3>
+            <p translate="no">{english?"The server will stop automatically after initialization. Settings unlock once it stops.":"Nach der Einrichtung stoppt der Server automatisch. Danach kannst du die Einstellungen öffnen."}</p>
+            <footer className="server-card-actions"><button disabled>Details</button></footer>
+          </div>
+        </article>;
         const mc=item.kind==="minecraft"?minecraft.find(server=>server.owner===item.owner):undefined;
         const unknown=item.state==="unknown";
         const running=item.state==="running";
@@ -309,6 +318,7 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
     });
   }
   const statusLabel=serverStateLabel(item);
+  if(item.state==="installing")return <p role="status">{statusLabel}</p>;
   const exposedLabel=item.exposure==="playit"?"LAN + playit.gg":item.exposure==="network"?"LAN":"Loopback";
   return <><div className="server-detail-heading"><div><small>{item.game} · SERVERDETAILS</small><h1 translate="no">{item.name}</h1></div>
       <div className="server-detail-controls">
@@ -430,6 +440,7 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
 function serverKey(item:Item){return item.kind+":"+item.owner;}
 function rememberServer(item:Item){localStorage.setItem("panel.recentServer",serverKey(item));}
 function serverStateLabel(item:Item){
+  if(item.state==="installing")return english?"Installing":"Wird installiert";
   if(item.state==="unknown")return "Unbekannt";
   if(item.state==="stopped")return "Gestoppt";
   if(item.generation!==undefined)return `${english?"Generating world":"Weltgenerierung"} · ${item.generation.toLocaleString(locale)} %`;
@@ -461,7 +472,7 @@ export function RecentServer({locked,run,open}:{locked:boolean;run:Props["run"];
     {!item?<p>{key&&item===undefined?"Serverstatus wird geladen …":"Öffne einen Server in der Serverübersicht, damit er hier angezeigt wird."}</p>:<>
       <p><strong translate="no">{item.name}</strong> · {serverStateLabel(item)}</p>
       <div className="row">
-        <button className="quiet" onClick={()=>open(serverKey(item))}>Details öffnen</button>
+        <button className="quiet" disabled={item.state==="installing"} onClick={()=>open(serverKey(item))}>Details öffnen</button>
         {item.state==="stopped"&&<button disabled={locked} onClick={()=>void run(async()=>{
           await controlServer(item,"start");
           const {list}:Inventory=await api("my-servers");

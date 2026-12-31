@@ -80,7 +80,7 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
   const steps:SetupStage[]=[
     {title:"Voraussetzungen und Version wählen",details:`Servername, Port und Version festlegen. ${typeof disk==="number"?`${disk/1024} GiB freier Docker-Speicher werden benötigt.`:"Speicherbedarf wird geprüft."}`,state:pending?"done":"current"},
     {title:"Lizenz bestätigen",details:"Die aktuelle Lizenzfassung wird vor dem Download geladen und muss ausdrücklich angenommen werden.",state:installing?"done":pending?"current":"waiting"},
-    {title:"Server installieren und starten",details:"Nach Zustimmung lädt das Panel die offiziellen Serverdateien, richtet die Standardkonfiguration ein und startet den Server.",state:installing?"current":"waiting"},
+    {title:"Server installieren",details:"Nach Zustimmung lädt das Panel die offiziellen Serverdateien, richtet die Standardkonfiguration ein und stoppt den Server nach dem Erststart.",state:installing?"current":"waiting"},
   ];
   return <>
     <small>{kicker}</small><h1>{title}</h1>
@@ -116,7 +116,7 @@ export function DirectGamePanel({id,title,kicker,intro,notes=[],facts=[],default
             {terms.map(term=><p key={term.id}><a href={term.url} target="_blank" rel="noreferrer">{term.label} vollständig lesen ↗</a></p>)}
             <div className="form-actions">
               <button className="quiet" disabled={locked||installing} onClick={()=>void decline()}>Ablehnen</button>
-              <button disabled={!!creation.reason||locked||installing||pending.port!==port||portCheck.state!=="ok"} onClick={()=>void install()}>{installing?"Wird installiert und gestartet …":"Annehmen und installieren"}</button>
+              <button disabled={!!creation.reason||locked||installing||pending.port!==port||portCheck.state!=="ok"} onClick={()=>void install()}>{installing?"Wird installiert …":"Annehmen und installieren"}</button>
             </div>
           </>}
       </div>}

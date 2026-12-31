@@ -45,13 +45,13 @@ export function TerrariaPanel({locked,run,onNavigate,edition="vanilla"}:{locked:
     <small>{tmod?"TMODLOADER · DEDICATED SERVER · LINUX · MIT MOD-VERWALTUNG":tshock?"TSHOCK · SERVERPLATTFORM FÜR TERRARIA · RECHTE, ANTI-CHEAT UND PLUGINS":"OFFIZIELLER DEDICATED SERVER · LINUX · OHNE API-KEY ODER TOKEN"}</small><h1>{label}</h1>
     <SetupGuide steps={tmod?[
       {title:"Voraussetzungen und Verbindung",details:"Freien Speicher, Spielzugriff und TCP-Port prüfen.",state:installing?"done":"current"},
-      {title:"tModLoader installieren und starten",details:"Das Panel lädt das offizielle tModLoader-Release von GitHub mit geprüfter SHA-256-Prüfsumme, richtet eine neue Welt ein und startet den Server. Es ist kein Steam-Konto und kein Token nötig.",state:installing?"current":"waiting"},
+      {title:"tModLoader installieren",details:"Das Panel lädt das offizielle tModLoader-Release von GitHub mit geprüfter SHA-256-Prüfsumme, richtet eine neue Welt ein und stoppt den Server nach dem Erststart. Es ist kein Steam-Konto und kein Token nötig.",state:installing?"current":"waiting"},
     ]:tshock?[
       {title:"Voraussetzungen und Verbindung",details:"Freien Speicher, Spielzugriff und TCP-Port prüfen.",state:installing?"done":"current"},
-      {title:"TShock installieren und starten",details:"Das Panel lädt das offizielle TShock-Linux-Release für die passende Terraria-Version von GitHub mit geprüfter SHA-256-Prüfsumme, legt eine neue Welt an und startet den Server. Kein Steam-Konto und kein Token nötig.",state:installing?"current":"waiting"},
+      {title:"TShock installieren",details:"Das Panel lädt das offizielle TShock-Linux-Release für die passende Terraria-Version von GitHub mit geprüfter SHA-256-Prüfsumme, legt eine neue Welt an und stoppt den Server nach dem Erststart. Kein Steam-Konto und kein Token nötig.",state:installing?"current":"waiting"},
     ]:[
       {title:"Voraussetzungen und Verbindung",details:"Freien Speicher, Spielzugriff und TCP-Port prüfen.",state:installing?"done":"current"},
-      {title:"Server installieren und starten",details:"Das Panel lädt das offizielle Terraria-Serverpaket direkt von terraria.org, richtet eine neue Welt ein und startet den Server. Es ist kein API-Key und kein Token nötig.",state:installing?"current":"waiting"},
+      {title:"Server installieren",details:"Das Panel lädt das offizielle Terraria-Serverpaket direkt von terraria.org, richtet eine neue Welt ein und stoppt den Server nach dem Erststart. Es ist kein API-Key und kein Token nötig.",state:installing?"current":"waiting"},
     ]}/>
     {error&&<p role="alert">{error}</p>}
     <section><h2>Server einrichten</h2>
@@ -71,7 +71,7 @@ export function TerrariaPanel({locked,run,onNavigate,edition="vanilla"}:{locked:
         {resourceDefaults&&resources?<ResourceFields defaults={resourceDefaults} value={resources} onChange={setResources} disabled={locked||installing}/>
           :<p className="setting-note">{resourceError||"Empfohlene CPU- und RAM-Werte werden geladen …"}</p>}
         <SetupReview version={label} exposure={exposure} ports={portSummary(portCheck,port+" TCP")} resources={resources}/>
-        <SetupAction reason={creation.reason||(locked||installing?"Ein anderer Vorgang läuft oder die Daten werden geladen.":"")||(!name.trim()?"Gib einen Namen für den Server ein.":"")||setupPortBlocker(portCheck)||(!validResourceChoice(resources)?"Prüfe CPU und RAM.":"")} onClick={()=>void install()}>{installing?"Wird installiert und gestartet …":"Installieren und starten"}</SetupAction>
+        <SetupAction reason={creation.reason||(locked||installing?"Ein anderer Vorgang läuft oder die Daten werden geladen.":"")||(!name.trim()?"Gib einen Namen für den Server ein.":"")||setupPortBlocker(portCheck)||(!validResourceChoice(resources)?"Prüfe CPU und RAM.":"")} onClick={()=>void install()}>{installing?"Wird installiert …":"Installieren"}</SetupAction>
       </fieldset>
     </section>
   </>;
