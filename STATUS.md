@@ -1,6 +1,6 @@
 # Spielhafen 2.0 · Etappe 10 in Arbeit · 31.12.2026
 
-`v2`, G09 siehe `git show 4ee8067:STATUS.md`. G10 offen. Keine Router-, Firewall- oder Produktivänderungen. Kein öffentlicher Test. Persönlicher Routerzugriff entfällt. Nächster Schritt A10.3: Bestandsprüfung und Eigentumsschutz je Verfahren im isolierten Netz erweitern.
+`v2`, G09 siehe `git show 4ee8067:STATUS.md`. G10 offen. Keine Router-, Firewall- oder Produktivänderungen. Kein öffentlicher Test. Persönlicher Routerzugriff entfällt. A10.3/6: CheckedTable und RunHost als Adapter. Reale geräteseitige Sperre und Einbindung in laufende Hostverwaltung fehlen. Ohne sicheren Routeradapter bleiben Änderungen gesperrt.
 
 T10.03 Teilprüfung: `scripts/check-gateway-lab.sh` dreimal lokal mit Race bestanden. Echte UDP- und HTTP-Kommunikation auf zwei Loopback-Adressen in Docker ohne Netzwerkanschluss, simulierte Routerantworten. PCP ANNOUNCE, NAT-PMP-Versionshinweis, UPnP-IGD-v1-Beschreibung, überlange Antwort und abweichendes Ziel geprüft. Keine Freigabe durch Protokollerkennung. Hostdienst noch nicht angebunden.
 

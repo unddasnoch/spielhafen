@@ -1,5 +1,9 @@
 # Entscheidungen
 
+## 2.0 · Etappe 10 · Hostabgleich · 31.12.2026
+
+`CheckedTable` verlangt einen exklusiven Routerbestand für beide Seiten der Zuordnung. Fehlende, mehrdeutige oder fremde Besitznachweise verhindern Erneuerung und Löschung. Die nachgelagerte Kontrolle liest nach Freigabe der Gerätesperre, damit sie dieselbe Sperre nicht erneut anfordert. `RunHost` gleicht das Journal beim Start, bei Ereignissen und alle zehn Sekunden ab. Geordnetes Beenden erlaubt 15 Sekunden für den Widerruf; offene Einträge bleiben gespeichert. Die Diagnoseanwendung startet diesen Dienst nicht.
+
 ## 2.0 · Etappe 10 · Prüfstand · 31.12.2026
 
 Keine Routerunterstützung freigegeben. Der Adapter benötigt eine autorisierte, unabhängige Bestandsprüfung und exklusiv abgesicherte Änderungen. NAT-PMP besitzt keinen Besitz-Nonce. UPnP IGD kann beim Löschen keinen Besitzer atomar vergleichen. Eine passende Portnummer oder Beschreibung genügt daher nicht. Wenn diese Voraussetzungen fehlen, bleibt die Automatik aus. PCP fordert mit PREFER_FAILURE die genaue Zuordnung. Abweichende externe Ports erfordern einen neuen, geprüften Plan. Dauerregeln bleiben gesperrt.

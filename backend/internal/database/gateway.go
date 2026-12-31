@@ -233,16 +233,27 @@ func (g Gateways) Reconcile(ctx context.Context, server string, keep *n.Consent)
 			check, end := context.WithTimeout(ctx, 3*time.Second)
 			r, err := g.Router.Lookup(check, *l)
 			end()
-			if err != nil || !l.Owns(r) || r.Public != l.Public || r.Seconds <= 0 || !g.Now().Before(l.Expires) {
+			if err != nil || !l.Owns(r) || r.Public != l.Public || r.Seconds <= 0 || r.Seconds > l.Scope.Seconds || !g.Now().Before(l.Expires) {
 				revoke = true
 				break
 			}
-			if l.Scope.Renew && !g.Now().Before(l.Next) {
+			remaining := time.Duration(r.Seconds) * time.Second
+			if earlier := g.Now().Add(remaining); earlier.Before(l.Expires) {
+				l.Expires = earlier
+				if next := g.Now().Add(remaining / 2); next.Before(l.Next) {
+					l.Next = next
+				}
+			}
+			if l.Scope.Renew && (!g.Now().Before(l.Next) || remaining <= 15*time.Second) {
 				if err = g.apply(ctx, l, true); err != nil {
 					failures = errors.Join(failures, err)
 					revoke = true
 					break
 				}
+			} else if err = g.save(l, "active", l.Problem); err != nil {
+				failures = errors.Join(failures, err)
+				revoke = true
+				break
 			}
 		}
 	}
@@ -281,6 +292,33 @@ func (g Gateways) Sweep(ctx context.Context, policy func(string) *n.Consent) err
 		failures = errors.Join(failures, g.Reconcile(ctx, id, policy(id)))
 	}
 	return failures
+}
+
+// RunHost reconciles existing grants only. A host event (stop, deletion,
+// network change or withdrawal) wakes the loop without waiting for the timer.
+// The caller must wait for shutdown cleanup before closing the database.
+func (g Gateways) RunHost(ctx context.Context, events <-chan struct{}, policy func(string) *n.Consent, report func(error)) error {
+	if g.DB == nil || g.Router == nil || g.Environment == nil || g.Now == nil || policy == nil || report == nil {
+		return ErrInvalid
+	}
+	ticker := time.NewTicker(10 * time.Second)
+	defer ticker.Stop()
+	for ctx.Err() == nil {
+		if err := g.Sweep(ctx, policy); err != nil {
+			report(err)
+		}
+		select {
+		case <-ctx.Done():
+		case <-ticker.C:
+		case _, ok := <-events:
+			if !ok {
+				events = nil
+			}
+		}
+	}
+	cleanup, end := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
+	defer end()
+	return g.Sweep(cleanup, func(string) *n.Consent { return nil })
 }
 
 // A verifier is configured by the operator. There is no browser-supplied target.

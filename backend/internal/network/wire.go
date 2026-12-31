@@ -50,6 +50,11 @@ func (w Wire) Map(ctx context.Context, l Lease, renew bool) (Record, error) {
 		out, e = w.exchange(ctx, l, l.Scope.Seconds)
 		return e
 	})
+	// Read back after releasing the exclusive table lock. NAT-PMP and IGD
+	// responses alone cannot attest ownership.
+	if err == nil && l.Scope.Method != "pcp" {
+		return w.Lookup(ctx, l)
+	}
 	return out, err
 }
 func (w Wire) Delete(ctx context.Context, l Lease) error {
@@ -94,7 +99,7 @@ func (w Wire) exchange(ctx context.Context, l Lease, seconds int) (Record, error
 		if r.External != l.Port.External {
 			return Record{}, Invalid
 		}
-		return w.Authority.Lookup(ctx, l)
+		return r, nil
 	}
 	return r, e
 }
@@ -217,7 +222,7 @@ func (w Wire) soap(ctx context.Context, l Lease, seconds int) (Record, error) {
 	if xml.Unmarshal(raw, &reply) != nil || reply.Body.Result.XMLName != (xml.Name{Space: service, Local: action + "Response"}) {
 		return Record{}, Invalid
 	}
-	return w.Authority.Lookup(ctx, l)
+	return Record{}, nil
 }
 
 // InspectIGD reads only a confirmed game port. A description is never proof
