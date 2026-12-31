@@ -8,10 +8,13 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"regexp"
 	"strconv"
 	"sync/atomic"
 	"time"
 )
+
+var coverPath = regexp.MustCompile(`^/brands/[a-z0-9-]+\.(jpeg|png)$`)
 
 type Config struct {
 	Address string
@@ -117,6 +120,11 @@ func (p *Panel) WithCards(assets fs.FS, cards http.Handler) http.Handler {
 			h.Del("Content-Type")
 			files.ServeHTTP(w, r)
 		default:
+			if coverPath.MatchString(r.URL.Path) {
+				h.Del("Content-Type")
+				files.ServeHTTP(w, r)
+				return
+			}
 			send(404, "code", "not_found")
 		}
 	})

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/unddasnoch/spielhafen/backend/internal/api"
+	"github.com/unddasnoch/spielhafen/backend/internal/database"
 	"github.com/unddasnoch/spielhafen/backend/internal/engine"
 	"github.com/unddasnoch/spielhafen/backend/internal/system"
 	"log"
@@ -41,7 +42,9 @@ func main() {
 		log.Print("invalid_config: diagnostic endpoint on loopback only")
 	}
 	probe := func(context.Context) bool { return false }
+	var docker *engine.Engine
 	if sdk, err := engine.New(); err == nil {
+		docker = sdk
 		defer sdk.Close()
 		probe = sdk.Ping
 		if cfg.Mode == "ready" {
@@ -49,14 +52,42 @@ func main() {
 		}
 	}
 	panel := api.New(cfg, probe)
-	srv := &http.Server{Addr: cfg.Address, Handler: panel.Handler(os.DirFS("dist")), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16384}
+	assets := os.DirFS("dist")
+	handler := panel.Handler(assets)
+	root := os.Getenv("PANEL_V2_ROOT")
+	cert, key := os.Getenv("PANEL_TLS_CERT"), os.Getenv("PANEL_TLS_KEY")
+	if root != "" {
+		if cert == "" || key == "" || cfg.Mode != "ready" {
+			log.Print("secure_inventory_configuration_required")
+			return
+		}
+		security, closeDB, err := database.OpenInventory(ctx, root, os.Getenv("PANEL_KEY_FILE"), os.Getenv("PANEL_V2_KEYS"), os.Getenv("PANEL_ORIGIN"), docker)
+		if err != nil {
+			log.Print("inventory_unavailable")
+			return
+		}
+		defer closeDB()
+		mux := http.NewServeMux()
+		mux.Handle("/api/v2/security/login", security)
+		mux.Handle("/api/v2/security/logout", security)
+		mux.HandleFunc("/api/v2/events", security.Events)
+		mux.Handle("/", panel.WithCards(assets, http.HandlerFunc(security.Cards)))
+		handler = mux
+	}
+	srv := &http.Server{Addr: cfg.Address, Handler: handler, ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16384}
 	ln, err := net.Listen("tcp", srv.Addr)
 	if err != nil {
 		log.Print("listener_unavailable")
 		return
 	}
 	done := make(chan error, 1)
-	go func() { done <- srv.Serve(ln) }()
+	go func() {
+		if root != "" {
+			done <- srv.ServeTLS(ln, cert, key)
+			return
+		}
+		done <- srv.Serve(ln)
+	}()
 	go func() {
 		ticker := time.NewTicker(5 * time.Second)
 		defer ticker.Stop()

@@ -2,7 +2,9 @@
 
 ## [2.0.0-dev] - 2027-01-01
 
-- Added: A15.1 mit berechtigungsgefiltertem Serverinventar im Prüfstand und generiertem TypeScript-Client. Die Diagnose gibt ohne Sicherheitsanbindung keine Serverdaten aus.
+- Added: Serverkarten, rollenabhängige Detailansichten, HTTPS-Anmeldung und Live-Aktualisierung per SSE für aktivierte 2.0-Testdaten. Docker-Status, CPU, RAM, Volume-Größe und Minecraft-Java-Status werden getrennt erfasst.
+- Changed: Statusverlauf und Konsolenauszug sind begrenzt. Die Oberfläche lädt nach Rückkehr in den Tab neu und zeigt fehlende Werte als unbekannt.
+- Known issues: Die Ansichten sind lesend. Die Java-Abfrage benötigt eine erreichbare Docker-Bridge. Spielabhängige Daten anderer Adapter können fehlen.
 
 ## [1.25.0] - 2026-12-31
 

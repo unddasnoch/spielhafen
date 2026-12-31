@@ -8,3 +8,10 @@
 .server-cards dl>div{display:grid;grid-template-columns:2fr 3fr;gap:.5rem;padding:.4rem 0;border-top:1px solid #335361}
 .server-cards dt{color:#b4c6d9}
 .server-cards dd{margin:0;text-align:right;white-space:pre-line;font-variant-numeric:tabular-nums}
+.server-cards nav{display:flex;flex-wrap:wrap;gap:.5rem;padding:1rem}
+.server-cards article>button{margin:1rem}
+.server-cards nav button[aria-pressed=true]{border-color:#7aebce}
+.state-log{max-height:24rem;overflow:auto;padding:1rem}
+.inventory-login,.inventory-login label{display:grid;gap:.7rem;min-width:0}
+.inventory-login input{min-width:0;padding:.8rem;border-radius:.5rem;border:1px solid #587892;background:#101f2a;color:inherit}
+section:has(.server-cards){width:min(94%,78rem);margin-block:2rem}

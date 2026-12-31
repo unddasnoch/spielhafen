@@ -1,24 +1,382 @@
 {
-  "openapi":"3.1.0",
-  "info":{"title":"Spielhafen","version":"2.0.0-dev","description":"Breaking changes require a new URL major. GET is repeatable. Never retry writes without durable idempotency support. Requests time out after 5 seconds."},
-  "paths":{
-    "/api/v2/servers":{"get":{"operationId":"serverCards","security":[{"session":[]}],"responses":{"200":{"$ref":"#/components/responses/Inventory"},"default":{"$ref":"#/components/responses/Failure"}}}},
-    "/api/v2/status":{"get":{"operationId":"status","responses":{"200":{"$ref":"#/components/responses/Health"},"default":{"$ref":"#/components/responses/Failure"}}}},
-    "/livez":{"get":{"operationId":"live","responses":{"200":{"$ref":"#/components/responses/Health"},"default":{"$ref":"#/components/responses/Failure"}}}},
-    "/readyz":{"get":{"operationId":"ready","responses":{"200":{"$ref":"#/components/responses/Health"},"503":{"$ref":"#/components/responses/Failure"},"default":{"$ref":"#/components/responses/Failure"}}}}
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Spielhafen",
+    "version": "2.0.0-dev",
+    "description": "Breaking changes require a new URL major. GET is repeatable. Never retry writes without durable idempotency support. Requests time out after 5 seconds."
   },
-  "components":{
-    "securitySchemes":{"session":{"type":"apiKey","in":"cookie","name":"__Host-session"}},
-    "responses":{
-      "Inventory":{"description":"Authorized server snapshots","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Inventory"}}}},
-      "Health":{"description":"Process or dependency status","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Health"}}}},
-      "Failure":{"description":"Safe error with request identifier","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Failure"}}}}
+  "paths": {
+    "/api/v2/servers": {
+      "get": {
+        "operationId": "serverCards",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Inventory"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
     },
-    "schemas":{
-      "Inventory":{"type":"object","required":["requestId","servers"],"properties":{"requestId":{"type":"string"},"servers":{"type":"array","maxItems":500,"items":{"$ref":"#/components/schemas/ServerCard"}}}},
-      "ServerCard":{"type":"object","required":["id","name","game","state","backupAt"],"properties":{"id":{"type":"string"},"name":{"type":"string"},"game":{"type":"string"},"version":{"type":"string"},"state":{"type":"string","enum":["running","stopped","starting","installing","failed","unknown"]},"backupAt":{"type":["integer","null"]}}},
-      "Health":{"type":"object","required":["state","requestId"],"properties":{"state":{"type":"string","enum":["starting","ready","engine_unavailable","invalid_config","maintenance","stopping"]},"requestId":{"type":"string"}}},
-      "Failure":{"type":"object","required":["code","requestId"],"properties":{"code":{"type":"string"},"field":{"type":"string"},"requestId":{"type":"string"}}}
+    "/api/v2/status": {
+      "get": {
+        "operationId": "status",
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Health"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/livez": {
+      "get": {
+        "operationId": "live",
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Health"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "operationId": "ready",
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Health"
+          },
+          "503": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "default": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/api/v2/security/login": {
+      "post": {
+        "operationId": "login",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Login"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Session result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Denied"
+          }
+        }
+      }
+    },
+    "/api/v2/security/logout": {
+      "post": {
+        "operationId": "logout",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Logout"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Session result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Denied"
+          }
+        }
+      }
+    },
+    "/api/v2/events": {
+      "get": {
+        "operationId": "events",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Inventory snapshots",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Denied"
+          },
+          "503": {
+            "description": "Busy"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-session"
+      }
+    },
+    "responses": {
+      "Inventory": {
+        "description": "Authorized server snapshots",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Inventory"
+            }
+          }
+        }
+      },
+      "Health": {
+        "description": "Process or dependency status",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Health"
+            }
+          }
+        }
+      },
+      "Failure": {
+        "description": "Safe error with request identifier",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Failure"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Inventory": {
+        "type": "object",
+        "required": [
+          "requestId",
+          "servers"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "servers": {
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+              "$ref": "#/components/schemas/ServerCard"
+            }
+          }
+        }
+      },
+      "ServerCard": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "game",
+          "state",
+          "backupAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "game": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "running",
+              "stopped",
+              "starting",
+              "installing",
+              "failed",
+              "unknown"
+            ]
+          },
+          "backupAt": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "observedAt": {
+            "type": "number"
+          },
+          "cpuPercent": {
+            "type": "number"
+          },
+          "ramBytes": {
+            "type": "number"
+          },
+          "addresses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "capacity": {
+            "type": "number"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "update":{"type":"string","enum":["current","available"]},
+          "diskBytes":{"type":"number"},
+          "gameReady":{"type":"boolean"},
+          "files":{"type":"array","items":{"type":"string"}},
+          "extensions":{"type":"array","items":{"type":"string"}},
+          "console":{"type":"array","items":{"type":"string"}},
+          "truncated":{"type":"boolean"},
+          "heap":{"type":"integer"},
+          "scheduled":{"type":"integer"},
+          "players":{"type":"number"},
+          "dropped": {
+            "type": "number"
+          }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "required": [
+          "state",
+          "requestId"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "starting",
+              "ready",
+              "engine_unavailable",
+              "invalid_config",
+              "maintenance",
+              "stopping"
+            ]
+          },
+          "requestId": {
+            "type": "string"
+          }
+        }
+      },
+      "Failure": {
+        "type": "object",
+        "required": [
+          "code",
+          "requestId"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string"
+          }
+        }
+      },
+      "Login": {
+        "type": "object",
+        "required": [
+          "login",
+          "password"
+        ],
+        "properties": {
+          "login": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          }
+        }
+      },
+      "Logout": {
+        "type": "object",
+        "required": [],
+        "properties": {}
+      },
+      "SessionResult": {
+        "type": "object",
+        "required": [
+          "ok"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "csrf": {
+            "type": "string"
+          }
+        }
+      }
     }
   }
 }

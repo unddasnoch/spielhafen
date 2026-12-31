@@ -6,17 +6,25 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"net"
 	"net/http"
+	"os"
+	"strconv"
 	"time"
 )
 
 type serverCard struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Game     string `json:"game"`
-	Version  string `json:"version,omitempty"`
-	State    string `json:"state"`
-	BackupAt *int64 `json:"backupAt"`
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Game    string `json:"game"`
+	Version string `json:"version,omitempty"`
+	reading
+	Addresses []string `json:"addresses,omitempty"`
+	Capacity  *int     `json:"capacity,omitempty"`
+	Update    string   `json:"update,omitempty"`
+	Scheduled *int     `json:"scheduled,omitempty"`
+	Heap      *int     `json:"heap,omitempty"`
+	BackupAt  *int64   `json:"backupAt"`
 }
 
 // Cards uses the authenticated HTTPS origin. Never expose raw inventory records.
@@ -52,9 +60,15 @@ func (s *Security) Cards(w http.ResponseWriter, r *http.Request) {
 		fail(403, "forbidden")
 		return
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT s.id,s.kind,json_extract(s.record,'$.name'),coalesce(json_extract(s.record,'$.version'),''),
-		(SELECT max(json_extract(b.record,'$.at')) FROM backups b WHERE b.server_id=s.id AND json_type(b.record,'$.at')='integer')
-		FROM servers s WHERE ?='owner' OR s.id IN (SELECT value FROM json_each(?,'$.servers')) ORDER BY s.id LIMIT 501`, role, record)
+	rows, err := tx.QueryContext(ctx, `SELECT s.id,s.kind,s.engine_id,s.volume,coalesce(json_extract(s.record,'$.name'),s.kind),coalesce(json_extract(s.record,'$.release.version'),json_extract(s.record,'$.version'),json_extract(s.record,'$.engine'),''),
+		CASE WHEN s.kind='minecraft' AND json_type(s.record,'$.heap')='integer' THEN json_extract(s.record,'$.heap') END,
+		(SELECT nullif(count(*),0) FROM settings t,json_each(t.v) j WHERE t.k='automation:tasks' AND json_extract(j.value,'$.owner')=s.id AND json_extract(j.value,'$.kind')=s.kind),
+		json_extract(s.record,'$.port'),json_extract(s.record,'$.maxPlayers'),json_extract(s.record,'$.exposure'),
+		(SELECT max(json_extract(b.record,'$.at')) FROM backups b WHERE b.server_id=s.id AND json_type(b.record,'$.at')='integer'),
+		COALESCE((SELECT CASE json_type(j.value,'$.available') WHEN 'true' THEN 'available' WHEN 'false' THEN 'current' END
+		FROM settings u,json_each(u.v) j WHERE u.k='updateChecks' AND j.key=s.kind||':'||s.id AND json_extract(j.value,'$.at') BETWEEN ? AND ?
+		AND json_extract(j.value,'$.error') IS NULL),'')
+		FROM (`+targets+`) s WHERE ?='owner' OR (s.kind NOT IN ('software','database') AND s.id IN (SELECT value FROM json_each(?,'$.servers'))) ORDER BY s.id LIMIT 501`, s.now().Add(-6*time.Hour).UnixMilli(), s.now().UnixMilli(), role, record)
 	if err != nil {
 		fail(503, "unavailable")
 		return
@@ -62,12 +76,38 @@ func (s *Security) Cards(w http.ResponseWriter, r *http.Request) {
 	defer rows.Close()
 	cards := []serverCard{}
 	for rows.Next() {
-		card := serverCard{State: "unknown"}
-		if rows.Scan(&card.ID, &card.Game, &card.Name, &card.Version, &card.BackupAt) != nil || len(cards) >= 500 || len(card.Name) > 512 || len(card.Version) > 256 {
+		var card serverCard
+		var id, volume string
+		var port sql.NullInt64
+		var exposure sql.NullString
+		if rows.Scan(&card.ID, &card.Game, &id, &volume, &card.Name, &card.Version, &card.Heap, &card.Scheduled, &port, &card.Capacity, &exposure, &card.BackupAt, &card.Update) != nil || len(cards) >= 500 || len(card.Name) > 512 || len(card.Version) > 256 {
 			fail(503, "inventory_invalid")
 			return
 		}
 		if allowed(role, "read", card.ID, record) {
+			card.reading = s.live.get(identity{card.ID, card.Game, id, volume})
+			if role != "owner" {
+				card.Console = nil
+				card.Truncated = false
+				card.Files = nil
+				card.Extensions = nil
+				card.Scheduled = nil
+				card.Heap = nil
+				card.History = nil
+				card.Dropped = 0
+			}
+			if port.Valid && port.Int64 > 0 && port.Int64 <= 65535 && card.Game != "database" && card.Game != "software" {
+				host := "127.0.0.1"
+				if exposure.String == "network" || exposure.String == "playit" {
+					host = os.Getenv("GAME_LAN_IP")
+					if ip := net.ParseIP(host); ip == nil || !ip.IsPrivate() || ip.To4() == nil {
+						host = ""
+					}
+				}
+				if host != "" {
+					card.Addresses = []string{net.JoinHostPort(host, strconv.FormatInt(port.Int64, 10))}
+				}
+			}
 			cards = append(cards, card)
 		}
 	}

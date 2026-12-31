@@ -129,6 +129,12 @@ func TestEngineLive(t *testing.T) {
 	if r.HostConfig.Memory != 96<<20 {
 		t.Fatal("memory")
 	}
+	if live := e.Observe(ctx, a.Owner, "minecraft", a.ID, a.name()); live.State != "running" || live.RAM == nil || *live.RAM == 0 {
+		t.Fatal("live inventory missing", live)
+	}
+	if live := e.Observe(ctx, b.Owner, "minecraft", a.ID, a.name()); live.State != "unknown" {
+		t.Fatal("foreign inventory")
+	}
 	if _, err = e.Stats(ctx, a); err != nil {
 		t.Fatal(err)
 	}
@@ -145,6 +151,9 @@ func TestEngineLive(t *testing.T) {
 	_, err = e.cli.ContainerStop(ctx, a.ID, client.ContainerStopOptions{})
 	check(t, err)
 	state("exited")
+	if o := e.Observe(ctx, a.Owner, "minecraft", a.ID, a.name()); o.State != "stopped" || o.CPU != nil || o.RAM != nil {
+		t.Fatal("external stop not reflected", o)
+	}
 	if os.Getenv("SH_DISPOSABLE_RUNNER") == "1" {
 		if os.Getenv("GITHUB_ACTIONS") != "true" || os.Getenv("RUNNER_ENVIRONMENT") != "github-hosted" {
 			t.Fatal("requires disposable GitHub runner")
@@ -177,6 +186,9 @@ func TestEngineLive(t *testing.T) {
 	check(t, e.Change(ctx, a, "start", 0))
 	state("running")
 	check(t, e.Change(ctx, a, "stop", 0))
+	if live := e.Observe(ctx, a.Owner, "minecraft", a.ID, a.name()); live.State != "stopped" || live.RAM != nil {
+		t.Fatal("stale inventory", live)
+	}
 	state("exited")
 	if _, err = e.inspect(ctx, a); err != nil {
 		t.Fatal(err)

@@ -1,0 +1,60 @@
+import {build} from "esbuild";
+import {createRequire} from "node:module";
+import assert from "node:assert/strict";
+const {chromium}=createRequire(import.meta.url)("playwright-core");
+const {outputFiles}=await build({entryPoints:["frontend/main.tsx"],bundle:true,write:false,outfile:"preview.js"});
+const browser=await chromium.launch({channel:"chrome"});
+try{
+  for(const locale of ["de","en"])for(const width of [320,1366]){
+    const page=await browser.newPage({locale,viewport:{width,height:760}});
+    page.setDefaultTimeout(5000);
+    let active=false,state="running",owner=true;
+    await page.route("https://panel.invalid/**",route=>{
+      const path=new URL(route.request().url()).pathname;
+      if(path==="/")return route.fulfill({contentType:"text/html",body:'<main id="root"></main>'});
+      if(path==="/api/v2/status")return route.fulfill({json:{state:"ready"}});
+      if(path==="/api/v2/security/login"){active=true;return route.fulfill({json:{ok:true,csrf:"test"}})}
+      if(path==="/api/v2/security/logout"){active=false;return route.fulfill({json:{ok:true}})}
+      if(path==="/api/v2/servers")return active?route.fulfill({json:{servers:[{
+        id:"test",name:"Inventory",game:"minecraft",state,observedAt:Date.now(),ramBytes:1024,
+        ...(owner?{history:["running"],dropped:4,heap:2048,scheduled:2,console:["ready"],extensions:["mods"],files:["server.properties"],players:0,backupAt:1,addresses:["127.0.0.1:25565"]}:{backupAt:null})
+      }]}}):route.fulfill({status:403,json:{code:"forbidden"}});
+      return route.fulfill({status:404});
+    });
+    await page.addInitScript(()=>{
+      window.EventSource=class{close(){this.closed=true}};
+      window.visibility=hidden=>{
+        Object.defineProperty(document,"hidden",{configurable:true,value:hidden});
+        document.dispatchEvent(new Event("visibilitychange"));
+      };
+    });
+    await page.goto("https://panel.invalid/");
+    for(const f of outputFiles)await (f.path.endsWith(".css")?page.addStyleTag({content:f.text}):page.addScriptTag({content:f.text}));
+    await page.fill("[name=login]","test");
+    await page.fill("[name=password]","fixture");
+    await page.click("form button");
+    await page.waitForSelector('[data-state=running]');
+    await page.click("article>button");
+    assert.equal(await page.locator("article nav button").count(),11);
+    for(const button of await page.locator("article nav button").all()){
+      await button.click();
+      assert.equal(await button.getAttribute("aria-pressed"),"true");
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    }
+    await page.locator("article nav button").last().click();
+    assert.match(await page.locator(".state-log").innerText(),/4 /);
+    await page.evaluate(()=>window.visibility(true));
+    await page.waitForSelector("article",{state:"detached"});
+    owner=false;state="stopped";
+    await page.evaluate(()=>window.visibility(false));
+    await page.waitForSelector('[data-state=stopped]');
+    await page.click("article>button");
+    assert.equal(await page.locator("article nav button").count(),2);
+    assert.doesNotMatch(await page.locator("article").innerText(),/KiB/);
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.getByText(locale==="de"?"Abmelden":"Sign out",{exact:true}).click();
+    await page.waitForSelector("[name=login]");
+    await page.close();
+  }
+  console.log("Chrome DE/EN 320/1366: login, scoped tabs, inactive tab, stop, permission change, logout OK (test responses)");
+}finally{await browser.close()}

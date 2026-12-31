@@ -1,5 +1,13 @@
 # Entscheidungen
 
+## 01.01.2027 · G15 Serververwaltung
+
+Die Diagnose bleibt ohne `PANEL_V2_ROOT` aktiv. Für die Serveransicht sind eine bereits aktivierte 2.0-Generation, `PANEL_ORIGIN` (HTTPS), `PANEL_TLS_CERT`, `PANEL_TLS_KEY`, `PANEL_KEY_FILE` und gegebenenfalls `PANEL_V2_KEYS` erforderlich. Keine automatische Migration. Der Docker-Socket muss für die Panel-UID zugänglich sein.
+
+Der Server sendet alle fünf Sekunden einen neu autorisierten SSE-Schnappschuss. Pro Prozess höchstens 32 Abonnements, 500 Ziele und vier Docker-Abfragen parallel. Messwerte nach 30 Sekunden verwerfen, Volume-Größen alle fünf Minuten prüfen. Die Konsole zeigt höchstens 16 erkannte Ereignisse aus den letzten 100 Zeilen mit 64 KiB Eingabelimit. Der Statusverlauf umfasst 64 Einträge pro Ziel. Es werden keine freien Logtexte oder Kommandos übertragen. Detailansichten sind lesend und abhängig von verfügbaren Daten und Rolle.
+
+Prüfstand: `deploy/Dockerfile.v2` mit Ziel `build` als `spielhafen-v2:g15-build` und Ziel `runtime` als `spielhafen-v2:g15-runtime` bauen. `node scripts/check-inventory-live.mjs` benötigt Chrome, playwright-core und eine lokale Linux-Docker-Engine. Der Test erzeugt eine eigene Generation, temporäre Zertifikate und einen Java-Statusdienst ohne Spielinstallation. Die absichtlich eingeschränkte Testanmeldung bleibt auf Loopback.
+
 ## 2.0 · Etappe 14 · Ergänzung
 
 Valheim ist auf ausdrücklichen Wunsch wieder Teil der 13 Pflichtvarianten. Der isolierte SteamCMD-Prüflauf vergleicht den gestoppten Datenbestand vor und nach `app_update validate`. Ohne unterschiedliche Buildnummern bleibt der Versionswechsel unbestätigt. Für Bedrock gilt dasselbe bei erneuter Installation desselben ZIPs. Die beiden Factorio-Kanäle lassen sich von der noch verfügbaren 2.1.27 aus getrennt aktualisieren.

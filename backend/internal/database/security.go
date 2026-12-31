@@ -21,6 +21,7 @@ import (
 )
 
 type Security struct {
+	live                 *monitor
 	db                   *sql.DB
 	legacy, keys, origin string
 	now                  func() time.Time
@@ -32,7 +33,7 @@ func NewSecurity(db *sql.DB, legacy, keys, origin string) (*Security, error) {
 	if e != nil || u.Scheme != "https" || u.Hostname() == "" || origin != "https://"+u.Host {
 		return nil, denied
 	}
-	return &Security{db, legacy, keys, origin, time.Now, nil}, nil
+	return &Security{nil, db, legacy, keys, origin, time.Now, nil}, nil
 }
 
 type credential struct{ Salt, Digest string }
