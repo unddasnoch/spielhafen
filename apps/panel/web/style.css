@@ -93,6 +93,22 @@ dialog.setup-dialog{width:min(720px,calc(100% - 24px));max-height:90dvh;padding:
 .setup-dialog>.setup-block{margin:16px 0}
 .setup-block code{overflow-wrap:anywhere}
 .setup-dialog{scrollbar-color:#466171 #101c26;scrollbar-width:thin}
+dialog.setup-progress{width:min(440px,calc(100% - 24px));text-align:center;overflow-wrap:anywhere}
+.setup-progress::backdrop{backdrop-filter:blur(5px)}
+.setup-progress h2{margin:14px 0;font-size:var(--text-h2)}
+.setup-progress [role=status]{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.setup-progress ol{list-style:none;padding:0;margin:16px 0;text-align:left}
+.setup-progress li{display:flex;align-items:center;gap:12px;padding:12px;color:var(--color-text-muted);line-height:1.45;border-radius:12px}
+.setup-progress li span{flex:none;display:grid;place-items:center;width:26px;height:26px;border:1px solid currentColor;border-radius:50%}
+.setup-progress [aria-current=step]{background:#14312f;color:#a7fff1}
+.setup-orbit{position:relative;display:grid;place-items:center;width:64px;height:64px;margin:auto;color:#70edcd}
+.setup-orbit:before{content:"";position:absolute;inset:0;border:3px solid #2c5a50;border-top-color:currentColor;border-radius:50%}
+@media(prefers-reduced-motion:no-preference){
+  html:not([data-reduce-motion]) .setup-orbit:before{animation:setup-turn 1.2s linear infinite}
+  html:not([data-reduce-motion]) .setup-progress[open]{animation:setup-enter .18s ease-out}
+}
+@keyframes setup-turn{to{transform:rotate(360deg)}}
+@keyframes setup-enter{from{opacity:0;transform:scale(.97)}}
 .setup-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:20px}
 .setup-heading h2{margin:6px 0 0}
 .setup-heading small{color:#ffcb78}

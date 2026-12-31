@@ -169,12 +169,12 @@ function CheckRow({check,action}:{check:SetupCheck;action?:ReactNode}){
   </li>;
 }
 
-export function CheckReportView({report,actions,onAction}:{report:CheckReport;actions?:CheckResponse["actions"];onAction?:(action:"start-docker")=>void}){
+export function CheckReportView({report,actions,onAction,hideMissing}:{report:CheckReport;actions?:CheckResponse["actions"];onAction?:(action:"start-docker")=>void;hideMissing?:boolean}){
   const dockerAction=actions?.startDocker&&onAction
     ? <button type="button" className="quiet check-fix" onClick={()=>onAction("start-docker")}>{actions.startDocker.label}</button>
     : null;
   return <div className="check-report">
-    {report.missing.length>0&&<div className="check-group check-missing">
+    {!hideMissing&&report.missing.length>0&&<div className="check-group check-missing">
       <h3><SetupIcon name="x" size={18}/> Das fehlt</h3>
       <ul className="check-list">{report.missing.map(c=><CheckRow key={c.id} check={c} action={c.id==="docker"?dockerAction:undefined}/>)}</ul>
     </div>}
@@ -418,7 +418,26 @@ function RelayTargets(){
     <button type="button" className="quiet" disabled={busy} onClick={()=>void load()}>{english?"Refresh game ports":"Spielports aktualisieren"}</button>
   </section>;
 }
+function SetupProgress({title,steps,current,back}:{title:string;steps:string[];current:number;back?:()=>void}){
+  const ref=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{
+    const dialog=ref.current!;
+    dialog.showModal();
+    return ()=>dialog.close();
+  },[]);
+  return <dialog ref={ref} className="setup-dialog setup-progress" aria-label={title} onCancel={e=>{e.preventDefault();back?.();}}>
+    <div className="setup-orbit" aria-hidden="true"><SetupIcon name="globe" size={30}/></div>
+    <h2 translate="no">{title}</h2>
+    <p role="status" translate="no">{steps[current]}</p>
+    <ol>{steps.map((text,i)=><li key={i} aria-current={i===current?"step":undefined} translate="no">
+      <span aria-hidden="true">{i<current?"✓":i+1}</span>{text}
+    </li>)}</ol>
+    {back&&<button type="button" className="quiet" onClick={back}>{english?"Back to setup":"Zurück zur Einrichtung"}</button>}
+  </dialog>;
+}
+
 function RelayBox({disabled,onChanged,onBusy}:{disabled:boolean;onChanged:()=>void;onBusy?:(value:boolean)=>void}){
+  const [starting,setStarting]=useState<number>();
   const t=(de:string,en:string)=>english?en:de;
   const [status,setStatus]=useState<RelayStatus>();
   const [secret,setSecret]=useState("");
@@ -440,13 +459,14 @@ function RelayBox({disabled,onChanged,onBusy}:{disabled:boolean;onChanged:()=>vo
     finally{ setBusy(false); }
   }
   async function start(){
-    setBusy(true); setDialogError("");
+    setBusy(true); setDialogError("");setStarting(0);
     try{
       await api("relay/start",secret.trim()?{secret:secret.trim()}:{});
+      setStarting(1);
       setSecret(""); setDialog(null); await load(); onChanged();
       toast("Relay-Agent gestartet – jetzt Tunnel im playit.gg-Dashboard anlegen");
     }catch(e){ setDialogError(errorText(e)); await load(); }
-    finally{ setBusy(false); }
+    finally{ setStarting(undefined);setBusy(false); }
   }
   async function stop(){
     setBusy(true); setDialogError("");
@@ -495,7 +515,8 @@ function RelayBox({disabled,onChanged,onBusy}:{disabled:boolean;onChanged:()=>vo
     <NetworkMap path="relay" agent={error||!status?.dockerReachable?"unknown":status.running?"running":status.container==="stopped"?"stopped":"unknown"}/>
     <RelayTargets/>
     {status?.logs&&<details className="container-logs"><summary>Logs des Relay-Agenten</summary><pre>{status.logs}</pre></details>}
-    {dialog==="start"&&<ConsentDialog title="Relay-Agent (playit.gg) starten" intro={t("Ein zusätzlicher Container verbindet sich mit playit.gg. Bereits eingerichtete Tunnel können sofort öffentlich erreichbar werden. Docker-Administratoren können den Schlüssel in der Containerumgebung lesen.","An additional container connects to playit.gg. Existing tunnels may become public immediately. Docker administrators can read the key in the container environment.")} busy={busy} error={dialogError} confirmLabel="Relay-Agent starten"
+    {starting!==undefined&&<SetupProgress title={t("playit.gg wird eingerichtet","Setting up playit.gg")} current={starting} steps={[t("Docker-Image bei Bedarf laden und Agent starten","Download image if needed and start agent"),t("Containerstatus abrufen","Read container status")]}/>}
+    {dialog==="start"&&starting===undefined&&<ConsentDialog title="Relay-Agent (playit.gg) starten" intro={t("Ein zusätzlicher Container verbindet sich mit playit.gg. Bereits eingerichtete Tunnel können sofort öffentlich erreichbar werden. Docker-Administratoren können den Schlüssel in der Containerumgebung lesen.","An additional container connects to playit.gg. Existing tunnels may become public immediately. Docker administrators can read the key in the container environment.")} busy={busy} error={dialogError} confirmLabel="Relay-Agent starten"
       onCancel={()=>{if(!busy)setDialog(null);}} onConfirm={()=>void start()}
       points={[t("Ein eingegebener Schlüssel ersetzt den bisherigen im verschlüsselten Tresor und der Agent wird neu erstellt.","Entering a key replaces the saved key in the encrypted vault and recreates the agent."),t("Docker lädt bei Bedarf ghcr.io/playit-cloud/playit-agent:latest und startet spielhafen-playit mit Hostnetzwerk und automatischem Neustart (unless-stopped).","Docker downloads ghcr.io/playit-cloud/playit-agent:latest if needed and starts spielhafen-playit with host networking and automatic restart (unless-stopped).")]}/>}
     {dialog==="stop"&&<ConsentDialog title="Relay-Agent (playit.gg) stoppen" intro="Die Tunnel-Verbindung zu playit.gg wird beendet." busy={busy} error={dialogError} confirmLabel="Relay-Agent stoppen"
@@ -526,7 +547,7 @@ function NextSteps({path,profile,check}:{path:SetupPath;profile?:Profile;check?:
   }
   if(path==="relay") return <div className="wizard-next">
     <strong><SetupIcon name="broadcast" size={17}/> So geht’s weiter: Relay-Agent & Tunnel</strong>
-    <p translate="no">{english?"Open System → Network → Network services → playit.gg. Start the Docker agent in Spielhafen, then configure game tunnels at playit.gg.":"Öffne System → Netzwerk → Netzwerkdienste → playit.gg. Starte den Docker-Agenten in Spielhafen und richte danach bei playit.gg die Spieltunnel ein."}</p>
+    <p translate="no">{english?"Check the agent’s online status at playit.gg. Once your game server is running, create a tunnel for its game port and test from another network. Manage the agent under System → Network → Network services → playit.gg.":"Prüfe bei playit.gg, ob der Agent online ist. Sobald der Spielserver läuft, erstelle einen Tunnel für seinen Spielport und teste den Beitritt aus einem anderen Netz. Den Agenten verwaltest du unter System → Netzwerk → Netzwerkdienste → playit.gg."}</p>
   </div>;
   if(path==="fleet") return <div className="wizard-next">
     <strong><SetupIcon name="network" size={17}/> So geht’s weiter</strong>
@@ -546,6 +567,7 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
   const t=(de:string,eng:string)=>en?eng:de;
   const [step,setStep]=useState<Step>(auth.authenticated?"path":"account");
   const [relayBusy,setRelayBusy]=useState(false);
+  const [savingProfile,setSavingProfile]=useState(false);
   const [expired,setExpired]=useState(false);
   const [clock,setClock]=useState<{end:number;ttl:number}>();
   const [remaining,tick]=useState<number>();
@@ -680,6 +702,7 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
   }
   async function refreshCheck(overrides:{path?:SetupPath;access?:AccessMode;publicHost?:string;vpsHost?:string;vpnProvider?:VpnProvider;vpnAddress?:string}={}){
     const id=++requestId.current;
+    if(step==="check")setCheck(undefined);
     setChecking(true); setError("");
     try{ const data=await fetchCheck(overrides); if(id===requestId.current)setCheck(data); return data; }
     catch(e){ if(id===requestId.current)setError(errorText(e)); return undefined; }
@@ -735,11 +758,12 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
       if(selected==="cgnat"&&vpsHost.trim()) body.vpsHost=vpsHost.trim();
       if(selected==="vpn"){ body.vpnProvider=vpnProvider; body.vpnAddress=vpnAddress.trim(); }
       await writes.current;
+      setSavingProfile(true);
       const result:any=await api("setup/profile",body);
       setProfile(result.profile);
       setStep("done");
     }catch(e){ setError(errorText(e)); }
-    finally{ setBusy(false); }
+    finally{ setSavingProfile(false);setBusy(false); }
   }
 
   const steps:[Step,string][]=[["account",t("Konto","Account")],["path",t("Modus","Mode")],["configure",t("Einrichtung","Setup")],["check",t("Systemprüfung","System check")],["done",t("Abschluss","Finish")]];
@@ -749,7 +773,7 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
   const openPoints=check?[...check.missing,...check.recommended]:[];
   const outcome=check?setupOutcome(path,check):"blocked";
   const canCreate=outcome==="ready"||outcome==="local";
-  const summary=outcome==="ready"?t("Spielhafen ist bereit","Spielhafen is ready"):
+  const summary=outcome==="blocked"?t("Einrichtung noch offen","Setup incomplete"):outcome==="ready"?t("Spielhafen ist bereit","Spielhafen is ready"):
     outcome==="local"?t("Dein System ist lokal einsatzbereit","Your system is ready for local use"):
     outcome==="fleet"?t("Fleet ist verbunden","Fleet is connected"):
     t("Deine Einstellungen wurden gespeichert","Your settings have been saved");
@@ -790,7 +814,6 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
       </>}
       {step==="done"&&<>
         <h1 id="wizard-title">{summary}</h1>
-        <p>{t("Prüfe die offenen Punkte. Änderungen sind später unter System möglich.","Review outstanding items. You can make changes later under System.")}</p>
       </>}
     </header>
     {error&&<p role="alert">{error}</p>}
@@ -865,12 +888,24 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
         <button type="button" disabled={relayBusy} onClick={()=>{setError("");setStep("check");}}>{t("System prüfen","Check system")}</button></ActionBar>
     </>}
     {step==="check"&&<>
-      <NetworkMap path={path} https={path==="cgnat"&&https}/>
+      {checking&&<SetupProgress title={t("System wird geprüft","Checking your system")} current={0}
+        steps={[t("Docker, Speicher und Netzwerk prüfen","Check Docker, storage and network"),t("Prüfergebnis anzeigen","Show results")]}
+        back={()=>{requestId.current++;setChecking(false);setStep("configure");}}/>}
+      {busy&&<SetupProgress title={t("Spielhafen wird eingerichtet","Setting up Spielhafen")} current={savingProfile?1:0}
+        steps={[t("Auf ausstehende Änderungen warten","Wait for pending changes"),t("Modus und Zugriff speichern","Save mode and access settings"),t("Zusammenfassung öffnen","Open summary")]}/>}
+      {check&&outcome==="ready"&&<StatusBox tone="good" title={summary}/>}
       {check&&outcome==="blocked"&&<StatusBox tone={check.missing.length?"bad":"neutral"} title={t("Lokaler Spielbetrieb noch nicht bestätigt","Local hosting not yet verified")}>{t("Prüfe die Voraussetzungen. Der Entwurf bleibt gespeichert.","Review the prerequisites. Your draft is saved.")}</StatusBox>}
       {check&&outcome==="local"&&<StatusBox tone="warning" title={summary}>{t("Der externe Zugang ist noch nicht bestätigt. Du kannst bewusst lokal beginnen.","External access is unverified. You can start locally.")}</StatusBox>}
-      {check?<CheckReportView report={check} actions={check.actions} onAction={()=>dockerFix.setOpen(true)}/>:<p className="setting-note">{checking?"System wird geprüft …":"Noch kein Prüfergebnis – klicke auf „Erneut prüfen“."}</p>}
+      {check&&<>
+        {check.missing.length>0&&<ul className="check-list">{check.missing.map(c=><CheckRow key={c.id} check={c} action={c.id==="docker"&&check.actions?.startDocker?<button type="button" className="quiet" onClick={()=>dockerFix.setOpen(true)}>{check.actions.startDocker.label}</button>:undefined}/>)}</ul>}
+        <details className="setup-block" open={outcome==="blocked"||undefined}>
+          <summary translate="no">{t("Prüfdetails","Check details")} · {check.ready.length} OK · {check.recommended.length} {t("Empfehlungen","recommendations")}</summary>
+          <CheckReportView report={check} hideMissing/>
+          <NetworkMap path={path} https={path==="cgnat"&&https}/>
+        </details>
+      </>}
       <div className="wizard-footer">
-        <p className="setting-note">Der Systemcheck läuft live – „Erneut prüfen“ aktualisiert alle Punkte.</p>
+        {!check&&!checking&&<p className="setting-note">{t("Kein Ergebnis. Bitte erneut prüfen.","No results. Please check again.")}</p>}
         <div className="wizard-actions">
           <button type="button" className="quiet" disabled={busy} onClick={()=>{setError("");setStep("configure");}}>Zurück</button>
           <button type="button" className="quiet" disabled={busy||checking} onClick={()=>void refreshCheck()}><SetupIcon name="refresh" size={16}/> {checking?"Prüfe …":"Erneut prüfen"}</button>
@@ -888,6 +923,8 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
         <div><strong>{modes[path].name} · {modes[path].short}</strong>
           <p>{outcome==="blocked"?t("Behebe die offenen Punkte und prüfe erneut. Die Einrichtung wird nach der Anmeldung fortgesetzt.","Resolve the open items and check again. Setup resumes after sign-in."):summary}</p></div>
       </div>
+      <details className="setup-block" open={outcome==="blocked"||undefined}>
+      <summary translate="no">{t("Zugriff und Prüfdetails","Access and check details")} · {openPoints.length} {t("offen","open")}</summary>
       <div className="wizard-summary">
         <div className="summary-tile"><small>DEIN WEG</small><strong><SetupIcon name={savedInfo.icon} size={20}/> {modes[path].name}</strong><p>{modes[path].short}</p></div>
         <div className="summary-tile"><small>ZUGRIFF</small><strong><SetupIcon name="globe" size={20}/> {check?.urls.length===1?"1 Adresse":`${check?.urls.length??0} Adressen`}</strong>
@@ -901,6 +938,7 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
         <h3><SetupIcon name="info" size={18}/> Noch offen – später unter „System“ erledigen</h3>
         <ul className="check-list">{openPoints.map(c=><CheckRow key={c.id} check={c}/>)}</ul>
       </div>}
+      </details>
       {outcome!=="blocked"&&<NextSteps path={savedPath} profile={profile} check={check}/>}
       {outcome!=="blocked"&&savedPath==="cgnat"&&<VpsTunnelBox path="cgnat"/>}
       {outcome==="pair"&&<Fleet/>}

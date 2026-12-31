@@ -2,6 +2,8 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Changed: Zentrierter Fortschrittsdialog beim Start des playit-Agenten, bei der Systemprüfung und beim Speichern. Prüfdetails und Abschlussübersicht sind einklappbar.
+
 - Changed: „Modus ändern“ oben in Einrichtung, Systemprüfung und blockiertem Abschluss. playit.gg mit Docker-Assistent, Schlüsselbeispiel und getrennten Schritten für Spielhafen und Anbieter.
 
 - Changed: Dezenter Button am Einrichtungscode mit Restzeit vom Server, Countdown-Ring und Erneuerung nach Ablauf.
