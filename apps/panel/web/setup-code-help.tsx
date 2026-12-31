@@ -35,8 +35,8 @@ function TerminalHelp({en,index}:{en:boolean;index:number}){
     t("Alternativ: Öffne ein Terminal im Installationsordner und füge diesen Befehl ein.","Alternatively, open a terminal in the installation folder and paste this command.")
   ][index];
   return <Command en={en} label={label} value={index===2
-    ? `node -p "require('fs').readFileSync('data/SETUP-CODE.txt','utf8').split('\\n')[1].slice(-16)"`
-    : "sed -n '2s/^.*: //p' /data/SETUP-CODE.txt"}/>;
+    ? `node -p "'Code: '+require('fs').readFileSync('data/SETUP-CODE.txt','utf8').split('\\n')[1].trim().slice(-16)"`
+    : "sed -n '2s/^.*: /Code: /p' /data/SETUP-CODE.txt"}/>;
 }
 
 export function SetupCodeHelp({en,expired}:{en:boolean;expired:boolean}){
@@ -47,7 +47,7 @@ export function SetupCodeHelp({en,expired}:{en:boolean;expired:boolean}){
   const title=t("Wo finde ich den Code?","Where do I find the code?");
   const windows=/Windows/i.test(navigator.userAgent);
   const port=Number(location.port||(location.protocol==="https:"?443:80));
-  const cmd=`for /f %i in ('docker ps --format "{{.Names}} {{.Ports}}" ^| findstr /L /C:":${port}->3000/tcp"') do @docker exec %i sed -n "2s/^.*: //p" /data/SETUP-CODE.txt`;
+  const cmd=`for /f %i in ('docker ps --format "{{.Names}} {{.Ports}}" ^| findstr /L /C:":${port}->3000/tcp"') do @docker exec %i sed -n "2s/^.*: /Code: /p" /data/SETUP-CODE.txt`;
   const desktop=index===0&&windows;
   const paths=[
     {name:"Docker Desktop",trail:["Containers","Files","data"],steps:[
@@ -88,8 +88,8 @@ export function SetupCodeHelp({en,expired}:{en:boolean;expired:boolean}){
           <li><div>{t("Kopiere den Befehl, füge ihn in die Eingabeaufforderung ein und drücke Enter.","Copy the command, paste it into Command Prompt and press Enter.")}
             <Command label="" value={cmd} en={en}/>
           </div></li>
-          <li><div>{t("Kopiere den 16-stelligen Code aus der Konsole und füge ihn ins Feld „Einrichtungscode“ ein.","Copy the 16-character code from the console and paste it into the “Setup code” field.")}
-            <div className="cmd-preview" aria-hidden="true"><span>C:\&gt;</span> <mark>••••••••••••••••</mark></div>
+          <li><div>{t("Kopiere nur die 16 Zeichen hinter „Code:“ und füge sie ins Feld „Einrichtungscode“ ein.","Copy only the 16 characters after “Code:” and paste them into the “Setup code” field.")}
+            <div className="cmd-preview" aria-hidden="true"><span>Code:</span> <mark>••••••••••••••••</mark></div>
           </div></li>
         </ol>:<>
         <figure aria-hidden="true">
