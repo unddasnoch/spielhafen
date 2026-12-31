@@ -27,7 +27,17 @@ type Field struct {
 type Game struct {
 	ID, Name     string
 	Options      []Field
-	Requirements []struct{ Type, ID string }
+	Requirements []struct {
+		Type, ID string
+		Required bool
+	}
+	Install  struct{ Source string }
+	Variants []json.RawMessage
+	Ports    []struct {
+		Protocol string
+		Offset   int
+		Required bool
+	}
 }
 type Index struct {
 	Version int

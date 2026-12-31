@@ -1,5 +1,11 @@
 # Entscheidungen
 
+## 2.0 · Etappe 13 · 31.12.2026
+
+Der Installationsadapter nutzt die SQLite-Warteschlange. Anbieter liefern einen gebundenen Plan mit Architektur, Version, Dateiliste, Integritätswert, Ressourcen und Konfigurationsrevision. Die Zustimmung zum jeweiligen Lizenzinhalt wird getrennt ermittelt. Das Aufgabenjournal enthält nur Planfingerabdruck, zufälligen Stagingnamen und Eigentumskennung. Im Prüfstand repräsentieren Adapter die Quelle, Speicher- und Ressourcenmessung, Portreservierung, Zugangsprüfung und Startkontrolle.
+
+Für den ZIP-Prüfpfad gelten feste Größen, SHA-256, erlaubte reguläre Dateien, exklusive Neuerstellung und ein isoliertes Arbeitsverzeichnis. Der vertrauenswürdige Starter erhält die geprüfte Installation erst nach Rücklesen der Konfiguration. Unklarer Startzustand führt zur Pause. Nur ein frisch geprüfter eigener Prozess darf bei Abbruch gestoppt werden. Vor dem Start kann die Fortsetzung neu herunterladen; die Bytezählung umfasst wiederholte Arbeit. Nach Startabsicht keine blinde Wiederholung. Unbekannte Reste zur Prüfung liegen lassen. Die Phasenfrist beträgt im Prüfstand zwei Minuten; große Anbieterdownloads benötigen vor Produktivbetrieb getrennte fortsetzbare Abschnitte.
+
 ## 2.0 · Etappe 12 · 31.12.2026
 
 Das versionierte Register entsteht mit `node scripts/registry.ts` aus den 40 vorhandenen Vorlagen und den gesonderten Java-Feldern. Beleg ist der jeweilige 1.x-Quellpfad. Unbekannte Herstellerangaben, Vorrang, Versionsbereiche und ungesicherte Vorgaben bleiben `null`. Die Prüfung der Dateidarstellung beweist keine Wirkung im Spiel. Minecraft Java und Paper bleiben separate Vorlageneinträge. Die 911 Feldzuordnungen sind daher keine Anzahl eindeutiger Spielmechaniken. Anbieterzugänge stehen separat unter requirements.

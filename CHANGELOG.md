@@ -2,6 +2,9 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Added: Installationsassistent und Go-Auftragsadapter mit Lizenzprüfung, isoliertem Entpacken, Konfigurationsprüfung und kontrolliertem Erststart.
+- Known issues: Installationswege über Testadapter geprüft. Produktive Anbieter, Langzeitdownloads und echte Spielstarts stehen aus.
+
 - Added: Versioniertes Register mit 911 Feldzuordnungen, Formular- und API-Prüfung sowie kontogebundene Konfigurationsentwürfe ohne Passwortwerte.
 - Known issues: Herstellerstandards und Wirkung je Spiel müssen separat bestätigt werden. Komponenten noch nicht produktiv angebunden.
 
