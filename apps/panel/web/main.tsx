@@ -368,8 +368,8 @@ function App(){
       </>}
     </>}
     <footer className="project-license" translate="no">
-      <a href="https://github.com/unddasnoch/spielhafen/tree/v2" target="_blank" rel="noreferrer">{english?"Source code":"Quellcode"}</a>
-      {" · "}<a href="https://github.com/unddasnoch/spielhafen/blob/v2/LICENSE" target="_blank" rel="noreferrer">AGPL-3.0-only</a>
+      <a href="https://github.com/unddasnoch/spielhafen/tree/v1.25.0" target="_blank" rel="noreferrer">{english?"Source code":"Quellcode"}</a>
+      {" · "}<a href="https://github.com/unddasnoch/spielhafen/blob/v1.25.0/LICENSE" target="_blank" rel="noreferrer">AGPL-3.0-only</a>
       {" · "}{english?"No warranty":"Ohne Gewährleistung"}
     </footer>
   </main>;

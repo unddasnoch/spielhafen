@@ -23,7 +23,7 @@ export async function playitData(secret:string){
   return data.parse(await request("v1/agents/rundata",{},secret));
 }
 export async function claimStatus(code:string){
-  return z.enum(["WaitingForUserVisit","WaitingForUser","UserAccepted","UserRejected"]).parse(await request("claim/setup",{code,agent_type:"self-managed",version:"1.24.0"}));
+  return z.enum(["WaitingForUserVisit","WaitingForUser","UserAccepted","UserRejected"]).parse(await request("claim/setup",{code,agent_type:"self-managed",version:"1.25.0"}));
 }
 export async function exchangeClaim(code:string){
   const {secret_key}=z.object({secret_key:z.string().min(8)}).parse(await request("claim/exchange",{code}));

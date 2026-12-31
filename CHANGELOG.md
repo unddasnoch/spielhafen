@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.25.0] - 2026-12-31
+
+### Added
+- Geführte Ersteinrichtung, playit.gg-Verknüpfung, animierte Netzwerkwege und geschützter Panel-Reset mit Datenbanksicherung.
+### Changed
+- Standard bereitet neue Spielserver für Heimnetz und manuelle Routerweiterleitung vor. Einrichtungshilfen für Debian, Ubuntu, CasaOS und Unraid.
+### Fixed
+- Relay-Modus erfordert einen gestarteten Agenten. Spieladressen berücksichtigen den Host statt der Docker-Bridge.
+### Known issues
+- Native NAS- und Linux-Prüfungen sowie externe Spielbeitritte stehen aus. Die separate Go-Oberfläche bleibt eine Entwicklungsvorschau.
+
 ## [2.0.0-dev] - 2026-12-31
 
 - Debian/Ubuntu, CasaOS und Unraid: Einrichtungscode-Hilfe, Spieladressen und Docker-Vorlagen aktualisiert. Die README beschreibt die separate Image-Auswahl für den Entwicklungsstand.

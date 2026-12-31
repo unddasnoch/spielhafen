@@ -1,7 +1,7 @@
 {
   "name": "gameserver-panel",
   "license": "AGPL-3.0-only",
-  "version": "1.24.0",
+  "version": "1.25.0",
   "imports": {
     "#panel/jsx-runtime": "./apps/panel/web/jsx-runtime.ts"
   },
