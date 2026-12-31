@@ -1,5 +1,7 @@
 # Spielhafen 2.0 · Etappe 14 · 31.12.2026
 
+Minecraft Java: Lizenz vor Formular, TCP-Port wählbar. Chrome DE/EN 320/1366 mit API-Testantworten: Reihenfolge und automatischer Wechsel vom fehlenden Tunnel zur Adresse ohne Neuladen geprüft. Keine echte Lizenzannahme oder neue Anbieterfreigabe.
+
 Erststart: Neue Spielserver nach der Initialisierung stoppen, währenddessen „Wird installiert“ und Zugriffssperre. Prüfungen: 304 Tests bestanden, drei übersprungen; Chrome 320/1366 mit Testantworten, Docker-Testprozess mit Bereitschaftsmeldung und kontrolliertem Stopp. Echte Neuinstallation je Spiel offen. Ohne spezifisches Logsignal dient ein stabiler Listener als Näherung. playit.gg fordert neue Tunnel erst beim anschließenden regulären Start an.
 
 Persönlicher Neustart unter Windows: `Frisch starten.cmd` bzw. `node scripts/fresh-panel.mjs`. Neubau mit frischen Volumes, Docker-Healthcheck, Prüfung der Ersteinrichtung und Browseraufruf erfolgreich ausgeführt. Bereinigung mit zusätzlichem Spielserver und Agent noch ungeprüft.

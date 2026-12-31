@@ -402,7 +402,7 @@ function PanelVpn({value,change}:{value:boolean;change:(v:boolean)=>void}){
     help={["Erlaubt die VPN-Adresse im Hostfilter des Panels. Netzwerkbindung und Firewall separat prüfen.","Allow the VPN address in the panel host filter. Check the network binding and firewall separately."]}/>
     {english?"Also allow panel access via VPN":"Panel zusätzlich per VPN öffnen"}</label>;
 }
-type RelayPort={id:string;name:string;port:number;protocol:string;address:string;game?:string;purpose?:string;selected:boolean;detected:string[]};
+type RelayPort={id:string;name:string;port:number;protocol:string;address:string;game?:string;purpose?:string;selected:boolean;detected:string[];automatic?:string};
 export function RelayTargets({servers=false,owner}:{servers?:boolean;owner?:string}){
   const t=(de:string,en:string)=>english?en:de;
   const [enabled,enable]=useState(false),[agent,setAgent]=useState("unknown");
@@ -417,16 +417,16 @@ export function RelayTargets({servers=false,owner}:{servers?:boolean;owner?:stri
       const result=await api("relay/targets");
       enable(result.enabled);setAgent(result.agentState);sync(result.synced);pend(result.pending);
       set(result.ports);
-      window.dispatchEvent(new Event("relay-change"));
+      if(port)window.dispatchEvent(new Event("relay-change"));
       if(port)edit(prev=>{const next={...prev};delete next[port.id];return next;});
     }catch{fail(true);}finally{wait(false);}
   }
   useEffect(()=>{void load();},[]);
   useEffect(()=>{
-    if(!enabled||busy||!ports?.some(p=>p.selected&&!p.detected.length&&!p.address)||Object.keys(edited).length)return;
-    const timer=setTimeout(()=>void load(),17000);
+    if(!enabled||busy||!ports?.some(p=>p.selected)||Object.keys(edited).length)return;
+    const timer=setTimeout(()=>void load(),synced&&ports.some(p=>p.selected&&!p.detected.length&&!p.address&&p.automatic!=="waiting")?3000:17000);
     return ()=>clearTimeout(timer);
-  },[enabled,busy,ports,edited]);
+  },[enabled,busy,ports,edited,synced]);
   if(servers&&!enabled)return null;
   const targets=ports?.filter(p=>(p.selected||!servers&&p.address)&&(!owner||p.id.startsWith(owner+":")));
   return <details className="setup-block relay-targets">

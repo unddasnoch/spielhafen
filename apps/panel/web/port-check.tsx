@@ -1,6 +1,7 @@
 import {useEffect,useId,useRef,useState} from "react";
 import {api} from "./main.tsx";
 import {toast} from "./toast.tsx";
+import {english} from "./language.ts";
 import {conflictMessage,type PortConflict} from "../../../packages/system/port-check.ts";
 
 type PortDef={id?:string;protocol:string;hostOffset?:number;container?:number};
@@ -135,7 +136,7 @@ export function portFeedback(check:ReturnType<typeof usePortCheck>){
 
 export function SetupPortField({label,check,onChange}:{label:string;check:ReturnType<typeof usePortCheck>;onChange:(port:number)=>void}){
   const hint=useId();
-  return <div className="setup-field"><label htmlFor={hint+"-input"}>{label} (Pflichtfeld)</label>
+  return <div className="setup-field"><label htmlFor={hint+"-input"}>{label} <span translate="no">{english?"(Required)":"(Pflichtfeld)"}</span></label>
     <input id={hint+"-input"} type="number" inputMode="numeric" className={["port-input",check.className].filter(Boolean).join(" ")}
       min={1024} max={65535} value={check.port||""} required aria-invalid={check.state==="bad"||undefined} aria-describedby={hint}
       onChange={event=>{check.manual();onChange(Number(event.target.value));}}/>

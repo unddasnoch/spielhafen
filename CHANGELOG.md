@@ -2,6 +2,9 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Changed: Minecraft Java zeigt zuerst die Lizenz und danach Name, TCP-Port, Spielerlimit und Whitelist. Portauswahl mit Prüfung und Entwurfsspeicherung.
+- Fixed: Ausstehende playit.gg-Adressen werden automatisch nachgeladen, auch bei Rückkehr zum Tab.
+
 - Changed: Neue Spielserver durchlaufen den Erststart und stoppen automatisch. Während der Initialisierung bleiben Serverdetails und Einstellungen gesperrt. Manuelle Starts bleiben unverändert.
 - Fixed: Das Windows-Testskript erkennt Spielcontainer auch über die gespeicherte Docker-ID.
 

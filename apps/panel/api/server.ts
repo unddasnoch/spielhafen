@@ -1539,7 +1539,7 @@ app.get("/api/overview/network",async()=>{
   }
 });
 
-type Draft={release:Release;revision:string;heap:number;accepted:boolean;name:string;scope:string;exposure?:Exposure;update?:string;cpuCores?:number|null};
+type Draft={release:Release;revision:string;heap:number;accepted:boolean;name:string;port?:number;scope:string;exposure?:Exposure;update?:string;cpuCores?:number|null};
 const draft=()=>get<Draft>("draft");
 const legacy=get<Instance>("instance");
 if(!get("servers"))set("servers",legacy?[{...legacy,port:25565,name:"Paper"}]:[]);
@@ -4053,9 +4053,11 @@ app.get("/api/relay/targets",async()=>{
   }
   const snapshot=active?await relayCache?.result:null;
   const config=get<AutoAgent>("automaticRelay");
-  return {enabled,agentState:active?"running":"unknown",synced:!!snapshot,pending:!!snapshot?.pending.length,
-    ports:ports.map(p=>({...p,automatic:config&&snapshot?.agent_id===config.id&&!config.excluded.includes(p.id.split(":")[0])?
-      get<string>(attemptKey(config.id,p.id))??"waiting":undefined,detected:snapshot&&p.selected?playitAddresses(snapshot,p,gameLanAddresses()):[]}))};
+  const mapped=ports.map(p=>({...p,automatic:config&&snapshot?.agent_id===config.id&&!config.excluded.includes(p.id.split(":")[0])?
+    get<string>(attemptKey(config.id,p.id))??"waiting":undefined,detected:snapshot&&p.selected?playitAddresses(snapshot,p,gameLanAddresses()):[]}));
+  if(snapshot&&relayCache&&relayCache.agent===active?.agent&&mapped.some(p=>p.selected&&!p.detected.length&&!p.address&&p.automatic!=="waiting"))
+    relayCache.until=Math.min(relayCache.until,Date.now()+2500);
+  return {enabled,agentState:active?"running":"unknown",synced:!!snapshot,pending:!!snapshot?.pending.length,ports:mapped};
 });
 
 app.post("/api/relay/targets",async req=>{
@@ -4981,7 +4983,8 @@ app.post("/api/:id/manage",async req=>{
   }finally{step="";}
 });
 app.post("/api/action",async req=>{
-  const {creation,action,heap,revision:seen,id,name,version:requested,kind,exposure,cpuCores}=z.strictObject({
+  const {creation,action,heap,revision:seen,id,name,port:requestedPort,version:requested,kind,exposure,cpuCores}=z.strictObject({
+    port:z.int().min(1024).max(65535).optional(),
     creation:creationSchema,action:z.enum(["prepare","save","decline","accept","install","start","restart","stop"]),
     id:z.uuid().optional(),name:serverName.optional(),version:version.optional(),kind:kindSchema.optional(),
     heap:z.int().optional(),revision:z.string().optional(),exposure:exposureSchema.optional(),cpuCores:z.number().nullable().optional()
@@ -5018,13 +5021,14 @@ app.post("/api/action",async req=>{
       step=`${profile.label}: kompatible Versionen ermitteln`;
       const [release,rev]=await cancellableInstall(()=>Promise.all([prev?.release ?? resolveRelease(current),revision()]));
       set("draft",{update:prev?.update,scope:prev?.scope??token(),release,revision:rev,heap:prev?.heap??(profile.content==="mods"?3072:template.heapMiB!.default),name:prev?.name??`${profile.label} ${servers().length+1}`,exposure:prev?prev.exposure??"local":"network",
-        cpuCores:prev?.cpuCores===undefined?2:prev.cpuCores,accepted:prev?.revision===rev && prev.accepted});
+         port:prev?.port,cpuCores:prev?.cpuCores===undefined?2:prev.cpuCores,accepted:prev?.revision===rev && prev.accepted});
       return {ok:true};
     }
     const d=draft();
     if(!d) throw Error("Bitte Installation erneut öffnen.");
     if(d.release.pack&&requested&&requested!==d.release.version)throw Error("Minecraft-Version wird vom Pack festgelegt.");
     if(name)d.name=name;
+    if(!d.update&&requestedPort!==undefined)d.port=requestedPort;
     if(exposure)d.exposure=exposure;
     if(requested&&requested!==d.release.version)d.release=await resolveRelease(d.release.kind??"paper",requested);
     set("draft",d);
@@ -5080,7 +5084,8 @@ app.post("/api/action",async req=>{
     }
     initialProperties("",creation??{});
     const creationLimits=parseResourceLimits(d.cpuCores,undefined,recommendedResources("minecraft",d.heap));
-    const port=await portFor(allReservedPorts());
+    const port=await portFor(allReservedPorts(),d.port);
+    await requirePorts("minecraft",port);
     let created:Instance|undefined;
     try{
       await cancellableInstall(async()=>{

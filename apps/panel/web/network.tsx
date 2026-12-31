@@ -9,22 +9,30 @@ export function useRelayAddresses(key:string){
   useEffect(()=>{
     set([]);
     if(!key)return;
-    let active=true,request=0;
+    let active=true,loading=false,timer:number;
     async function refresh(){
-      const id=++request;
+      if(!active||loading||document.hidden)return;
+      window.clearTimeout(timer);
+      loading=true;
       const result=await api("relay/targets").catch(()=>null);
-      if(active&&request===id)set(result?.enabled?result.ports.filter((p:RelayAddress)=>p.selected).map((p:RelayAddress)=>({...p,synced:result.synced,pending:result.pending})):[]);
+      loading=false;
+      if(!active)return;
+      const next:RelayAddress[]=result?.enabled?result.ports.filter((p:RelayAddress)=>p.selected).map((p:RelayAddress)=>({...p,synced:result.synced,pending:result.pending})):[];
+      if(result)set(next);
+      const waiting=result?.synced&&next.some(p=>!p.detected.length&&!p.address);
+      timer=window.setTimeout(refresh,waiting?3000:16000);
     }
     void refresh();
-    const timer=setInterval(()=>{if(!document.hidden)void refresh();},16000);
+    document.addEventListener("visibilitychange",refresh);
+    window.addEventListener("focus",refresh);
     window.addEventListener("relay-change",refresh);
-    return ()=>{active=false;clearInterval(timer);window.removeEventListener("relay-change",refresh);};
+    return ()=>{active=false;clearTimeout(timer);document.removeEventListener("visibilitychange",refresh);window.removeEventListener("focus",refresh);window.removeEventListener("relay-change",refresh);};
   },[key]);
   return ports;
 }
 export function RelayAddresses({ports,owner,port,protocol}:{ports:RelayAddress[];owner:string;port?:number;protocol?:string}){
   const targets=ports.filter(p=>p.id.startsWith(owner+":")&&(port===undefined||p.port===port&&p.protocol===protocol));
-  return <>{targets.map(p=><div key={p.id} translate="no" className="relay-public">
+  return <>{targets.map(p=><div key={p.id} translate="no" className="relay-public" aria-live="polite">
     <span className="server-overline">playit.gg{targets.length>1?` · ${p.port}/${p.protocol.toUpperCase()}`:""}</span>
     {p.detected.length?p.detected.map(a=><AddressBox compact address={a} key={a}/>):p.address?<><AddressBox compact address={p.address}/><small>{english?"Manual":"Manuell"}</small></>:!p.synced?<small>ⓘ {english?"Check agent in System":"Agent unter System prüfen"}</small>:p.pending?<small>◷ {english?"Allocation pending":"Zuweisung ausstehend"}</small>:<>
       {p.automatic==="waiting"||p.automatic==="requested"?<small>◷ {english?"Automatic allocation after server start":"Automatische Zuweisung nach Serverstart"}</small>:<a href="https://playit.gg/account/tunnels" target="_blank" rel="noreferrer">{p.automatic?(english?"Check tunnel ↗":"Tunnel prüfen ↗"):(english?"Create tunnel at playit.gg ↗":"Tunnel bei playit.gg anlegen ↗")}</a>}

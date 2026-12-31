@@ -75,6 +75,7 @@ export function useCreation(id:string,kit=false,draft?:{variant?:string;input:Om
       {(required||value!==undefined)&&<GamePassword label={label} required maxLength={o.maxLength} value={value??""} update={update} token={/token/i.test(key)}/>}
     </div>;
     return <OptionField key={key} label={label} type={o.type} value={value} onChange={update}
+      initial={id==="minecraft"&&key==="white-list"?"false":undefined}
       help={id==="minecraft"?translate(fields[key].help):undefined}
       choices={o.type==="choice"?o.values:undefined} maxLength={o.type==="text"?o.maxLength:undefined}
       min={"min" in o?o.min:undefined} max={"max" in o?o.max:undefined}/>;
@@ -83,13 +84,12 @@ export function useCreation(id:string,kit=false,draft?:{variant?:string;input:Om
   const basics=normal.filter(o=>importantOption(optionId(o)));
   const extra=normal.filter(o=>!importantOption(optionId(o)));
   const form=!id||kit&&list?.length===0?null:<div className="setup-block game-access">
-    <h3>{t("Server & Zugang","Server & access")}</h3>
+    {id!=="minecraft"&&<h3>{t("Server & Zugang","Server & access")}</h3>}
     {!!passwords.length&&<><p className="setting-note">{id==="enshrouded"
       ?t("Ohne Gastpasswort ist der Beitritt offen. Für Admin und Freunde erzeugt das Panel zufällige Passwörter, wenn du keine eigenen setzt.","Guests can join freely without a guest password. Admin and friend passwords are randomized unless you set your own.")
       :t("Verwende ein eigenes Passwort je Rolle. Ausschalten löscht die Eingabe.","Use a separate password for each role. Switching off clears the entry.")}</p>
       <div className="setup-fields">{passwords.map(field)}</div></>}
-    {id==="minecraft"&&<p>{t("Zutritt über die Whitelist regeln. Minecraft Java hat kein Beitrittspasswort.","Use the whitelist to control access. Minecraft Java has no join password.")}</p>}
-    {!!basics.length&&<div className="setup-fields game-options">{basics.map(field)}</div>}
+    {id!=="minecraft"&&!!basics.length&&<div className="setup-fields game-options">{basics.map(field)}</div>}
     {reason&&<p role="status">{reason}</p>}
     <GameExtras key={id} count={extra.length}>
     {id==="palworld"&&<p className="setting-note">{t("Der Seed steuert die zufällige Pal-Verteilung bei Region oder All. Hardcore verhindert den normalen Wiedereinstieg nach dem Tod. RCON bleibt intern und verwendet das Administratorpasswort.","The seed controls random Pal spawns in Region or All mode. Hardcore disables normal respawning after death. RCON stays internal and uses the administrator password.")}</p>}
@@ -119,7 +119,7 @@ export function useCreation(id:string,kit=false,draft?:{variant?:string;input:Om
   </div>;
   const selected=kitValues??ordinary;
   const review=(kit?options:list)?.filter(o=>o.type==="password"?enabled.includes(optionId(o)):Object.hasOwn(selected,optionId(o))&&(!kit||importantOption(optionId(o))||draft?.kitDefaults?.[optionId(o)]!==selected[optionId(o)]))??[];
-  return {form:<>{form}{settings.form}
+  return {basicFields:id==="minecraft"?basics.map(field):null,draftForm:id==="minecraft"?settings.form:null,form:<>{form}{id!=="minecraft"&&settings.form}
     {!!id&&!!review.length&&<div className="setup-review" data-game-review="">
       <h3>{t("Ausgewählte Spieleinstellungen","Selected game settings")}</h3>
       <dl>{review.map(o=>{

@@ -1,6 +1,7 @@
 import {useCreation} from "./creation.tsx";
 import {english} from "./language.ts";
-import {SetupAction,SetupNameField,SetupReview} from "./setup-review.tsx";
+import {SetupAction,SetupNameField,SetupReview,setupPortBlocker} from "./setup-review.tsx";
+import {SetupPortField,usePortCheck} from "./port-check.tsx";
 import { useState,useEffect,useRef } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
@@ -45,7 +46,7 @@ const requestLabel=(path:string)=>`/api/${path.split("?")[0]}`;
 
 type Release={version:string;build:number;java:number;kind?:string;loader?:string;pack?:Pack};
 type Profile={id:string;label:string;content:"none"|"mods"|"plugins"};
-type Status={profiles:Profile[];servers:Server[];contact:string;draft:null|{update?:string;scope?:string;secrets:Entry[];name:string;release:Release;revision:string;heap:number;accepted:boolean;exposure?:Exposure;cpuCores?:number|null};
+type Status={profiles:Profile[];servers:Server[];contact:string;draft:null|{update?:string;scope?:string;secrets:Entry[];name:string;port?:number;release:Release;revision:string;heap:number;accepted:boolean;exposure?:Exposure;cpuCores?:number|null};
   instance:null|{release:Release;heap:number};step:string;status:string;termsUrl:string;
   heap:{label:string;min:number;max:number;default?:number}};
 export async function api(path:string,body?:object,extraHeaders?:Record<string,string>){
@@ -134,7 +135,11 @@ function App(){
     if(!res.ok)throw Error(result.error);
   }
   const d=s?.draft;
-  const mc=useCreation(d&&!d.update?"minecraft":"",false,{variant:d?.release.pack?.digest.slice(0,64)??d?.release.kind??"paper",input:{name,heap:ram,resources:mcCpu,exposure,version},restore:saved=>{
+  const [mcPort,setMcPort]=useState(25565);
+  const mcCheck=usePortCheck({kind:"minecraft",port:mcPort,enabled:!!d?.accepted&&!d.update&&page==="Minecraft",autoSelect:setMcPort});
+  const mc=useCreation(d?.accepted&&!d.update?"minecraft":"",false,{variant:d?.release.pack?.digest.slice(0,64)??d?.release.kind??"paper",input:{name,port:mcPort,heap:ram,resources:mcCpu,exposure,version},restore:saved=>{
+    if(saved.port)mcCheck.manual();
+    setMcPort(saved.port??25565);
     rename(saved.name);edit(saved.heap??ram);setMcCpu(saved.resources??resourceDefaults);setExposure(saved.exposure??"local");
     if(saved.version)choose(saved.version);
   }});
@@ -148,7 +153,7 @@ function App(){
     const key=d.scope??d.revision;
     if(syncedDraft.current===key)return;
     syncedDraft.current=key;
-    edit(d.heap);rename(d.name);choose(d.release.version);setExposure(d.exposure??"local");mark([]);
+    edit(d.heap);rename(d.name);setMcPort(d.port??25565);choose(d.release.version);setExposure(d.exposure??"local");mark([]);
     if(!d.release.pack)api("versions?kind="+(d.release.kind??"paper")).then(list).catch(()=>list([]));
   },[d?.scope]);
   const archiveInput=useRef<HTMLInputElement>(null);
@@ -173,6 +178,7 @@ function App(){
           name:d&&name.trim()?name:undefined,version:d&&version&&action!=="decline"?version:undefined,
           heap:["save","install","accept"].includes(action)?ram:undefined,
           cpuCores:["save","install"].includes(action)&&mcCpu?mcCpu.cpuCores:undefined,
+          port:d&&!d.update&&["save","install"].includes(action)?mcPort:undefined,
           exposure:d&&["save","install"].includes(action)?exposure:undefined});
         if(result.missing){
           need({...result.missing,resume:()=>go("Minecraft")});
@@ -290,7 +296,7 @@ function App(){
             {title:"Lizenz und Zusatzanforderungen",details:d.secrets.length?"Lizenz lesen und benötigte API-Schlüssel im verschlüsselten Tresor speichern und prüfen.":"Minecraft-Lizenz lesen und ausdrücklich annehmen.",state:!d.accepted||!secretsReady?"current":"done"},
             {title:"Server einrichten und installieren",details:"Der Download beginnt erst nach Lizenzzustimmung und erfüllten Schlüssel-/Dateianforderungen. Während des Vorgangs kannst du ihn stoppen.",state:d.accepted&&secretsReady?"current":"waiting"},
           ]}/>
-          {pack&&<section className="setup-summary-card">
+          {d.accepted&&pack&&<section className="setup-summary-card">
             <h3>{pack.title} · {pack.version}</h3>
             <p>{pack.count} Dateien · {pack.ram?`RAM-Empfehlung: ${pack.ram} MiB`:"Keine RAM-Empfehlung im Manifest"} · Speicherprüfung: {(pack.space/1073741824).toFixed(1)} GiB</p>
             {pack.skipped.length>0&&<details><summary>Übersprungene Dateien ({pack.skipped.length})</summary>{pack.skipped.map(f=><p key={f}>{f}</p>)}</details>}
@@ -301,7 +307,6 @@ function App(){
               {uploaded.includes(m.hash)?<p className="inline-success">Datei geprüft und hochgeladen.</p>:<FilePicker compact accept=".jar" disabled={busy} title="JAR-Datei auswählen" hint="Heruntergeladene Datei hier ablegen oder auswählen" onSelect={file=>run(async()=>{await api("upload?hash="+m.hash,file);mark(old=>[...old,m.hash]);})}/>}
             </div>)}
           </section>}
-          {!d.accepted&&mc.form}
           {!d.accepted?<section className="minecraft-setup-card">
             <h2>Minecraft-Lizenz</h2>
             <p>Für den Betrieb des Servers ist deine Zustimmung zur Minecraft-Lizenz erforderlich. Bei Ablehnung wird die Installation abgebrochen.</p>
@@ -309,9 +314,12 @@ function App(){
             <div className="form-actions"><button className="quiet" disabled={busy} onClick={()=>action("decline")}>Ablehnen</button><button disabled={busy} onClick={()=>action("accept")}>Annehmen</button></div>
           </section>:<section className="minecraft-setup-card">
             <h2>Server einrichten</h2>
-            {d.secrets.map(e=><SecretField key={e.kind+e.scope} entry={e} refresh={load}/>)}
             <div className="setup-fields">
               <SetupNameField disabled={!!d.update} value={name} onChange={rename}/>
+              {!d.update&&<SetupPortField label="TCP-Port" check={mcCheck} onChange={setMcPort}/>}
+              {mc.basicFields}
+            </div>
+            <div className="setup-fields">
               <label>Minecraft-Version<select disabled={busy||!!pack} value={version} onChange={e=>{
                 const next=e.target.value;
                 run(async()=>{await api("action",{action:"save",version:next});await load();choose(next);});
@@ -319,11 +327,12 @@ function App(){
                 {[...new Set([d.release.version,...versions])].map(v=><option key={v}>{v}</option>)}</select></label>
               <div className="field-group"><NetworkChoice value={exposure} onChange={setExposure}/></div>
             </div>
+            {d.secrets.map(e=><SecretField key={e.kind+e.scope} entry={e} refresh={load}/>)}
             {mc.form}
             {resourceDefaults&&mcCpu?<ResourceFields cpuOnly defaults={resourceDefaults} value={mcCpu} onChange={setMcCpu} disabled={busy}
               leading={<HeapField value={ram} onChange={edit} disabled={busy} recommendedMiB={s?.heap.default}/>}/>
               :<div className="resource-fields"><HeapField value={ram} onChange={edit} disabled={busy} recommendedMiB={s?.heap.default}/><p className="setting-note">{resourceError||"CPU-Auswahl wird geladen …"}</p></div>}
-            {!d.update&&<SetupReview version={version||d.release.version} exposure={exposure} ports="TCP · Freier Hostport wird bei Installation gewählt" resources={mcCpu&&{...mcCpu,memoryMiB:ram+1024}}/>}
+            {!d.update&&<SetupReview version={version||d.release.version} exposure={exposure} ports={`${mcPort} TCP`} resources={mcCpu&&{...mcCpu,memoryMiB:ram+1024}}/>}
             {exposure==="network"&&<p className="setting-note">Der Spielport wird an alle IPv4-Schnittstellen gebunden. Firewall prüfen. Erreichbarkeit ungeprüft.</p>}
             {(d.release.kind==="forge"||d.release.kind==="neoforge")&&!d.update&&(!pack||pack.source==="Import")&&<div className="overlay-box">
               <div className="overlay-head"><div><h3>Optional: Modpack-Auswahl</h3>
@@ -341,9 +350,10 @@ function App(){
             <p className="setting-note">{invalid?`Bitte ${s.heap.min} bis ${s.heap.max} ganze MiB eingeben.`:"Docker benötigt zusätzlich 1024 MiB für die Laufzeit."}</p>
             <div className="form-actions">
               <button className="quiet" disabled={busy||invalid||!validResourceChoice(mcCpu)} onClick={()=>action("save")}>Fortschritt speichern</button>
-              <button disabled={!!mc.reason||busy||invalid||!validResourceChoice(mcCpu)||!name.trim()||pack?.missing.some(m=>!uploaded.includes(m.hash))||d.secrets.some(e=>e.status==="fehlt")} onClick={()=>action("install")}>{d.update?"Sichern und aktualisieren":"Installieren"}</button>
+              <button disabled={!!mc.reason||!d.update&&!!setupPortBlocker(mcCheck)||busy||invalid||!validResourceChoice(mcCpu)||!name.trim()||pack?.missing.some(m=>!uploaded.includes(m.hash))||d.secrets.some(e=>e.status==="fehlt")} onClick={()=>action("install")}>{d.update?"Sichern und aktualisieren":"Installieren"}</button>
               <button className="danger" disabled={busy} onClick={()=>action("decline")}>Installation abbrechen</button>
             </div>
+            {mc.draftForm}
           </section>}
           {message}
         </div>}
