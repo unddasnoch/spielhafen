@@ -2,6 +2,8 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Added: „Frisch starten.cmd“ für Windows-Testinstallationen. Öffnet die Ersteinrichtung erst nach Docker- und API-Prüfung. Alte Datenvolumes bleiben erhalten.
+
 - Added: playit.gg einmalig als selbstverwalteten Agenten verbinden und Tunnel für neue, ausdrücklich ausgewählte Server beim Start anfordern.
 - Fixed: Windows-Testport für TCP und UDP außerhalb fortlaufender dynamischer Reservierungen wählen.
 - Known issues: Automatische Anlage nach Kontofreigabe noch nicht live bestätigt. Beim Löschen oder Portwechsel bleiben Anbietertunnel bestehen.
