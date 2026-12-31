@@ -2,6 +2,8 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Fixed: In der playit.gg-Ersteinrichtung bleibt der Abschluss bis zum bestätigten Agentenstart gesperrt. Vor dem Speichern wird der Container erneut geprüft.
+
 - Changed: Eigener Abschluss für playit.gg mit Containerstatus und Link zur Onlineprüfung. „Meine Server“ zeigt passende Tunnelziele, Protokolle und kopierbare Spieladressen. Tunnel werden bei playit.gg angelegt.
 
 - Fixed: Katalogsuche vom Login getrennt. Automatisch eingetragene Kontonamen werden beim Öffnen verworfen, Zurücksetzen leert auch den Feldinhalt.

@@ -907,12 +907,13 @@ async function detectTailscaleIp(containerRunning?:boolean):Promise<string|null>
     return firstIpv4(r.stdout??"");
   }catch{ return null; }
 }
-async function relayStatus(){
+async function relayStatus(includeLogs=true){
   const docker=await dockerStatus();
   const secret=vault.read("playit-agent-secret","global");
-  const state=await containerStatus(PLAYIT_CONTAINER);
-  const logs=state.exists?await containerLogs(PLAYIT_CONTAINER,25,secret?[secret]:[]):"";
-  return {dockerReachable:docker.reachable,secretStored:Boolean(secret),container:state.exists?state.state:"none",running:state.running,logs,containerName:PLAYIT_CONTAINER,image:PLAYIT_IMAGE};
+  const state=docker.reachable?await networkService(PLAYIT_CONTAINER,PLAYIT_IMAGE):null;
+  const logs=includeLogs&&state?.exists?await containerLogs(PLAYIT_CONTAINER,25,secret?[secret]:[]):"";
+  const started=!!secret&&!!state?.running&&state.id===get<string>("setupRelayStarted");
+  return {dockerReachable:docker.reachable,secretStored:Boolean(secret),container:state?.state??"unknown",running:!!state?.running,started,logs,containerName:PLAYIT_CONTAINER,image:PLAYIT_IMAGE};
 }
 async function vpnStatus(){
   const docker=await dockerStatus();
@@ -1020,6 +1021,8 @@ app.post("/api/setup/profile",async req=>{
   }
   if(body.access==="domain"&&!publicHost) throw userError("Domain fehlt für den Zugriff über Domain / HTTPS.",{hint:"Domain eintragen (z. B. panel.deinedomain.de) oder Zugriff „Heimnetz (LAN)“ bzw. „Nur dieser PC“ wählen."});
   const previous=storedProfile();
+  if(body.path==="relay"&&!previous?.completed&&!(await relayStatus(false)).started)
+    throw userError("Bitte zuerst den playit.gg-Relay-Agenten starten.",{hint:"Unter playit.gg den Agenten starten und den Status erneut prüfen."});
   const details:SetupProfileDetails={...(previous?.details??{})};
   if(body.path==="vpn")details.vpnPanel=body.vpnPanel??previous?.details?.vpnPanel??false;
   if(body.vpnProvider) details.vpnProvider=body.vpnProvider;
@@ -1083,7 +1086,7 @@ app.get("/api/setup/check",async req=>{
     docker:{reachable:!!docker?.reachable,version:docker?.version,error:docker?.error},
     totalMemoryMiB:Math.round((Number(ram)||totalmem())/(1024*1024)),freeDiskGiB,dataWritable,dataDir:absolutePath(data),port,
     inContainer:inContainer(),listenHost,publicBind:process.env.PANEL_PUBLIC_BIND||undefined,lanIps,publicHost,vpsHost,publicIp,vpsCheck,domainCheck,tls:isHttps(req),
-    vpnProvider,vpnAddress,tailscaleIp,relaySecretStored,relayAgentRunning:relayAgent?.running};
+    vpnProvider,vpnAddress,tailscaleIp,relaySecretStored,relayAgentRunning:relayAgent?.running&&(!get("setupPending")||relayAgent.id===get<string>("setupRelayStarted"))};
   const report=evaluateChecks(input);
   await storageChecks(report,data,keyPath(data),inContainer(),local,inspect);
   if(docker?.reachable&&!engineOS){
@@ -1103,7 +1106,7 @@ app.post("/api/setup/relay-secret",async req=>{
   catch{ throw userError("playit.gg Agent-Secret ungültig.",{hint:"Bei playit.gg unter Download → Other → Start Docker setup nur den Wert hinter SECRET_KEY= kopieren."}); }
   return {ok:true,secretStored:true};
 });
-app.get("/api/relay/status",async()=>await relayStatus());
+app.get("/api/relay/status",async req=>await relayStatus((req.query as {brief?:string}).brief!=="1"));
 app.post("/api/relay/start",async req=>{
   const body=z.strictObject({secret:z.string().max(4096).optional()}).parse(req.body??{});
   const docker=await dockerStatus();
@@ -1130,10 +1133,10 @@ app.post("/api/relay/start",async req=>{
     throw userError("Relay-Agent konnte nicht gestartet werden.",{hint:"Docker prüfen und erneut versuchen. Auf Linux nutzt der Agent --network host; unter Windows/macOS (Docker Desktop) kann das fehlschlagen.",...(/Cannot connect|permission denied/i.test(detail)?{fix:"Docker-Socket/Rechte prüfen (Systemcheck unter „System“)."}:{})});
   }
   await new Promise(resolve=>setTimeout(resolve,3000));
-  const state=await containerStatus(PLAYIT_CONTAINER);
-  const status=await relayStatus();
+  const state=await networkService(PLAYIT_CONTAINER,PLAYIT_IMAGE);
   if(!state.running) throw userError("Relay-Agent ist nicht aktiv.",{hint:"Meist ist das Agent-Secret falsch oder abgelaufen. Auf playit.gg einen neuen Agenten anlegen, Secret neu speichern und erneut starten. Die Logs stehen unter „Relay-Host (playit.gg)“."});
-  return {ok:true,...status};
+  set("setupRelayStarted",state.id);
+  return {ok:true,...await relayStatus()};
 });
 async function networkService(name:string,image:string){
   const state=await containerStatus(name);
@@ -1150,6 +1153,7 @@ app.post("/api/relay/stop",async()=>{
     try{ await dockerCli(["stop",state.id],{timeout:30000}); }
     catch{ throw userError("Relay-Agent konnte nicht gestoppt werden.",{hint:"Docker prüfen (Systemcheck unter „System“) und erneut versuchen."}); }
   }
+  set("setupRelayStarted","");
   return {ok:true,...await relayStatus()};
 });
 app.get("/api/vpn/status",async()=>await vpnStatus());

@@ -26,7 +26,7 @@ type CheckAction={label:string;explanation:string};
 type CheckResponse=CheckReport&{path:SetupPath;access:AccessMode;detectedAccess:AccessMode;publicHost:string|null;vpsHost:string|null;
   vpnProvider:VpnProvider|null;vpnAddress:string|null;tailscaleIp:string|null;recommendedPath:SetupPath|null;urls:UrlEntry[];lanIps:string[];
   currentHost:string;actions:{startDocker?:CheckAction}};
-type RelayStatus={dockerReachable:boolean;secretStored:boolean;container:string;running:boolean;logs:string;containerName:string;image:string};
+type RelayStatus={dockerReachable:boolean;secretStored:boolean;container:string;running:boolean;started:boolean;logs:string;containerName:string;image:string};
 type VpnStatus={automatic:boolean;dockerReachable:boolean;tailscale:{container:string;running:boolean;ip:string|null;keyStored:boolean;logs:string;containerName:string;image:string};zerotier:{automatic:boolean}};
 type Step="account"|"path"|"configure";
 
@@ -467,7 +467,7 @@ function SetupProgress({title,steps,current,back}:{title:string;steps:string[];c
   </dialog>;
 }
 
-function RelayBox({disabled,onChanged,onBusy}:{disabled:boolean;onChanged:()=>void;onBusy?:(value:boolean)=>void}){
+function RelayBox({disabled,onChanged,onBusy,onReady}:{disabled:boolean;onChanged:()=>void;onBusy?:(value:boolean)=>void;onReady?:(value:boolean)=>void}){
   const [starting,setStarting]=useState<number>();
   const t=(de:string,en:string)=>english?en:de;
   const [status,setStatus]=useState<RelayStatus>();
@@ -477,11 +477,22 @@ function RelayBox({disabled,onChanged,onBusy}:{disabled:boolean;onChanged:()=>vo
   const [busy,setBusy]=useState(false);
   const [dialogError,setDialogError]=useState("");
   useEffect(()=>{onBusy?.(busy);return ()=>onBusy?.(false);},[busy,onBusy]);
-  async function load(){
-    try{ setStatus(await api("relay/status") as RelayStatus); setError(""); }
-    catch(e){ setStatus(undefined);setError(errorText(e)); }
+  const generation=useRef(0);
+  async function load(brief=false){
+    const id=++generation.current;
+    try{
+      const next=await api(brief?"relay/status?brief=1":"relay/status") as RelayStatus;
+      if(id!==generation.current)return;
+      setStatus(old=>brief?{...next,logs:old?.logs??""}:next);setError("");
+    }catch(e){if(id===generation.current){setStatus(undefined);setError(errorText(e));}}
   }
-  useEffect(()=>{ void load(); },[]);
+  useEffect(()=>{void load();return ()=>{generation.current++;onReady?.(false);};},[onReady]);
+  useEffect(()=>{
+    onReady?.(!!status?.started&&status.running&&status.dockerReachable&&!busy);
+    if(!onReady||busy||!status?.running)return;
+    const timer=window.setTimeout(()=>void load(true),5000);
+    return ()=>clearTimeout(timer);
+  },[status,busy,onReady]);
   async function saveSecret(){
     if(!secret.trim()) return;
     setBusy(true); setError("");
@@ -516,7 +527,7 @@ function RelayBox({disabled,onChanged,onBusy}:{disabled:boolean;onChanged:()=>vo
       <p translate="no">{t("Im angezeigten Docker-Befehl steht der Schlüssel hinter ","In the Docker command, find ")}<code>SECRET_KEY=</code>{t(". Kopiere nur den Wert bis zum nächsten Leerzeichen, ohne Anführungszeichen. Führe den Befehl nicht aus.",". Copy only the value up to the next space, without quotes. Do not run the command.")}</p>
       <code className="playit-example" translate="no">-e SECRET_KEY=<mark>••••••••••••</mark> ghcr.io/…</code>
       <details><summary translate="no">{t("Ich sehe nur einen Link oder einen Code","I only see a link or a code")}</summary>
-        <p translate="no">{t("Die Windows-App verbindet sich über ihren eigenen Link. Ein Claim-Code ist kein Docker-Schlüssel. Wenn die App bereits läuft, richte den Tunnel dort ein und starte hier keinen zweiten Agenten. Spielhafen prüft nur seinen eigenen Container.","The Windows app links through its own link. A claim code is not a Docker key. If the app is already running, use it for the tunnel and skip starting a second agent here. Spielhafen checks only its own container.")}</p>
+        <p translate="no">{t("Dieser Modus benötigt den Docker-Agenten von Spielhafen. Der Code der Windows-App funktioniert hier nicht. Wenn du die App separat verwaltest, wähle den lokalen Modus.","This mode requires the Docker agent managed by Spielhafen. A Windows app claim code will not work here. Choose local mode if you manage the app separately.")}</p>
         <a href="https://playit.gg/download/other#docker" target="_blank" rel="noreferrer">Other options → Docker → Start Docker setup ↗</a>
       </details>
       <strong translate="no">{t("2. Hier in Spielhafen starten","2. Start the agent here in Spielhafen")}</strong>
@@ -535,7 +546,7 @@ function RelayBox({disabled,onChanged,onBusy}:{disabled:boolean;onChanged:()=>vo
     {status&&!status.running&&!canStart&&!invalid&&<small translate="no">{!status.dockerReachable?t("Prüfe Docker im Systemcheck.","Check Docker in the system check."):t("Füge den Schlüssel ein, um „Relay-Agent starten“ zu aktivieren.","Paste the key to enable “Start relay agent”.")}</small>}
     <ActionBar>
       {!status?.running&&status?.container==="none"&&<button type="button" className="quiet" disabled={disabled||busy||invalid||!secret.trim()} onClick={()=>void saveSecret()}>Secret speichern</button>}
-      {status?.running
+      {status?.running&&(!onReady||status.started||!status.secretStored)
         ? <button type="button" className="quiet" disabled={disabled||busy} onClick={()=>{setDialogError("");setDialog("stop");}}>Relay-Agent stoppen</button>
         : <button type="button" translate="no" disabled={disabled||busy||!canStart} onClick={()=>{setDialogError("");setDialog("start");}}>{t("Relay-Agent starten","Start relay agent")}</button>}
       <button type="button" className="quiet" disabled={disabled||busy} onClick={()=>void load()}><SetupIcon name="refresh" size={15}/> Status aktualisieren</button>
@@ -594,6 +605,7 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
   const t=(de:string,eng:string)=>en?eng:de;
   const [step,setStep]=useState<Step>(auth.authenticated?"path":"account");
   const [relayBusy,setRelayBusy]=useState(false);
+  const [relayReady,setRelayReady]=useState(false);
   const [phase,setPhase]=useState<"confirm"|"draft"|"check"|"save"|"failed"|"done">();
   const [expired,setExpired]=useState(false);
   const [clock,setClock]=useState<{end:number;ttl:number}>();
@@ -611,6 +623,7 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
   const [checking,setChecking]=useState(false);
   const [error,setError]=useState("");
   const [path,setPath]=useState<Mode>("local");
+  const needsRelay=path==="relay"&&!relayReady;
   const [vpnPanel,allowVpn]=useState(false),[https,allowHttps]=useState(false);
   const [access,setAccess]=useState<AccessMode>("local");
   const [publicHost,setPublicHost]=useState("");
@@ -898,7 +911,7 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
         onCheck={()=>void refreshCheck()} checking={checking} disabled={busy}/>:null}
       {path==="fleet"&&<Fleet/>}
       {path==="vpn"&&<><VpnBox provider={vpnProvider} onProvider={v=>{if(v!==vpnProvider){setVpnAddress("");allowVpn(false);}setVpnProvider(v);}} vpnAddress={vpnAddress} onVpnAddress={setVpnAddress} disabled={busy} onChanged={()=>{}}/><PanelVpn value={vpnPanel} change={allowVpn}/></>}
-      {path==="relay"&&<RelayBox disabled={busy} onBusy={setRelayBusy} onChanged={()=>{}}/>}
+      {path==="relay"&&<RelayBox disabled={busy} onBusy={setRelayBusy} onReady={setRelayReady} onChanged={()=>{}}/>}
       {path==="local"&&<div className="setup-block">
         <h3>{t("Zugriff auf das Panel","Panel access")}</h3>
         <p>{t("Spielports wählst du bei der Servererstellung. Bestehende Weiterleitungen, IPv6 und öffentliche Hosts können Zugriffe von außen ermöglichen.","Choose game ports during server creation. Existing forwarding, IPv6 and public hosts can allow external access.")}</p>
@@ -909,8 +922,9 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
         <small>{t("Bei Zugriff über ein NAS oder einen anderen Rechner bleibt der Netzwerkzugang ausgewählt. Downloads und Spielkonten hängen vom Spiel ab.","When connecting to a NAS or another computer, network access stays selected. Downloads and accounts depend on the game.")}</small>
       </div>}
       {check&&path==="cgnat"&&<CheckReportView report={check} actions={check.actions} onAction={()=>dockerFix.setOpen(true)}/>}
+      {needsRelay&&<StatusBox tone="neutral" title={t("Starte zuerst den Relay-Agenten. Sobald er läuft, kannst du die Einrichtung abschließen.","Start the relay agent first. You can finish setup once it is running.")}/>}
       <ActionBar><button className="quiet" type="button" disabled={relayBusy} onClick={()=>{setError("");setStep("path");}}>{t("Zurück","Back")}</button>
-        <button type="button" disabled={relayBusy||checking} onClick={()=>{setError("");setPhase("confirm");}}>{t("Einrichtung abschließen","Finish setup")}</button></ActionBar>
+        <button type="button" disabled={relayBusy||checking||needsRelay} onClick={()=>{setError("");setPhase("confirm");}}>{t("Einrichtung abschließen","Finish setup")}</button></ActionBar>
     </>}
     {phase&&<FinishWindow back={phase==="done"?()=>onDone(false):preparing?undefined:editSetup}>
       <div className={preparing?"setup-orbit":"finish-symbol"} aria-hidden="true"><SetupIcon name={phase==="done"?"check":phase==="failed"?"alert":"globe"} size={30}/></div>
@@ -919,7 +933,8 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
         <p translate="no">{modes[path].name} · {modes[path].short}</p>
         <p translate="no">{t("Spielhafen prüft dein System und speichert deine Einstellungen. Den Modus kannst du später unter „System“ ändern.","Spielhafen will check your system and save your settings. You can change modes later under System.")}</p>
         {path==="relay"?<p translate="no">{t("Dein Spieltunnel folgt nach der Servererstellung. Das Panel bleibt außerhalb des Tunnels.","Set up your game tunnel after creating a server. The panel stays outside the tunnel.")}</p>:path!=="local"&&<p translate="no">{t("Du kannst lokal starten, auch wenn der externe Zugang noch ungeprüft ist.","You can start locally even if external access is unverified.")}</p>}
-        <ActionBar><button type="button" className="quiet" onClick={editSetup}>{t("Zurück","Back")}</button><button type="button" onClick={()=>void finish()}>{t("Ja, einrichten","Yes, finish setup")}</button></ActionBar>
+        {needsRelay&&<StatusBox tone="warning" title={t("Zurück zur Einrichtung und Relay-Agent erneut starten.","Go back and restart the relay agent.")}/>}
+        <ActionBar><button type="button" className="quiet" onClick={editSetup}>{t("Zurück","Back")}</button><button type="button" disabled={needsRelay} onClick={()=>void finish()}>{t("Ja, einrichten","Yes, finish setup")}</button></ActionBar>
       </>}
       {preparing&&<ol className="finish-list" aria-live="polite">
         {([["draft",t("Auf ausstehende Änderungen warten","Wait for pending changes")],["check",t("Docker, Speicher und Netzwerk prüfen","Check Docker, storage and network")],["save",t("Modus und Zugriff speichern","Save mode and access settings")]]).map(([id,label],i)=>
@@ -928,7 +943,7 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
       {phase==="failed"&&<>
         <StatusBox tone={error||check?.missing.length?"bad":"neutral"} title={error||t("Voraussetzungen prüfen und erneut versuchen.","Review the prerequisites and retry.")}/>
         {check&&<CheckReportView report={check} actions={check.actions} onAction={()=>{editSetup();dockerFix.setOpen(true);}}/>}
-        <ActionBar><button type="button" className="quiet" onClick={editSetup}>{t("Zurück","Back")}</button><button type="button" onClick={()=>void finish()}>{t("Erneut versuchen","Retry")}</button></ActionBar>
+        <ActionBar><button type="button" className="quiet" onClick={editSetup}>{t("Zurück","Back")}</button>{!needsRelay&&<button type="button" onClick={()=>void finish()}>{t("Erneut versuchen","Retry")}</button>}</ActionBar>
       </>}
     {phase==="done"&&<div className="wizard-success">
       {outcome==="relay"?<>

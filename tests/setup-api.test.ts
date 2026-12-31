@@ -148,6 +148,9 @@ test("Setup-API: Konto, Wege, Systemcheck, Host-Filter und Persistenz",async t=>
   assert.ok(r.body.missing.some((c:any)=>c.id==="vps"),"ungültige VPS-Angabe wird als fehlend behandelt");
 
   // Profil speichern: Validierung und Erfolg
+  const missingAgent=await call(port,"/api/setup/profile",{method:"POST",cookie,body:{path:"relay",access:"local"}});
+  assert.equal(missingAgent.status,400);
+  assert.match(missingAgent.body.error,/Relay-Agent/);
   assert.equal((await call(port,"/api/setup/profile",{method:"POST",cookie,body:{path:"local",access:"domain"}})).status,400);
   r=await call(port,"/api/setup/profile",{method:"POST",cookie,body:{path:"local",access:"domain",publicHost:"https://panel.example.de"}});
   assert.equal(r.status,400);

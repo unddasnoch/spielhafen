@@ -329,10 +329,11 @@ test("Abschluss trennt lokale Voraussetzungen, externe Wege und Fleet",()=>{
   assert.equal(setupOutcome("local",evaluateChecks({...base,engineOS:"windows"})),"blocked");
   assert.equal(setupOutcome("local",{...evaluateChecks(base),unverified:true}),"blocked");
   for(const path of ["vpn","relay","cgnat"] as const){
-    assert.equal(setupOutcome(path,evaluateChecks({...base,path})),path==="relay"?"relay":"local");
+    assert.equal(setupOutcome(path,evaluateChecks({...base,path})),path==="relay"?"blocked":"local");
     assert.equal(setupOutcome(path,evaluateChecks({...base,path,docker:{reachable:false}})),"blocked");
   }
   const relay=evaluateChecks({...base,path:"relay",relaySecretStored:true,relayAgentRunning:true});
+  assert.equal(setupOutcome("relay",evaluateChecks({...base,path:"relay",relaySecretStored:true,relayAgentRunning:false})),"blocked");
   assert.equal(setupOutcome("relay",relay),"relay");
   assert.ok(relay.ready.some(c=>c.id==="relayAgent"));
   assert.equal(setupOutcome("relay",{...relay,unverified:true}),"blocked");
