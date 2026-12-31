@@ -2,6 +2,9 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Fixed: Bedrock startet bei fehlender oder leerer server.properties nicht mit Ersatzwerten.
+- Added: Isolierte G14-Prüfungen für Java, Bedrock, Factorio und Core Keeper. Core Keeper zweimal Exit 137 beim Stoppen, Weltübernahme offen.
+
 - Added: Variantenmatrix mit Katalogabgleich und isolierte Praxistests für Terraria und open.mp.
 - Fixed: TShock bricht bei fehlender, leerer oder unlesbarer Serverkonfiguration vor dem Start mit Exit 42 ab.
 

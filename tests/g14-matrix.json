@@ -160,55 +160,55 @@
       "build": "1.27.0.22",
       "url": "https://net-secondary.web.minecraft-services.net/api/v1.0/download/links?platform=serverBedrockLinux",
       "bytes": 101967456,
-      "blocker": "EULA",
+      "blocker": "",
       "results": [
         {
           "test": "T14.bedrock.preview.01",
           "name": "source",
-          "state": "metadata",
+          "state": "live",
           "evidence": "https://net-secondary.web.minecraft-services.net/api/v1.0/download/links?platform=serverBedrockLinux"
         },
         {
           "test": "T14.bedrock.preview.02",
           "name": "requirements",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs preview"
         },
         {
           "test": "T14.bedrock.preview.03",
           "name": "install",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs preview"
         },
         {
           "test": "T14.bedrock.preview.04",
           "name": "settings",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "partial",
+          "evidence": "scripts/g14-live.mjs preview; TCP6 19132 offline, no UDP evidence"
         },
         {
           "test": "T14.bedrock.preview.05",
           "name": "credentials",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "open",
+          "evidence": "No live evidence in this run"
         },
         {
           "test": "T14.bedrock.preview.06",
           "name": "world-input",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs preview; seed 147258369 before and after byte-compared world restore; worlds/world/level.dat, offline mode"
         },
         {
           "test": "T14.bedrock.preview.07",
           "name": "world-effect",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs preview; seed 147258369 before and after byte-compared world restore; worlds/world/level.dat, offline mode"
         },
         {
           "test": "T14.bedrock.preview.08",
           "name": "local",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "partial",
+          "evidence": "scripts/g14-live.mjs preview; TCP6 19132 offline, no UDP evidence"
         },
         {
           "test": "T14.bedrock.preview.09",
@@ -225,38 +225,38 @@
         {
           "test": "T14.bedrock.preview.11",
           "name": "restart",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs preview; seed 147258369 before and after byte-compared world restore; worlds/world/level.dat, offline mode"
         },
         {
           "test": "T14.bedrock.preview.12",
           "name": "restore",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs preview; seed 147258369 before and after byte-compared world restore; worlds/world/level.dat, offline mode"
         },
         {
           "test": "T14.bedrock.preview.13",
           "name": "update",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "open",
+          "evidence": "No live evidence in this run"
         },
         {
           "test": "T14.bedrock.preview.14",
           "name": "rollback",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "partial",
+          "evidence": "Online mode failed without Minecraft services; fresh offline installation started"
         },
         {
           "test": "T14.bedrock.preview.15",
           "name": "extensions",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "open",
+          "evidence": "No live evidence in this run"
         },
         {
           "test": "T14.bedrock.preview.16",
           "name": "cleanup",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs preview"
         }
       ]
     },
@@ -266,55 +266,55 @@
       "build": "1.26.71.1",
       "url": "https://net-secondary.web.minecraft-services.net/api/v1.0/download/links?platform=serverBedrockLinux",
       "bytes": 102077898,
-      "blocker": "EULA",
+      "blocker": "",
       "results": [
         {
           "test": "T14.bedrock.release.01",
           "name": "source",
-          "state": "metadata",
+          "state": "live",
           "evidence": "https://net-secondary.web.minecraft-services.net/api/v1.0/download/links?platform=serverBedrockLinux"
         },
         {
           "test": "T14.bedrock.release.02",
           "name": "requirements",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs release"
         },
         {
           "test": "T14.bedrock.release.03",
           "name": "install",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs release"
         },
         {
           "test": "T14.bedrock.release.04",
           "name": "settings",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "partial",
+          "evidence": "scripts/g14-live.mjs release; TCP6 19132 offline, no UDP evidence"
         },
         {
           "test": "T14.bedrock.release.05",
           "name": "credentials",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "open",
+          "evidence": "No live evidence in this run"
         },
         {
           "test": "T14.bedrock.release.06",
           "name": "world-input",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs release; seed 147258369 before and after byte-compared world restore; worlds/world/level.dat, offline mode"
         },
         {
           "test": "T14.bedrock.release.07",
           "name": "world-effect",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs release; seed 147258369 before and after byte-compared world restore; worlds/world/level.dat, offline mode"
         },
         {
           "test": "T14.bedrock.release.08",
           "name": "local",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "partial",
+          "evidence": "scripts/g14-live.mjs release; TCP6 19132 offline, no UDP evidence"
         },
         {
           "test": "T14.bedrock.release.09",
@@ -331,38 +331,38 @@
         {
           "test": "T14.bedrock.release.11",
           "name": "restart",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs release; seed 147258369 before and after byte-compared world restore; worlds/world/level.dat, offline mode"
         },
         {
           "test": "T14.bedrock.release.12",
           "name": "restore",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs release; seed 147258369 before and after byte-compared world restore; worlds/world/level.dat, offline mode"
         },
         {
           "test": "T14.bedrock.release.13",
           "name": "update",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "open",
+          "evidence": "No live evidence in this run"
         },
         {
           "test": "T14.bedrock.release.14",
           "name": "rollback",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "partial",
+          "evidence": "Online mode failed without Minecraft services; fresh offline installation started"
         },
         {
           "test": "T14.bedrock.release.15",
           "name": "extensions",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "open",
+          "evidence": "No live evidence in this run"
         },
         {
           "test": "T14.bedrock.release.16",
           "name": "cleanup",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs release"
         }
       ]
     },
@@ -397,58 +397,58 @@
     {
       "id": "core-keeper.standard",
       "scope": "required",
-      "build": "27121972",
+      "build": "27381648",
       "url": "https://api.steamcmd.net/v1/info/1963720",
       "bytes": 192830624,
-      "blocker": "SteamCMD consent; third-party depot metadata",
+      "blocker": "",
       "results": [
         {
           "test": "T14.core-keeper.standard.01",
           "name": "source",
-          "state": "metadata",
+          "state": "live",
           "evidence": "https://api.steamcmd.net/v1/info/1963720"
         },
         {
           "test": "T14.core-keeper.standard.02",
           "name": "requirements",
-          "state": "blocked",
-          "evidence": "SteamCMD consent; third-party depot metadata"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs core"
         },
         {
           "test": "T14.core-keeper.standard.03",
           "name": "install",
-          "state": "blocked",
-          "evidence": "SteamCMD consent; third-party depot metadata"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs core"
         },
         {
           "test": "T14.core-keeper.standard.04",
           "name": "settings",
-          "state": "blocked",
-          "evidence": "SteamCMD consent; third-party depot metadata"
+          "state": "partial",
+          "evidence": "scripts/g14-live.mjs core; UDP 7777 only"
         },
         {
           "test": "T14.core-keeper.standard.05",
           "name": "credentials",
-          "state": "blocked",
-          "evidence": "SteamCMD consent; third-party depot metadata"
+          "state": "open",
+          "evidence": "No live evidence in this run"
         },
         {
           "test": "T14.core-keeper.standard.06",
           "name": "world-input",
-          "state": "blocked",
-          "evidence": "SteamCMD consent; third-party depot metadata"
+          "state": "open",
+          "evidence": "No live evidence in this run"
         },
         {
           "test": "T14.core-keeper.standard.07",
           "name": "world-effect",
           "state": "blocked",
-          "evidence": "SteamCMD consent; third-party depot metadata"
+          "evidence": "No world file identified offline"
         },
         {
           "test": "T14.core-keeper.standard.08",
           "name": "local",
-          "state": "blocked",
-          "evidence": "SteamCMD consent; third-party depot metadata"
+          "state": "partial",
+          "evidence": "scripts/g14-live.mjs core; UDP 7777 only"
         },
         {
           "test": "T14.core-keeper.standard.09",
@@ -465,38 +465,38 @@
         {
           "test": "T14.core-keeper.standard.11",
           "name": "restart",
-          "state": "blocked",
-          "evidence": "SteamCMD consent; third-party depot metadata"
+          "state": "failed",
+          "evidence": "scripts/g14-live.mjs core; exit 137 twice, data copy only, no world verified"
         },
         {
           "test": "T14.core-keeper.standard.12",
           "name": "restore",
-          "state": "blocked",
-          "evidence": "SteamCMD consent; third-party depot metadata"
+          "state": "failed",
+          "evidence": "scripts/g14-live.mjs core; exit 137 twice, data copy only, no world verified"
         },
         {
           "test": "T14.core-keeper.standard.13",
           "name": "update",
-          "state": "blocked",
-          "evidence": "SteamCMD consent; third-party depot metadata"
+          "state": "open",
+          "evidence": "No live evidence in this run"
         },
         {
           "test": "T14.core-keeper.standard.14",
           "name": "rollback",
-          "state": "blocked",
-          "evidence": "SteamCMD consent; third-party depot metadata"
+          "state": "open",
+          "evidence": "No live evidence in this run"
         },
         {
           "test": "T14.core-keeper.standard.15",
           "name": "extensions",
-          "state": "blocked",
-          "evidence": "SteamCMD consent; third-party depot metadata"
+          "state": "open",
+          "evidence": "No live evidence in this run"
         },
         {
           "test": "T14.core-keeper.standard.16",
           "name": "cleanup",
-          "state": "blocked",
-          "evidence": "SteamCMD consent; third-party depot metadata"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs core"
         }
       ]
     },
@@ -554,55 +554,55 @@
       "build": "2.1.28",
       "url": "https://factorio.com/api/latest-releases",
       "bytes": 62999124,
-      "blocker": "terms",
+      "blocker": "",
       "results": [
         {
           "test": "T14.factorio.experimental.01",
           "name": "source",
-          "state": "metadata",
+          "state": "live",
           "evidence": "https://factorio.com/api/latest-releases"
         },
         {
           "test": "T14.factorio.experimental.02",
           "name": "requirements",
-          "state": "blocked",
-          "evidence": "terms"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs experimental"
         },
         {
           "test": "T14.factorio.experimental.03",
           "name": "install",
-          "state": "blocked",
-          "evidence": "terms"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs experimental"
         },
         {
           "test": "T14.factorio.experimental.04",
           "name": "settings",
-          "state": "blocked",
-          "evidence": "terms"
+          "state": "partial",
+          "evidence": "scripts/g14-live.mjs experimental; UDP 34197 and local RCON"
         },
         {
           "test": "T14.factorio.experimental.05",
           "name": "credentials",
-          "state": "blocked",
-          "evidence": "terms"
+          "state": "partial",
+          "evidence": "scripts/g14-live.mjs experimental; generated RCON secret worked locally"
         },
         {
           "test": "T14.factorio.experimental.06",
           "name": "world-input",
-          "state": "blocked",
-          "evidence": "terms"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs experimental; seed 147258369 before and after byte-compared world restore; RCON surface query, build 88205"
         },
         {
           "test": "T14.factorio.experimental.07",
           "name": "world-effect",
-          "state": "blocked",
-          "evidence": "terms"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs experimental; seed 147258369 before and after byte-compared world restore; RCON surface query, build 88205"
         },
         {
           "test": "T14.factorio.experimental.08",
           "name": "local",
-          "state": "blocked",
-          "evidence": "terms"
+          "state": "partial",
+          "evidence": "scripts/g14-live.mjs experimental; UDP 34197 and local RCON"
         },
         {
           "test": "T14.factorio.experimental.09",
@@ -619,38 +619,38 @@
         {
           "test": "T14.factorio.experimental.11",
           "name": "restart",
-          "state": "blocked",
-          "evidence": "terms"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs experimental; seed 147258369 before and after byte-compared world restore; RCON surface query, build 88205"
         },
         {
           "test": "T14.factorio.experimental.12",
           "name": "restore",
-          "state": "blocked",
-          "evidence": "terms"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs experimental; seed 147258369 before and after byte-compared world restore; RCON surface query, build 88205"
         },
         {
           "test": "T14.factorio.experimental.13",
           "name": "update",
           "state": "blocked",
-          "evidence": "terms"
+          "evidence": "Both channels returned build 88205"
         },
         {
           "test": "T14.factorio.experimental.14",
           "name": "rollback",
-          "state": "blocked",
-          "evidence": "terms"
+          "state": "open",
+          "evidence": "No live evidence in this run"
         },
         {
           "test": "T14.factorio.experimental.15",
           "name": "extensions",
-          "state": "blocked",
-          "evidence": "terms"
+          "state": "open",
+          "evidence": "No live evidence in this run"
         },
         {
           "test": "T14.factorio.experimental.16",
           "name": "cleanup",
-          "state": "blocked",
-          "evidence": "terms"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs experimental"
         }
       ]
     },
@@ -660,55 +660,55 @@
       "build": "2.1.28",
       "url": "https://factorio.com/api/latest-releases",
       "bytes": 62999124,
-      "blocker": "terms",
+      "blocker": "",
       "results": [
         {
           "test": "T14.factorio.stable.01",
           "name": "source",
-          "state": "metadata",
+          "state": "live",
           "evidence": "https://factorio.com/api/latest-releases"
         },
         {
           "test": "T14.factorio.stable.02",
           "name": "requirements",
-          "state": "blocked",
-          "evidence": "terms"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs stable"
         },
         {
           "test": "T14.factorio.stable.03",
           "name": "install",
-          "state": "blocked",
-          "evidence": "terms"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs stable"
         },
         {
           "test": "T14.factorio.stable.04",
           "name": "settings",
-          "state": "blocked",
-          "evidence": "terms"
+          "state": "partial",
+          "evidence": "scripts/g14-live.mjs stable; UDP 34197 and local RCON"
         },
         {
           "test": "T14.factorio.stable.05",
           "name": "credentials",
-          "state": "blocked",
-          "evidence": "terms"
+          "state": "partial",
+          "evidence": "scripts/g14-live.mjs stable; generated RCON secret worked locally"
         },
         {
           "test": "T14.factorio.stable.06",
           "name": "world-input",
-          "state": "blocked",
-          "evidence": "terms"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs stable; seed 147258369 before and after byte-compared world restore; RCON surface query, build 88205"
         },
         {
           "test": "T14.factorio.stable.07",
           "name": "world-effect",
-          "state": "blocked",
-          "evidence": "terms"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs stable; seed 147258369 before and after byte-compared world restore; RCON surface query, build 88205"
         },
         {
           "test": "T14.factorio.stable.08",
           "name": "local",
-          "state": "blocked",
-          "evidence": "terms"
+          "state": "partial",
+          "evidence": "scripts/g14-live.mjs stable; UDP 34197 and local RCON"
         },
         {
           "test": "T14.factorio.stable.09",
@@ -725,38 +725,38 @@
         {
           "test": "T14.factorio.stable.11",
           "name": "restart",
-          "state": "blocked",
-          "evidence": "terms"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs stable; seed 147258369 before and after byte-compared world restore; RCON surface query, build 88205"
         },
         {
           "test": "T14.factorio.stable.12",
           "name": "restore",
-          "state": "blocked",
-          "evidence": "terms"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs stable; seed 147258369 before and after byte-compared world restore; RCON surface query, build 88205"
         },
         {
           "test": "T14.factorio.stable.13",
           "name": "update",
           "state": "blocked",
-          "evidence": "terms"
+          "evidence": "Both channels returned build 88205"
         },
         {
           "test": "T14.factorio.stable.14",
           "name": "rollback",
-          "state": "blocked",
-          "evidence": "terms"
+          "state": "open",
+          "evidence": "No live evidence in this run"
         },
         {
           "test": "T14.factorio.stable.15",
           "name": "extensions",
-          "state": "blocked",
-          "evidence": "terms"
+          "state": "open",
+          "evidence": "No live evidence in this run"
         },
         {
           "test": "T14.factorio.stable.16",
           "name": "cleanup",
-          "state": "blocked",
-          "evidence": "terms"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs stable"
         }
       ]
     },
@@ -786,55 +786,55 @@
       "build": "26.4.1 / loader 0.20.1",
       "url": "https://meta.fabricmc.net/v2/versions/loader/26.4.1",
       "bytes": 64187408,
-      "blocker": "EULA; Vanilla bytes only",
+      "blocker": "",
       "results": [
         {
           "test": "T14.minecraft.fabric.01",
           "name": "source",
-          "state": "metadata",
+          "state": "live",
           "evidence": "https://meta.fabricmc.net/v2/versions/loader/26.4.1"
         },
         {
           "test": "T14.minecraft.fabric.02",
           "name": "requirements",
-          "state": "blocked",
-          "evidence": "EULA; Vanilla bytes only"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs fabric"
         },
         {
           "test": "T14.minecraft.fabric.03",
           "name": "install",
-          "state": "blocked",
-          "evidence": "EULA; Vanilla bytes only"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs fabric"
         },
         {
           "test": "T14.minecraft.fabric.04",
           "name": "settings",
-          "state": "blocked",
-          "evidence": "EULA; Vanilla bytes only"
+          "state": "partial",
+          "evidence": "scripts/g14-live.mjs fabric; TCP 25565 and Done"
         },
         {
           "test": "T14.minecraft.fabric.05",
           "name": "credentials",
-          "state": "blocked",
-          "evidence": "EULA; Vanilla bytes only"
+          "state": "open",
+          "evidence": "No live evidence in this run"
         },
         {
           "test": "T14.minecraft.fabric.06",
           "name": "world-input",
-          "state": "blocked",
-          "evidence": "EULA; Vanilla bytes only"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs fabric; seed 147258369 before and after byte-compared world restore; world .dat bytes, SIGTERM 143"
         },
         {
           "test": "T14.minecraft.fabric.07",
           "name": "world-effect",
-          "state": "blocked",
-          "evidence": "EULA; Vanilla bytes only"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs fabric; seed 147258369 before and after byte-compared world restore; world .dat bytes, SIGTERM 143"
         },
         {
           "test": "T14.minecraft.fabric.08",
           "name": "local",
-          "state": "blocked",
-          "evidence": "EULA; Vanilla bytes only"
+          "state": "partial",
+          "evidence": "scripts/g14-live.mjs fabric; TCP 25565 and Done"
         },
         {
           "test": "T14.minecraft.fabric.09",
@@ -851,38 +851,38 @@
         {
           "test": "T14.minecraft.fabric.11",
           "name": "restart",
-          "state": "blocked",
-          "evidence": "EULA; Vanilla bytes only"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs fabric; seed 147258369 before and after byte-compared world restore; world .dat bytes, SIGTERM 143"
         },
         {
           "test": "T14.minecraft.fabric.12",
           "name": "restore",
-          "state": "blocked",
-          "evidence": "EULA; Vanilla bytes only"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs fabric; seed 147258369 before and after byte-compared world restore; world .dat bytes, SIGTERM 143"
         },
         {
           "test": "T14.minecraft.fabric.13",
           "name": "update",
-          "state": "blocked",
-          "evidence": "EULA; Vanilla bytes only"
+          "state": "open",
+          "evidence": "No live evidence in this run"
         },
         {
           "test": "T14.minecraft.fabric.14",
           "name": "rollback",
-          "state": "blocked",
-          "evidence": "EULA; Vanilla bytes only"
+          "state": "open",
+          "evidence": "No live evidence in this run"
         },
         {
           "test": "T14.minecraft.fabric.15",
           "name": "extensions",
-          "state": "blocked",
-          "evidence": "EULA; Vanilla bytes only"
+          "state": "open",
+          "evidence": "No live evidence in this run"
         },
         {
           "test": "T14.minecraft.fabric.16",
           "name": "cleanup",
-          "state": "blocked",
-          "evidence": "EULA; Vanilla bytes only"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs fabric"
         }
       ]
     },
@@ -908,55 +908,55 @@
       "build": "26.3 #278 STABLE",
       "url": "https://fill.papermc.io/v3/projects/paper/versions/26.3/builds",
       "bytes": 55330203,
-      "blocker": "EULA",
+      "blocker": "",
       "results": [
         {
           "test": "T14.minecraft.paper.01",
           "name": "source",
-          "state": "metadata",
+          "state": "live",
           "evidence": "https://fill.papermc.io/v3/projects/paper/versions/26.3/builds"
         },
         {
           "test": "T14.minecraft.paper.02",
           "name": "requirements",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs paper"
         },
         {
           "test": "T14.minecraft.paper.03",
           "name": "install",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs paper"
         },
         {
           "test": "T14.minecraft.paper.04",
           "name": "settings",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "partial",
+          "evidence": "scripts/g14-live.mjs paper; TCP 25565 and Done"
         },
         {
           "test": "T14.minecraft.paper.05",
           "name": "credentials",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "open",
+          "evidence": "No live evidence in this run"
         },
         {
           "test": "T14.minecraft.paper.06",
           "name": "world-input",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs paper; seed 147258369 before and after byte-compared world restore; world .dat bytes, SIGTERM 143"
         },
         {
           "test": "T14.minecraft.paper.07",
           "name": "world-effect",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs paper; seed 147258369 before and after byte-compared world restore; world .dat bytes, SIGTERM 143"
         },
         {
           "test": "T14.minecraft.paper.08",
           "name": "local",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "partial",
+          "evidence": "scripts/g14-live.mjs paper; TCP 25565 and Done"
         },
         {
           "test": "T14.minecraft.paper.09",
@@ -973,38 +973,38 @@
         {
           "test": "T14.minecraft.paper.11",
           "name": "restart",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs paper; seed 147258369 before and after byte-compared world restore; world .dat bytes, SIGTERM 143"
         },
         {
           "test": "T14.minecraft.paper.12",
           "name": "restore",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs paper; seed 147258369 before and after byte-compared world restore; world .dat bytes, SIGTERM 143"
         },
         {
           "test": "T14.minecraft.paper.13",
           "name": "update",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "open",
+          "evidence": "No live evidence in this run"
         },
         {
           "test": "T14.minecraft.paper.14",
           "name": "rollback",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "open",
+          "evidence": "No live evidence in this run"
         },
         {
           "test": "T14.minecraft.paper.15",
           "name": "extensions",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "open",
+          "evidence": "No live evidence in this run"
         },
         {
           "test": "T14.minecraft.paper.16",
           "name": "cleanup",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs paper"
         }
       ]
     },
@@ -1022,55 +1022,55 @@
       "build": "26.4.1",
       "url": "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json",
       "bytes": 64187408,
-      "blocker": "EULA",
+      "blocker": "",
       "results": [
         {
           "test": "T14.minecraft.vanilla.01",
           "name": "source",
-          "state": "metadata",
+          "state": "live",
           "evidence": "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
         },
         {
           "test": "T14.minecraft.vanilla.02",
           "name": "requirements",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs vanilla"
         },
         {
           "test": "T14.minecraft.vanilla.03",
           "name": "install",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs vanilla"
         },
         {
           "test": "T14.minecraft.vanilla.04",
           "name": "settings",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "partial",
+          "evidence": "scripts/g14-live.mjs vanilla; TCP 25565 and Done"
         },
         {
           "test": "T14.minecraft.vanilla.05",
           "name": "credentials",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "open",
+          "evidence": "No live evidence in this run"
         },
         {
           "test": "T14.minecraft.vanilla.06",
           "name": "world-input",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs vanilla; seed 147258369 before and after byte-compared world restore; world .dat bytes, SIGTERM 143"
         },
         {
           "test": "T14.minecraft.vanilla.07",
           "name": "world-effect",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs vanilla; seed 147258369 before and after byte-compared world restore; world .dat bytes, SIGTERM 143"
         },
         {
           "test": "T14.minecraft.vanilla.08",
           "name": "local",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "partial",
+          "evidence": "scripts/g14-live.mjs vanilla; TCP 25565 and Done"
         },
         {
           "test": "T14.minecraft.vanilla.09",
@@ -1087,38 +1087,38 @@
         {
           "test": "T14.minecraft.vanilla.11",
           "name": "restart",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs vanilla; seed 147258369 before and after byte-compared world restore; world .dat bytes, SIGTERM 143"
         },
         {
           "test": "T14.minecraft.vanilla.12",
           "name": "restore",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs vanilla; seed 147258369 before and after byte-compared world restore; world .dat bytes, SIGTERM 143"
         },
         {
           "test": "T14.minecraft.vanilla.13",
           "name": "update",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "open",
+          "evidence": "No live evidence in this run"
         },
         {
           "test": "T14.minecraft.vanilla.14",
           "name": "rollback",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "open",
+          "evidence": "No live evidence in this run"
         },
         {
           "test": "T14.minecraft.vanilla.15",
           "name": "extensions",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "open",
+          "evidence": "No live evidence in this run"
         },
         {
           "test": "T14.minecraft.vanilla.16",
           "name": "cleanup",
-          "state": "blocked",
-          "evidence": "EULA"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs vanilla"
         }
       ]
     },

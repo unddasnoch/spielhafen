@@ -29,7 +29,8 @@ start)
     sed -i -E 's/^server-port=.*/server-port=19132/' /data/server.properties
     grep -q '^server-port=' /data/server.properties || printf '\nserver-port=19132\n' >> /data/server.properties
   else
-    printf 'server-port=19132\n' > /data/server.properties
+    echo 'Bedrock-Konfiguration fehlt oder ist leer. Vor dem Start wiederherstellen.' >&2
+    exit 42
   fi
   if grep -q 'server-udp-ports' /data/server.properties; then
     HOST_PORT="${BEDROCK_HOST_PORT:-19132}"

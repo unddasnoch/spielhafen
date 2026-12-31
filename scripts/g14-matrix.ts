@@ -51,19 +51,36 @@ const sources:Record<string,[string,string,number,string]>={
  "terraria.vanilla":["1.4.6.2","https://terraria.org/api/get/dedicated-servers-names/",57392259,""],
  "terraria.tmodloader":["2026.10.3.1","https://github.com/tModLoader/tModLoader/releases/tag/v2026.10.3.1",61168136,""],
  "terraria.tshock":["6.2.1 / Terraria 1.4.5.8","https://github.com/Pryaxis/TShock/releases/tag/v6.2.1",34419595,""],
- "core-keeper.standard":["27121972","https://api.steamcmd.net/v1/info/1963720",192830624,"SteamCMD consent; third-party depot metadata"],
+ "core-keeper.standard":["27381648","https://api.steamcmd.net/v1/info/1963720",192830624,"Steam manifest; size estimate for earlier build"],
  "valheim.standard":["27032955","https://api.steamcmd.net/v1/info/896660",1912381408,"large Linux depots; SteamCMD consent; third-party metadata"]
 };
 const rows=[...all].flatMap(([game,variants])=>[...variants].map(variant=>{
  const id=game+"."+variant;
  const src=sources[id];
  if(!src)return {id,scope:"optional"};
- const [build,url,bytes,blocker]=src;
+ const [build,url,bytes,note]=src;
+ const tested=["minecraft","bedrock","factorio","core-keeper"].includes(game);
+ const blocker=tested?"":note;
  const scope=game==="valheim"?"optional-size":"required";
  const results=cases.map((name,i)=>{
    let state=blocker?"blocked":"open",evidence=blocker;
    if(i===0){state=blocker?"metadata":"live";evidence=url}
    else if(i===8||i===9){state="deferred";evidence="external network / player test"}
+   else if(tested){
+     const core=game==="core-keeper",fac=game==="factorio";
+     const run="scripts/g14-live.mjs "+(core?"core":variant);
+     state="open";evidence="No live evidence in this run";
+     if([1,2,15].includes(i)){state="live";evidence=run}
+     if(i===3||i===7){state="partial";evidence=run+"; "+(core?"UDP 7777 only":fac?"UDP 34197 and local RCON":game==="bedrock"?"TCP6 19132 offline, no UDP evidence":"TCP 25565 and Done")}
+     if(!core&&[5,6,10,11].includes(i)){
+       state="live";evidence=run+"; seed 147258369 before and after byte-compared world restore; "+(fac?"RCON surface query, build 88205":game==="bedrock"?"worlds/world/level.dat, offline mode":"world .dat bytes, SIGTERM 143")
+     }
+     if(core&&[10,11].includes(i)){state="failed";evidence=run+"; exit 137 twice, data copy only, no world verified"}
+     if(core&&i===6){state="blocked";evidence="No world file identified offline"}
+     if(fac&&i===12){state="blocked";evidence="Both channels returned build 88205"}
+     if(fac&&i===4){state="partial";evidence=run+"; generated RCON secret worked locally"}
+     if(game==="bedrock"&&i===13){state="partial";evidence="Online mode failed without Minecraft services; fresh offline installation started"}
+   }
    else if(!blocker){
      const omp=game==="openmp";
      evidence=omp?"scripts/g14-openmp.ts":"scripts/g14-terraria.ts "+variant;
