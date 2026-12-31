@@ -13,6 +13,8 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Added: Serverkarten für A15.1 mit separater Darstellung fehlender und veralteter Messwerte. Live-Anbindung offen.
+
 - Debian/Ubuntu, CasaOS und Unraid: Einrichtungscode-Hilfe, Spieladressen und Docker-Vorlagen aktualisiert. Die README beschreibt die separate Image-Auswahl für den Entwicklungsstand.
 
 - Changed: Standard zeigt Heimnetz und Internet per manueller Portfreigabe. Der Portmanager zeigt die Weiterleitungsziele für Spielports.
