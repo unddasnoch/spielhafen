@@ -1,6 +1,13 @@
-# Spielhafen 2.0 · Etappe 15 · 01.01.2027
+# Spielhafen 2.0 · Etappe 16 · 01.01.2027
 
-**G15 im isolierten Prüfstand bestanden.** Vor Etappe 16 Freigabe abwarten. Entwicklung auf v2, main und GHCR latest bleiben bei 56771ce, legacy bei 7272a7d. GitHub-Release v1.25.0: e16719d.
+**G16 offen.** Backend-Prüfstand für verschlüsselte Sicherungen, Aufbewahrung, Quoten, Tagesplanung und Wiederherstellung. Die Queue benötigt einen vertrauenswürdigen Laufzeitadapter für Spielstopp, Wiederanlauf und die Prüfung der Speicherzuordnung. Kein produktiver Zeitgeber oder Bedienzugriff im Panel. Keine automatische Migration vorhandener Generationen.
+
+- Geprüft: Getrennte Archive für SQLite-Testdaten und Schlüssel, Integritätsprüfung nach Wiederherstellung, 13 synthetische Dateistrukturen nach G14, beschädigte Archive, simulierte Platznot, entfernter Zielpfad, Zeitumstellung in Berlin, private Kopie und Rückkehr nach erneutem Öffnen der Queue. Docker-Build mit go vet und Race-Tests, TypeScript und 305 Node-Tests bestanden, drei übersprungen.
+- Offen: T14.12 mit echten Spielinstallationen wiederholen. Keine neuen SteamCMD-Läufe oder Lizenzannahmen freigegeben. Der Test mit umbenanntem Verzeichnis ersetzt keine physische NAS-Prüfung. Getestete Containerwechsel verwenden Adapterattrappen.
+
+## Etappe 15
+
+**G15 im isolierten Prüfstand bestanden.** Entwicklung auf v2, main und GHCR latest bleiben bei 56771ce, legacy bei 7272a7d. GitHub-Release v1.25.0: e16719d.
 
 - A15.1: Karten mit Cover, Docker-Zustand, Spielantwort, Spielern, Version, CPU/RAM, Volume-Größe, Netzwerk, Sicherung und Updatehinweisen. Fehlende Daten bleiben unbekannt.
 - A15.2: 11 rollen- und datenabhängige Detailansichten. Lesender Zugriff, gefilterte Konsolenereignisse, Datei- und Mod-Verzeichnishinweise. Keine freien Befehle oder Dateiinhalte.

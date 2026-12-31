@@ -2,6 +2,8 @@
 
 ## [2.0.0-dev] - 2027-01-01
 
+- Added: Go-Prüfstand für verschlüsselte Sicherungen, getrennte Panel- und Schlüsselarchive, private Wiederherstellungskopien und Rückkehrpunkte. G16 bleibt bis zur Spielprüfung offen.
+
 - Added: Serverkarten, rollenabhängige Detailansichten, HTTPS-Anmeldung und Live-Aktualisierung per SSE für aktivierte 2.0-Testdaten. Docker-Status, CPU, RAM, Volume-Größe und Minecraft-Java-Status werden getrennt erfasst.
 - Changed: Statusverlauf und Konsolenauszug sind begrenzt. Die Oberfläche lädt nach Rückkehr in den Tab neu und zeigt fehlende Werte als unbekannt.
 - Known issues: Die Ansichten sind lesend. Die Java-Abfrage benötigt eine erreichbare Docker-Bridge. Spielabhängige Daten anderer Adapter können fehlen.
