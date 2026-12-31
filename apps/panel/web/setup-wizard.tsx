@@ -28,7 +28,18 @@ type CheckResponse=CheckReport&{path:SetupPath;access:AccessMode;detectedAccess:
   currentHost:string;actions:{startDocker?:CheckAction}};
 type RelayStatus={dockerReachable:boolean;secretStored:boolean;container:string;running:boolean;logs:string;containerName:string;image:string};
 type VpnStatus={automatic:boolean;dockerReachable:boolean;tailscale:{container:string;running:boolean;ip:string|null;keyStored:boolean;logs:string;containerName:string;image:string};zerotier:{automatic:boolean}};
-type Step="account"|"path"|"configure"|"check"|"done";
+type Step="account"|"path"|"configure";
+
+function FinishWindow({children,back}:{children:ReactNode;back?:()=>void}){
+  const ref=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{
+    const dialog=ref.current!;
+    dialog.showModal();
+    return ()=>dialog.close();
+  },[]);
+  return <dialog ref={ref} className="setup-dialog finish-window" aria-labelledby="finish-title"
+    onCancel={e=>{e.preventDefault();back?.();}}>{children}</dialog>;
+}
 type IconName=SetupPathInfo["icon"]|"laptop"|"wifi"|"globe"|"check"|"alert"|"x"|"refresh"|"arrow"|"info"|"spark"|"chevron"|"copy";
 
 const ICONS:Record<IconName,ReactNode>={
@@ -567,7 +578,7 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
   const t=(de:string,eng:string)=>en?eng:de;
   const [step,setStep]=useState<Step>(auth.authenticated?"path":"account");
   const [relayBusy,setRelayBusy]=useState(false);
-  const [savingProfile,setSavingProfile]=useState(false);
+  const [phase,setPhase]=useState<"confirm"|"draft"|"check"|"save"|"failed"|"done">();
   const [expired,setExpired]=useState(false);
   const [clock,setClock]=useState<{end:number;ttl:number}>();
   const [remaining,tick]=useState<number>();
@@ -663,7 +674,7 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
       if(!active)return;
       if(draft){
         allowVpn(!!draft.vpnPanel);allowHttps(draft.https??!!draft.publicHost);
-        setStep(draft.step);setPath(draft.path);setVpnProvider(draft.vpnProvider);setVpnAddress(draft.vpnAddress);
+        setStep(draft.step==="check"?"configure":draft.step);setPath(draft.path);setVpnProvider(draft.vpnProvider);setVpnAddress(draft.vpnAddress);
         setVpsHost(draft.vpsHost);setPublicHost(draft.publicHost);
       }
       setAccess(detected==="local"?draft?.access??"local":"lan");
@@ -672,7 +683,7 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
     return ()=>{active=false;};
   },[auth.authenticated]);
   useEffect(()=>{
-    if(!loaded||step==="account"||step==="done")return;
+    if(!loaded||step==="account")return;
     const host=(value:string)=>/^[a-zA-Z0-9.-]{0,255}$/.test(value)?value:"";
     const body={step,path,access,https,vpnPanel,publicHost:host(publicHost),vpsHost:host(vpsHost),vpnProvider,vpnAddress:/^[0-9.]{0,15}$/.test(vpnAddress)?vpnAddress:""};
     const invalid=path==="cgnat"&&(body.publicHost!==publicHost||body.vpsHost!==vpsHost)||path==="vpn"&&body.vpnAddress!==vpnAddress;
@@ -702,7 +713,6 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
   }
   async function refreshCheck(overrides:{path?:SetupPath;access?:AccessMode;publicHost?:string;vpsHost?:string;vpnProvider?:VpnProvider;vpnAddress?:string}={}){
     const id=++requestId.current;
-    if(step==="check")setCheck(undefined);
     setChecking(true); setError("");
     try{ const data=await fetchCheck(overrides); if(id===requestId.current)setCheck(data); return data; }
     catch(e){ if(id===requestId.current)setError(errorText(e)); return undefined; }
@@ -710,10 +720,7 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
   }
 
   useEffect(()=>{
-    if(step!=="check"){requestId.current++;setChecking(false);return;}
-    setCheck(undefined);
-    void refreshCheck();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    requestId.current++;setChecking(false);
   },[step]);
 
   async function submitAccount(event:FormEvent){
@@ -757,16 +764,23 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
       if(selected==="cgnat"&&https&&publicHost.trim()) body.publicHost=publicHost.trim();
       if(selected==="cgnat"&&vpsHost.trim()) body.vpsHost=vpsHost.trim();
       if(selected==="vpn"){ body.vpnProvider=vpnProvider; body.vpnAddress=vpnAddress.trim(); }
+      setPhase("draft");setCheck(undefined);
       await writes.current;
-      setSavingProfile(true);
+      setPhase("check");
+      const report=await fetchCheck();
+      setCheck(report);
+      if(setupOutcome(selected,report)==="blocked"){setPhase("failed");return;}
+      setPhase("save");
       const result:any=await api("setup/profile",body);
       setProfile(result.profile);
-      setStep("done");
-    }catch(e){ setError(errorText(e)); }
-    finally{ setSavingProfile(false);setBusy(false); }
+      setPhase("done");
+    }catch(e){ setError(errorText(e));setPhase("failed"); }
+    finally{ setBusy(false); }
   }
 
-  const steps:[Step,string][]=[["account",t("Konto","Account")],["path",t("Modus","Mode")],["configure",t("Einrichtung","Setup")],["check",t("Systemprüfung","System check")],["done",t("Abschluss","Finish")]];
+  const steps:[Step,string][]=[["account",t("Konto","Account")],["path",t("Modus","Mode")],["configure",t("Einrichtung","Setup")]];
+  const editSetup=()=>{setPhase(undefined);setError("");};
+  const preparing=phase==="draft"||phase==="check"||phase==="save";
   const currentIndex=steps.findIndex(([id])=>id===step);
   const savedPath=profile?.path??path??"local";
   const savedInfo=setupPathInfo(savedPath)!;
@@ -800,25 +814,18 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
         <h1 id="wizard-title">{t("Wie möchtest du Spielhafen nutzen?","How would you like to use Spielhafen?")}</h1>
         <p>{t("Wähle die Einrichtung, die zu deinem Vorhaben passt. Du kannst später weitere Verbindungsmöglichkeiten hinzufügen.","Choose the setup that fits your plans. You can add other connection methods later.")}</p>
       </>}
-      {(step==="configure"||step==="check"||(step==="done"&&outcome==="blocked"))&&
+      {step==="configure"&&
         <ActionBar>
           <button type="button" className="quiet" disabled={busy||relayBusy} translate="no"
             onClick={()=>{requestId.current++;setChecking(false);setCheck(undefined);setError("");setStep("path");}}>
             ← {t("Modus ändern","Change mode")}
           </button>
-          {step==="check"&&path==="relay"&&<button type="button" className="quiet" disabled={busy} translate="no" onClick={()=>{setError("");setStep("configure");}}>{t("playit.gg einrichten","Set up playit.gg")}</button>}
         </ActionBar>}
       {step==="configure"&&<h1 id="wizard-title">{modes[path].name}</h1>}
-      {step==="check"&&<>
-        <h1 id="wizard-title">{t("Ist dein System bereit?","Is your system ready?")}</h1>
-      </>}
-      {step==="done"&&<>
-        <h1 id="wizard-title">{summary}</h1>
-      </>}
     </header>
-    {error&&<p role="alert">{error}</p>}
+    {error&&!phase&&<p role="alert">{error}</p>}
 
-    {saveError&&step!=="done"&&<StatusBox tone="warning" title={t("Fortschritt nicht gespeichert. Adressen und Verbindung prüfen.","Progress not saved. Check addresses and connection.")}/>}
+    {saveError&&<StatusBox tone="warning" title={t("Fortschritt nicht gespeichert. Adressen und Verbindung prüfen.","Progress not saved. Check addresses and connection.")}/>}
     {step==="account"&&<form className="wizard-login-form first-account setup-block" translate="no" onSubmit={submitAccount}>
       <SetupFlow disabled={busy}>
       <div className="first-languages" role="group" aria-label={t("Sprache","Language")}>
@@ -885,44 +892,28 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
       </div>}
       {check&&path==="cgnat"&&<CheckReportView report={check} actions={check.actions} onAction={()=>dockerFix.setOpen(true)}/>}
       <ActionBar><button className="quiet" type="button" disabled={relayBusy} onClick={()=>{setError("");setStep("path");}}>{t("Zurück","Back")}</button>
-        <button type="button" disabled={relayBusy} onClick={()=>{setError("");setStep("check");}}>{t("System prüfen","Check system")}</button></ActionBar>
+        <button type="button" disabled={relayBusy||checking} onClick={()=>{setError("");setPhase("confirm");}}>{t("Einrichtung abschließen","Finish setup")}</button></ActionBar>
     </>}
-    {step==="check"&&<>
-      {checking&&<SetupProgress title={t("System wird geprüft","Checking your system")} current={0}
-        steps={[t("Docker, Speicher und Netzwerk prüfen","Check Docker, storage and network"),t("Prüfergebnis anzeigen","Show results")]}
-        back={()=>{requestId.current++;setChecking(false);setStep("configure");}}/>}
-      {busy&&<SetupProgress title={t("Spielhafen wird eingerichtet","Setting up Spielhafen")} current={savingProfile?1:0}
-        steps={[t("Auf ausstehende Änderungen warten","Wait for pending changes"),t("Modus und Zugriff speichern","Save mode and access settings"),t("Zusammenfassung öffnen","Open summary")]}/>}
-      {check&&outcome==="ready"&&<StatusBox tone="good" title={summary}/>}
-      {check&&outcome==="blocked"&&<StatusBox tone={check.missing.length?"bad":"neutral"} title={t("Lokaler Spielbetrieb noch nicht bestätigt","Local hosting not yet verified")}>{t("Prüfe die Voraussetzungen. Der Entwurf bleibt gespeichert.","Review the prerequisites. Your draft is saved.")}</StatusBox>}
-      {check&&outcome==="local"&&<StatusBox tone="warning" title={summary}>{t("Der externe Zugang ist noch nicht bestätigt. Du kannst bewusst lokal beginnen.","External access is unverified. You can start locally.")}</StatusBox>}
-      {check&&<>
-        {check.missing.length>0&&<ul className="check-list">{check.missing.map(c=><CheckRow key={c.id} check={c} action={c.id==="docker"&&check.actions?.startDocker?<button type="button" className="quiet" onClick={()=>dockerFix.setOpen(true)}>{check.actions.startDocker.label}</button>:undefined}/>)}</ul>}
-        <details className="setup-block" open={outcome==="blocked"||undefined}>
-          <summary translate="no">{t("Prüfdetails","Check details")} · {check.ready.length} OK · {check.recommended.length} {t("Empfehlungen","recommendations")}</summary>
-          <CheckReportView report={check} hideMissing/>
-          <NetworkMap path={path} https={path==="cgnat"&&https}/>
-        </details>
+    {phase&&<FinishWindow back={phase==="done"?()=>onDone(false):preparing?undefined:editSetup}>
+      <div className={preparing?"setup-orbit":"finish-symbol"} aria-hidden="true"><SetupIcon name={phase==="done"?"check":phase==="failed"?"alert":"globe"} size={30}/></div>
+      <h2 id="finish-title" role="status" translate="no">{phase==="confirm"?t("Bist du sicher, dass du fertig bist?","Ready to finish setup?"):phase==="done"?summary:phase==="failed"?t("Einrichtung noch offen","Setup incomplete"):t("Spielhafen wird eingerichtet","Setting up Spielhafen")}</h2>
+      {phase==="confirm"&&<>
+        <p translate="no">{modes[path].name} · {modes[path].short}</p>
+        <p translate="no">{t("Spielhafen prüft dein System und speichert deine Einstellungen. Den Modus kannst du später unter „System“ ändern.","Spielhafen will check your system and save your settings. You can change modes later under System.")}</p>
+        {path!=="local"&&<p translate="no">{t("Du kannst lokal starten, auch wenn der externe Zugang noch ungeprüft ist.","You can start locally even if external access is unverified.")}</p>}
+        <ActionBar><button type="button" className="quiet" onClick={editSetup}>{t("Zurück","Back")}</button><button type="button" onClick={()=>void finish()}>{t("Ja, einrichten","Yes, finish setup")}</button></ActionBar>
       </>}
-      <div className="wizard-footer">
-        {!check&&!checking&&<p className="setting-note">{t("Kein Ergebnis. Bitte erneut prüfen.","No results. Please check again.")}</p>}
-        <div className="wizard-actions">
-          <button type="button" className="quiet" disabled={busy} onClick={()=>{setError("");setStep("configure");}}>Zurück</button>
-          <button type="button" className="quiet" disabled={busy||checking} onClick={()=>void refreshCheck()}><SetupIcon name="refresh" size={16}/> {checking?"Prüfe …":"Erneut prüfen"}</button>
-          <button type="button" disabled={busy||checking||!check} onClick={()=>{
-            if(outcome==="blocked"){setStep("done");return;}
-            void finish();
-          }}>{busy?t("Speichert …","Saving…"):outcome==="blocked"?t("Fortschritt ansehen","View progress"):outcome==="local"?t("Lokal beginnen","Start locally"):t("Einrichtung speichern","Save setup")}</button>
-        </div>
-      </div>
-    </>}
-
-    {step==="done"&&<div className="wizard-success">
-      <div className="wizard-hero">
-        <span className="wizard-hero-icon" aria-hidden="true"><SetupIcon name={outcome==="ready"||outcome==="fleet"?"check":"info"} size={34}/></span>
-        <div><strong>{modes[path].name} · {modes[path].short}</strong>
-          <p>{outcome==="blocked"?t("Behebe die offenen Punkte und prüfe erneut. Die Einrichtung wird nach der Anmeldung fortgesetzt.","Resolve the open items and check again. Setup resumes after sign-in."):summary}</p></div>
-      </div>
+      {preparing&&<ol className="finish-list" aria-live="polite">
+        {([["draft",t("Auf ausstehende Änderungen warten","Wait for pending changes")],["check",t("Docker, Speicher und Netzwerk prüfen","Check Docker, storage and network")],["save",t("Modus und Zugriff speichern","Save mode and access settings")]]).map(([id,label],i)=>
+          <li key={id} translate="no" aria-current={phase===id?"step":undefined}><span>{i<["draft","check","save"].indexOf(phase)?"✓":i+1}</span>{label}</li>)}
+      </ol>}
+      {phase==="failed"&&<>
+        <StatusBox tone={error||check?.missing.length?"bad":"neutral"} title={error||t("Voraussetzungen prüfen und erneut versuchen.","Review the prerequisites and retry.")}/>
+        {check&&<CheckReportView report={check} actions={check.actions} onAction={()=>{editSetup();dockerFix.setOpen(true);}}/>}
+        <ActionBar><button type="button" className="quiet" onClick={editSetup}>{t("Zurück","Back")}</button><button type="button" onClick={()=>void finish()}>{t("Erneut versuchen","Retry")}</button></ActionBar>
+      </>}
+    {phase==="done"&&<div className="wizard-success">
+      {outcome==="local"&&<StatusBox tone="warning" title={t("Externe Erreichbarkeit noch ungeprüft","External access is still unverified")}/>}
       <details className="setup-block" open={outcome==="blocked"||undefined}>
       <summary translate="no">{t("Zugriff und Prüfdetails","Access and check details")} · {openPoints.length} {t("offen","open")}</summary>
       <div className="wizard-summary">
@@ -945,12 +936,12 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
       <div className="wizard-footer">
         <p className="setting-note">Du kannst Weg und Zugriff jederzeit unter <b>System</b> ändern.</p>
         <div className="wizard-actions">
-          {outcome==="blocked"?<button type="button" onClick={()=>setStep("check")}>{t("Erneut prüfen","Check again")}</button>:
-            <button type="button" className="quiet" onClick={()=>onDone(false)}>Zur Startseite</button>}
+          <button type="button" className={canCreate?"quiet":""} onClick={()=>onDone(false)}>{t("Zum Panel","Open panel")}</button>
           {canCreate&&<button type="button" onClick={()=>onDone(true)}>Erstes Spiel einrichten <SetupIcon name="arrow" size={17}/></button>}
         </div>
       </div>
     </div>}
+    </FinishWindow>}
     <DockerFixDialog check={check} fix={dockerFix}/>
   </section>;
 }

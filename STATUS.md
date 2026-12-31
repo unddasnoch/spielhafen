@@ -1,5 +1,7 @@
 # Spielhafen 2.0 · Etappe 14 · 31.12.2026
 
+Verbindlich für jede persönliche Ersteinrichtungsprüfung: vorher Spielhafen-Testcontainer einschließlich Agenten und ihre Images entfernen, Panel neu bauen, neue leere Daten- und Schlüsselvolumes verwenden. Alte Daten getrennt erhalten, fremde Docker-Ressourcen unangetastet lassen. Kein automatischer Agentenstart.
+
 Einrichtung: Fortschrittsdialog und kompakter Abschluss auf Port 3001. Chrome 320 DE mit reduzierter Bewegung und 1366 EN mit Animation, simulierte API für Agentenstart, Prüffehler, Wiederholung und Speichern. TypeScript, Vorlagen und 298 Tests bestanden, 3 übersprungen.
 
 Moduswechsel und playit.gg-Hilfe: Web-Bundle auf Port 3001, neue Backend-Hinweise nur im Quellstand. Chrome DE/EN 320/1366 mit simulierten API-Antworten. Öffentliche Docker-Anleitung und Agent v2.1.1 geprüft, keine Anmeldung, kein Agentenstart oder Tunneltest.
