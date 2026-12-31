@@ -2,7 +2,33 @@ import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
 import {toast} from "./toast.tsx";
 import {english} from "./language.ts";
-export type Exposure="local"|"network";
+export type Exposure="local"|"network"|"playit";
+type RelayAddress={id:string;selected:boolean;address:string;detected:string[];port:number;protocol:string};
+export function useRelayAddresses(key:string){
+  const [ports,set]=useState<RelayAddress[]>([]);
+  useEffect(()=>{
+    set([]);
+    if(!key)return;
+    let active=true,request=0;
+    async function refresh(){
+      const id=++request;
+      const result=await api("relay/targets").catch(()=>null);
+      if(active&&request===id)set(result?.enabled?result.ports.filter((p:RelayAddress)=>p.selected):[]);
+    }
+    void refresh();
+    const timer=setInterval(()=>{if(!document.hidden)void refresh();},16000);
+    window.addEventListener("relay-change",refresh);
+    return ()=>{active=false;clearInterval(timer);window.removeEventListener("relay-change",refresh);};
+  },[key]);
+  return ports;
+}
+export function RelayAddresses({ports,owner,port,protocol}:{ports:RelayAddress[];owner:string;port?:number;protocol?:string}){
+  const targets=ports.filter(p=>p.id.startsWith(owner+":")&&(port===undefined||p.port===port&&p.protocol===protocol));
+  return <>{targets.map(p=><div key={p.id} translate="no" className="relay-public">
+    <small>playit.gg · {p.port}/{p.protocol.toUpperCase()}</small>
+    {p.detected.length?p.detected.map(a=><AddressBox compact address={a} key={a}/>):p.address?<><AddressBox compact address={p.address}/><small>{english?"Manual":"Manuell"}</small></>:<small>{english?"No address confirmed":"Keine Adresse bestätigt"}</small>}
+  </div>)}</>;
+}
 function copyTextFallback(text:string){
   const area=document.createElement("textarea");
   area.value=text;area.setAttribute("readonly","");
@@ -47,24 +73,26 @@ export function AddressBox({address,compact=false}:{address:string;compact?:bool
 type Props={value:Exposure;onChange:(value:Exposure)=>void;disabled?:boolean;label?:string};
 export function NetworkChoice({value,onChange,disabled,label="Spielzugriff"}:Props){
   const [info,set]=useState<{addresses:string[];playit:boolean}>();
-  useEffect(()=>{if(value==="network")api("network").then(set).catch(()=>set(undefined));},[value]);
+  useEffect(()=>{api("network").then(set).catch(()=>set(undefined));},[]);
   return <>
     <label>{label}<select value={value} disabled={disabled} onChange={e=>onChange(e.target.value as Exposure)}>
-      <option value="network" translate="no">{english?"Home network (LAN)":"Heimnetz (LAN)"}</option>
-      <option value="local" translate="no">{english?"This PC only":"Nur dieser PC"}</option>
+      {value==="local"&&<option value="local" disabled translate="no">{english?"Existing loopback binding":"Bestehende Loopback-Bindung"}</option>}
+      <option value="network" translate="no">{english?"Home network":"Heimnetz"}</option>
+      <option value="playit" disabled={!info?.playit} translate="no">{english?"Home network + playit.gg":"Heimnetz + playit.gg"}</option>
     </select></label>
-    {value==="network"&&<div className="network-warning" role="status">
-      <b translate="no">{info?.playit?(english?"Home network + playit.gg tunnel setup":"Heimnetz + playit.gg-Tunneleinrichtung"):(english?"Play over Wi-Fi or Ethernet":"Über WLAN oder LAN spielen")}</b>
+    {value!=="local"&&<div className="network-warning" role="status">
       <p translate="no">{english?"Use the host’s LAN address and game port: ":"Nutze die Heimnetzadresse des Hosts mit dem Spielport: "}{info?.addresses.length?info.addresses.map(ip=><AddressBox key={ip} address={ip}/>):(english?"Find the host IP in your router.":"Die Host-IP findest du im Router.")}</p>
-      {info?.playit&&<p translate="no">{english?"For friends outside your network, set up the game tunnel under My Servers after installation.":"Für Freunde außerhalb des Heimnetzes richtest du nach der Installation unter „Meine Server“ den Spieltunnel ein."}</p>}
+      {value==="playit"&&<p translate="no">{english?"Matching playit.gg addresses appear automatically in My Servers and Ports. Confirm new tunnels in My Servers.":"Passende playit.gg-Adressen erscheinen automatisch unter „Meine Server“ und „Ports“. Neue Tunnel bestätigst du unter „Meine Server“."}</p>}
+      {info?.playit&&value==="network"&&<small translate="no">{english?"Existing tunnels remain active until you disable them at playit.gg.":"Bestehende Tunnel bleiben aktiv, bis du sie bei playit.gg deaktivierst."}</small>}
+      {info&&!info.playit&&<small translate="no">{english?"Enable playit.gg under System to use tunnels.":"Aktiviere playit.gg unter System, um Tunnel zu nutzen."}</small>}
       <p translate="no">{english?"Docker listens on all IPv4 interfaces. Check your firewall and existing port forwarding.":"Docker lauscht an allen IPv4-Schnittstellen. Prüfe Firewall und bestehende Portweiterleitungen."}</p>
     </div>}
   </>;
 }
 export function NetworkAddress({value,port,protocol}:{value:Exposure;port:number;protocol:"TCP"|"UDP"}){
   const [addresses,set]=useState<string[]>([]);
-  useEffect(()=>{if(value==="network")api("network").then(info=>set(info.addresses)).catch(()=>set([]));},[value]);
-  const hosts=value==="network"?(addresses.length?addresses:["<Host-IP>"]):["127.0.0.1"];
+  useEffect(()=>{if(value!=="local")api("network").then(info=>set(info.addresses)).catch(()=>set([]));},[value]);
+  const hosts=value!=="local"?(addresses.length?addresses:["<Host-IP>"]):["127.0.0.1"];
   return <p>Verbinden ({protocol}): {hosts.map(ip=><AddressBox key={ip} address={`${ip}:${port}`}/>)}
     {value==="network"&&<small> Alle IPv4-Schnittstellen gebunden; Firewall prüfen.</small>}</p>;
 }

@@ -1,4 +1,6 @@
 import {SetupFlow,StatusBox,ActionBar,Switch} from "./ui.tsx";
+import {confirmDialog} from "./confirm.tsx";
+import {AddressBox} from "./network.tsx";
 import {SetupCodeHelp} from "./setup-code-help.tsx";
 import {setupOutcome} from "../../../packages/setup/index.ts";
 import {ModePicker,modes,PasswordEntry,Strength,takeSetupCode,type Mode} from "./first-run.tsx";
@@ -401,37 +403,60 @@ function PanelVpn({value,change}:{value:boolean;change:(v:boolean)=>void}){
     help={["Erlaubt die VPN-Adresse im Hostfilter des Panels. Netzwerkbindung und Firewall separat prüfen.","Allow the VPN address in the panel host filter. Check the network binding and firewall separately."]}/>
     {english?"Also allow panel access via VPN":"Panel zusätzlich per VPN öffnen"}</label>;
 }
-type RelayPort={id:string;name:string;port:number;protocol:string;address:string;game?:string;purpose?:string};
+type RelayPort={id:string;name:string;port:number;protocol:string;address:string;game?:string;purpose?:string;selected:boolean;detected:string[]};
 export function RelayTargets({servers=false,owner}:{servers?:boolean;owner?:string}){
   const t=(de:string,en:string)=>english?en:de;
   const [enabled,enable]=useState(false),[agent,setAgent]=useState("unknown");
   const [copyStatus,copied]=useState("");
+  const [synced,sync]=useState(false),[pending,pend]=useState(false),[notice,notify]=useState("");
   const [ports,set]=useState<RelayPort[]>(),[error,fail]=useState(false),[busy,wait]=useState(false);
   const [edited,edit]=useState<Record<string,string>>({});
   async function load(port?:RelayPort){
     wait(true);fail(false);copied("");
     try{
-      const result=await api("relay/targets",port?{id:port.id,address:edited[port.id]}:undefined);
-      if(!port){enable(result.enabled);setAgent(result.agentState);}
+      if(port)await api("relay/targets",{id:port.id,address:edited[port.id]});
+      const result=await api("relay/targets");
+      enable(result.enabled);setAgent(result.agentState);sync(result.synced);pend(result.pending);
       set(result.ports);
+      window.dispatchEvent(new Event("relay-change"));
       if(port)edit(prev=>{const next={...prev};delete next[port.id];return next;});
     }catch{fail(true);}finally{wait(false);}
   }
+  async function create(port:RelayPort){
+    if(!await confirmDialog({tone:"danger",title:t("Spielport öffentlich machen?","Publish game port?"),
+      message:`${port.name} · 127.0.0.1:${port.port}/${port.protocol.toUpperCase()} → playit.gg`,
+      detail:t("Jeder mit der Adresse kann den Spielport erreichen. Der Tunnel bleibt bei playit.gg bestehen, auch wenn du den Server löschst oder den Port neu belegst.","Anyone with the address can reach the game port. The tunnel remains at playit.gg even after deletion or port reuse."),
+      confirmLabel:t("Tunnel erstellen","Create tunnel"),cancelLabel:t("Abbrechen","Cancel")}))return;
+    wait(true);notify("");
+    try{
+      await api("relay/create",{id:port.id,confirm:true});
+      notify(t("Anfrage angenommen. Die Adresse erscheint nach der Zuweisung.","Request accepted. The address appears after allocation."));
+    }catch{notify(t("Anlage nicht bestätigt. Prüfe den laufenden Server und die Tunnel bei playit.gg. Falls der Agent keine Berechtigung hat, erstelle den Tunnel dort.","Creation unconfirmed. Check the running server and your playit.gg tunnels. If the agent lacks permission, create the tunnel there."));}
+    await load();
+  }
   useEffect(()=>{void load();},[]);
+  useEffect(()=>{
+    if(!enabled||busy||!ports?.some(p=>p.selected&&!p.detected.length&&!p.address)||Object.keys(edited).length)return;
+    const timer=setTimeout(()=>void load(),17000);
+    return ()=>clearTimeout(timer);
+  },[enabled,busy,ports,edited]);
   if(servers&&!enabled)return null;
-  const targets=ports?.filter(p=>!owner||p.id.startsWith(owner+":"));
+  const targets=ports?.filter(p=>(p.selected||!servers&&p.address)&&(!owner||p.id.startsWith(owner+":")));
   return <details className="setup-block relay-targets">
     <summary translate="no">playit.gg · {t("Spieltunnel und Adressen","Game tunnels and addresses")} ({targets?.length??0})</summary>
     {servers&&<p translate="no">{agent==="running"?t("Agent-Container läuft. Prüfe bei playit.gg, ob er online ist.","Agent container running. Check that it is online at playit.gg."):t("Agenten unter System → Netzwerk → playit.gg prüfen oder starten.","Check or start the agent under System → Network → playit.gg.")}</p>}
     {targets?.length===0&&<p translate="no">{t("Noch kein geeigneter Spielport. Erstelle zuerst deinen Spielserver.","No eligible game port yet. Create your game server first.")}</p>}
     {!!targets?.length&&<>
-      <p translate="no">{t("Starte den Server. Wähle bei playit.gg „New Tunnel“, deinen Agenten und das Spiel. Übernimm den passenden lokalen Port und das Protokoll. Nur Spielports veröffentlichen.","Start the server. In playit.gg choose New Tunnel, your agent and the game. Use the matching local port and protocol. Publish game ports only.")}</p>
+      <p translate="no">{pending?t("playit.gg verarbeitet eine Anfrage.","playit.gg is processing a request."):synced?t("Adressen werden automatisch zugeordnet. Neue Tunnel benötigen deine Bestätigung.","Addresses are matched automatically. Confirm each new tunnel before publishing."):t("Automatischer Abruf nicht verfügbar. Prüfe den Agenten oder richte das angezeigte Ziel bei playit.gg ein.","Automatic lookup unavailable. Check your agent or set up the target below at playit.gg.")}</p>
       <a href="https://playit.gg/account/tunnels" target="_blank" rel="noreferrer" translate="no">playit.gg → Tunnels ↗</a>
-      <p translate="no">{t("Trage danach die öffentliche Adresse von playit.gg ein. Speichern legt keinen Tunnel an.","Enter the public address assigned by playit.gg below. Saving does not create a tunnel.")}</p>
+      {notice&&<p role="status" translate="no">{notice}</p>}
     </>}
     {targets?.map(port=><div className="setup-block" key={port.id}>
       <strong translate="no">{port.name} · {port.game} {port.purpose}</strong>
       <p translate="no">{t("Lokales Ziel im Hostnetz","Local target on host network")}: <code>127.0.0.1:{port.port}</code> · {port.protocol.toUpperCase()}</p>
+      {port.detected.map(address=><AddressBox key={address} address={address}/>)}
+      {port.selected&&synced&&!pending&&!port.detected.length&&!port.address&&<ActionBar><button type="button" disabled={busy} onClick={()=>void create(port)}>{t("Tunnel erstellen","Create tunnel")}</button></ActionBar>}
+      <details><summary>{t("Adresse manuell hinterlegen","Save address manually")}</summary>
       <label translate="no">{t("Öffentliche Spieladresse","Public game address")}
         <input autoComplete="off" placeholder="example.playit.gg:12345" disabled={busy} maxLength={255} value={edited[port.id]??port.address} onChange={e=>{copied("");edit({...edited,[port.id]:e.target.value});}}/>
       </label>
@@ -443,6 +468,7 @@ export function RelayTargets({servers=false,owner}:{servers?:boolean;owner?:stri
         }}>{t("Adresse kopieren","Copy address")}</button>}
       </ActionBar>
       {port.address&&edited[port.id]===undefined&&<small translate="no">{t("Beitritt ungeprüft. Teste diese Adresse im Spiel über ein anderes Netzwerk.","Join unverified. Test this address in the game from another network.")}</small>}
+      </details>
     </div>)}
     {copyStatus&&<p role="status">{copyStatus}</p>}
     {error&&<StatusBox tone="bad" title={english?"Check game port and address":"Spielport und Adresse prüfen"}>Host:Port</StatusBox>}
@@ -553,7 +579,7 @@ function RelayBox({disabled,onChanged,onBusy,onReady}:{disabled:boolean;onChange
     </ActionBar>
     <strong translate="no">{t("3. Agent bei playit.gg prüfen","3. Check your agent at playit.gg")}</strong>
     <a href="https://playit.gg/account/agents" target="_blank" rel="noreferrer">playit.gg → Agents ↗</a>
-    <p translate="no">{t("Sobald du einen Spielserver erstellt hast, findest du seine Tunnelziele unter „Meine Server“.","After creating a game server, find its tunnel targets under My Servers.")}</p>
+      <p translate="no">{t("Wähle beim Erstellen „Heimnetz + playit.gg“. Unter „Meine Server“ findest du dann die Spieladresse oder kannst den Tunnel anfordern.","Choose Home network + playit.gg when creating a server. Find its address or request a tunnel under My Servers.")}</p>
     <NetworkMap path="relay" agent={error||!status?.dockerReachable?"unknown":status.running?"running":status.container==="stopped"?"stopped":"unknown"}/>
     {!onBusy&&<RelayTargets/>}
     {status?.logs&&<details className="container-logs"><summary>Logs des Relay-Agenten</summary><pre>{status.logs}</pre></details>}
@@ -953,7 +979,7 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
           <a translate="no" href="https://playit.gg/account/agents" target="_blank" rel="noreferrer">{t("Online-Status bei playit.gg prüfen","Check online status at playit.gg")} ↗</a>
         </StatusBox>
         <StatusBox tone="neutral" title={t("Als Nächstes: Spielserver erstellen","Next: create a game server")}>
-          <p translate="no">{t("Unter „Meine Server“ zeigt Spielhafen dir dann Port und Protokoll für deinen playit.gg-Tunnel. Dort kannst du auch die öffentliche Spieladresse speichern und kopieren.","My Servers will show the port and protocol for your playit.gg tunnel. You can save and copy the public game address there.")}</p>
+          <p translate="no">{t("Wähle „Heimnetz + playit.gg“. Unter „Meine Server“ kannst du neue Tunnel bestätigen. Erkannte Adressen erscheinen dort und unter „Ports“.","Choose Home network + playit.gg. Confirm new tunnels in My Servers. Detected addresses appear there and in Ports.")}</p>
         </StatusBox>
         <details className="setup-block"><summary>{t("Panel-Prüfdetails","Panel check details")}</summary>{check&&<CheckReportView report={check}/>}</details>
       </>:<>

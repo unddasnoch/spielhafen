@@ -2,9 +2,9 @@ import {createServer} from "node:net";
 import {createSocket} from "node:dgram";
 import {z} from "zod";
 
-export const exposureSchema=z.enum(["local","network"]);
-export type Exposure="local"|"network";
-export function bindAddress(value:Exposure|undefined){return value==="network"?"0.0.0.0":"127.0.0.1";}
+export const exposureSchema=z.enum(["local","network","playit"]);
+export type Exposure=z.infer<typeof exposureSchema>;
+export function bindAddress(value:Exposure|undefined){return value==="network"||value==="playit"?"0.0.0.0":"127.0.0.1";}
 export function managementPort(id?:string){
   return /rcon|admin|dashboard|web|management|rest|console|api|http|telnet/i.test(id??"");
 }

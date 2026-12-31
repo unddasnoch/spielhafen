@@ -293,7 +293,7 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
     {tab==="Übersicht"&&<>
       <div className="metrics">{[["CPU",live?.cpu],["Arbeitsspeicher",live?.memory],["Spieler",live?.ping?.online!=null?`${live.ping.online} / ${live.ping.max}`:null]].map(([k,v])=>
         <div key={k}><small>{k}</small><strong>{v??"–"}</strong></div>)}</div>
-      <p>Java {i.release.java} · {i.heap} MiB Heap · {i.exposure==="network"?"Netzwerkzugriff":"Nur lokal"}</p>
+      <p>Java {i.release.java} · {i.heap} MiB Heap · {i.exposure==="playit"?"LAN + playit.gg":i.exposure==="network"?"LAN":"Nur lokal"}</p>
       <NetworkAddress value={i.exposure??"local"} port={i.port} protocol="TCP"/>
       <UpdateCard kind="minecraft" owner={i.owner} locked={busy} run={run} onChanged={reload}/>
       <details><summary>Serverlog · letzte 100 Zeilen</summary><pre>{live?.log||"Noch keine Einträge"}</pre></details>
@@ -362,12 +362,13 @@ export function ServerPanel({i,action,busy,run,reload,contact,terms,startPack}:P
       {data&&!unknown&&<fieldset className="settings" disabled={!stopped||busy||source!==null}>
         {groups.map(group=>{
           const options=Object.entries(data.fields).filter(([k,f])=>f.group===group&&k in data.values&&
+            (k!=="enforce-whitelist"||(changes["white-list"]??data.values["white-list"])==="true")&&
             `${group} ${k} ${f.label} ${f.help}`.toLowerCase().includes(query.toLowerCase()));
           if(!options.length)return null;
           return <div key={group}><h3>{group}</h3>{options.map(([k,f])=>{
             const value=changes[k]??data.values[k];
             const put=(v:string)=>change({...changes,[k]:v});
-            return <label className="option" key={k}><div>{f.label}<p>{f.help}</p></div>
+            return <label className="option" key={k}><div>{k==="enforce-whitelist"?(english?"Disconnect removed players on reload":"Entfernte Spieler beim Neuladen trennen"):f.label}<p>{f.help}</p></div>
               {f.type==="boolean"?<BooleanSetting value={value} onChange={put}/>:
               f.type==="choice"?<select value={value} onChange={e=>put(e.target.value)}>{Object.entries(f.choices!).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>:
               <input type={f.type==="int"?"number":"text"} min={f.min} max={f.max} maxLength={256} value={value} onChange={e=>put(e.target.value)}/>}</label>;

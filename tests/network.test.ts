@@ -10,6 +10,8 @@ test("Netzwerkbindung: Standard nur lokal, LAN explizit auf IPv4-Wildcard",()=>{
   assert.equal(portMapping(27015,27015,"udp","network"),"0.0.0.0:27015:27015/udp");
   assert.equal(portMapping(25565,25565,"tcp","network","game"),"0.0.0.0:25565:25565/tcp");
   assert.equal(portMapping(25575,25575,"tcp","network","rcon"),"127.0.0.1:25575:25575/tcp");
+  assert.equal(portMapping(25565,25565,"tcp","playit","game"),"0.0.0.0:25565:25565/tcp");
+  assert.equal(portMapping(25575,25575,"tcp","playit","rcon"),"127.0.0.1:25575:25575/tcp");
   for(const port of [0,-1,65536,1.5])assert.throws(()=>portMapping(port,25565,"tcp"),/Spielport/);
 });
 

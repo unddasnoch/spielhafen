@@ -862,6 +862,8 @@ details.release .release-body{padding:0 2px 10px}
 .wizard-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;list-style:none;margin:0 0 24px;padding:0;overflow-wrap:anywhere}
 .playit-guide{overflow-wrap:anywhere}
 .relay-targets{overflow-wrap:anywhere}
+.relay-public{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;overflow-wrap:anywhere;margin:6px 0}
+.relay-public .address-box code{white-space:normal;overflow-wrap:anywhere}
 .relay-targets input{width:100%;min-width:0}
 .relay-targets button{white-space:normal}
 .playit-example{white-space:normal;overflow-wrap:anywhere}

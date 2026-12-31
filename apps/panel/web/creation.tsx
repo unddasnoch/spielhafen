@@ -11,6 +11,7 @@ import {optionId,validateOptionValue,worldConflict,palworldConflict,type ConfigO
 const mc=Object.entries(fields).map(([key,f])=>({...f,key:[key],label:{de:f.label},type:f.type==="int"?"integer":f.type,values:f.choices&&Object.keys(f.choices),maxLength:128} as ConfigOption));
 const t=(de:string,en:string)=>english?en:de;
 function optionLabel(o:ConfigOption){
+  if(optionId(o)==="enforce-whitelist")return t("Entfernte Spieler beim Neuladen trennen","Disconnect removed players on reload");
   return english&&o.label.en?o.label.en:translate(o.label.de);
 }
 export function importantOption(key:string){
@@ -55,8 +56,10 @@ export function useCreation(id:string,kit=false,draft?:{variant?:string;input:Om
   if(conflict)reason=t(conflict[0],conflict[1]);
   function field(o:ConfigOption){
     const key=optionId(o),label=optionLabel(o),value=values[key],required=id==="valheim"&&key==="password";
+    if(id==="minecraft"&&key==="enforce-whitelist"&&values["white-list"]!=="true")return null;
     function update(v?:string){
       const next={...values};
+      if(id==="minecraft"&&key==="white-list"&&v!=="true")delete next["enforce-whitelist"];
       if(v===undefined)delete next[key];else next[key]=v;
       edit(next);
     }

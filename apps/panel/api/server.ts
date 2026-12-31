@@ -48,6 +48,7 @@ import {fetchCurseForgeMods,fetchSteamWorkshopDetails,type ModMetadata} from "..
 import {downloadModrinthFile,planModrinthInstall,searchModrinthMods} from "../../../packages/sources/modrinth-mods.ts";
 import {changeOmpExposure,changeOmpPort,changeOmpRconPassword,configureOmp,configureOmpPackage,discardOmp,installOmp,ompControl,ompPing,ompRunning,ompVersion,validateOmpRconPassword,type Omp,type OmpStart} from "../../../packages/docker/openmp.ts";
 import {exposureSchema,isWildcardBind,managementPort,parseDockerPortOutput,portFree,privateIp,type Exposure} from "../../../packages/docker/network.ts";
+import {playitData,playitAddresses,createPlayitTunnel} from "../../../packages/setup/playit.ts";
 import {cancellableInstall,cancelInstall,installCancelable,installCancelling,InstallCancelled} from "../../../packages/docker/cancellation.ts";
 import {changeFivemPort,fivemAgreements,fivemControl,fivemInspect,fivemPreflight,fivemState,installFivem,type Edition,type FiveM} from "../../../packages/docker/fivem.ts";
 import {createManagedBackup,deleteManagedBackup,exportManagedBackup,MANAGED_KINDS,managedConfigSpecs,managedFile,managedFiles,managedLogs,managedLogFiles,managedLogFile,managedResourceUsage,managedRunningState,managedVolume,readManagedConfig,replaceVolume,restoreManagedBackup,writeManagedConfig,writeManagedFile,type ManagedBackup,type ManagedKind,type ManagedServer} from "../../../packages/docker/management.ts";
@@ -1104,6 +1105,7 @@ app.post("/api/setup/relay-secret",async req=>{
   const {secret}=z.strictObject({secret:z.string().min(1).max(4096)}).parse(req.body);
   try{ vault.save("playit-agent-secret","global",secret.trim()); }
   catch{ throw userError("playit.gg Agent-Secret ungültig.",{hint:"Bei playit.gg unter Download → Other → Start Docker setup nur den Wert hinter SECRET_KEY= kopieren."}); }
+  set("setupRelayStarted","key-changed");
   return {ok:true,secretStored:true};
 });
 app.get("/api/relay/status",async req=>await relayStatus((req.query as {brief?:string}).brief!=="1"));
@@ -1120,7 +1122,7 @@ app.post("/api/relay/start",async req=>{
   const secret=vault.read("playit-agent-secret","global");
   if(!secret) throw userError("playit.gg Agent-Secret fehlt.",{hint:"Auf playit.gg anmelden, einen Agenten anlegen, das Secret kopieren und hier speichern – es wird verschlüsselt abgelegt."});
   try{
-    if(existing.exists&&!newSecret&&existing.state!=="restarting"){
+    if(existing.exists&&!newSecret&&existing.state!=="restarting"&&get<string>("setupRelayStarted")!=="key-changed"){
       if(!existing.running) await dockerCli(["start",existing.id],{timeout:30000});
     }else{
       if(existing.exists) await dockerCli(["rm","-f",existing.id],{timeout:20000});
@@ -1153,7 +1155,7 @@ app.post("/api/relay/stop",async()=>{
     try{ await dockerCli(["stop",state.id],{timeout:30000}); }
     catch{ throw userError("Relay-Agent konnte nicht gestoppt werden.",{hint:"Docker prüfen (Systemcheck unter „System“) und erneut versuchen."}); }
   }
-  set("setupRelayStarted","");
+  if(get<string>("setupRelayStarted")!=="key-changed")set("setupRelayStarted","");
   return {ok:true,...await relayStatus()};
 });
 app.get("/api/vpn/status",async()=>await vpnStatus());
@@ -1787,6 +1789,7 @@ app.post("/api/secrets",async req=>{
   }else if(action==="save"){
     if(kind==="server-key")throw Error("Bitte die Datei server.key auswählen.");
     vault.save(kind,scope,value??"");
+    if(kind==="playit-agent-secret")set("setupRelayStarted","key-changed");
   }
   if(action==="delete")vault.remove(kind,scope);
   if(kind.startsWith("hytale-")&&(action==="save"||action==="delete"))hytale.manual(scope);
@@ -2252,7 +2255,7 @@ app.post("/api/my-servers/:kind/:owner/update",async req=>{
   finally{step="";}
 });
 app.get("/api/my-servers",async()=>{
-  const addresses=(exposure?:Exposure)=>exposure==="network"?gameLanAddresses():["127.0.0.1"];
+  const addresses=(exposure?:Exposure)=>exposure==="network"||exposure==="playit"?gameLanAddresses():["127.0.0.1"];
   const [minecraft,fivem,openmp,steamGroups,terraria,venice,directGroups,worldGroups]=await Promise.all([
     Promise.all(servers().map(async w=>{
       const running=await inspect(w).catch(()=>null);
@@ -3801,7 +3804,7 @@ app.post("/api/port-check",async req=>{
   return {...first,message:`${first.message} Kein freier Port im Suchbereich. Bitte wähle einen anderen Grundport.`};
 });
 type PortOverviewEntry={port:number;protocol:"tcp"|"udp";container?:number;label?:string;listeners:string[];free?:boolean|null;conflict?:string};
-type PortOverviewRow={owner:string;kind:string;game:string;name:string;basePort:number;exposure:"local"|"network";state:"running"|"stopped"|"unknown";ports:PortOverviewEntry[];warning?:string};
+type PortOverviewRow={owner:string;kind:string;game:string;name:string;basePort:number;exposure:Exposure;state:"running"|"stopped"|"unknown";ports:PortOverviewEntry[];warning?:string};
 function portServerGameLabel(target:ManagedServer):string{
   switch(target.kind){
     case "minecraft":return `Minecraft (${target.server.release.kind??"paper"})`;
@@ -3844,7 +3847,7 @@ async function portsOverview(){
   for(const target of targets){
     const state=await managedRunningState(target);
     const ownId=`${target.kind}:${target.server.owner}`;
-    const exposure:("local"|"network")=(target.server as {exposure?:Exposure}).exposure??"local";
+    const exposure:Exposure=(target.server as {exposure?:Exposure}).exposure??"local";
     const bindings=new Map<string,string[]>();
     if(state==="running"){
       try{
@@ -3868,7 +3871,7 @@ async function portsOverview(){
       if(other.length){entry.conflict=other.map(item=>item.label).join(", ");conflicts++;}
       if(state==="running"){
         if(entry.listeners.length)published++;
-        if(entry.listeners.some(isWildcardBind)&&exposure!=="network")
+        if(entry.listeners.some(isWildcardBind)&&exposure==="local")
           rowWarnings.push(`Port ${hostPort}/${protocol.toUpperCase()} ist an alle Schnittstellen gebunden, obwohl „Nur dieser PC“ gewählt ist.`);
       }else if(state==="stopped"){
         const free=await portFree(hostPort,protocol).catch(()=>false);
@@ -3936,12 +3939,50 @@ function relayTargets(){
   const panel=vpsHomePanel();
   if(!panel)return [];
   const addresses=get<Record<string,string>>("relayAddresses")??{};
-  return vpsGamePorts(panel.port).map(p=>({...p,address:addresses[p.id]??""}));
+  const selected=new Set(allManagedTargets().filter(t=>t.server.exposure==="playit").map(t=>t.server.owner));
+  return vpsGamePorts(panel.port).map(p=>({...p,selected:selected.has(p.id.split(":")[0]),address:addresses[p.id]??""}));
+}
+let relayCache:{until:number;agent:string;result:Promise<Awaited<ReturnType<typeof playitData>>|null>}|undefined;
+const creatingTunnels=new Set<string>();
+async function activeRelay(){
+  if(storedProfile()?.path!=="relay")return;
+  const agent=await networkService(PLAYIT_CONTAINER,PLAYIT_IMAGE).catch(()=>null);
+  if(!agent?.running||agent.id!==get<string>("setupRelayStarted"))return;
+  const secret=vault.read("playit-agent-secret","global");
+  if(secret)return {agent:agent.id,secret};
 }
 app.get("/api/relay/targets",async()=>{
   const enabled=storedProfile()?.path==="relay";
-  const agent=enabled?await networkService(PLAYIT_CONTAINER,PLAYIT_IMAGE).catch(()=>null):null;
-  return {ports:relayTargets(),enabled,agentState:agent?.state??"unknown"};
+  const ports=relayTargets();
+  const active=enabled&&ports.some(p=>p.selected)?await activeRelay():undefined;
+  if(active&&(!relayCache||relayCache.agent!==active.agent||relayCache.until<Date.now())){
+    relayCache={agent:active.agent,until:Date.now()+15000,result:playitData(active.secret).catch(()=>null)};
+  }
+  const snapshot=active?await relayCache?.result:null;
+  return {enabled,agentState:active?"running":"unknown",synced:!!snapshot,pending:!!snapshot?.pending.length,
+    ports:ports.map(p=>({...p,detected:snapshot&&p.selected?playitAddresses(snapshot,p,gameLanAddresses()):[]}))};
+});
+app.post("/api/relay/create",async req=>{
+  const {id}=z.strictObject({id:z.string().max(64),confirm:z.literal(true)}).parse(req.body);
+  const port=relayTargets().find(p=>p.id===id&&p.selected);
+  if(!port||port.address||creatingTunnels.has(id))throw userError("Spielport prüfen.");
+  creatingTunnels.add(id);
+  try{
+    const active=await activeRelay();
+    if(!active)throw userError("playit.gg-Agent prüfen.");
+    const snapshot=await playitData(active.secret).catch(()=>null);
+    if(!snapshot||snapshot.pending.length)throw userError("Tunnelstatus bei playit.gg prüfen.");
+    if(playitAddresses(snapshot,port,gameLanAddresses()).length)return {ok:true};
+    const target=allManagedTargets().find(t=>t.server.owner===id.split(":")[0]&&t.server.exposure==="playit");
+    if(!target||await managedRunningState(target)!=="running")throw userError("Spielserver zuerst starten.");
+    const bindings=await dockerCli(["port",target.server.container],{timeout:5000});
+    if(!parseDockerPortOutput(bindings.stdout).some(b=>b.protocol===port.protocol&&b.hostPort===port.port&&["0.0.0.0","127.0.0.1"].includes(b.hostIp))||
+      !relayTargets().some(p=>p.id===id&&p.selected))throw userError("Spielport nicht aktiv.");
+    const current=await activeRelay();
+    if(current?.agent!==active.agent||current.secret!==active.secret)throw userError("Agent geändert. Bitte erneut prüfen.");
+    await createPlayitTunnel(active.secret,snapshot,port).catch(()=>{throw userError("Tunnelanlage nicht bestätigt. Bitte bei playit.gg prüfen.");});
+    return {ok:true};
+  }finally{relayCache=undefined;creatingTunnels.delete(id);}
 });
 app.post("/api/relay/targets",async req=>{
   const {id,address}=z.strictObject({id:z.string().max(64),address:z.string().trim().max(255)}).parse(req.body);

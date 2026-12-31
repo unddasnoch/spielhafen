@@ -5,7 +5,7 @@ import {api} from "./main.tsx";
 import {PortList,usePortCheck} from "./port-check.tsx";
 import type {Server} from "./server.tsx";
 import {BackupsTab,ConfigEditor,FilesTab,LogsTab,TShockSetup,ZomboidSetup} from "./server-tools.tsx";
-import {AddressBox,NetworkChoice,type Exposure} from "./network.tsx";
+import {AddressBox,NetworkChoice,RelayAddresses,useRelayAddresses,type Exposure} from "./network.tsx";
 import {ActionBar,deleteConfirmName,EmptyState,InfoTile,SettingCard,TabHeader} from "./ui.tsx";
 import {AutomationTab} from "./automation.tsx";
 import {UpdateCard} from "./updates.tsx";
@@ -33,7 +33,7 @@ const kindPath=(kind:string)=>kind==="venice-unleashed"?"venice":STEAM_GAME_KIND
 type UpdateInfo={at:number;available:boolean|null;current:string;latest?:string;canUpdate?:boolean;detail?:string;error?:string};
 type Item={owner:string;kind:string;game:string;brand?:string;name:string;port:number;
   generation?:number;
-  protocol:string;ports:{port:number;protocol:string}[];exposure?:"local"|"network";addresses?:string[];state:"running"|"stopped"|"unknown";players:{online:number;max:number}|null;
+  protocol:string;ports:{port:number;protocol:string}[];exposure?:Exposure;addresses?:string[];state:"running"|"stopped"|"unknown";players:{online:number;max:number}|null;
   resources?:{cpuPercent:number;memoryUsage:string;memoryLimit:string;memoryPercent:number}|null;details?:string[];version?:string;readiness?:string;maxClients?:number;
   update?:UpdateInfo|null;autoUpdate?:boolean;modsSupported?:boolean;edition?:string;heap?:number;
   limits?:{cpuCores:number|null;memoryMiB:number|null;autoRestart:boolean};
@@ -70,6 +70,8 @@ export function MyServers({locked,error,run,minecraft,listHeading,minecraftDetai
     setDetailKey(serverKey(item));
   }
   const list=inventory?.list??[];
+  const relayKey=list.filter(i=>i.exposure==="playit").map(i=>`${i.owner}:${i.port}`).sort().join(",");
+  const relay=useRelayAddresses(relayKey);
   const updatable=list.filter(item=>item.update?.available===true&&item.update.canUpdate);
   async function checkUpdates(){
     await run(async()=>{await api("my-servers/updates",{});await refresh();});
@@ -134,13 +136,13 @@ export function MyServers({locked,error,run,minecraft,listHeading,minecraftDetai
     const mc=selected.kind==="minecraft"?minecraft.find(server=>server.owner===selected.owner):undefined;
     return <div className="server-detail-view">
       <button type="button" className="quiet server-detail-back" onClick={()=>setDetailKey("")}>← Zurück zu Meine Server</button>
-      <RelayTargets servers owner={selected.owner} key={`${selected.owner}:${selected.port}`}/>
+      {selected.exposure==="playit"&&<><RelayAddresses ports={relay} owner={selected.owner}/><RelayTargets servers owner={selected.owner} key={`${selected.owner}:${selected.port}`}/></>}
       {mc?minecraftDetails(mc):selected.kind==="minecraft"?<p role="status">Minecraft-Details werden geladen …</p>:<ServerSettings item={selected} locked={locked} error={error} run={run} refresh={refresh}
         toggle={()=>control(selected,selected.state==="running"?"stop":"start")} onBack={()=>setDetailKey("")}/>}
     </div>;
   }
   return <>{listHeading}{error&&<p role="alert">{error}</p>}
-    {list.length>0&&<RelayTargets servers key={list.map(i=>`${i.owner}:${i.port}`).join(",")}/>}
+    {relayKey&&<RelayTargets servers key={relayKey}/>}
     <DuneSetup compact/>
     <SoftwareCard list/>
     {!inventory?<p>Serverliste wird geladen …</p>:!list.length?<section><p>Lege im Katalog einen Server an. Installierte Server erscheinen hier gesammelt.</p></section>:<>
@@ -175,6 +177,7 @@ export function MyServers({locked,error,run,minecraft,listHeading,minecraftDetai
             <div className="server-card-title-row"><h3 translate="no">{item.name}</h3>
               <div className="server-address-block"><span className="server-overline">ADRESSE</span>
                 <div className="server-addresses">{(item.addresses??[]).length?item.addresses!.map(address=><AddressBox key={address} address={`${address}:${item.port}`} compact/>):<span className="muted">Nicht verfügbar</span>}</div>
+                {item.exposure==="playit"&&<RelayAddresses ports={relay} owner={item.owner}/>}
               </div>
             </div>
             <div className="server-resource-grid" aria-label="Ressourcennutzung">
@@ -305,7 +308,7 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
     });
   }
   const statusLabel=serverStateLabel(item);
-  const exposedLabel=item.exposure==="network"?"LAN / Netzwerk":"Nur dieser PC";
+  const exposedLabel=item.exposure==="playit"?"LAN + playit.gg":item.exposure==="network"?"LAN":"Loopback";
   return <><div className="server-detail-heading"><div><small>{item.game} · SERVERDETAILS</small><h1 translate="no">{item.name}</h1></div>
       <div className="server-detail-controls">
         <span className={`server-state ${isRunning?"online":unknown?"unknown":"offline"}`}><i/>{statusLabel}</span>
@@ -332,7 +335,7 @@ function ServerSettings({item,locked,error,run,refresh,toggle,onBack}:{item:Item
         <InfoTile label={english?"Game readiness":"Spielbereitschaft"} value={unknown?"Unbekannt":!isRunning?"Gestoppt":item.generation!==undefined?serverStateLabel(item):item.readiness??(item.players?"Spielabfrage beantwortet":"Ungeprüft")} hint={item.version||"Version unbekannt"}/>
         <InfoTile label="Spieler" value={item.players?`${item.players.online} / ${item.players.max}`:"Nicht verfügbar"} hint={item.players?"Aktuell verbunden":"Keine Live-Spielerzahl"}/>
         <InfoTile label="Spielport" value={`${item.port}`} hint={groupedPorts(item.ports).join(" · ")}/>
-        <InfoTile label="Netzwerk" value={exposedLabel} hint={item.exposure==="network"?"Alle IPv4-Schnittstellen":"Lokale Bindung"}/>
+        <InfoTile label="Netzwerk" value={exposedLabel} hint={item.exposure!=="local"?"Alle IPv4-Schnittstellen":"Lokale Bindung"}/>
       </div>
       <SettingCard title="Verbindungsadressen" description={joinGuide(item.kind,english,addressList[0])}>
         <p>{english?"Local client join: unverified · External client join: unverified":"Lokaler Beitritt: ungeprüft · Externer Beitritt: ungeprüft"}</p>

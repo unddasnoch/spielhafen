@@ -1,5 +1,7 @@
 # Spielhafen 2.0 · Etappe 14 · 31.12.2026
 
+Spielzugriff: Auswahl je Server, Adressabgleich und bestätigte Tunnelanfrage über Schnittstellen des offiziellen Agenten v2.1.1. Chrome 320/1366 DE/EN mit Testantworten für Minecraft, Serverkarten und Ports. Keine echte Tunnelanlage oder externe Prüfung. Bestehende Anbietertunnel bleiben beim Serverwechsel erhalten.
+
 Neue Spielserver: LAN als Standard, playit.gg zusätzlich. Docker-Panel nutzt optional GAME_LAN_IP zur Anzeige der Hostadresse. TCP-Prüfcontainer über Loopback und eigene LAN-IP erreicht, Browser mit simulierten Netzwerkdaten 320/1366 geprüft. Zweites Gerät und externer Beitritt offen.
 
 playit-Ersteinrichtung: Abschluss erfordert erfolgreichen Start und laufenden, zugeordneten Agenten. Chrome DE/EN 320/1366 mit simuliertem Start und Stopp geprüft. Anbieterstatus bleibt separat zu prüfen.

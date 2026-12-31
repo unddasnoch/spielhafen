@@ -2,19 +2,23 @@ import {useEffect,useRef,useState} from "react";
 import {api} from "./main.tsx";
 import {EmptyState,InfoTile,TabHeader} from "./ui.tsx";
 import {english,locale} from "./language.ts";
+import {RelayAddresses,useRelayAddresses,AddressBox,type Exposure} from "./network.tsx";
 
 type PortEntry={port:number;protocol:"tcp"|"udp";container?:number;label?:string;listeners:string[];free?:boolean|null;conflict?:string};
-type PortRow={owner:string;kind:string;game:string;name:string;basePort:number;exposure:"local"|"network";state:"running"|"stopped"|"unknown";ports:PortEntry[];warning?:string};
+type PortRow={owner:string;kind:string;game:string;name:string;basePort:number;exposure:Exposure;state:"running"|"stopped"|"unknown";ports:PortEntry[];warning?:string};
 type Data={at:number;panel:{port:number;bind:string;exposure:"local"|"network"};summary:{servers:number;ports:number;published:number;conflicts:number;warnings:number};servers:PortRow[]};
 
 const isWildcard=(ip:string)=>ip==="0.0.0.0"||ip==="::"||ip===":::";
 const stateText=(state:PortRow["state"])=>state==="running"?(english?"Running":"Läuft"):state==="stopped"?(english?"Stopped":"Gestoppt"):(english?"Unknown":"Unbekannt");
-const exposureText=(exposure:"local"|"network")=>exposure==="network"?(english?"LAN / network":"LAN / Netzwerk"):(english?"This PC only":"Nur dieser PC");
+const exposureText=(exposure:Exposure)=>exposure==="playit"?"LAN + playit.gg":exposure==="network"?"LAN":(english?"This PC only":"Nur dieser PC");
 const errorText=(error:unknown)=>error instanceof Error&&error.message?error.message:(english?"Port overview could not be loaded.":"Port-Übersicht konnte nicht geladen werden.");
 
 /** Reiter „Ports“ im Systembereich: reservierte Ports, Docker-Listener, Freigaben und Konflikte. */
 export function PortsOverview(){
   const [data,setData]=useState<Data|null>(null);
+  const relay=useRelayAddresses(data?.servers.filter(r=>r.exposure==="playit").map(r=>`${r.owner}:${r.basePort}`).join(",")??"");
+  const [lan,setLan]=useState<string[]>([]);
+  useEffect(()=>{void api("network").then(r=>setLan(r.addresses??[])).catch(()=>{});},[]);
   const [error,setError]=useState("");
   const [loading,setLoading]=useState(false);
   const inFlight=useRef(false);
@@ -55,7 +59,9 @@ export function PortsOverview(){
           <header className="port-card-head">
             <div>
               <h3 translate="no">{row.name}</h3>
-              <p className="port-meta"><span translate="no">{row.game}</span><span aria-hidden="true">·</span><span>{row.basePort} {english?(row.exposure==="network"?"in LAN / network":"local only"):(row.exposure==="network"?"im LAN / Netzwerk":"nur lokal")}</span></p>
+              <p className="port-meta"><span translate="no">{row.game}</span><span aria-hidden="true">·</span><span>{row.basePort}</span></p>
+              {row.exposure!=="local"&&lan.map(ip=><AddressBox compact key={ip} address={`${ip}:${row.basePort}`}/>)}
+              {row.exposure==="playit"&&<RelayAddresses ports={relay} owner={row.owner}/>}
             </div>
             <div className="port-badges">
               <span className={`port-state ${row.state}`}>{stateText(row.state)}</span>
@@ -68,7 +74,7 @@ export function PortsOverview(){
             <span className="port-target">{port.label&&<span translate="no">{port.label}</span>}{port.container!==undefined&&<span className="port-container">→ Container :{port.container}</span>}</span>
             <span className="port-listeners">
               {port.conflict&&<span className="port-flag bad">{english?"Conflict with":"Konflikt mit"} <span translate="no">{port.conflict}</span></span>}
-              {port.listeners.map(ip=><code key={ip} className={isWildcard(ip)&&row.exposure!=="network"?"bad":""}>{ip}</code>)}
+              {port.listeners.map(ip=><code key={ip} className={isWildcard(ip)&&row.exposure==="local"?"bad":""}>{ip}</code>)}
               {row.state==="running"&&!port.listeners.length&&<span className="port-flag warn">{english?"No listener reported":"Kein Listener gemeldet"}</span>}
               {row.state==="stopped"&&port.free===true&&<span className="port-flag ok">{english?"Free":"Frei"}</span>}
               {row.state==="stopped"&&port.free===false&&<span className="port-flag bad">{english?"Occupied externally":"Fremd belegt"}</span>}

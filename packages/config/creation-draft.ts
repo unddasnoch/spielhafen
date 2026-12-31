@@ -5,7 +5,7 @@ import {initialProperties} from "./properties.ts";
 const name=z.string().max(64).regex(/^[^\x00-\x1f]*$/);
 const values=z.record(z.string().max(180),z.string().max(4096));
 export const draftSchema=z.strictObject({
-  name,port:z.int().min(0).max(65535).optional(),exposure:z.enum(["local","network"]).optional(),
+  name,port:z.int().min(0).max(65535).optional(),exposure:z.enum(["local","network","playit"]).optional(),
   resources:z.strictObject({cpuCores:z.number().nonnegative().nullable(),memoryMiB:z.int().nonnegative().nullable()}).optional(),
   heap:z.int().nonnegative().optional(),version:z.string().max(180).regex(/^[a-z0-9._+ -]*$/i).optional(),
   mode:z.enum(["gungame","package","amx","legacy","enhanced"]).optional(),slots:z.int().positive().optional(),
