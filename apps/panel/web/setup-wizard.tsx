@@ -565,11 +565,16 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
 
   useEffect(()=>{ window.scrollTo(0,0); },[step]);
   useEffect(()=>{
-    if(auth.authenticated||expired)return;
+    if(auth.authenticated)return;
     let active=true,timer:number|undefined;
     verify("idle");
     if(code.length===16){
       timer=window.setTimeout(async()=>{
+        if(expired){
+          const info=await api("setup").catch(()=>null);
+          if(active&&info?.required&&info.expired===false)setExpired(false);
+          return;
+        }
         verify("checking");
         try{
           const result=await api("setup/code/check",{code});
@@ -580,7 +585,7 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
           if(active&&info?.expired)setExpired(true);
         }
       },350);
-    }else void api("setup").then(data=>{if(active&&data.expired)setExpired(true);}).catch(()=>{});
+    }else void api("setup").then(data=>{if(active&&data.required)setExpired(data.expired);}).catch(()=>{});
     return ()=>{active=false;clearTimeout(timer);};
   },[auth.authenticated,code,expired]);
 
@@ -667,7 +672,7 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
     setCodeBusy(true); setCodeDialogError("");
     try{
       const result:any=await api("setup/code/refresh",{});
-      setCodeDialog(false); setExpired(false); setCode("");
+      setCodeDialog(false); setExpired(false); setCode(""); verify("idle");
       markLink(false);setError("");
       setCodeNotice(t("Neuen Code aus data/SETUP-CODE.txt eingeben.","Enter the new code from data/SETUP-CODE.txt.")+` (${Math.ceil(result.expiresInSeconds/60)} min)`);
     }catch(e){ setCodeDialogError(errorText(e)); }
@@ -746,7 +751,7 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
         <button type="button" className="quiet" disabled={codeBusy} onClick={()=>{setCodeDialogError("");setCodeDialog(true);}}>{t("Neuen Code erzeugen","Generate new code")}</button>}/>}
       {codeNotice&&<p role="status" className="inline-success">{codeNotice}</p>}
       <label>{t("Einrichtungscode","Setup code")}
-        <input type="password" value={code} onChange={e=>{verify("idle");markLink(false);setCode(e.target.value.trim());}} required autoComplete="one-time-code" spellCheck={false} maxLength={16} placeholder={t("16 Zeichen","16 characters")} disabled={expired}/>
+        <input type="password" value={code} onChange={e=>{verify("idle");markLink(false);setCode(e.target.value.trim());}} required autoComplete="one-time-code" spellCheck={false} maxLength={16} placeholder={t("16 Zeichen","16 characters")}/>
       </label>
       <SetupCodeHelp en={en} expired={expired}/>
       {!expired&&code.length===16&&<StatusBox tone={verification==="valid"?"good":verification==="failed"?"bad":"neutral"} title={

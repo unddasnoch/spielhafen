@@ -2,6 +2,8 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Fixed: Das Codefeld bleibt nach Ablauf editierbar und erkennt eine zwischenzeitliche Erneuerung bei Eingabe.
+
 - Changed: Docker Desktop unter Windows zeigt drei Schritte mit einem CMD-Befehl, der den Panel-Container über den lokalen Port findet.
 
 - Added: Ein kopierbarer Befehl pro Installationsweg ohne Eingabe des Containernamens. Beim Einrichtungslink wird der Code automatisch übernommen.
