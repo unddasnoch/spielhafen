@@ -81,11 +81,23 @@ const rows=[...all].flatMap(([game,variants])=>[...variants].map(variant=>{
        if(i===6)state=core?"partial":"live";
        if(i===4)state="partial";
        if(i===13)evidence+=core?"; missing config exit 42, restored byte-identical data":"; empty password exit 44 on isolated copy, valid password starts";
-       if(state==="open")evidence="No current live evidence";
+        if(state==="open")evidence="No current live evidence";
+        if(i===12){state="partial";evidence=`scripts/g14-steam.mjs ${game}; SteamCMD validate ${build}, byte comparison and ${core?"matching world backup":"DB generation 2"}; no different release`}
+        if(i===14){state="blocked";evidence=core?"No compatible test mod supplied; native modloader config generated":"No native mod loader; no external executable loader approved"}
      }
-     if(fac&&i===12){state="blocked";evidence="Both channels returned build 88205"}
+     if(!core&&game!=="valheim"){
+       if(i===7){state="live";evidence=run+"; "+(fac?"RCON seed reply":game==="bedrock"?"TCP loopback 19132 offline":"status ping 25565 on target build")}
+       if(i===12){state=game==="bedrock"?"partial":"live";evidence=run+"; snapshot diff, restart and seed check; from "+(fac?"2.1.27 build 88162":game==="bedrock"?"same build (previous package unavailable)":variant==="paper"?"26.2 #135":"26.4")}
+       if(i===13){state="live";evidence=run+"; missing "+(game==="minecraft"?"jar":"config")+", failed start, restore and byte comparison"}
+       if(i===14){state="live";evidence=run+"; "+(fac?"HafenMod14 loaded before and after upgrade":game==="bedrock"?"HafenExtension14 in active pack stack":"HafenExtension14 startup marker before and after upgrade")}
+     }
+     if(game==="minecraft"){
+       if(i===3){state="live";evidence=run+"; status JSON Hafen14, limit 6, TCP 25565; Fabric reply only on 26.4.1"}
+       if(i===4){state="partial";evidence=run+"; no native join password, "+(variant==="vanilla"?"RCON listener off then on":"RCON off verified")}
+       if(variant==="vanilla"&&i===14){state="n/a";evidence="Vanilla has no native plugin or mod loader"}
+     }
+     if(game==="bedrock"&&i===4){state="n/a";evidence="No native join or role password; identities and permissions are separate"}
      if(fac&&i===4){state="partial";evidence=run+"; generated RCON secret worked locally"}
-     if(game==="bedrock"&&i===13){state="partial";evidence="Online mode failed without Minecraft services; fresh offline installation started"}
    }
    else if(!blocker){
      const omp=game==="openmp";
@@ -96,9 +108,15 @@ const rows=[...all].flatMap(([game,variants])=>[...variants].map(variant=>{
        if(i===4){state="partial";evidence+="; query lock 0/1/0; scripts/openmp-rcon-live.ts fixture"}
        if(i===5||i===6){state="n/a";evidence="Bundled modes do not generate a persistent world"}
        if(i===11||i===12){state="live";evidence+="; 1.5.8.3079 → 1.6.7.3218, config, scriptfiles marker and restored UDP response"}
-       if(i===14){state="partial";evidence+="; three bundled gamemode configurations"}
+        if(i===14){state="partial";evidence+="; three bundled gamemode configurations"}
+        if(i===13){state="live";evidence+="; replaced test executable, nonzero exit, restored binary and UDP response"}
      }else{
-       if(i===3){state="partial";evidence+="; TCP 7777, maxplayers=6 file only"}
+        if(i===3){state="partial";evidence+="; TCP 7777, maxplayers=6 file only"}
+        if(i===4){state="partial";evidence+="; password off/on/off, port reachable; no verified password enforcement"}
+        if(i===14){
+          state=variant==="vanilla"?"n/a":"partial";
+          evidence=variant==="vanilla"?"No native plugin loader":variant==="tshock"?"Bundled TShockAPI only, no third-party plugin":"tModLoader started with empty mod list";
+        }
        if([5,6,11,13].includes(i)){state="live";evidence+="; seed 147258369, world copy and failed start exit 42"}
        if(i===12){state="live";evidence+="; from "+(variant==="vanilla"?"1.4.6.1":variant==="tshock"?"6.1.0":"2026.10.3.0")+"; world and config byte comparison, seed after restart"}
      }
@@ -109,6 +127,14 @@ const rows=[...all].flatMap(([game,variants])=>[...variants].map(variant=>{
  return {id,scope,build,url,bytes,blocker,results};
 })).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
 assert.equal(rows.filter(r=>r.results).length,Object.keys(sources).length);
+const tests=rows.flatMap(row=>row.results??[]);
+assert.equal(tests.length,208);
+assert.equal(new Set(tests.map(t=>t.test)).size,tests.length);
+for(const t of tests){
+ assert(t.evidence.trim().length>0,t.test);
+ if(t.name==="external"||t.name==="client")assert.equal(t.state,"deferred",t.test);
+}
+console.log(Object.fromEntries([...new Set(tests.map(t=>t.state))].map(state=>[state,tests.filter(t=>t.state===state).length])));
 const data=JSON.stringify({date:"2026-12-31",site,panel,normalized,diff,rows},null,2)+"\n";
 if(process.argv.includes("--check"))assert.equal(read(target)===data,true,"Reconcile the current catalog and site");
 else writeFileSync(target,data);

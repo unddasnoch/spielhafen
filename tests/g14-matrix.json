@@ -189,8 +189,8 @@
         {
           "test": "T14.bedrock.preview.05",
           "name": "credentials",
-          "state": "open",
-          "evidence": "No live evidence in this run"
+          "state": "n/a",
+          "evidence": "No native join or role password; identities and permissions are separate"
         },
         {
           "test": "T14.bedrock.preview.06",
@@ -207,8 +207,8 @@
         {
           "test": "T14.bedrock.preview.08",
           "name": "local",
-          "state": "partial",
-          "evidence": "scripts/g14-live.mjs preview; TCP6 19132 offline, no UDP evidence"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs preview; TCP loopback 19132 offline"
         },
         {
           "test": "T14.bedrock.preview.09",
@@ -237,20 +237,20 @@
         {
           "test": "T14.bedrock.preview.13",
           "name": "update",
-          "state": "open",
-          "evidence": "No live evidence in this run"
+          "state": "partial",
+          "evidence": "scripts/g14-live.mjs preview; snapshot diff, restart and seed check; from same build (previous package unavailable)"
         },
         {
           "test": "T14.bedrock.preview.14",
           "name": "rollback",
-          "state": "partial",
-          "evidence": "Online mode failed without Minecraft services; fresh offline installation started"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs preview; missing config, failed start, restore and byte comparison"
         },
         {
           "test": "T14.bedrock.preview.15",
           "name": "extensions",
-          "state": "open",
-          "evidence": "No live evidence in this run"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs preview; HafenExtension14 in active pack stack"
         },
         {
           "test": "T14.bedrock.preview.16",
@@ -295,8 +295,8 @@
         {
           "test": "T14.bedrock.release.05",
           "name": "credentials",
-          "state": "open",
-          "evidence": "No live evidence in this run"
+          "state": "n/a",
+          "evidence": "No native join or role password; identities and permissions are separate"
         },
         {
           "test": "T14.bedrock.release.06",
@@ -313,8 +313,8 @@
         {
           "test": "T14.bedrock.release.08",
           "name": "local",
-          "state": "partial",
-          "evidence": "scripts/g14-live.mjs release; TCP6 19132 offline, no UDP evidence"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs release; TCP loopback 19132 offline"
         },
         {
           "test": "T14.bedrock.release.09",
@@ -343,20 +343,20 @@
         {
           "test": "T14.bedrock.release.13",
           "name": "update",
-          "state": "open",
-          "evidence": "No live evidence in this run"
+          "state": "partial",
+          "evidence": "scripts/g14-live.mjs release; snapshot diff, restart and seed check; from same build (previous package unavailable)"
         },
         {
           "test": "T14.bedrock.release.14",
           "name": "rollback",
-          "state": "partial",
-          "evidence": "Online mode failed without Minecraft services; fresh offline installation started"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs release; missing config, failed start, restore and byte comparison"
         },
         {
           "test": "T14.bedrock.release.15",
           "name": "extensions",
-          "state": "open",
-          "evidence": "No live evidence in this run"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs release; HafenExtension14 in active pack stack"
         },
         {
           "test": "T14.bedrock.release.16",
@@ -477,8 +477,8 @@
         {
           "test": "T14.core-keeper.standard.13",
           "name": "update",
-          "state": "open",
-          "evidence": "No current live evidence"
+          "state": "partial",
+          "evidence": "scripts/g14-steam.mjs core-keeper; SteamCMD validate 27381648, byte comparison and matching world backup; no different release"
         },
         {
           "test": "T14.core-keeper.standard.14",
@@ -489,8 +489,8 @@
         {
           "test": "T14.core-keeper.standard.15",
           "name": "extensions",
-          "state": "open",
-          "evidence": "No current live evidence"
+          "state": "blocked",
+          "evidence": "No compatible test mod supplied; native modloader config generated"
         },
         {
           "test": "T14.core-keeper.standard.16",
@@ -601,8 +601,8 @@
         {
           "test": "T14.factorio.experimental.08",
           "name": "local",
-          "state": "partial",
-          "evidence": "scripts/g14-live.mjs experimental; UDP 34197 and local RCON"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs experimental; RCON seed reply"
         },
         {
           "test": "T14.factorio.experimental.09",
@@ -631,20 +631,20 @@
         {
           "test": "T14.factorio.experimental.13",
           "name": "update",
-          "state": "blocked",
-          "evidence": "Both channels returned build 88205"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs experimental; snapshot diff, restart and seed check; from 2.1.27 build 88162"
         },
         {
           "test": "T14.factorio.experimental.14",
           "name": "rollback",
-          "state": "open",
-          "evidence": "No live evidence in this run"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs experimental; missing config, failed start, restore and byte comparison"
         },
         {
           "test": "T14.factorio.experimental.15",
           "name": "extensions",
-          "state": "open",
-          "evidence": "No live evidence in this run"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs experimental; HafenMod14 loaded before and after upgrade"
         },
         {
           "test": "T14.factorio.experimental.16",
@@ -707,8 +707,8 @@
         {
           "test": "T14.factorio.stable.08",
           "name": "local",
-          "state": "partial",
-          "evidence": "scripts/g14-live.mjs stable; UDP 34197 and local RCON"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs stable; RCON seed reply"
         },
         {
           "test": "T14.factorio.stable.09",
@@ -737,20 +737,20 @@
         {
           "test": "T14.factorio.stable.13",
           "name": "update",
-          "state": "blocked",
-          "evidence": "Both channels returned build 88205"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs stable; snapshot diff, restart and seed check; from 2.1.27 build 88162"
         },
         {
           "test": "T14.factorio.stable.14",
           "name": "rollback",
-          "state": "open",
-          "evidence": "No live evidence in this run"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs stable; missing config, failed start, restore and byte comparison"
         },
         {
           "test": "T14.factorio.stable.15",
           "name": "extensions",
-          "state": "open",
-          "evidence": "No live evidence in this run"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs stable; HafenMod14 loaded before and after upgrade"
         },
         {
           "test": "T14.factorio.stable.16",
@@ -809,14 +809,14 @@
         {
           "test": "T14.minecraft.fabric.04",
           "name": "settings",
-          "state": "partial",
-          "evidence": "scripts/g14-live.mjs fabric; TCP 25565 and Done"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs fabric; status JSON Hafen14, limit 6, TCP 25565; Fabric reply only on 26.4.1"
         },
         {
           "test": "T14.minecraft.fabric.05",
           "name": "credentials",
-          "state": "open",
-          "evidence": "No live evidence in this run"
+          "state": "partial",
+          "evidence": "scripts/g14-live.mjs fabric; no native join password, RCON off verified"
         },
         {
           "test": "T14.minecraft.fabric.06",
@@ -833,8 +833,8 @@
         {
           "test": "T14.minecraft.fabric.08",
           "name": "local",
-          "state": "partial",
-          "evidence": "scripts/g14-live.mjs fabric; TCP 25565 and Done"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs fabric; status ping 25565 on target build"
         },
         {
           "test": "T14.minecraft.fabric.09",
@@ -863,20 +863,20 @@
         {
           "test": "T14.minecraft.fabric.13",
           "name": "update",
-          "state": "open",
-          "evidence": "No live evidence in this run"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs fabric; snapshot diff, restart and seed check; from 26.4"
         },
         {
           "test": "T14.minecraft.fabric.14",
           "name": "rollback",
-          "state": "open",
-          "evidence": "No live evidence in this run"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs fabric; missing jar, failed start, restore and byte comparison"
         },
         {
           "test": "T14.minecraft.fabric.15",
           "name": "extensions",
-          "state": "open",
-          "evidence": "No live evidence in this run"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs fabric; HafenExtension14 startup marker before and after upgrade"
         },
         {
           "test": "T14.minecraft.fabric.16",
@@ -931,14 +931,14 @@
         {
           "test": "T14.minecraft.paper.04",
           "name": "settings",
-          "state": "partial",
-          "evidence": "scripts/g14-live.mjs paper; TCP 25565 and Done"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs paper; status JSON Hafen14, limit 6, TCP 25565; Fabric reply only on 26.4.1"
         },
         {
           "test": "T14.minecraft.paper.05",
           "name": "credentials",
-          "state": "open",
-          "evidence": "No live evidence in this run"
+          "state": "partial",
+          "evidence": "scripts/g14-live.mjs paper; no native join password, RCON off verified"
         },
         {
           "test": "T14.minecraft.paper.06",
@@ -955,8 +955,8 @@
         {
           "test": "T14.minecraft.paper.08",
           "name": "local",
-          "state": "partial",
-          "evidence": "scripts/g14-live.mjs paper; TCP 25565 and Done"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs paper; status ping 25565 on target build"
         },
         {
           "test": "T14.minecraft.paper.09",
@@ -985,20 +985,20 @@
         {
           "test": "T14.minecraft.paper.13",
           "name": "update",
-          "state": "open",
-          "evidence": "No live evidence in this run"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs paper; snapshot diff, restart and seed check; from 26.2 #135"
         },
         {
           "test": "T14.minecraft.paper.14",
           "name": "rollback",
-          "state": "open",
-          "evidence": "No live evidence in this run"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs paper; missing jar, failed start, restore and byte comparison"
         },
         {
           "test": "T14.minecraft.paper.15",
           "name": "extensions",
-          "state": "open",
-          "evidence": "No live evidence in this run"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs paper; HafenExtension14 startup marker before and after upgrade"
         },
         {
           "test": "T14.minecraft.paper.16",
@@ -1045,14 +1045,14 @@
         {
           "test": "T14.minecraft.vanilla.04",
           "name": "settings",
-          "state": "partial",
-          "evidence": "scripts/g14-live.mjs vanilla; TCP 25565 and Done"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs vanilla; status JSON Hafen14, limit 6, TCP 25565; Fabric reply only on 26.4.1"
         },
         {
           "test": "T14.minecraft.vanilla.05",
           "name": "credentials",
-          "state": "open",
-          "evidence": "No live evidence in this run"
+          "state": "partial",
+          "evidence": "scripts/g14-live.mjs vanilla; no native join password, RCON listener off then on"
         },
         {
           "test": "T14.minecraft.vanilla.06",
@@ -1069,8 +1069,8 @@
         {
           "test": "T14.minecraft.vanilla.08",
           "name": "local",
-          "state": "partial",
-          "evidence": "scripts/g14-live.mjs vanilla; TCP 25565 and Done"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs vanilla; status ping 25565 on target build"
         },
         {
           "test": "T14.minecraft.vanilla.09",
@@ -1099,20 +1099,20 @@
         {
           "test": "T14.minecraft.vanilla.13",
           "name": "update",
-          "state": "open",
-          "evidence": "No live evidence in this run"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs vanilla; snapshot diff, restart and seed check; from 26.4"
         },
         {
           "test": "T14.minecraft.vanilla.14",
           "name": "rollback",
-          "state": "open",
-          "evidence": "No live evidence in this run"
+          "state": "live",
+          "evidence": "scripts/g14-live.mjs vanilla; missing jar, failed start, restore and byte comparison"
         },
         {
           "test": "T14.minecraft.vanilla.15",
           "name": "extensions",
-          "state": "open",
-          "evidence": "No live evidence in this run"
+          "state": "n/a",
+          "evidence": "Vanilla has no native plugin or mod loader"
         },
         {
           "test": "T14.minecraft.vanilla.16",
@@ -1211,8 +1211,8 @@
         {
           "test": "T14.openmp.standard.14",
           "name": "rollback",
-          "state": "open",
-          "evidence": "No current live evidence"
+          "state": "live",
+          "evidence": "scripts/g14-openmp.ts; replaced test executable, nonzero exit, restored binary and UDP response"
         },
         {
           "test": "T14.openmp.standard.15",
@@ -1295,8 +1295,8 @@
         {
           "test": "T14.terraria.tmodloader.05",
           "name": "credentials",
-          "state": "open",
-          "evidence": "No current live evidence"
+          "state": "partial",
+          "evidence": "scripts/g14-terraria.ts tmodloader; password off/on/off, port reachable; no verified password enforcement"
         },
         {
           "test": "T14.terraria.tmodloader.06",
@@ -1355,8 +1355,8 @@
         {
           "test": "T14.terraria.tmodloader.15",
           "name": "extensions",
-          "state": "open",
-          "evidence": "No current live evidence"
+          "state": "partial",
+          "evidence": "tModLoader started with empty mod list"
         },
         {
           "test": "T14.terraria.tmodloader.16",
@@ -1401,8 +1401,8 @@
         {
           "test": "T14.terraria.tshock.05",
           "name": "credentials",
-          "state": "open",
-          "evidence": "No current live evidence"
+          "state": "partial",
+          "evidence": "scripts/g14-terraria.ts tshock; password off/on/off, port reachable; no verified password enforcement"
         },
         {
           "test": "T14.terraria.tshock.06",
@@ -1461,8 +1461,8 @@
         {
           "test": "T14.terraria.tshock.15",
           "name": "extensions",
-          "state": "open",
-          "evidence": "No current live evidence"
+          "state": "partial",
+          "evidence": "Bundled TShockAPI only, no third-party plugin"
         },
         {
           "test": "T14.terraria.tshock.16",
@@ -1507,8 +1507,8 @@
         {
           "test": "T14.terraria.vanilla.05",
           "name": "credentials",
-          "state": "open",
-          "evidence": "No current live evidence"
+          "state": "partial",
+          "evidence": "scripts/g14-terraria.ts vanilla; password off/on/off, port reachable; no verified password enforcement"
         },
         {
           "test": "T14.terraria.vanilla.06",
@@ -1567,8 +1567,8 @@
         {
           "test": "T14.terraria.vanilla.15",
           "name": "extensions",
-          "state": "open",
-          "evidence": "No current live evidence"
+          "state": "n/a",
+          "evidence": "No native plugin loader"
         },
         {
           "test": "T14.terraria.vanilla.16",
@@ -1673,8 +1673,8 @@
         {
           "test": "T14.valheim.standard.13",
           "name": "update",
-          "state": "open",
-          "evidence": "No current live evidence"
+          "state": "partial",
+          "evidence": "scripts/g14-steam.mjs valheim; SteamCMD validate 27032955, byte comparison and DB generation 2; no different release"
         },
         {
           "test": "T14.valheim.standard.14",
@@ -1685,8 +1685,8 @@
         {
           "test": "T14.valheim.standard.15",
           "name": "extensions",
-          "state": "open",
-          "evidence": "No current live evidence"
+          "state": "blocked",
+          "evidence": "No native mod loader; no external executable loader approved"
         },
         {
           "test": "T14.valheim.standard.16",

@@ -54,14 +54,21 @@ try{
   const name="Hafen14-"+mode;
   writeFileSync(file,JSON.stringify({name,announce:false,enable_query:true,max_players:12+i,network:{port:7777},
     password:i===1?randomBytes(8).toString("hex"):"",rcon:{enable:false,password:randomBytes(12).toString("hex")},
-    pawn:{main_scripts:[mode+" 1"],side_scripts:[],legacy_plugins:[]}}));
+    pawn:{main_scripts:[mode+" 1"],side_scripts:i===1?["npc_trains"]:[],legacy_plugins:[]}}));
   docker("cp",file,id+":/srv/Server/config.json");
   docker("start",id);
   const info=probe(id);
+  if(i===1)console.log("filterscript",docker("logs",id).split("\n").filter(x=>x.includes("npc_trains")).slice(-2));
   assert.deepEqual(info,{locked:i===1?1:0,players:12+i,name});
   console.log(ompVersion,info);
   docker("stop","-t","10",id);
  }
+ const exe=join(dir,"original");
+ docker("cp",id+":/srv/Server/omp-server",exe);
+ docker("cp",marker,id+":/srv/Server/omp-server");
+ docker("start",id);
+ assert.notEqual(docker("wait",id),"0");
+ docker("cp",exe,id+":/srv/Server/omp-server");
  docker("cp",backup,id+":/srv/Server/config.json");
  docker("start",id);
  assert.deepEqual(probe(id),{locked:0,players:19,name:"HafenUpdate"});

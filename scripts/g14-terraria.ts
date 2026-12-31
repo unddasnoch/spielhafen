@@ -63,6 +63,15 @@ try{
   assert.equal(title,"Hafen14");
   console.log(kind,pass,"world",title,"seed",seed,"format",header.readInt32LE());
   assert.equal(seed,"147258369");
+  if(kind!=="tmodloader"){
+   const reply=text("run","--rm","--network","container:"+id,"node:24-alpine","node","-e",`
+    const s=require("net").connect(7777,"127.0.0.1");
+    const v=Buffer.from("Terraria${header.readInt32LE()}");
+    s.on("connect",()=>s.write(Buffer.concat([Buffer.from([v.length+4,0,1,v.length]),v])));
+    s.on("data",b=>{console.log(b[2]);process.exit()});
+    setTimeout(()=>{console.log("timeout");process.exit()},6000)`);
+   console.log(kind,"challenge",pass,reply);
+  }
   assert(text("exec",id,"cat","/data/serverconfig.txt").includes("maxplayers=6"));
   text("stop","-t","45",id);
   assert.equal(text("inspect","-f","{{.State.ExitCode}}",id),"0");
@@ -75,10 +84,11 @@ try{
  mv serverconfig.txt bad.config`);
    text("start",id);
    assert.equal(text("wait",id),"42");
-   helper(`cp -a config.copy serverconfig.txt; cmp ${world} world.old`);
+   helper(`cp -a config.copy serverconfig.txt; cmp ${world} world.old
+   sed -i "s/^password=.*/password=$(od -An -N10 -tx1 /dev/urandom | tr -d ' ')/" serverconfig.txt`);
   }
   if(pass===1){
-   helper(`cp -a ${world} before-update`);
+   helper(`cp -a ${world} before-update; cp -a config.copy serverconfig.txt`);
    install(release);
    helper(`cmp ${world} before-update; cmp serverconfig.txt config.copy`);
    console.log(kind,"update",old.version,"→",release.version,"saved bytes unchanged");

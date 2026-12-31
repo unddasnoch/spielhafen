@@ -1,5 +1,11 @@
 # Entscheidungen
 
+## 2.0 · Etappe 14 · Ergänzung
+
+Valheim ist auf ausdrücklichen Wunsch wieder Teil der 13 Pflichtvarianten. Der isolierte SteamCMD-Prüflauf vergleicht den gestoppten Datenbestand vor und nach `app_update validate`. Ohne unterschiedliche Buildnummern bleibt der Versionswechsel unbestätigt. Für Bedrock gilt dasselbe bei erneuter Installation desselben ZIPs. Die beiden Factorio-Kanäle lassen sich von der noch verfügbaren 2.1.27 aus getrennt aktualisieren.
+
+Für Paper und Fabric baut der Test lokale Erweiterungen mit einem Startmarker, für Bedrock einen Verhaltenspaket-Eintrag, für Factorio einen kleinen Lua-Mod. Java benötigt dazu `javac` und `jar` ab JDK 21. Die Prüfungen laufen außerhalb der CI. Ein lokaler Statusabruf ersetzt keinen Spielerbeitritt. Ein Passwortwert in einer Datei belegt keine Durchsetzung der Anmeldung.
+
 ## 2.0 · Etappe 14 · 31.12.2026
 
 Katalogkarten auf Spiel-IDs abbilden: Call of Duty umfasst sechs Titel, Terraria drei Karten und Paper gehört zu Minecraft Java. Der Vergleich verwendet das lokale Website-Repository, ohne dessen JavaScript auszuführen. `node scripts/g14-matrix.ts --site` erzeugt das Testinventar. Die Ergebnisse sind datierte, manuell gepflegte Befunde. CI prüft nur Konsistenz und führt keine Herstellerdownloads aus.

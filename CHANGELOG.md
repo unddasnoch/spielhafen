@@ -2,6 +2,8 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Added: Isolierte Versionswechsel, Fehlstartprüfungen, Testmods und Plugin-Ladeprüfungen für G14 sowie SteamCMD-Datenvergleich.
+
 - Fixed: Core Keeper erhält das Stoppsignal direkt. Der Starter unterdrückt die Ausgabe der generierten Zugangsdaten. Neue Valheim-Images verwenden SIGINT zum Speichern und Beenden.
 
 - Fixed: Bedrock startet bei fehlender oder leerer server.properties nicht mit Ersatzwerten.

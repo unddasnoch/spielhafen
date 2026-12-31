@@ -1,6 +1,6 @@
 # Spielhafen 2.0 · Etappe 14 · 31.12.2026
 
-G14 offen. 13 Pflichtvarianten einschließlich Valheim, 208 Fälle in `tests/g14-matrix.json`: 115 live, 30 teilweise, 33 offen, 26 externe/Clientprüfungen verschoben, 2 blockiert, 2 nicht anwendbar. Vorlauf und Inventar siehe `git show 4d1b7f9:STATUS.md`.
+Lokaler Prüflauf beendet, vollständige G14-Abnahme offen. 13 Pflichtvarianten einschließlich Valheim, 208 Fälle in `tests/g14-matrix.json`: 144 live, 30 teilweise, 26 externe/Clientprüfungen verschoben, 2 blockiert, 6 nicht anwendbar. Vorlauf und Inventar siehe `git show 4d1b7f9:STATUS.md`.
 
 Einmalige Zustimmung für Minecraft, Factorio und anonymes SteamCMD Core Keeper verwendet. Wiederholungen zur Diagnose führten zu erneuten Downloads und frischen Testvolumes. Keine Portveröffentlichung. `scripts/g14-live.mjs` prüft die jeweilige Revision über TEST_REVISION. Keine automatische Wiederholung in CI.
 
@@ -10,4 +10,4 @@ Einmalige Zustimmung für Minecraft, Factorio und anonymes SteamCMD Core Keeper 
 - Core Keeper 27381648: direkter Start mit Xvfb und TERM-Weitergabe. Nach dem früheren Exit 137 vier Stopps mit Exit 0. UDP 7777, GameInfo, fehlende Konfiguration Exit 42, bytegleiches Restore. Nach Neustart 44.703 Bytes Welt, .pugbackup identisch zur restaurierten Welt (44.486 Bytes). Herstellerlog enthielt Zugangsdaten, deshalb im neuen Starter unterdrückt. Testvolume entfernt.
 - Valheim 27032955: anonyme Installation, UDP 2457, Hafen14 in fwl2, Stopp über SIGINT zweimal Exit 0, bytegleiches Restore, DB-Generation 1 → 2. Leeres Passwort Exit 44. Steam-Verbindung im isolierten Netz gescheitert. Beide Tests manuell in Docker ohne veröffentlichte Ports.
 
-Offen sind u. a. Updates, Rückkehr, Erweiterungen, Passwortwirkung und echte Beitritte. Keine durchgängige Go-Installation. `npm run check`, `npm run templates`, `npm test` (298 bestanden, 3 übersprungen), Matrixabgleich erfolgreich.
+Zusatzlauf: Java Vanilla/Fabric 26.4 → 26.4.1, Paper 26.2 → 26.3, Zielantwort Hafen14/6; Factorio beide Kanäle 2.1.27 → 2.1.28. Fehlstarts und Rückkehr einschließlich open.mp und Bedrock geprüft. Eigene Erweiterungen in Fabric, Paper, Bedrock und Factorio geladen. Bedrock-Neuinstallation und SteamCMD-Validierung beider Spiele mit identischen Builds: Datenvergleich und Neustart bestanden, kein echter Versionswechsel. Kein Testmod für Core Keeper oder externer Loader für Valheim. Passwortwirkung, weitere Teilnachweise und Beitritte siehe Matrix. Keine durchgängige Go-Installation. `npm run check`, `npm run templates`, `npm test` (298 bestanden, 3 übersprungen), Matrixabgleich erfolgreich.
