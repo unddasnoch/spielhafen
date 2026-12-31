@@ -2,6 +2,8 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Changed: Docker Desktop unter Windows zeigt drei Schritte mit einem CMD-Befehl, der den Panel-Container über den lokalen Port findet.
+
 - Added: Ein kopierbarer Befehl pro Installationsweg ohne Eingabe des Containernamens. Beim Einrichtungslink wird der Code automatisch übernommen.
 
 - Added: Bebilderte Codehilfe im bisherigen Einrichtungsassistenten für Docker Desktop, Unraid/NAS, lokale Ordner und Installationslinks (DE/EN).

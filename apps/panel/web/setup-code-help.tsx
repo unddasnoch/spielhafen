@@ -17,7 +17,7 @@ function Command({label,value,en}:{label:string;value:string;en:boolean}){
     }
   }
   return <div className="code-command">
-    <p>{label}</p>
+    {label&&<p>{label}</p>}
     <div><code ref={field}>{value}</code>
       <button className="quiet" type="button" onClick={copy} aria-live="polite">
         {state==="copied"?(en?"✓ Copied":"✓ Kopiert"):(en?"Copy command":"Befehl kopieren")}
@@ -45,6 +45,10 @@ export function SetupCodeHelp({en,expired}:{en:boolean;expired:boolean}){
   const [index,select]=useState(0);
   const file="SETUP-CODE.txt";
   const title=t("Wo finde ich den Code?","Where do I find the code?");
+  const windows=/Windows/i.test(navigator.userAgent);
+  const port=Number(location.port||(location.protocol==="https:"?443:80));
+  const cmd=`for /f %i in ('docker ps --format "{{.Names}} {{.Ports}}" ^| findstr /L /C:":${port}->3000/tcp"') do @docker exec %i sed -n "2s/^.*: //p" /data/SETUP-CODE.txt`;
+  const desktop=index===0&&windows;
   const paths=[
     {name:"Docker Desktop",trail:["Containers","Files","data"],steps:[
       t("Öffne Docker Desktop und klicke links auf „Containers“.","Open Docker Desktop and choose “Containers” on the left."),
@@ -79,6 +83,15 @@ export function SetupCodeHelp({en,expired}:{en:boolean;expired:boolean}){
         {paths.map((p,i)=><button type="button" className="quiet" key={i} aria-pressed={i===index} onClick={()=>select(i)}>{p.name}</button>)}
       </div>
       <div aria-live="polite">
+        {desktop?<ol className="cmd-steps">
+          <li><div>{t("Drücke ","Press ")}<kbd>Win</kbd> + <kbd>R</kbd>{t(", tippe ",", type ")}<kbd>cmd</kbd>{t(" ein und drücke Enter."," and press Enter.")}</div></li>
+          <li><div>{t("Kopiere den Befehl, füge ihn in die Eingabeaufforderung ein und drücke Enter.","Copy the command, paste it into Command Prompt and press Enter.")}
+            <Command label="" value={cmd} en={en}/>
+          </div></li>
+          <li><div>{t("Kopiere den 16-stelligen Code aus der Konsole und füge ihn ins Feld „Einrichtungscode“ ein.","Copy the 16-character code from the console and paste it into the “Setup code” field.")}
+            <div className="cmd-preview" aria-hidden="true"><span>C:\&gt;</span> <mark>••••••••••••••••</mark></div>
+          </div></li>
+        </ol>:<>
         <figure aria-hidden="true">
           <div className="code-trail">{path.trail.map(x=><span key={x}>{x}</span>)}</div>
           <div className="code-example">
@@ -94,11 +107,12 @@ export function SetupCodeHelp({en,expired}:{en:boolean;expired:boolean}){
         <ol>{path.steps.map(s=><li key={s}>{s}</li>)}
           {!link&&<li>{t("Kopiere nur die 16 Zeichen hinter „Einrichtungscode:“ und füge sie ins Codefeld ein.","Copy only the 16 characters after “Einrichtungscode:” and paste them into the setup code field.")}</li>}
         </ol>
+        </>}
       </div>
       <StatusBox tone={expired?"warning":"neutral"} title={expired?t("Code abgelaufen","Code expired"):t("Code und Link geheim halten","Keep the code and link private")}>
         {expired?t("Schließe die Hilfe und wähle „Neuen Code erzeugen“. Öffne danach die Datei erneut.","Close this guide and choose “Generate new code”. Then reopen the file."):t("Mit dem Code lässt sich das erste Administratorkonto anlegen. Teile ihn mit niemandem.","The code lets someone create the first administrator account. Do not share it.")}
       </StatusBox>
-      {!link&&<TerminalHelp key={index} en={en} index={index}/>}
+      {!link&&!desktop&&<TerminalHelp key={index} en={en} index={index}/>}
       <ActionBar><button type="button" onClick={()=>dialog.current?.close()}>{t("Zurück zur Einrichtung","Back to setup")}</button></ActionBar>
     </dialog>,document.body)}
   </>;
