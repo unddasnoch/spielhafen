@@ -1,4 +1,5 @@
 import {SetupFlow,StatusBox,ActionBar,Switch} from "./ui.tsx";
+import {SetupCodeHelp} from "./setup-code-help.tsx";
 import {setupOutcome} from "../../../packages/setup/index.ts";
 import {ModePicker,modes,PasswordEntry,Strength,takeSetupCode,type Mode} from "./first-run.tsx";
 import {useEffect,useRef,useState,type FormEvent,type ReactNode} from "react";
@@ -747,7 +748,7 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
       <label>{t("Einrichtungscode","Setup code")}
         <input type="password" value={code} onChange={e=>{verify("idle");markLink(false);setCode(e.target.value.trim());}} required autoComplete="one-time-code" spellCheck={false} maxLength={16} placeholder={t("16 Zeichen","16 characters")} disabled={expired}/>
       </label>
-      <p className="setting-note">{t("Im Installationslink oder auf dem Panel-Rechner in","Find it in the installation link or on the panel host in")} <code>data/SETUP-CODE.txt</code> (Docker: <code>/data/SETUP-CODE.txt</code>).</p>
+      <SetupCodeHelp en={en} expired={expired}/>
       {!expired&&code.length===16&&<StatusBox tone={verification==="valid"?"good":verification==="failed"?"bad":"neutral"} title={
         verification==="valid"?t("Code geprüft","Code verified"):verification==="failed"?t("Prüfung fehlgeschlagen. Aktuellen Code prüfen und erneut eingeben.","Verification failed. Check and re-enter the current code."):
         fromLink?t("Aus Link übernommen · Prüfung läuft","Imported from link · Checking"):t("Code wird geprüft …","Checking code…")}/>}

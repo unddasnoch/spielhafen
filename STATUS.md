@@ -1,5 +1,7 @@
 # Spielhafen 2.0 · Etappe 14 · 31.12.2026
 
+Sichtprüfung: Codehilfe in der 1.x-Oberfläche auf `v2`, Vorschau in `spielhafen-frisch-panel-1` auf Port 3001 per kopiertem Web-Bundle. Bei Container-Neuerstellung aus dem alten Image entfällt die Vorschau. Chrome DE/EN 320/1366 geprüft. Ursprüngliches Panel gestoppt.
+
 Pause für die Sichtprüfung durch den Nutzer. G14-Resttests auf Nutzerwunsch zur persönlichen Abnahme verschoben. 13 Pflichtvarianten einschließlich Valheim, 208 Fälle in `tests/g14-matrix.json`: 150 live, 24 teilweise, 26 externe/Clientprüfungen verschoben, 2 blockiert, 6 nicht anwendbar. Danach A15.1 nach Freigabe. Lokal läuft 1.24.0, die 2.0-Oberfläche zeigt bislang die Diagnose.
 
 open.mp: eigener Pawn-Filterscript prüfte RCON aus/an/aus. TShock und tModLoader: Test-Hook `scripts/g14-terraria-probe.cs` als .NET-Standard-2.1-Bibliothek über G14_PROBE eingebunden. Spielerlimit 6 und Passwortstatus aus/an/aus in den Laufzeitwerten nachgewiesen. TShock übernimmt die Werte bei neuen Panelinstallationen. Bestehende eigenständige Konfigurationen bleiben unverändert.
