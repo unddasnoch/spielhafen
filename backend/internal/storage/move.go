@@ -116,11 +116,14 @@ func (m Move) Verify(a, b *Store) error {
 	return m.run(context.Background(), a, b, false)
 }
 func (m Move) Copy(ctx context.Context, a, b *Store) error {
+	return m.CopyTracked(ctx, a, b, nil)
+}
+func (m Move) CopyTracked(ctx context.Context, a, b *Store, report func(int64) error) error {
 	gate.Lock()
 	defer gate.Unlock()
-	return m.run(ctx, a, b, true)
+	return m.run(ctx, a, b, true, report)
 }
-func (m Move) run(ctx context.Context, a, b *Store, resume bool) error {
+func (m Move) run(ctx context.Context, a, b *Store, resume bool, reports ...func(int64) error) error {
 	if m.Source != a.b || m.Destination != b.b {
 		return ErrMount
 	}
@@ -145,6 +148,7 @@ func (m Move) run(ctx context.Context, a, b *Store, resume bool) error {
 		return nil
 	}
 	known := map[string]entry{}
+	var copied int64
 	var needed uint64
 	for _, item := range list {
 		known[item.Name] = item
@@ -156,6 +160,7 @@ func (m Move) run(ctx context.Context, a, b *Store, resume bool) error {
 			return ErrChanged
 		}
 		needed -= uint64(item.Size)
+		copied += item.Size
 		delete(known, item.Name)
 	}
 	if e = b.capacity(needed); e != nil {
@@ -194,6 +199,12 @@ func (m Move) run(ctx context.Context, a, b *Store, resume bool) error {
 		t := time.Unix(0, item.Modified)
 		if y.Chtimes(item.Name, t, t) != nil {
 			return ErrAccess
+		}
+		copied += item.Size
+		if len(reports) > 0 && reports[0] != nil {
+			if err := reports[0](copied); err != nil {
+				return err
+			}
 		}
 	}
 	for _, item := range slices.Backward(list) {

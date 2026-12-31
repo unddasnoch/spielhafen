@@ -1,5 +1,11 @@
 # Entscheidungen
 
+## 2.0 · G08 · 31.12.2026
+
+SQLite-Aufträge mit eindeutiger Anforderungs-ID, unveränderlicher Spezifikation und versionierter Zustandschronik. Die neue Warteschlange bleibt von importierten 1.x-Zeitplänen getrennt. Eine Prozesssperre je Datenbank und maximal vier gleichzeitige Ausführungen. Konservative Serialisierung je Host; sortierte Sperren für Server, Host, Pfad, Port und Image entstehen gemeinsam mit dem Auftrag. Pausierte und wartende Aufgaben behalten ihre Reservierung bis zur überprüften Freigabe. Terminalzustand und Freigabe eigener Sperren sind eine Transaktion.
+
+Vor und nach jeder Änderung muss der Adapter den tatsächlichen Zustand und die Eigentümerschaft prüfen. Bei unklarer Lage pausieren. Netzwerkfehler: drei automatische Wiederholungen nach 1, 2 und 4 Sekunden. Bestätigung und Ressourcenmangel erfordern ausdrückliches Fortsetzen. Zwei Minuten kooperative Frist je Arbeitsschritt, Abbruch an sicheren Grenzen. Der Speicheradapter speichert den Wechselplan, meldet Bytes je fertiggestellter Datei und vergleicht den aktuellen Datenbankzeiger vor jedem Wechsel. Beim Zurückwechseln bleiben beide Kopien erhalten.
+
 ## 2.0 · G07 · 31.12.2026
 
 Direkter Dateizugriff ausschließlich unter bestehender, zugeordneter Wurzel bei gestopptem Server. `StorageVerifier` prüft die beiden Container-IDs und Mounts sowie das Volume per Moby. Bind-Pools benötigen zusätzlich die bekannte Besitzerkennung neben dem Volume. Keine stillen Ersatzverzeichnisse. Abweichende Mehrfachmounts bleiben gesperrt. Schlüssel außerhalb von Spiel- und Sicherungswurzeln, unter Linux nur für die Laufzeit-UID. Windows ist Vergleichsplattform für Dateioperationen; NTFS-ACLs werden nicht als POSIX-Rechte interpretiert.

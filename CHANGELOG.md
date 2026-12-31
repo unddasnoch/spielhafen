@@ -2,6 +2,8 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Added: Dauerhafte Aufträge, Fortschrittsmessung, begrenzte Wiederholungen und wiederaufnehmbare Speicherwechsel mit SQLite-Zuordnung.
+
 - Added: Geprüfter direkter Volume-Zugriff, Versionsvergleich beim Speichern und wiederaufnehmbare Speicherkopie.
 - Fixed: Abweichende Verzeichniszeiten auf Windows blockieren keine inhaltlich identische Kopie mehr.
 
