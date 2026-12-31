@@ -11,7 +11,7 @@ import {worldFile,checkWorld,worldHash,worldLimit,publishWorld,claimWorld,discar
 import {consoleAction,nodeCommands,remoteLog} from "../../../packages/system/node-console.ts";
 import {documentChoices,documentFrame,documentText,prepareDocument,writeDocument,type SharedDocument} from "../../../packages/system/node-file.ts";
 import { argon2Sync, createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statfsSync, writeFileSync } from "node:fs";
+import { chmodSync, lstatSync, createReadStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statfsSync, writeFileSync } from "node:fs";
 import {networkInterfaces, totalmem, freemem, availableParallelism} from "node:os";
 import {execFile,spawn} from "node:child_process";
 import {promisify} from "node:util";
@@ -352,7 +352,11 @@ const memberRoutes=new Set([
 function forbidden(reply:FastifyReply){
   return reply.code(403).send({error:"Für diese Aktion fehlt die Berechtigung."});
 }
+let accountGeneration=0;
+const sessionGeneration=new WeakMap<FastifyRequest,number>();
 app.addHook("preHandler",async(req,reply)=>{
+  if(sessionGeneration.has(req)&&sessionGeneration.get(req)!==accountGeneration)
+    return reply.code(401).send({error:"Bitte erneut anmelden."});
   if(initializing.size){
     const params=Object.values(req.params??{});
     const body=req.body as {id?:string;owner?:string;server?:string}|undefined;
@@ -399,6 +403,7 @@ app.addHook("onRequest",async(req,reply)=>{
   if(publicRoutes.has(route))return;
   const session=currentSession(req);
   if(!session)return reply.code(401).send({error:"Bitte erneut anmelden.",hint:"Deine Anmeldung ist abgelaufen oder du bist nicht angemeldet."});
+  sessionGeneration.set(req,accountGeneration);
   if(!session.member)return;
   if(!memberRoutes.has(route)&&!(session.member.role==="operator"&&route==="POST /api/member/servers/control"))
     return forbidden(reply);
@@ -1008,9 +1013,50 @@ app.get("/api/setup/network",async()=>{
 });
 app.get("/api/setup/profile",async()=>({
   profile:storedProfile()??null,
+  resetRequiresFactor:!!get<TwoFactorRecord>(factorKey())?.enabled,
   relaySecretStored:Boolean(vault.read("playit-agent-secret","global")),
   tailscaleKeyStored:Boolean(vault.read("tailscale-auth-key","global")),
 }));
+app.post("/api/setup/reset",async(req,reply)=>{
+  const body=z.strictObject({confirm:z.literal("RESET"),password:z.string().min(1).max(256),factor:z.string().max(40).optional()}).parse(req.body);
+  if(!storedProfile()?.completed||step||moving||writerCount>1||publishing||claiming||duneBusy||softwareBusy)
+    throw userError("Laufende Vorgänge zuerst abschließen.");
+  if(!isAllowedHost(req.headers.host??"",allowedHostSet({path:"local",access:"local",completed:false},true)))
+    throw userError("Öffne das Panel zuerst über die lokale Adresse.");
+  const keys=throttleKeys(req,"setup-reset");
+  const wait=throttleWait(keys);
+  if(wait)return tooManyAttempts(reply,wait);
+  try{
+    checkAdminPassword(body.password);
+    const factor=get<TwoFactorRecord>(factorKey());
+    if(factor?.enabled&&!verifySecondFactor(factor,body.factor??"").ok)throw userError("Zwei-Faktor-Code prüfen.");
+  }catch(error){throttleFail(keys);throw error;}
+  const dir=join(data,"maintenance");
+  mkdirSync(dir,{recursive:true,mode:0o700});
+  if(!lstatSync(dir).isDirectory())throw userError("Sicherungsverzeichnis prüfen.");
+  const file=join(dir,`before-reset-${randomUUID()}.db`);
+  db.prepare("VACUUM INTO ?").run(file);
+  chmodSync(file,0o600);
+  const copy=new DatabaseSync(file,{readOnly:true});
+  try{
+    if(copy.prepare("PRAGMA integrity_check").get()?.integrity_check!=="ok")throw userError("Sicherung fehlerhaft.");
+  }finally{copy.close();}
+  db.exec("BEGIN IMMEDIATE");
+  try{
+    db.exec(`DELETE FROM settings WHERE k IN ('admin','setup','setupDraft','setupPending','networkChoices','contact','sessions','session','panelMembers','memberSessions','twoFactor') OR k LIKE 'twoFactor:%';
+      DELETE FROM secrets WHERE kind IN ('panel-totp','panel-member-totp');`);
+    issueSetupCode();
+    db.exec("COMMIT");
+  }catch(error){
+    db.exec("ROLLBACK");
+    code="";expires=0;rmSync(setupCodeFile,{force:true});
+    throw error;
+  }
+  accountGeneration++;
+  loginChallenges.clear();pendingTotp.clear();claim=undefined;relayCache=undefined;
+  reply.clearCookie("sid",{path:"/"});
+  return {ok:true};
+});
 app.post("/api/setup/profile",async req=>{
   const body=z.strictObject({
     path:setupPathSchema,access:accessModeSchema,publicHost:z.string().max(255).optional(),vpsHost:z.string().max(255).optional(),
@@ -1030,7 +1076,7 @@ app.post("/api/setup/profile",async req=>{
   }
   if(body.access==="domain"&&!publicHost) throw userError("Domain fehlt für den Zugriff über Domain / HTTPS.",{hint:"Domain eintragen (z. B. panel.deinedomain.de) oder Zugriff „Heimnetz (LAN)“ bzw. „Nur dieser PC“ wählen."});
   const previous=storedProfile();
-  if(body.path==="relay"&&!previous?.completed&&!(await relayStatus(false)).started)
+  if(body.path==="relay"&&!(await relayStatus(false)).started)
     throw userError("Bitte zuerst den playit.gg-Relay-Agenten starten.",{hint:"Unter playit.gg den Agenten starten und den Status erneut prüfen."});
   const details:SetupProfileDetails={...(previous?.details??{})};
   if(body.path==="vpn")details.vpnPanel=body.vpnPanel??previous?.details?.vpnPanel??false;

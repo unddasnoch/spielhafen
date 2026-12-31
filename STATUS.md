@@ -1,5 +1,7 @@
 # Spielhafen 2.0 · Etappe 14 · 31.12.2026
 
+System → Weg & Zugriff: Gemeinsame Modusauswahl, zusätzliche Hosting-Optionen, Relay-Startprüfung. Bestätigter Panel-Reset mit geprüfter SQLite-Kopie unter maintenance, erneuter Codeausgabe und Sitzungswiderruf. Reset nur in isolierter Testdatenbank geprüft. Chrome DE/EN 320/1366 mit Testantworten.
+
 playit.gg: Automatischer Freigabetab und Ersatzlink in Chrome mit simulierten Antworten und blockiertem Pop-up geprüft.
 
 Minecraft Java: Lizenz vor Formular, TCP-Port wählbar. Chrome DE/EN 320/1366 mit API-Testantworten: Reihenfolge und automatischer Wechsel vom fehlenden Tunnel zur Adresse ohne Neuladen geprüft. Keine echte Lizenzannahme oder neue Anbieterfreigabe.

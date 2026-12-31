@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
 import {once} from "node:events";
-import {existsSync,mkdtempSync,readFileSync,rmSync} from "node:fs";
+import {existsSync,mkdtempSync,readFileSync,readdirSync,rmSync} from "node:fs";
 import {createServer} from "node:net";
 import {createSocket} from "node:dgram";
 import {request as httpRequest} from "node:http";
@@ -243,6 +243,25 @@ test("Setup-API: Konto, Wege, Systemcheck, Host-Filter und Persistenz",async t=>
   assert.equal(r.body.profile.access,"lan");
   assert.equal(r.body.profile.vpsHost,"198.51.100.7");
   assert.equal(existsSync(setupFile),false,"kein Setup-Code nach abgeschlossener Einrichtung");
+  const reset=(confirm:string,pass:string)=>call(port,"/api/setup/reset",{method:"POST",cookie,body:{confirm,password:pass}});
+  assert.equal((await reset("",password)).status,400);
+  assert.equal((await reset("RESET","wrong")).status,400);
+  assert.equal(existsSync(setupFile),false);
+  assert.equal((await reset("RESET",password)).status,200);
+  assert.equal((await call(port,"/api/setup/profile",{cookie})).status,401);
+  assert.deepEqual((await call(port,"/api/auth",{cookie})).body,{setup:true,authenticated:false,onboarded:false});
+  assert.ok(!readFileSync(setupFile,"utf8").includes(code));
+  const backups=readdirSync(join(root,"maintenance")).filter(f=>f.startsWith("before-reset-"));
+  assert.equal(backups.length,1);
+  for(const [file,before] of [[join(root,"maintenance",backups[0]),true],[join(root,"panel.db"),false]] as const){
+    const snapshot=new DatabaseSync(file,{readOnly:true});
+    try{
+      const read=snapshot.prepare("SELECT v FROM settings WHERE k=?");
+      assert.equal(!!read.get("admin"),before);
+      assert.equal(!!read.get("setup"),before);
+      assert.equal(JSON.parse(String(read.get("venice-unleashed")?.v))[0].owner,gameOwner);
+    }finally{snapshot.close();}
+  }
 });
 
 test("Setup-API: bestehende Installationen gelten automatisch als eingerichtet",async t=>{
@@ -410,8 +429,8 @@ test("Setup-API: Code-Refresh, weitere Wege, VPN-/Relay-Geheimnisse und Fix-Hinw
 
   // Relay-Host (playit.gg): Secret verschlüsselt speichern, Check spiegelt Secret + Agent-Status.
   r=await call(port,"/api/setup/profile",{method:"POST",cookie,body:{path:"relay",access:"local"}});
-  assert.equal(r.status,200);
-  r=await call(port,"/api/setup/check",{cookie});
+  assert.equal(r.status,400);
+  r=await call(port,"/api/setup/check?path=relay&access=local",{cookie});
   assert.ok(r.body.recommended.some((c:any)=>c.id==="relaySecret"));
   r=await call(port,"/api/setup/relay-secret",{method:"POST",cookie,body:{secret:"short"}});
   assert.equal(r.status,400);
@@ -422,7 +441,7 @@ test("Setup-API: Code-Refresh, weitere Wege, VPN-/Relay-Geheimnisse und Fix-Hinw
   r=await call(port,"/api/setup/profile",{cookie});
   assert.equal(r.body.relaySecretStored,true);
   assert.ok(!JSON.stringify(r.body).includes("playit-test-secret-1234"),"Secret wird nie zurückgegeben");
-  r=await call(port,"/api/setup/check",{cookie});
+  r=await call(port,"/api/setup/check?path=relay&access=local",{cookie});
   assert.ok(r.body.ready.some((c:any)=>c.id==="relaySecret"));
   r=await call(port,"/api/relay/status",{cookie});
   assert.equal(r.status,200);

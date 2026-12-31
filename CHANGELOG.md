@@ -2,6 +2,9 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Changed: System → Weg & Zugriff verwendet die Modusauswahl der Ersteinrichtung. playit.gg erfordert auch beim Wechsel einen gestarteten Agenten.
+- Added: Auf Ersteinrichtung zurücksetzen mit Datenbanksicherung, Admin-Passwort, gegebenenfalls zweitem Faktor und RESET-Bestätigung. Entfernt Panel-Konten, Sitzungen und Zugriffsprofil. Spielserver, Welten, Spielzugangsdaten und externe Tunnel bleiben erhalten.
+
 - Changed: „Mit playit.gg verbinden“ öffnet die Freigabe direkt in einem neuen Tab. Bei blockierten Pop-ups bleibt der Link verfügbar.
 
 - Changed: Minecraft Java zeigt zuerst die Lizenz und danach Name, TCP-Port, Spielerlimit und Whitelist. Portauswahl mit Prüfung und Entwurfsspeicherung.

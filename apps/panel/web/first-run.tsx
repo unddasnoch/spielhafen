@@ -49,23 +49,23 @@ export const modes={
     facts:[t("Spielhafen je Gerät","Spielhafen per device"),t("Je Standort geregelt","Per site"),t("Administration je Gerät","Admin per device"),t("Je nach Hosting","Depends on hosting"),t("Sicheren Verbindungsweg wählen","Choose a secure connection"),t("Hoch","High")]}
 };
 export type Mode=keyof typeof modes;
-export function ModePicker({value,choose,next}:{value:Mode;choose:(mode:Mode)=>void;next:()=>void}){
-  const selected=modes[value];
+export function ModePicker({value,choose,next,disabled=false}:{value?:Mode;choose:(mode:Mode)=>void;next?:()=>void;disabled?:boolean}){
+  const selected=value&&modes[value];
   const labels=english?["Software","Players","Accounts","Cost","Router","Effort"]:["Programme","Mitspieler","Konten","Kosten","Router","Aufwand"];
   return <div className="first-mode" translate="no">
     <div className="first-cards" role="radiogroup" aria-labelledby="wizard-title">
       {(Object.keys(modes) as Mode[]).map(id=><label key={id}>
-        <input type="radio" name="entry-mode" value={id} checked={value===id} onChange={()=>choose(id)}/>
+        <input type="radio" name="entry-mode" value={id} disabled={disabled} checked={value===id} onChange={()=>choose(id)}/>
         <span><strong>{modes[id].name}</strong><small>{modes[id].short}</small></span>
         {id==="local"&&<b>{t("Empfohlen","Recommended")}</b>}
       </label>)}
     </div>
-    <section className="setup-block first-preview" aria-live="polite">
+    {selected&&value&&<section className="setup-block first-preview" aria-live="polite">
       <p>{selected.description}</p>
       <NetworkMap path={value}/>
       <dl>{selected.facts.map((fact,i)=><div key={i}><dt>{labels[i]}</dt><dd>{fact}</dd></div>)}</dl>
-      <ActionBar><button type="button" onClick={next}>{english?`Set up ${selected.name}`:value==="fleet"?"Fleet einrichten":`${selected.name} einrichten`}</button></ActionBar>
-    </section>
-    <a href="https://github.com/unddasnoch/spielhafen#schnellinstallation-mit-dem-installationsskript" target="_blank" rel="noopener noreferrer">{t("Spielhafen auf einem anderen Gerät installieren","Install Spielhafen on another device")} ↗</a>
+      {next&&<ActionBar><button type="button" onClick={next}>{english?`Set up ${selected.name}`:value==="fleet"?"Fleet einrichten":`${selected.name} einrichten`}</button></ActionBar>}
+    </section>}
+    {next&&<a href="https://github.com/unddasnoch/spielhafen#schnellinstallation-mit-dem-installationsskript" target="_blank" rel="noopener noreferrer">{t("Spielhafen auf einem anderen Gerät installieren","Install Spielhafen on another device")} ↗</a>}
   </div>;
 }

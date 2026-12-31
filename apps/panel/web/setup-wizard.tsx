@@ -5,7 +5,7 @@ import {setupOutcome} from "../../../packages/setup/index.ts";
 import {ModePicker,modes,PasswordEntry,Strength,takeSetupCode,type Mode} from "./first-run.tsx";
 import {useEffect,useRef,useState,type FormEvent,type ReactNode} from "react";
 import {
-  ACCESS_MODES,MAIN_SETUP_PATHS,MORE_SETUP_PATHS,isLocalPanelPath,isMorePath,isVpsPath,setupPathInfo,usesExternalServer,
+  ACCESS_MODES,MAIN_SETUP_PATHS,MORE_SETUP_PATHS,isLocalPanelPath,isVpsPath,setupPathInfo,usesExternalServer,
   type AccessMode,type CheckReport,type SetupCheck,type SetupPath,type SetupPathInfo,type VpnProvider,
 } from "../../../packages/setup/index.ts";
 import {api} from "./main.tsx";
@@ -119,41 +119,6 @@ function CommandBox({command,title}:{command:string;title?:string}){
     {title&&<small>{title}</small>}
     <pre><code>{command}</code></pre>
     <button type="button" className="quiet" onClick={()=>void copy()}><SetupIcon name="copy" size={16}/> Befehl kopieren</button>
-  </div>;
-}
-
-export function PathPicker({value,onChange,recommended,disabled=false}:{value?:SetupPath;onChange:(path:SetupPath)=>void;recommended?:SetupPath;disabled?:boolean}){
-  const [showMore,setShowMore]=useState(()=>isMorePath(value));
-  useEffect(()=>{ if(isMorePath(value)) setShowMore(true); },[value]);
-  const card=(p:SetupPathInfo)=>{
-    const selected=value===p.id;
-    return <label key={p.id} className={`path-card accent-${p.accent}${selected?" is-selected":""}${disabled?" is-disabled":""}`}>
-      <input type="radio" name="setup-path" value={p.id} checked={selected} disabled={disabled} onChange={()=>onChange(p.id)}/>
-      <span className="path-card-icon" aria-hidden="true"><SetupIcon name={p.icon} size={32}/></span>
-      <span className="path-card-body">
-        <span className="path-card-top">
-          <span className="path-card-badge">{p.badge}</span>
-          {recommended===p.id&&<span className="path-card-rec"><SetupIcon name="spark" size={12}/> Passt zu dir</span>}
-        </span>
-        <span className="path-card-title">{p.title}</span>
-        <span className="path-card-sub">{p.subtitle}</span>
-        <span className="path-card-for">{p.forYou}</span>
-        <span className="path-card-desc">{p.description}</span>
-        {p.highlight&&<span className="path-card-highlight"><SetupIcon name="info" size={17}/><span>{p.highlight}</span></span>}
-        <span className="path-card-facts">{p.facts.map(f=><span key={f} className="path-fact"><SetupIcon name="check" size={13}/>{f}</span>)}</span>
-      </span>
-      <span className="path-card-radio" aria-hidden="true">{selected&&<SetupIcon name="check" size={18}/>}</span>
-    </label>;
-  };
-  return <div className="path-list" role="radiogroup" aria-label="Dein Weg">
-    {MAIN_SETUP_PATHS.map(card)}
-    {MORE_SETUP_PATHS.length>0&&<div className="path-more">
-      <button type="button" className="path-more-toggle" aria-expanded={showMore} aria-controls="more-setup-paths" disabled={disabled} onClick={()=>setShowMore(open=>!open)}>
-        <SetupIcon name="chevron" size={18}/> {showMore?"Weitere Optionen ausblenden":"Weitere Optionen anzeigen"}
-        <span className="path-more-count">{MORE_SETUP_PATHS.length}</span>
-      </button>
-      {showMore&&<div id="more-setup-paths" className="path-list path-list-more">{MORE_SETUP_PATHS.map(card)}</div>}
-    </div>}
   </div>;
 }
 
@@ -1133,7 +1098,50 @@ function NetworkStatus({open}:{open:(tab:SystemTab)=>void}){
     {service==="vps"&&(path==="cgnat"||path==="vps-panel"?<VpsTunnelBox path={path}/>:<p>{t("Zuerst den VPS unter Profil und Zugriff einrichten.","Configure a VPS under Profile and access first.")}</p>)}
   </section>;
 }
+function ResetSetup({disabled,factor}:{disabled:boolean;factor:boolean}){
+  const t=(de:string,en:string)=>english?en:de;
+  const dialog=useRef<HTMLDialogElement>(null);
+  const [busy,wait]=useState(false),[error,fail]=useState(""),[text,type]=useState("");
+  const title=t("Auf Ersteinrichtung zurücksetzen","Reset to first install");
+  async function reset(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();
+    if(busy||disabled||text!=="RESET")return;
+    const form=event.currentTarget;
+    const body=Object.fromEntries(new FormData(form));
+    wait(true);fail("");
+    try{
+      await api("setup/reset",body);
+      form.reset();
+      location.replace(location.pathname);
+    }catch(e){fail(errorText(e));wait(false);}
+  }
+  return <section className="system-section" translate="no">
+    <h2>{title}</h2>
+    <p>{t("Startet die Einrichtung mit einem neuen Code und einem neuen Admin-Konto. Spielserver, Welten, Backups und Spielzugangsdaten bleiben erhalten.","Restart setup with a new code and admin account. Game servers, worlds, backups and game credentials are kept.")}</p>
+    <ActionBar><button className="danger" type="button" disabled={disabled||busy} onClick={()=>dialog.current?.showModal()}>{title}</button></ActionBar>
+    <dialog className="setup-dialog" ref={dialog} aria-labelledby="reset-heading" onCancel={e=>{if(busy)e.preventDefault();}}
+      onClose={()=>{dialog.current?.querySelector("form")?.reset();type("");fail("");}}>
+      <form onSubmit={reset}>
+        <h2 id="reset-heading">{title}?</h2>
+        <StatusBox tone="warning" title={t("Alle Panel-Konten werden entfernt.","All panel accounts will be removed.")}>
+          {t("Alle Sitzungen enden. Zwei-Faktor-Einstellungen, Kontakt und Zugriffsprofil werden zurückgesetzt. Spielhafen sichert vorher die Panel-Datenbank. Laufende Server, Agenten und öffentliche Tunnel bleiben aktiv.","All sessions end. Two-factor settings, contact and access profile are reset. Spielhafen backs up the panel database first. Running servers, agents and public tunnels stay active.")}
+        </StatusBox>
+        <p>{t("Du brauchst Zugriff auf die neue SETUP-CODE.txt auf dem Host. Gib zur Bestätigung RESET ein.","You need access to the new SETUP-CODE.txt on the host. Type RESET to confirm.")}</p>
+        <div className="setup-fields">
+          <label>{t("Admin-Passwort","Admin password")}<input type="password" name="password" autoComplete="current-password" required maxLength={256}/></label>
+          {factor&&<label>{t("Zwei-Faktor-Code","Two-factor code")}<input name="factor" autoComplete="one-time-code" required maxLength={40}/></label>}
+          <label>{t("Bestätigung","Confirmation")}<input name="confirm" value={text} onChange={e=>type(e.target.value)} autoComplete="off" required placeholder="RESET"/></label>
+        </div>
+        {error&&<p role="alert">{error}</p>}
+        <ActionBar><button type="button" className="quiet" disabled={busy} onClick={()=>dialog.current?.close()}>{t("Abbrechen","Cancel")}</button>
+          <button type="submit" className="danger" disabled={disabled||busy||text!=="RESET"}>{t("Jetzt zurücksetzen","Reset now")}</button></ActionBar>
+      </form>
+    </dialog>
+  </section>;
+}
 export function SystemPage(){
+  const [https,allowHttps]=useState(false);
+  const [factor,setFactor]=useState(false),[relayBusy,setRelayBusy]=useState(false),[relayReady,setRelayReady]=useState(false);
   const [tab,setTab]=useState<SystemTab>("network");
   const generation=useRef(0);
   const [path,setPath]=useState<SetupPath>("local");
@@ -1164,10 +1172,12 @@ export function SystemPage(){
         const [profileResult,initial]=await Promise.all([api("setup/profile"),api("setup/check")]);
         if(!active) return;
         const profile:Profile|null=profileResult?.profile??null;
+        setFactor(!!profileResult.resetRequiresFactor);
         const initialCheck=initial as CheckResponse;
         setPath(profile?.path??initialCheck.path??"local");
         setAccess(profile?.access??(initialCheck.detectedAccess==="domain"?"lan":initialCheck.detectedAccess));
         setPublicHost(profile?.publicHost??"");
+        allowHttps(Boolean(profile?.publicHost));
         setVpsHost(profile?.vpsHost??"");
         setVpnProvider(profile?.details?.vpnProvider??"tailscale");
         setVpnAddress(profile?.details?.vpnAddress??"");
@@ -1262,14 +1272,21 @@ export function SystemPage(){
     </section>}
     {tab==="path"&&(loading?<p className="setting-note">System wird geprüft …</p>:!check?null:<div className="system-tab-panel">
       <section className="system-section">
-          <h2>Dein Weg</h2>
-        <p>Der Wechsel gilt sofort nach dem Speichern. Laufende Server, Daten und Backups bleiben erhalten. Weitere Wege findest du unter „Weitere Optionen anzeigen“.</p>
-        <PathPicker value={path} onChange={value=>{setPath(value);setSaved("");}} recommended={check?.recommendedPath??undefined} disabled={busy}/>
-        {path!=="relay"&&path!=="vps-panel"&&path!=="cgnat"&&<NetworkMap path={path}/>}
+        <h2 id="wizard-title">{english?"Choose a mode":"Modus auswählen"}</h2>
+        <p translate="no">{english?"Save to switch modes. Existing servers and tunnels stay active. Choose game access separately for each server.":"Der Wechsel gilt nach dem Speichern. Bestehende Server und Tunnel bleiben aktiv. Den Spielzugriff wählst du pro Server."}</p>
+        <ModePicker value={path in modes?path as Mode:undefined} choose={value=>{setPath(value);setSaved("");}} disabled={busy||relayBusy}/>
+        <details open={!(path in modes)}>
+          <summary>{english?"Additional hosting options":"Weitere Hosting-Optionen"}</summary>
+          <ActionBar>{[...MAIN_SETUP_PATHS,...MORE_SETUP_PATHS].filter(p=>!(p.id in modes)).map(p=>
+            <button key={p.id} type="button" disabled={busy||relayBusy} aria-pressed={path===p.id} className={path===p.id?"":"quiet"} onClick={()=>{setPath(p.id);setSaved("");}}>{p.title}</button>)}</ActionBar>
+        </details>
       </section>
       <section className="system-section">
         <h2>Zugriff</h2>
-        {external&&<VpsFields path={path as "vps-panel"|"cgnat"|"server"} publicHost={publicHost} vpsHost={vpsHost} onPublicHost={value=>{setPublicHost(value);setSaved("");}} onVpsHost={value=>{setVpsHost(value);setSaved("");}}
+        {path==="cgnat"&&<label translate="no"><Switch checked={https} disabled={busy} onChange={e=>{allowHttps(e.target.checked);if(!e.target.checked)setPublicHost("");setSaved("");}}
+          help={["Erst die Bereitstellung des Caddy-Pakets veröffentlicht das Panel.","Only deploying the Caddy package publishes the panel."]}/>
+          {english?"Prepare panel HTTPS":"Panel-HTTPS vorbereiten"}</label>}
+        {external&&<VpsFields path={path as "vps-panel"|"cgnat"|"server"} https={path!=="cgnat"||https} publicHost={publicHost} vpsHost={vpsHost} onPublicHost={value=>{setPublicHost(value);setSaved("");}} onVpsHost={value=>{setVpsHost(value);setSaved("");}}
           onCheck={()=>void refresh()} checking={checking} disabled={busy}/>}
         {path==="server"&&<ServerCommandBox publicHost={publicHost}/>}
         {(path==="vps-panel"||path==="cgnat")&&<VpsTunnelBox path={path} key={`${path}:${saved}`}/>}
@@ -1282,9 +1299,13 @@ export function SystemPage(){
           </label>}
         </>}
         {path==="ipv4"&&<PortForwardBox check={check}/>}
-        {path==="vpn"&&<VpnBox provider={vpnProvider} onProvider={setVpnProvider} vpnAddress={vpnAddress} onVpnAddress={value=>{setVpnAddress(value);setSaved("");}} disabled={busy} onChanged={()=>{}}/>}
+        {path==="vpn"&&<VpnBox provider={vpnProvider} onProvider={v=>{if(v!==vpnProvider){setVpnAddress("");allowVpn(false);}setVpnProvider(v);setSaved("");}} vpnAddress={vpnAddress} onVpnAddress={value=>{setVpnAddress(value);setSaved("");}} disabled={busy} onChanged={()=>void refresh()}/>}
         {path==="vpn"&&<PanelVpn value={vpnPanel} change={allowVpn}/>}
-        {path==="relay"&&<RelayBox disabled={busy} onChanged={()=>void refresh()}/>}
+        {path==="relay"&&<>
+          <RelayBox disabled={busy} onChanged={()=>void refresh()} onReady={setRelayReady} onBusy={setRelayBusy}/>
+          {!relayReady&&<StatusBox tone="neutral" title={english?"Start the relay agent before saving.":"Starte vor dem Speichern den Relay-Agenten."}/>}
+          <RelayTargets servers/>
+        </>}
         {check&&<div className="system-urls">
           <small>{english?"CONFIGURED ADDRESSES":"KONFIGURIERTE ADRESSEN"}</small>
           <UrlList urls={check.urls}/>
@@ -1294,9 +1315,10 @@ export function SystemPage(){
       <div className="wizard-footer system-footer">
         {saved?<p role="status" className="inline-success">{saved}</p>:<p className="setting-note">Weg oder Zugriff ändern und speichern – der Systemcheck aktualisiert sich automatisch.</p>}
         <div className="wizard-actions">
-          <button type="button" disabled={busy} onClick={()=>void save()}>{busy?"Speichert …":"Speichern"}</button>
+          <button type="button" disabled={busy||relayBusy||path==="relay"&&!relayReady||path==="cgnat"&&https&&!publicHost.trim()} onClick={()=>void save()}>{busy?"Speichert …":"Speichern"}</button>
         </div>
       </div>
+      <ResetSetup disabled={busy||relayBusy} factor={factor}/>
     </div>)}
     <DockerFixDialog check={check} fix={dockerFix}/>
   </>;
