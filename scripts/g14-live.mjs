@@ -56,7 +56,10 @@ try{
    await delay(3000);
   }
   console.log(k,i,"socket",port,d("logs",id).split("\n").filter(x=>/Version:|Factorio [0-9]|Starting minecraft server version|Fabric Loader|This server is running Paper/i.test(x)).slice(0,3));
-  if(core)console.log(d("exec",id,"find","data","-type","f").split("\n").filter(x=>/world|map/i.test(x)).slice(0,6));
+  if(core){
+   d("exec",id,"timeout","330","bash","-ec","until test -s GameInfo.txt; do sleep 2; done");
+   if(!i)await delay(120000);
+  }
   if(fac){
    await delay(2500);
    const result=d("run","--rm","--network","container:"+id,"-v",vol+":/data:ro","node:24-alpine","node","-e",`
@@ -85,6 +88,7 @@ try{
   const exit=d("inspect","-f","{{.State.ExitCode}}",id);
   console.log("exit",exit);
   assert(exit==="0"||java&&exit==="143","unclean stop");
+  if(core)helper("test -s data/worlds/0.world.gzip");
   if(!core&&!fac){
    const data=execFileSync("docker",["run","--rm","--network","none",...mount,"--entrypoint","bash",image,"-ec",java?"find world -name '*.dat' -exec gzip -dc {} + 2>/dev/null || true":"cat worlds/world/level.dat"],{maxBuffer:32<<20});
    const seed=Buffer.alloc(8);

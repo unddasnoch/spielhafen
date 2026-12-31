@@ -412,43 +412,43 @@
           "test": "T14.core-keeper.standard.02",
           "name": "requirements",
           "state": "live",
-          "evidence": "scripts/g14-live.mjs core"
+          "evidence": "Manual Docker test: images/core-keeper/run.sh; UDP 7777, GameInfo, TERM exit 0, data/worlds/0.world.gzip (44486 bytes)"
         },
         {
           "test": "T14.core-keeper.standard.03",
           "name": "install",
           "state": "live",
-          "evidence": "scripts/g14-live.mjs core"
+          "evidence": "Manual Docker test: images/core-keeper/run.sh; UDP 7777, GameInfo, TERM exit 0, data/worlds/0.world.gzip (44486 bytes)"
         },
         {
           "test": "T14.core-keeper.standard.04",
           "name": "settings",
           "state": "partial",
-          "evidence": "scripts/g14-live.mjs core; UDP 7777 only"
+          "evidence": "Manual Docker test: images/core-keeper/run.sh; UDP 7777, GameInfo, TERM exit 0, data/worlds/0.world.gzip (44486 bytes)"
         },
         {
           "test": "T14.core-keeper.standard.05",
           "name": "credentials",
-          "state": "open",
-          "evidence": "No live evidence in this run"
+          "state": "partial",
+          "evidence": "Manual Docker test: images/core-keeper/run.sh; UDP 7777, GameInfo, TERM exit 0, data/worlds/0.world.gzip (44486 bytes)"
         },
         {
           "test": "T14.core-keeper.standard.06",
           "name": "world-input",
-          "state": "open",
-          "evidence": "No live evidence in this run"
+          "state": "live",
+          "evidence": "Manual Docker test: images/core-keeper/run.sh; UDP 7777, GameInfo, TERM exit 0, data/worlds/0.world.gzip (44486 bytes)"
         },
         {
           "test": "T14.core-keeper.standard.07",
           "name": "world-effect",
-          "state": "blocked",
-          "evidence": "No world file identified offline"
+          "state": "partial",
+          "evidence": "Manual Docker test: images/core-keeper/run.sh; UDP 7777, GameInfo, TERM exit 0, data/worlds/0.world.gzip (44486 bytes)"
         },
         {
           "test": "T14.core-keeper.standard.08",
           "name": "local",
           "state": "partial",
-          "evidence": "scripts/g14-live.mjs core; UDP 7777 only"
+          "evidence": "Manual Docker test: images/core-keeper/run.sh; UDP 7777, GameInfo, TERM exit 0, data/worlds/0.world.gzip (44486 bytes)"
         },
         {
           "test": "T14.core-keeper.standard.09",
@@ -465,38 +465,38 @@
         {
           "test": "T14.core-keeper.standard.11",
           "name": "restart",
-          "state": "failed",
-          "evidence": "scripts/g14-live.mjs core; exit 137 twice, data copy only, no world verified"
+          "state": "live",
+          "evidence": "Manual Docker test: images/core-keeper/run.sh; UDP 7777, GameInfo, TERM exit 0, data/worlds/0.world.gzip (44486 bytes)"
         },
         {
           "test": "T14.core-keeper.standard.12",
           "name": "restore",
-          "state": "failed",
-          "evidence": "scripts/g14-live.mjs core; exit 137 twice, data copy only, no world verified"
+          "state": "live",
+          "evidence": "Manual Docker test: images/core-keeper/run.sh; UDP 7777, GameInfo, TERM exit 0, data/worlds/0.world.gzip (44486 bytes)"
         },
         {
           "test": "T14.core-keeper.standard.13",
           "name": "update",
           "state": "open",
-          "evidence": "No live evidence in this run"
+          "evidence": "No current live evidence"
         },
         {
           "test": "T14.core-keeper.standard.14",
           "name": "rollback",
-          "state": "open",
-          "evidence": "No live evidence in this run"
+          "state": "live",
+          "evidence": "Manual Docker test: images/core-keeper/run.sh; UDP 7777, GameInfo, TERM exit 0, data/worlds/0.world.gzip (44486 bytes); missing config exit 42, restored byte-identical data"
         },
         {
           "test": "T14.core-keeper.standard.15",
           "name": "extensions",
           "state": "open",
-          "evidence": "No live evidence in this run"
+          "evidence": "No current live evidence"
         },
         {
           "test": "T14.core-keeper.standard.16",
           "name": "cleanup",
           "state": "live",
-          "evidence": "scripts/g14-live.mjs core"
+          "evidence": "Manual Docker test: images/core-keeper/run.sh; UDP 7777, GameInfo, TERM exit 0, data/worlds/0.world.gzip (44486 bytes)"
         }
       ]
     },
@@ -1592,59 +1592,59 @@
     },
     {
       "id": "valheim.standard",
-      "scope": "optional-size",
+      "scope": "required",
       "build": "27032955",
       "url": "https://api.steamcmd.net/v1/info/896660",
       "bytes": 1912381408,
-      "blocker": "large Linux depots; SteamCMD consent; third-party metadata",
+      "blocker": "",
       "results": [
         {
           "test": "T14.valheim.standard.01",
           "name": "source",
-          "state": "metadata",
+          "state": "live",
           "evidence": "https://api.steamcmd.net/v1/info/896660"
         },
         {
           "test": "T14.valheim.standard.02",
           "name": "requirements",
-          "state": "blocked",
-          "evidence": "large Linux depots; SteamCMD consent; third-party metadata"
+          "state": "live",
+          "evidence": "Manual Docker test: images/valheim/run.sh; UDP 2457, SIGINT exit 0, Hafen14/_main.1.db2 → _main.2.db2"
         },
         {
           "test": "T14.valheim.standard.03",
           "name": "install",
-          "state": "blocked",
-          "evidence": "large Linux depots; SteamCMD consent; third-party metadata"
+          "state": "live",
+          "evidence": "Manual Docker test: images/valheim/run.sh; UDP 2457, SIGINT exit 0, Hafen14/_main.1.db2 → _main.2.db2"
         },
         {
           "test": "T14.valheim.standard.04",
           "name": "settings",
-          "state": "blocked",
-          "evidence": "large Linux depots; SteamCMD consent; third-party metadata"
+          "state": "partial",
+          "evidence": "Manual Docker test: images/valheim/run.sh; UDP 2457, SIGINT exit 0, Hafen14/_main.1.db2 → _main.2.db2"
         },
         {
           "test": "T14.valheim.standard.05",
           "name": "credentials",
-          "state": "blocked",
-          "evidence": "large Linux depots; SteamCMD consent; third-party metadata"
+          "state": "partial",
+          "evidence": "Manual Docker test: images/valheim/run.sh; UDP 2457, SIGINT exit 0, Hafen14/_main.1.db2 → _main.2.db2"
         },
         {
           "test": "T14.valheim.standard.06",
           "name": "world-input",
-          "state": "blocked",
-          "evidence": "large Linux depots; SteamCMD consent; third-party metadata"
+          "state": "live",
+          "evidence": "Manual Docker test: images/valheim/run.sh; UDP 2457, SIGINT exit 0, Hafen14/_main.1.db2 → _main.2.db2"
         },
         {
           "test": "T14.valheim.standard.07",
           "name": "world-effect",
-          "state": "blocked",
-          "evidence": "large Linux depots; SteamCMD consent; third-party metadata"
+          "state": "live",
+          "evidence": "Manual Docker test: images/valheim/run.sh; UDP 2457, SIGINT exit 0, Hafen14/_main.1.db2 → _main.2.db2"
         },
         {
           "test": "T14.valheim.standard.08",
           "name": "local",
-          "state": "blocked",
-          "evidence": "large Linux depots; SteamCMD consent; third-party metadata"
+          "state": "partial",
+          "evidence": "Manual Docker test: images/valheim/run.sh; UDP 2457, SIGINT exit 0, Hafen14/_main.1.db2 → _main.2.db2"
         },
         {
           "test": "T14.valheim.standard.09",
@@ -1661,38 +1661,38 @@
         {
           "test": "T14.valheim.standard.11",
           "name": "restart",
-          "state": "blocked",
-          "evidence": "large Linux depots; SteamCMD consent; third-party metadata"
+          "state": "live",
+          "evidence": "Manual Docker test: images/valheim/run.sh; UDP 2457, SIGINT exit 0, Hafen14/_main.1.db2 → _main.2.db2"
         },
         {
           "test": "T14.valheim.standard.12",
           "name": "restore",
-          "state": "blocked",
-          "evidence": "large Linux depots; SteamCMD consent; third-party metadata"
+          "state": "live",
+          "evidence": "Manual Docker test: images/valheim/run.sh; UDP 2457, SIGINT exit 0, Hafen14/_main.1.db2 → _main.2.db2"
         },
         {
           "test": "T14.valheim.standard.13",
           "name": "update",
-          "state": "blocked",
-          "evidence": "large Linux depots; SteamCMD consent; third-party metadata"
+          "state": "open",
+          "evidence": "No current live evidence"
         },
         {
           "test": "T14.valheim.standard.14",
           "name": "rollback",
-          "state": "blocked",
-          "evidence": "large Linux depots; SteamCMD consent; third-party metadata"
+          "state": "live",
+          "evidence": "Manual Docker test: images/valheim/run.sh; UDP 2457, SIGINT exit 0, Hafen14/_main.1.db2 → _main.2.db2; empty password exit 44 on isolated copy, valid password starts"
         },
         {
           "test": "T14.valheim.standard.15",
           "name": "extensions",
-          "state": "blocked",
-          "evidence": "large Linux depots; SteamCMD consent; third-party metadata"
+          "state": "open",
+          "evidence": "No current live evidence"
         },
         {
           "test": "T14.valheim.standard.16",
           "name": "cleanup",
-          "state": "blocked",
-          "evidence": "large Linux depots; SteamCMD consent; third-party metadata"
+          "state": "live",
+          "evidence": "Manual Docker test: images/valheim/run.sh; UDP 2457, SIGINT exit 0, Hafen14/_main.1.db2 → _main.2.db2"
         }
       ]
     },

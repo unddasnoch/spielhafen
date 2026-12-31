@@ -2,6 +2,8 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Fixed: Core Keeper erhält das Stoppsignal direkt. Der Starter unterdrückt die Ausgabe der generierten Zugangsdaten. Neue Valheim-Images verwenden SIGINT zum Speichern und Beenden.
+
 - Fixed: Bedrock startet bei fehlender oder leerer server.properties nicht mit Ersatzwerten.
 - Added: Isolierte G14-Prüfungen für Java, Bedrock, Factorio und Core Keeper. Core Keeper zweimal Exit 137 beim Stoppen, Weltübernahme offen.
 

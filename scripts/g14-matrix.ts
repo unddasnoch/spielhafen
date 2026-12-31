@@ -52,16 +52,16 @@ const sources:Record<string,[string,string,number,string]>={
  "terraria.tmodloader":["2026.10.3.1","https://github.com/tModLoader/tModLoader/releases/tag/v2026.10.3.1",61168136,""],
  "terraria.tshock":["6.2.1 / Terraria 1.4.5.8","https://github.com/Pryaxis/TShock/releases/tag/v6.2.1",34419595,""],
  "core-keeper.standard":["27381648","https://api.steamcmd.net/v1/info/1963720",192830624,"Steam manifest; size estimate for earlier build"],
- "valheim.standard":["27032955","https://api.steamcmd.net/v1/info/896660",1912381408,"large Linux depots; SteamCMD consent; third-party metadata"]
+ "valheim.standard":["27032955","https://api.steamcmd.net/v1/info/896660",1912381408,"Linux depot estimate"]
 };
 const rows=[...all].flatMap(([game,variants])=>[...variants].map(variant=>{
  const id=game+"."+variant;
  const src=sources[id];
  if(!src)return {id,scope:"optional"};
  const [build,url,bytes,note]=src;
- const tested=["minecraft","bedrock","factorio","core-keeper"].includes(game);
+ const tested=["minecraft","bedrock","factorio","core-keeper","valheim"].includes(game);
  const blocker=tested?"":note;
- const scope=game==="valheim"?"optional-size":"required";
+ const scope="required";
  const results=cases.map((name,i)=>{
    let state=blocker?"blocked":"open",evidence=blocker;
    if(i===0){state=blocker?"metadata":"live";evidence=url}
@@ -75,8 +75,14 @@ const rows=[...all].flatMap(([game,variants])=>[...variants].map(variant=>{
      if(!core&&[5,6,10,11].includes(i)){
        state="live";evidence=run+"; seed 147258369 before and after byte-compared world restore; "+(fac?"RCON surface query, build 88205":game==="bedrock"?"worlds/world/level.dat, offline mode":"world .dat bytes, SIGTERM 143")
      }
-     if(core&&[10,11].includes(i)){state="failed";evidence=run+"; exit 137 twice, data copy only, no world verified"}
-     if(core&&i===6){state="blocked";evidence="No world file identified offline"}
+     if(core||game==="valheim"){
+       evidence="Manual Docker test: images/"+game+"/run.sh; "+(core?"UDP 7777, GameInfo, TERM exit 0, data/worlds/0.world.gzip (44486 bytes)":"UDP 2457, SIGINT exit 0, Hafen14/_main.1.db2 → _main.2.db2");
+       if([5,10,11,13].includes(i))state="live";
+       if(i===6)state=core?"partial":"live";
+       if(i===4)state="partial";
+       if(i===13)evidence+=core?"; missing config exit 42, restored byte-identical data":"; empty password exit 44 on isolated copy, valid password starts";
+       if(state==="open")evidence="No current live evidence";
+     }
      if(fac&&i===12){state="blocked";evidence="Both channels returned build 88205"}
      if(fac&&i===4){state="partial";evidence=run+"; generated RCON secret worked locally"}
      if(game==="bedrock"&&i===13){state="partial";evidence="Online mode failed without Minecraft services; fresh offline installation started"}

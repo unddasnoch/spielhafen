@@ -7,4 +7,5 @@ RUN mkdir steam && curl -fsSL https://steamcdn-a.akamaihd.net/client/installer/s
 COPY --chown=game:game --chmod=755 run.sh run.sh
 RUN sed -i 's/\r$//' run.sh
 WORKDIR /data
+STOPSIGNAL SIGINT
 ENTRYPOINT ["/home/game/run.sh"]
