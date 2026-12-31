@@ -105,14 +105,15 @@ const rows=[...all].flatMap(([game,variants])=>[...variants].map(variant=>{
      if([1,2,7,10,15].includes(i))state="live";
      if(omp){
        if(i===3){state="live";evidence+="; UDP 7777, names and limits 12/13/14"}
-       if(i===4){state="partial";evidence+="; query lock 0/1/0; scripts/openmp-rcon-live.ts fixture"}
+        if(i===4){state="live";evidence+="; query lock and in-process GetConsoleVarAsBool(rcon.enable) both 0/1/0"}
        if(i===5||i===6){state="n/a";evidence="Bundled modes do not generate a persistent world"}
        if(i===11||i===12){state="live";evidence+="; 1.5.8.3079 → 1.6.7.3218, config, scriptfiles marker and restored UDP response"}
-        if(i===14){state="partial";evidence+="; three bundled gamemode configurations"}
+        if(i===14){state="live";evidence+="; compiled Pawn filterscripts/probe.amx ran on three starts and wrote the expected state"}
         if(i===13){state="live";evidence+="; replaced test executable, nonzero exit, restored binary and UDP response"}
      }else{
         if(i===3){state="partial";evidence+="; TCP 7777, maxplayers=6 file only"}
         if(i===4){state="partial";evidence+="; password off/on/off, port reachable; no verified password enforcement"}
+        if(variant!=="vanilla"&&(i===3||i===4)){state="live";evidence+="; G14_PROBE from g14-terraria-probe.cs: public runtime limit 6 and join password set false/true/false; TCP 7777 and Hafen14 world; client authentication deferred"}
         if(i===14){
           state=variant==="vanilla"?"n/a":"partial";
           evidence=variant==="vanilla"?"No native plugin loader":variant==="tshock"?"Bundled TShockAPI only, no third-party plugin":"tModLoader started with empty mod list";

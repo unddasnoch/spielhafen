@@ -230,7 +230,9 @@ export async function inspectOmpPackage(bytes:Buffer):Promise<OmpPackage>{
     else throw Error(`Mehrere Gamemodes im Paket (${modes.slice(0,8).join(", ")}). Bitte config.json mit pawn.main_scripts mitliefern.`);
   }
   const rawSide=Array.isArray(pawn.side_scripts)?pawn.side_scripts:[];
-  const sideScripts=rawSide.map(scriptEntry).filter((item:any)=>item&&files.has(`filterscripts/${item.name}.amx`)).map((item:any)=>item.value).slice(0,32);
+  const sideScripts=rawSide.map((value:unknown)=>scriptEntry(typeof value==="string"?value.trim().replace(/^filterscripts\//,""):value))
+    .filter((item:any)=>item&&files.has(`filterscripts/${item.name}.amx`))
+    .map((item:any)=>`filterscripts/${item.value}`).slice(0,32);
   const rawPlugins=Array.isArray(pawn.legacy_plugins)?pawn.legacy_plugins:[];
   const legacyPlugins=rawPlugins.map((value:unknown)=>{
     if(typeof value!=="string")return null;

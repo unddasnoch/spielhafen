@@ -50,7 +50,7 @@ test("open.mp-Paket: nur Laufzeitdateien werden übernommen",async()=>{
   assert.deepEqual(report.blocked,[]);
   assert.deepEqual([...pkg.files.keys()].sort(),["filterscripts/helper.amx","gamemodes/main.amx","plugins/streamer.so","scriptfiles/settings.txt"]);
   assert.deepEqual(pkg.mainScripts,["main 1"]);
-  assert.deepEqual(pkg.sideScripts,["helper"]);
+  assert.deepEqual(pkg.sideScripts,["filterscripts/helper"]);
   assert.deepEqual(pkg.legacyPlugins,["streamer"]);
   assert.equal(pkg.mode,"main");
   assert.equal(pkg.skipped.some(path=>path.includes("qawno")||path.endsWith(".pwn")||path.endsWith(".dll")),true);

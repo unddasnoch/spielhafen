@@ -2,6 +2,8 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Fixed: open.mp verwendet beim Import den vollständigen Filterscript-Pfad. Neue TShock-Installationen übernehmen Spielerlimit und Passwort in die native Konfiguration.
+
 - Added: Isolierte Versionswechsel, Fehlstartprüfungen, Testmods und Plugin-Ladeprüfungen für G14 sowie SteamCMD-Datenvergleich.
 
 - Fixed: Core Keeper erhält das Stoppsignal direkt. Der Starter unterdrückt die Ausgabe der generierten Zugangsdaten. Neue Valheim-Images verwenden SIGINT zum Speichern und Beenden.

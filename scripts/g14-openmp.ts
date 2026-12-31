@@ -48,17 +48,28 @@ try{
   docker("cp",c+":/srv/Server/scriptfiles/save.txt",marker);
   assert.equal(readFileSync(marker,"utf8"),key);
  }
- console.log("1.5.8.3079 →",ompVersion,"config and scriptfiles OK");
+  console.log("1.5.8.3079 →",ompVersion,"config and scriptfiles OK");
+  writeFileSync(join(dir,"probe.pwn"),`#include <open.mp>
+public OnFilterScriptInit(){
+ new File:f = fopen("probe.txt",io_append);
+ if(GetConsoleVarAsBool("rcon.enable")) fwrite(f,"1"); else fwrite(f,"0");
+ fclose(f);
+ return 1;
+}`);
+  docker("run","--rm","--network","none","-v",dir+":/out","--entrypoint","bash","spielhafen-openmp:"+ompVersion,
+    "-ec","LD_LIBRARY_PATH=qawno qawno/pawncc /out/probe.pwn -iqawno/include -o/out/probe.amx");
+  docker("cp",join(dir,"probe.amx"),id+":/srv/Server/filterscripts/probe.amx");
  for(const [i,mode] of ["gungame","derby","simpletdm"].entries()){
   const file=join(dir,"config.json");
   const name="Hafen14-"+mode;
   writeFileSync(file,JSON.stringify({name,announce:false,enable_query:true,max_players:12+i,network:{port:7777},
-    password:i===1?randomBytes(8).toString("hex"):"",rcon:{enable:false,password:randomBytes(12).toString("hex")},
-    pawn:{main_scripts:[mode+" 1"],side_scripts:i===1?["npc_trains"]:[],legacy_plugins:[]}}));
+    password:i===1?randomBytes(8).toString("hex"):"",rcon:{enable:i===1,password:randomBytes(12).toString("hex")},
+    pawn:{main_scripts:[mode+" 1"],side_scripts:["filterscripts/probe"],legacy_plugins:[]}}));
   docker("cp",file,id+":/srv/Server/config.json");
   docker("start",id);
   const info=probe(id);
-  if(i===1)console.log("filterscript",docker("logs",id).split("\n").filter(x=>x.includes("npc_trains")).slice(-2));
+  const states=docker("exec",id,"cat","scriptfiles/probe.txt").split("").map(Number);
+  assert.deepEqual(states,[0,1,0].slice(0,i+1));
   assert.deepEqual(info,{locked:i===1?1:0,players:12+i,name});
   console.log(ompVersion,info);
   docker("stop","-t","10",id);

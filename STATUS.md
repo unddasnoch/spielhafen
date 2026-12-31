@@ -1,6 +1,8 @@
 # Spielhafen 2.0 · Etappe 14 · 31.12.2026
 
-Lokaler Prüflauf beendet, vollständige G14-Abnahme offen. 13 Pflichtvarianten einschließlich Valheim, 208 Fälle in `tests/g14-matrix.json`: 144 live, 30 teilweise, 26 externe/Clientprüfungen verschoben, 2 blockiert, 6 nicht anwendbar. Vorlauf und Inventar siehe `git show 4d1b7f9:STATUS.md`.
+Pause für die Sichtprüfung durch den Nutzer. G14-Resttests auf Nutzerwunsch zur persönlichen Abnahme verschoben. 13 Pflichtvarianten einschließlich Valheim, 208 Fälle in `tests/g14-matrix.json`: 150 live, 24 teilweise, 26 externe/Clientprüfungen verschoben, 2 blockiert, 6 nicht anwendbar. Danach A15.1 nach Freigabe. Lokal läuft 1.24.0, die 2.0-Oberfläche zeigt bislang die Diagnose.
+
+open.mp: eigener Pawn-Filterscript prüfte RCON aus/an/aus. TShock und tModLoader: Test-Hook `scripts/g14-terraria-probe.cs` als .NET-Standard-2.1-Bibliothek über G14_PROBE eingebunden. Spielerlimit 6 und Passwortstatus aus/an/aus in den Laufzeitwerten nachgewiesen. TShock übernimmt die Werte bei neuen Panelinstallationen. Bestehende eigenständige Konfigurationen bleiben unverändert.
 
 Einmalige Zustimmung für Minecraft, Factorio und anonymes SteamCMD Core Keeper verwendet. Wiederholungen zur Diagnose führten zu erneuten Downloads und frischen Testvolumes. Keine Portveröffentlichung. `scripts/g14-live.mjs` prüft die jeweilige Revision über TEST_REVISION. Keine automatische Wiederholung in CI.
 

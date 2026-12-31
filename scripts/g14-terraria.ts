@@ -1,5 +1,6 @@
 import {execFileSync} from "node:child_process";
 import {randomUUID} from "node:crypto";
+import {resolve} from "node:path";
 import assert from "node:assert/strict";
 import {setTimeout as delay} from "node:timers/promises";
 import {terrariaRelease,tmodloaderRelease,tshockRelease,parseTmodloaderRelease,parseTshockRelease} from "../packages/docker/terraria.ts";
@@ -41,7 +42,8 @@ try{
  helper(`test ! -e ${world}
  printf '%s\\n' 'world=/data/${world}' worldname=Hafen14 autocreate=1 seed=147258369 difficulty=0 maxplayers=6 port=7777 upnp=0 password= > serverconfig.txt
  test "$(wc -l <serverconfig.txt)" = 9`);
- id=text("create",...offline,"--memory=2g","--cpus=2","--name",name,image,"start");
+ const hook=process.env.G14_PROBE&&kind!=="vanilla"?["-v",`${resolve(process.env.G14_PROBE)}:/probe.dll:ro`,"-e","DOTNET_STARTUP_HOOKS=/probe.dll"]:[];
+ id=text("create",...offline,...hook,"--memory=2g","--cpus=2","--name",name,image,"start");
  for(let pass=0;pass<3;pass++){
   text("start",id);
   const until=Date.now()+150000;
@@ -63,6 +65,11 @@ try{
   assert.equal(title,"Hafen14");
   console.log(kind,pass,"world",title,"seed",seed,"format",header.readInt32LE());
   assert.equal(seed,"147258369");
+  if(hook.length){
+   const state=text("exec",id,"bash","-ec","rm -f /tmp/probe-result; touch /tmp/probe-request; sleep 2; cat /tmp/probe-result; rm /tmp/probe-request");
+   assert.equal(state,pass===1?"6:True":"6:False");
+   console.log(kind,"runtime",state);
+  }
   if(kind!=="tmodloader"){
    const reply=text("run","--rm","--network","container:"+id,"node:24-alpine","node","-e",`
     const s=require("net").connect(7777,"127.0.0.1");

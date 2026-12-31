@@ -82,13 +82,39 @@ install)
     exit 42
   fi
   rm -rf "$SERVER.old"
-  if ! test -s /data/serverconfig.txt; then
+  if [ ! -e /data/serverconfig.txt ] && [ ! -L /data/serverconfig.txt ] && [ ! -e /data/.panel-tshock-settings ] && [ ! -e "$SERVER/tshock/config.json" ]; then
+    (umask 077; set -C; echo v1 > /data/.panel-tshock-settings) || exit 42
     printf 'world=/data/worlds/World.wld\nautocreate=2\nmaxplayers=8\npassword=\n' > /data/serverconfig.txt
   fi
   ;;
 start)
   test -s "$SERVER/TShock.Server" || { echo 'TShock-Serverdatei fehlt.' >&2; exit 41; }
   test -s /data/serverconfig.txt && test -r /data/serverconfig.txt || { echo 'TShock-Konfiguration fehlt oder ist nicht lesbar.' >&2; exit 42; }
+  # Only new panel installations opt in. Preserve independent existing TShock settings.
+  if [ -f /data/.panel-tshock-settings ]; then
+    umask 077
+    cfg="$SERVER/tshock/config.json"
+    for path in "$SERVER" "$SERVER/tshock" "$cfg" /data/serverconfig.txt /data/.panel-tshock-settings; do
+      test ! -L "$path" || exit 42
+    done
+    mkdir -p "$SERVER/tshock"
+    input="$cfg"
+    if [ ! -e "$cfg" ]; then input=/dev/null; else test -f "$cfg" && test -s "$cfg" && jq -e 'type=="object" and (.Settings|type=="object")' "$cfg" >/dev/null 2>&1 || exit 42; fi
+    tmp="$(mktemp "$SERVER/tshock/.panel-XXXXXX")"
+    trap 'rm -f "$tmp"' EXIT
+    jq -es --rawfile source /data/serverconfig.txt '
+      def field($name):
+        [$source | split("\n")[] | sub("\r$";"") | select(startswith($name+"=")) | .[($name|length)+1:]]
+        | if length==1 then .[0] else error("field") end;
+      (field("maxplayers") | tonumber) as $limit |
+      field("password") as $password |
+      if length>1 or $limit<1 or $limit>255 or ($limit|floor)!=$limit then error("invalid") else . end |
+      (.[0] // {}) |
+      .Settings.MaxSlots=$limit | .Settings.ServerPassword=$password
+    ' "$input" > "$tmp" 2>/dev/null || { echo 'TShock: Spielerlimit, Passwortfeld und JSON prüfen.' >&2; exit 42; }
+    mv -T "$tmp" "$cfg"
+    trap - EXIT
+  fi
   mkdir -p /data/worlds
   export TERM=xterm
   FIFO="/tmp/tshock-console"

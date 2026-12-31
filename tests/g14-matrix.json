@@ -1157,8 +1157,8 @@
         {
           "test": "T14.openmp.standard.05",
           "name": "credentials",
-          "state": "partial",
-          "evidence": "scripts/g14-openmp.ts; query lock 0/1/0; scripts/openmp-rcon-live.ts fixture"
+          "state": "live",
+          "evidence": "scripts/g14-openmp.ts; query lock and in-process GetConsoleVarAsBool(rcon.enable) both 0/1/0"
         },
         {
           "test": "T14.openmp.standard.06",
@@ -1217,8 +1217,8 @@
         {
           "test": "T14.openmp.standard.15",
           "name": "extensions",
-          "state": "partial",
-          "evidence": "scripts/g14-openmp.ts; three bundled gamemode configurations"
+          "state": "live",
+          "evidence": "scripts/g14-openmp.ts; compiled Pawn filterscripts/probe.amx ran on three starts and wrote the expected state"
         },
         {
           "test": "T14.openmp.standard.16",
@@ -1289,14 +1289,14 @@
         {
           "test": "T14.terraria.tmodloader.04",
           "name": "settings",
-          "state": "partial",
-          "evidence": "scripts/g14-terraria.ts tmodloader; TCP 7777, maxplayers=6 file only"
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts tmodloader; TCP 7777, maxplayers=6 file only; G14_PROBE from g14-terraria-probe.cs: public runtime limit 6 and join password set false/true/false; TCP 7777 and Hafen14 world; client authentication deferred"
         },
         {
           "test": "T14.terraria.tmodloader.05",
           "name": "credentials",
-          "state": "partial",
-          "evidence": "scripts/g14-terraria.ts tmodloader; password off/on/off, port reachable; no verified password enforcement"
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts tmodloader; password off/on/off, port reachable; no verified password enforcement; G14_PROBE from g14-terraria-probe.cs: public runtime limit 6 and join password set false/true/false; TCP 7777 and Hafen14 world; client authentication deferred"
         },
         {
           "test": "T14.terraria.tmodloader.06",
@@ -1395,14 +1395,14 @@
         {
           "test": "T14.terraria.tshock.04",
           "name": "settings",
-          "state": "partial",
-          "evidence": "scripts/g14-terraria.ts tshock; TCP 7777, maxplayers=6 file only"
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts tshock; TCP 7777, maxplayers=6 file only; G14_PROBE from g14-terraria-probe.cs: public runtime limit 6 and join password set false/true/false; TCP 7777 and Hafen14 world; client authentication deferred"
         },
         {
           "test": "T14.terraria.tshock.05",
           "name": "credentials",
-          "state": "partial",
-          "evidence": "scripts/g14-terraria.ts tshock; password off/on/off, port reachable; no verified password enforcement"
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts tshock; password off/on/off, port reachable; no verified password enforcement; G14_PROBE from g14-terraria-probe.cs: public runtime limit 6 and join password set false/true/false; TCP 7777 and Hafen14 world; client authentication deferred"
         },
         {
           "test": "T14.terraria.tshock.06",
