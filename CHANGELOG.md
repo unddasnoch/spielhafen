@@ -2,6 +2,8 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Added: Lokale Routererkennung im isolierten Prüfstand mit begrenzten Antworten und Prüfung der Gateway-Adresse.
+
 - Added: Isolierter Prüfstand für Routerzustimmung, Freigabejournal, Rücknahme und Erreichbarkeitsnachweise.
 - Known issues: Keine automatische Routerfreigabe aktiviert. Geräte- und externe Clientabnahme stehen aus.
 

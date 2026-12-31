@@ -1,8 +1,10 @@
 # Spielhafen 2.0 · Etappe 10 in Arbeit · 31.12.2026
 
-`v2`, G09 siehe `git show 4ee8067:STATUS.md`. G10 offen. Keine Router-, Firewall- oder Produktivänderungen. Kein öffentlicher Test. Nächster Schritt A10.3: nach Freigabe Routermodell, Firmware, Verfahren und sicheren Zugriff auf Regelbestand klären. Keine ungeprüfte Unterstützung anzeigen.
+`v2`, G09 siehe `git show 4ee8067:STATUS.md`. G10 offen. Keine Router-, Firewall- oder Produktivänderungen. Kein öffentlicher Test. Persönlicher Routerzugriff entfällt. Nächster Schritt A10.3: Bestandsprüfung und Eigentumsschutz je Verfahren im isolierten Netz erweitern.
 
-`backend/internal/database/gateway_test.go` verwendet SQLite und einen simulierten Router. T10-Fälle einzeln im Masterplan. T10.09 zusätzlich mit echtem Prozessabbruch nach simulierter Antwort. T10.16 mit simuliertem Gegenprüfer. PCP/NAT-PMP-Pakettests in `internal/network/wire_test.go`. UPnP-Transport ohne Gerätenachweis. Ohne vertrauenswürdigen Besitznachweis sind Schreibaktionen gesperrt.
+T10.03 Teilprüfung: `scripts/check-gateway-lab.sh` dreimal lokal mit Race bestanden. Echte UDP- und HTTP-Kommunikation auf zwei Loopback-Adressen in Docker ohne Netzwerkanschluss, simulierte Routerantworten. PCP ANNOUNCE, NAT-PMP-Versionshinweis, UPnP-IGD-v1-Beschreibung, überlange Antwort und abweichendes Ziel geprüft. Keine Freigabe durch Protokollerkennung. Hostdienst noch nicht angebunden.
+
+T10.05: UPnP GetSpecificPortMappingEntry im isolierten Netz geprüft. Passende manuelle Dauerregel bleibt ohne Besitznachweis. Keine Schreibaktion. `backend/internal/database/gateway_test.go` verwendet SQLite und einen simulierten Router. T10.09 zusätzlich mit echtem Prozessabbruch nach simulierter Antwort. T10.16 mit simuliertem Gegenprüfer. PCP/NAT-PMP-Pakettests in `internal/network/wire_test.go`. Kein Gerätenachweis.
 
 `frontend/router.tsx` separat in Chrome DE/EN 320/1440 mit `node scripts/check-router-ui.mjs` und externem playwright-core geprüft. Dialog noch nicht an laufendes Panel angeschlossen. Docker-Build mit Go vet/Race, npm run check/templates, npm test (296 bestanden, 3 übersprungen). Keine Spiel-Downloads.
 

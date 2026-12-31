@@ -184,7 +184,9 @@ func (w Wire) soap(ctx context.Context, l Lease, seconds int) (Record, error) {
 		return Record{}, Invalid
 	}
 	fields := fmt.Sprintf("<NewRemoteHost></NewRemoteHost><NewExternalPort>%d</NewExternalPort><NewProtocol>%s</NewProtocol>", l.Port.External, proto)
-	if seconds > 0 {
+	if seconds == -1 {
+		action = "GetSpecificPortMappingEntry"
+	} else if seconds > 0 {
 		action = "AddPortMapping"
 		fields += fmt.Sprintf("<NewInternalPort>%d</NewInternalPort><NewInternalClient>%s</NewInternalClient><NewEnabled>1</NewEnabled><NewPortMappingDescription>SH-%x</NewPortMappingDescription><NewLeaseDuration>%d</NewLeaseDuration>", l.Port.Host, s.Client, l.Nonce, seconds)
 	}
@@ -201,6 +203,9 @@ func (w Wire) soap(ctx context.Context, l Lease, seconds int) (Record, error) {
 	}
 	defer res.Body.Close()
 	raw, e := io.ReadAll(io.LimitReader(res.Body, 16385))
+	if seconds == -1 && e == nil && len(raw) <= 16384 {
+		return readIGD(raw, res.StatusCode, l)
+	}
 	if e != nil || len(raw) > 16384 || res.StatusCode != 200 {
 		return Record{}, Invalid
 	}
@@ -213,4 +218,54 @@ func (w Wire) soap(ctx context.Context, l Lease, seconds int) (Record, error) {
 		return Record{}, Invalid
 	}
 	return w.Authority.Lookup(ctx, l)
+}
+
+// InspectIGD reads only a confirmed game port. A description is never proof
+// of ownership, and an empty result never authorizes a subsequent write.
+func (h Hints) InspectIGD(ctx context.Context, l Lease, env Environment) (Record, error) {
+	if l.Scope.Method != "upnp" || env.Mode != "public4" || !l.Scope.Matches(env) || !l.Port.CanForward() || l.Port.Address != l.Scope.Client || l.Port.External < 1024 || l.Port.External > 65535 {
+		return Record{}, Invalid
+	}
+	found := false
+	for _, p := range l.Scope.Ports {
+		if p == l.Port {
+			found = true
+		}
+	}
+	if !found {
+		return Record{}, Invalid
+	}
+	ctx, end := context.WithTimeout(ctx, 2*time.Second)
+	defer end()
+	return (Wire{ControlPath: h.IGDPath, ControlPort: h.IGDPort}).soap(ctx, l, -1)
+}
+
+func readIGD(raw []byte, status int, l Lease) (Record, error) {
+	var v struct {
+		XMLName xml.Name `xml:"http://schemas.xmlsoap.org/soap/envelope/ Envelope"`
+		Body    []struct {
+			Results []struct {
+				XMLName xml.Name
+				IP      []string `xml:"NewInternalClient"`
+				Port    []int    `xml:"NewInternalPort"`
+				Seconds []int    `xml:"NewLeaseDuration"`
+				Code    []int    `xml:"detail>UPnPError>errorCode"`
+			} `xml:",any"`
+		} `xml:"http://schemas.xmlsoap.org/soap/envelope/ Body"`
+	}
+	if xml.Unmarshal(raw, &v) != nil || len(v.Body) != 1 || len(v.Body[0].Results) != 1 {
+		return Record{}, Invalid
+	}
+	r := v.Body[0].Results[0]
+	if status == 500 && r.XMLName == (xml.Name{Space: "http://schemas.xmlsoap.org/soap/envelope/", Local: "Fault"}) && len(r.Code) == 1 && r.Code[0] == 714 {
+		return Record{}, nil
+	}
+	if status != 200 || r.XMLName != (xml.Name{Space: "urn:schemas-upnp-org:service:WANIPConnection:1", Local: "GetSpecificPortMappingEntryResponse"}) || len(r.IP) != 1 || len(r.Port) != 1 || len(r.Seconds) != 1 || r.Port[0] < 1 || r.Port[0] > 65535 || r.Seconds[0] < 0 {
+		return Record{}, Invalid
+	}
+	a, e := netip.ParseAddr(r.IP[0])
+	if e != nil || !a.Is4() {
+		return Record{}, Invalid
+	}
+	return Record{Present: true, Address: a, Internal: r.Port[0], External: l.Port.External, Protocol: l.Port.Protocol, Seconds: r.Seconds[0]}, nil
 }

@@ -32,6 +32,17 @@ jobs:
           go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       - run: docker build -f deploy/Dockerfile.v2 -t spielhafen-v2:ci .
       - run: node scripts/check-v2.mjs spielhafen-v2:ci
+      - name: Isolated router discovery
+        if: github.event_name == 'push' && runner.environment == 'github-hosted'
+        run: |
+          (cd backend && CGO_ENABLED=0 go test -c -o "$RUNNER_TEMP/network.test" ./internal/network)
+          docker build -t gateway-lab:ci - <<'EOF'
+          FROM debian:bookworm-slim
+          RUN apt-get update && apt-get install -y --no-install-recommends iproute2
+          EOF
+          docker run --rm --network none --cap-add NET_ADMIN \
+            -v "$RUNNER_TEMP/network.test:/tmp/network.test:ro" \
+            -v "$PWD/scripts/check-gateway-lab.sh:/tmp/check.sh:ro" gateway-lab:ci sh /tmp/check.sh
       - name: Isolated named volume
         if: github.event_name == 'push' && runner.environment == 'github-hosted'
         run: |
