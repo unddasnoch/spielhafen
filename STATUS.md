@@ -7,4 +7,4 @@ Branch `v2`, G11 siehe `git show 6f7c054:STATUS.md`. Vor A13.1 Freigabe abwarten
 - T12.2: Fremde INI-Sektion, Unicode, verschachtelte JSON-Listen und Leerzeichen erhalten. Doppelte Schlüssel und defekte Testdateien abgelehnt.
 - T12.3: Pflicht- und optionale Zugänge, Tokenhinweis, alte ARK-Schlüssel, revisionsgesichertes Speichern und erneutes Öffnen in SQLite geprüft.
 
-Go vet/Race, Docker-Build, check-v2, npm run check/templates, npm test (298 bestanden, 3 übersprungen). Offen: produktive Integration der Komponenten, tatsächliche Spielwirkung und zurückgestellte Netzwerkabnahmen.
+Go vet/Race, Docker-Build, check-v2, npm run check/templates, npm test (298 bestanden, 3 übersprungen). CI 52964599611 scheiterte im Docker-Lebenszyklusschritt. Imagebau und Test zur Diagnose getrennt. Offen: produktive Integration der Komponenten, tatsächliche Spielwirkung und zurückgestellte Netzwerkabnahmen.

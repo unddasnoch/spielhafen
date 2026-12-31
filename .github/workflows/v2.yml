@@ -60,10 +60,18 @@ jobs:
         run: |
           docker build --target limits-test -f deploy/Dockerfile.v2 -t spielhafen-v2:g06-limits .
           node scripts/check-limits.mjs
-      - name: Docker lifecycle on disposable GitHub VM
+      - name: Build Docker lifecycle fixtures
         if: github.event_name == 'push' && runner.environment == 'github-hosted'
         run: |
           docker build --target normal -f deploy/Dockerfile.engine-test -t spielhafen-v2:g05-normal .
           docker build --target oom -f deploy/Dockerfile.engine-test -t spielhafen-v2:g05-oom .
-          cd backend
-          SH_ENGINE_TEST=1 SH_DISPOSABLE_RUNNER=1 go test -v -count=1 -race -timeout 180s ./internal/engine
+      - name: Docker lifecycle on disposable GitHub VM
+        if: github.event_name == 'push' && runner.environment == 'github-hosted'
+        working-directory: backend
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/engine-test.log"
+          if ! SH_ENGINE_TEST=1 SH_DISPOSABLE_RUNNER=1 go test -v -count=1 -race -timeout 180s ./internal/engine 2>&1 | tee "$log"; then
+            grep -Eo '[a-z_]+_test\.go:[0-9]+' "$log" | sort -u | head -10 | sed 's/^/::error::Engine test failed at /' || true
+            exit 1
+          fi
