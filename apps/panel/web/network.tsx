@@ -3,7 +3,7 @@ import {api} from "./main.tsx";
 import {toast} from "./toast.tsx";
 import {english} from "./language.ts";
 export type Exposure="local"|"network"|"playit";
-type RelayAddress={id:string;selected:boolean;address:string;detected:string[];port:number;protocol:string;synced:boolean;pending:boolean};
+type RelayAddress={id:string;selected:boolean;address:string;detected:string[];port:number;protocol:string;synced:boolean;pending:boolean;automatic?:string};
 export function useRelayAddresses(key:string){
   const [ports,set]=useState<RelayAddress[]>([]);
   useEffect(()=>{
@@ -27,7 +27,7 @@ export function RelayAddresses({ports,owner,port,protocol}:{ports:RelayAddress[]
   return <>{targets.map(p=><div key={p.id} translate="no" className="relay-public">
     <span className="server-overline">playit.gg{targets.length>1?` · ${p.port}/${p.protocol.toUpperCase()}`:""}</span>
     {p.detected.length?p.detected.map(a=><AddressBox compact address={a} key={a}/>):p.address?<><AddressBox compact address={p.address}/><small>{english?"Manual":"Manuell"}</small></>:!p.synced?<small>ⓘ {english?"Check agent in System":"Agent unter System prüfen"}</small>:p.pending?<small>◷ {english?"Allocation pending":"Zuweisung ausstehend"}</small>:<>
-      <a href="https://playit.gg/account/tunnels" target="_blank" rel="noreferrer">{english?"Create tunnel at playit.gg ↗":"Tunnel bei playit.gg anlegen ↗"}</a>
+      {p.automatic==="waiting"||p.automatic==="requested"?<small>◷ {english?"Automatic allocation after server start":"Automatische Zuweisung nach Serverstart"}</small>:<a href="https://playit.gg/account/tunnels" target="_blank" rel="noreferrer">{p.automatic?(english?"Check tunnel ↗":"Tunnel prüfen ↗"):(english?"Create tunnel at playit.gg ↗":"Tunnel bei playit.gg anlegen ↗")}</a>}
       <small>{english?"Target":"Ziel"}: 127.0.0.1:{p.port}/{p.protocol.toUpperCase()}</small>
     </>}
   </div>)}</>;
@@ -85,7 +85,7 @@ export function NetworkChoice({value,onChange,disabled,label="Spielzugriff"}:Pro
     </select></label>
     {value!=="local"&&<div className="network-warning" role="status">
       <p translate="no">{english?"Use the host’s LAN address and game port: ":"Nutze die Heimnetzadresse des Hosts mit dem Spielport: "}{info?.addresses.length?info.addresses.map(ip=><AddressBox key={ip} address={ip}/>):(english?"Find the host IP in your router.":"Die Host-IP findest du im Router.")}</p>
-      {value==="playit"&&<p translate="no">{english?"Create the tunnel once at playit.gg. Its address appears automatically in My Servers and Ports.":"Lege den Tunnel einmal bei playit.gg an. Die Adresse erscheint automatisch unter „Meine Server“ und „Ports“."}</p>}
+      {value==="playit"&&<p translate="no">{english?"With automatic linking, starting this server publishes game ports at playit.gg. Tunnels persist after deletion. Manual Docker keys require manual tunnel setup.":"Bei automatischer Verknüpfung veröffentlicht der Start die Spielports über playit.gg. Tunnel bleiben nach dem Löschen bestehen. Bei manuellem Docker-Schlüssel den Tunnel selbst anlegen."}</p>}
       {info?.playit&&value==="network"&&<small translate="no">{english?"Existing tunnels remain active until you disable them at playit.gg.":"Bestehende Tunnel bleiben aktiv, bis du sie bei playit.gg deaktivierst."}</small>}
       {info&&!info.playit&&<small translate="no">{english?"Enable playit.gg under System to use tunnels.":"Aktiviere playit.gg unter System, um Tunnel zu nutzen."}</small>}
       <p translate="no">{english?"Docker listens on all IPv4 interfaces. Check your firewall and existing port forwarding.":"Docker lauscht an allen IPv4-Schnittstellen. Prüfe Firewall und bestehende Portweiterleitungen."}</p>

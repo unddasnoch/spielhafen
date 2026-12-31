@@ -434,7 +434,7 @@ export function RelayTargets({servers=false,owner}:{servers?:boolean;owner?:stri
     {servers&&<p translate="no">{agent==="running"?t("Agent-Container läuft. Prüfe bei playit.gg, ob er online ist.","Agent container running. Check that it is online at playit.gg."):t("Agenten unter System → Netzwerk → playit.gg prüfen oder starten.","Check or start the agent under System → Network → playit.gg.")}</p>}
     {targets?.length===0&&<p translate="no">{t("Noch kein geeigneter Spielport. Erstelle zuerst deinen Spielserver.","No eligible game port yet. Create your game server first.")}</p>}
     {!!targets?.length&&<>
-      <p translate="no">{pending?t("playit.gg verarbeitet eine Anfrage.","playit.gg is processing a request."):synced?t("Adressen werden automatisch zugeordnet. Neue Tunnel benötigen deine Bestätigung.","Addresses are matched automatically. Create new tunnels once at playit.gg."):t("Automatischer Abruf nicht verfügbar. Prüfe den Agenten oder richte das angezeigte Ziel bei playit.gg ein.","Automatic lookup unavailable. Check your agent or set up the target below at playit.gg.")}</p>
+      <p translate="no">{pending?t("playit.gg verarbeitet eine Anfrage.","playit.gg is processing a request."):synced?t("Adressen werden automatisch zugeordnet.","Addresses are matched automatically."):t("Automatischer Abruf nicht verfügbar. Prüfe den Agenten.","Automatic lookup unavailable. Check your agent.")}</p>
       <a href="https://playit.gg/account/tunnels" target="_blank" rel="noreferrer" translate="no">playit.gg → Tunnels ↗</a>
     </>}
     {targets?.map(port=><div className="setup-block" key={port.id}>
@@ -480,6 +480,27 @@ function SetupProgress({title,steps,current,back}:{title:string;steps:string[];c
 
 function RelayBox({disabled,onChanged,onBusy,onReady}:{disabled:boolean;onChanged:()=>void;onBusy?:(value:boolean)=>void;onReady?:(value:boolean)=>void}){
   const [starting,setStarting]=useState<number>();
+  const [claimLink,link]=useState(""),[claimError,failed]=useState(false),[manual,showManual]=useState(false);
+  async function connect(begin:boolean){
+    failed(false);
+    if(begin)setBusy(true);
+    try{
+      const result=await api("relay/claim",{begin});
+      if(result.linked){link("");setSecret("");await load();onChanged();}
+      else if(result.url)link(result.url);
+    }catch{failed(true);link("");}
+    finally{if(begin)setBusy(false);}
+  }
+  useEffect(()=>{
+    if(!claimLink)return;
+    let active=true,timer:number;
+    async function poll(){
+      await connect(false);
+      if(active)timer=window.setTimeout(poll,3000);
+    }
+    timer=window.setTimeout(poll,3000);
+    return ()=>{active=false;clearTimeout(timer);};
+  },[claimLink]);
   const t=(de:string,en:string)=>english?en:de;
   const [status,setStatus]=useState<RelayStatus>();
   const [secret,setSecret]=useState("");
@@ -531,7 +552,17 @@ function RelayBox({disabled,onChanged,onBusy,onReady}:{disabled:boolean;onChange
   const canStart=!invalid&&!!status?.dockerReachable&&(!!status?.secretStored||!!secret.trim());
   return <div className="wizard-box relay-box">
     <h3><SetupIcon name="broadcast" size={20}/> playit.gg · Docker</h3>
+    {status&&!status.secretStored&&!status.running&&<div className="setup-block" translate="no">
+      <strong>{t("1. Automatische Spieltunnel","1. Automatic game tunnels")}</strong>
+      <p>{t("Verbinde Spielhafen einmal mit playit.gg. Für neue Server mit „Heimnetz + playit.gg“ fordert Spielhafen beim Start öffentliche Spielports an. Tunnel bleiben bei playit.gg bestehen, auch bei Portwechsel oder Löschung.","Link Spielhafen once. New servers using Home network + playit.gg request public game ports on startup. Tunnels persist at playit.gg after port changes or deletion.")}</p>
+      {claimLink?<><a href={claimLink} target="_blank" rel="noreferrer">{t("Verbindung bei playit.gg bestätigen ↗","Approve connection at playit.gg ↗")}</a>
+        <p role="status">{t("Warte auf Bestätigung … Danach hier den Agenten starten.","Waiting for approval… Then start the agent here.")}</p></>:
+        <ActionBar><button type="button" disabled={disabled||busy} onClick={()=>{showManual(false);setSecret("");void connect(true);}}>{t("Mit playit.gg verbinden","Connect to playit.gg")}</button>
+        <button type="button" className="quiet" disabled={busy||disabled} onClick={()=>showManual(!manual)}>{t("Manueller Docker-Schlüssel","Manual Docker key")}</button></ActionBar>}
+      {claimError&&<StatusBox tone="bad" title={t("Verbindung fehlgeschlagen. Bitte erneut verbinden.","Connection failed. Please reconnect.")}/>}
+    </div>}
     <div className="setup-block playit-guide" translate="no">
+      {manual&&<>
       <strong translate="no">{t("1. Bei playit.gg einen Docker-Agenten anlegen","1. Create a Docker agent at playit.gg")}</strong>
       <p translate="no">{t("Melde dich bei playit.gg an. Wähle im Assistenten „Docker“ und gib dem Agenten einen Namen, z. B. Spielhafen.","Sign in to playit.gg. Choose “Docker” in the wizard and name your agent, for example Spielhafen.")}</p>
       <a href="https://playit.gg/account/setup/wizard/new-account/docker/docker-name" target="_blank" rel="noreferrer" translate="no">{t("Docker-Einrichtung bei playit.gg öffnen","Open Docker setup at playit.gg")} ↗</a>
@@ -541,6 +572,7 @@ function RelayBox({disabled,onChanged,onBusy,onReady}:{disabled:boolean;onChange
         <p translate="no">{t("Dieser Modus benötigt den Docker-Agenten von Spielhafen. Der Code der Windows-App funktioniert hier nicht. Wenn du die App separat verwaltest, wähle den lokalen Modus.","This mode requires the Docker agent managed by Spielhafen. A Windows app claim code will not work here. Choose local mode if you manage the app separately.")}</p>
         <a href="https://playit.gg/download/other#docker" target="_blank" rel="noreferrer">Other options → Docker → Start Docker setup ↗</a>
       </details>
+      </>}
       <strong translate="no">{t("2. Hier in Spielhafen starten","2. Start the agent here in Spielhafen")}</strong>
       <p translate="no">{t("Docker Desktop ab 4.34: Für diesen Container muss „Settings → Resources → Network → Enable host networking“ aktiv sein. Ein Docker-Neustart unterbricht laufende Server.","Docker Desktop 4.34 or later: this container needs Settings → Resources → Network → Enable host networking. Restarting Docker interrupts running servers.")}</p>
     </div>
@@ -548,15 +580,15 @@ function RelayBox({disabled,onChanged,onBusy,onReady}:{disabled:boolean;onChange
       title={error?t("Status erneut prüfen","Check status again"):!status?t("Status wird geprüft …","Checking status…"):!status.dockerReachable?t("Docker nicht erreichbar","Docker unavailable"):status.running?t("Agent-Container läuft","Agent container running"):status.container==="restarting"?t("Neustart – Schlüssel prüfen","Restarting – check key"):t("Agent-Container inaktiv","Agent container inactive")}>
       {error|| (status?.running&&t("Online-Status bei playit.gg prüfen.","Check online status at playit.gg."))}
     </StatusBox>
-    <div className="setup-fields">
+    {manual&&<div className="setup-fields">
       <label translate="no">Agent-Secret (SECRET_KEY) {status?.secretStored&&t("· gespeichert","· saved")}
         <input type="password" value={secret} onChange={e=>setSecret(e.target.value)} placeholder={t("Nur den Schlüssel einfügen","Paste only the key")} autoComplete="off" spellCheck={false} disabled={disabled||busy||status?.running} maxLength={4096}/>
       </label>
-    </div>
+    </div>}
     {invalid&&<StatusBox tone="bad" title={t("Bitte nur den Schlüssel eingeben. Keine Befehle, Links oder Claim-Codes.","Enter the key only. Do not paste commands, links or claim codes.")}/>}
-    {status&&!status.running&&!canStart&&!invalid&&<small translate="no">{!status.dockerReachable?t("Prüfe Docker im Systemcheck.","Check Docker in the system check."):t("Füge den Schlüssel ein, um „Relay-Agent starten“ zu aktivieren.","Paste the key to enable “Start relay agent”.")}</small>}
+    {status&&!status.running&&!canStart&&!invalid&&<small translate="no">{!status.dockerReachable?t("Prüfe Docker im Systemcheck.","Check Docker in the system check."):t("Verbinde zuerst den Agenten.","Connect the agent first.")}</small>}
     <ActionBar>
-      {!status?.running&&status?.container==="none"&&<button type="button" className="quiet" disabled={disabled||busy||invalid||!secret.trim()} onClick={()=>void saveSecret()}>Secret speichern</button>}
+      {manual&&!status?.running&&status?.container==="none"&&<button type="button" className="quiet" disabled={disabled||busy||invalid||!secret.trim()} onClick={()=>void saveSecret()}>Secret speichern</button>}
       {status?.running&&(!onReady||status.started||!status.secretStored)
         ? <button type="button" className="quiet" disabled={disabled||busy} onClick={()=>{setDialogError("");setDialog("stop");}}>Relay-Agent stoppen</button>
         : <button type="button" translate="no" disabled={disabled||busy||!canStart} onClick={()=>{setDialogError("");setDialog("start");}}>{t("Relay-Agent starten","Start relay agent")}</button>}
@@ -964,7 +996,7 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
           <a translate="no" href="https://playit.gg/account/agents" target="_blank" rel="noreferrer">{t("Online-Status bei playit.gg prüfen","Check online status at playit.gg")} ↗</a>
         </StatusBox>
         <StatusBox tone="neutral" title={t("Als Nächstes: Spielserver erstellen","Next: create a game server")}>
-          <p translate="no">{t("Wähle „Heimnetz + playit.gg“. Unter „Meine Server“ kannst du neue Tunnel bestätigen. Erkannte Adressen erscheinen dort und unter „Ports“.","Choose Home network + playit.gg. Create new tunnels at playit.gg. Detected addresses appear there and in Ports.")}</p>
+          <p translate="no">{t("Wähle „Heimnetz + playit.gg“. Erkannte Adressen erscheinen unter „Meine Server“ und „Ports“.","Choose Home network + playit.gg. Detected addresses appear in My Servers and Ports.")}</p>
         </StatusBox>
         <details className="setup-block"><summary>{t("Panel-Prüfdetails","Panel check details")}</summary>{check&&<CheckReportView report={check}/>}</details>
       </>:<>

@@ -48,7 +48,7 @@ import {fetchCurseForgeMods,fetchSteamWorkshopDetails,type ModMetadata} from "..
 import {downloadModrinthFile,planModrinthInstall,searchModrinthMods} from "../../../packages/sources/modrinth-mods.ts";
 import {changeOmpExposure,changeOmpPort,changeOmpRconPassword,configureOmp,configureOmpPackage,discardOmp,installOmp,ompControl,ompPing,ompRunning,ompVersion,validateOmpRconPassword,type Omp,type OmpStart} from "../../../packages/docker/openmp.ts";
 import {exposureSchema,isWildcardBind,managementPort,parseDockerPortOutput,portFree,privateIp,type Exposure} from "../../../packages/docker/network.ts";
-import {playitData,playitAddresses} from "../../../packages/setup/playit.ts";
+import {playitData,playitAddresses,claimStatus,exchangeClaim,publishGame} from "../../../packages/setup/playit.ts";
 import {cancellableInstall,cancelInstall,installCancelable,installCancelling,InstallCancelled} from "../../../packages/docker/cancellation.ts";
 import {changeFivemPort,fivemAgreements,fivemControl,fivemInspect,fivemPreflight,fivemState,installFivem,type Edition,type FiveM} from "../../../packages/docker/fivem.ts";
 import {createManagedBackup,deleteManagedBackup,exportManagedBackup,MANAGED_KINDS,managedConfigSpecs,managedFile,managedFiles,managedLogs,managedLogFiles,managedLogFile,managedResourceUsage,managedRunningState,managedVolume,readManagedConfig,replaceVolume,restoreManagedBackup,writeManagedConfig,writeManagedFile,type ManagedBackup,type ManagedKind,type ManagedServer} from "../../../packages/docker/management.ts";
@@ -1109,6 +1109,32 @@ app.post("/api/setup/relay-secret",async req=>{
   return {ok:true,secretStored:true};
 });
 app.get("/api/relay/status",async req=>await relayStatus((req.query as {brief?:string}).brief!=="1"));
+let claim:{code:string;session:string;expires:number}|undefined;
+let claiming=false;
+app.post("/api/relay/claim",async req=>{
+  const {begin}=z.strictObject({begin:z.boolean()}).parse(req.body);
+  const session=sha(req.cookies.sid!);
+  if(claiming)throw userError("Verknüpfung läuft.");
+  claiming=true;
+  try{
+    if(begin){
+      if(vault.read("playit-agent-secret","global"))throw Error();
+      claim={code:randomBytes(8).toString("hex"),session,expires:Date.now()+600000};
+    }
+    if(!claim||claim.session!==session||claim.expires<Date.now())throw Error();
+    const state=await claimStatus(claim.code);
+    if(state==="UserRejected"){claim=undefined;throw Error();}
+    if(state!=="UserAccepted")return begin?{url:`https://playit.gg/claim/${claim.code}`}:{waiting:true};
+    const linked=await exchangeClaim(claim.code);
+    if(vault.read("playit-agent-secret","global"))throw Error();
+    vault.save("playit-agent-secret","global",linked.secret);
+    set("setupRelayStarted","key-changed");
+    set("automaticRelay",{id:linked.id,excluded:allManagedTargets().map(t=>t.server.owner)});
+    claim=undefined;
+    return {linked:true};
+  }catch{throw userError("playit.gg-Verknüpfung fehlgeschlagen. Bitte erneut verbinden.");}
+  finally{claiming=false;}
+});
 app.post("/api/relay/start",async req=>{
   const body=z.strictObject({secret:z.string().max(4096).optional()}).parse(req.body??{});
   const docker=await dockerStatus();
@@ -1116,6 +1142,7 @@ app.post("/api/relay/start",async req=>{
   const newSecret=body.secret?.trim();
   const existing=await networkService(PLAYIT_CONTAINER,PLAYIT_IMAGE);
   if(newSecret){
+    set("automaticRelay",null);
     try{ vault.save("playit-agent-secret","global",newSecret); }
     catch{ throw userError("playit.gg Agent-Secret ungültig.",{hint:"Secret ohne Leerzeichen und vollständig von playit.gg kopieren."}); }
   }
@@ -3951,6 +3978,38 @@ async function activeRelay(){
   const secret=vault.read("playit-agent-secret","global");
   if(secret)return {agent:agent.id,secret};
 }
+type AutoAgent={id:string;excluded:string[]};
+let publishing=false;
+const attemptKey=(agent:string,id:string)=>`playit-attempt:${agent}:${id}`;
+async function publishSelected(){
+  const config=get<AutoAgent>("automaticRelay");
+  if(!config||publishing||moving||storedProfile()?.path!=="relay")return;
+  publishing=true;
+  try{
+    const candidates=relayTargets().filter(p=>p.selected&&!p.address&&!config.excluded.includes(p.id.split(":")[0])&&!get(attemptKey(config.id,p.id)));
+    if(!candidates.length)return;
+    const active=await activeRelay();
+    if(!active)return;
+    for(const p of candidates){
+      const target=allManagedTargets().find(t=>t.server.owner===p.id.split(":")[0]&&t.server.exposure==="playit");
+      if(!target||await managedRunningState(target)!=="running")continue;
+      const snapshot=await playitData(active.secret);
+      if(!snapshot.permissions?.is_self_managed||snapshot.agent_id!==config.id||snapshot.pending.length)return;
+      const key=attemptKey(config.id,p.id);
+      if(playitAddresses(snapshot,p,gameLanAddresses()).length){set(key,"matched");continue;}
+      const bindings=await dockerCli(["port",target.server.container],{timeout:5000});
+      if(!parseDockerPortOutput(bindings.stdout).some(b=>b.protocol===p.protocol&&b.hostPort===p.port&&b.hostIp==="0.0.0.0"))continue;
+      if((await activeRelay())?.agent!==active.agent||moving||get<AutoAgent>("automaticRelay")?.id!==config.id||
+        !relayTargets().some(r=>r.id===p.id&&r.selected&&!r.address))return;
+      set(key,"requested");
+      try{await publishGame(active.secret,snapshot,p,target.kind);}
+      catch{set(key,"unconfirmed");}
+      relayCache=undefined;
+      return;
+    }
+  }finally{publishing=false;}
+}
+setInterval(()=>void publishSelected().catch(()=>{}),10000).unref();
 app.get("/api/relay/targets",async()=>{
   const enabled=storedProfile()?.path==="relay";
   const ports=relayTargets();
@@ -3959,8 +4018,10 @@ app.get("/api/relay/targets",async()=>{
     relayCache={agent:active.agent,until:Date.now()+15000,result:playitData(active.secret).catch(()=>null)};
   }
   const snapshot=active?await relayCache?.result:null;
+  const config=get<AutoAgent>("automaticRelay");
   return {enabled,agentState:active?"running":"unknown",synced:!!snapshot,pending:!!snapshot?.pending.length,
-    ports:ports.map(p=>({...p,detected:snapshot&&p.selected?playitAddresses(snapshot,p,gameLanAddresses()):[]}))};
+    ports:ports.map(p=>({...p,automatic:config&&snapshot?.agent_id===config.id&&!config.excluded.includes(p.id.split(":")[0])?
+      get<string>(attemptKey(config.id,p.id))??"waiting":undefined,detected:snapshot&&p.selected?playitAddresses(snapshot,p,gameLanAddresses()):[]}))};
 });
 
 app.post("/api/relay/targets",async req=>{

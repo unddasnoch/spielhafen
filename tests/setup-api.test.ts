@@ -11,11 +11,11 @@ import {DatabaseSync} from "node:sqlite";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 
-async function freePort(){
+async function freePort(preferred=0){
   return new Promise<number>((resolve,reject)=>{
     const server=createServer();
     server.once("error",reject);
-    server.listen(0,"127.0.0.1",()=>{
+    server.listen(preferred,"127.0.0.1",()=>{
       const info=server.address();
       const port=typeof info==="object"&&info?info.port:0;
       server.close(()=>resolve(port));
@@ -535,12 +535,13 @@ test("Setup-API: Code-Refresh, weitere Wege, VPN-/Relay-Geheimnisse und Fix-Hinw
   // Windows reserves different ranges for UDP and TCP. Verify both before the API test.
   let freeTestPort=0;
   for(let i=0;i<32&&!freeTestPort;i++){
-    const candidate=await freePort();
     const udp=createSocket("udp4");
     try{
+      // Windows can allocate consecutive TCP ports inside a UDP exclusion range.
+      const candidate=15000+Math.floor(Math.random()*30000);
       udp.bind(candidate,"127.0.0.1");
       await once(udp,"listening");
-      freeTestPort=candidate;
+      freeTestPort=await freePort(candidate);
     }catch(error){
       if(!["EACCES","EADDRINUSE"].includes((error as NodeJS.ErrnoException).code??""))throw error;
     }finally{udp.close();}

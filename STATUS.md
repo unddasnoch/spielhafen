@@ -1,5 +1,7 @@
 # Spielhafen 2.0 · Etappe 14 · 31.12.2026
 
+Automatische Tunnel: Einmalige Freigabe über self-managed Claim. Live /claim/setup mit WaitingForUserVisit, restlicher Ablauf mit Testantworten (Chrome DE/EN 320/1366, API-Adapter). 301 Tests bestanden, 3 übersprungen. Echte Kontofreigabe, Tunnelanlage und Beitritt offen. Automatische Anfragen nur für neue, laufende Server mit playit-Auswahl. Keine automatische Entfernung oder Wiederholung bei unklarer Anlage.
+
 Spielzugriff: Live-Abfrage erfolgreich, keine Tunnel. Anlage für den freigegebenen Minecraft-Spielport abgelehnt (401 NotAllowedWithReadOnly). Agent erreicht den lokalen Spielport. Tunnel beim Anbieter anlegen, Adressen werden automatisch abgerufen. Gemeinsamer Adressblock in Chrome 320/1366 DE/EN mit Testantworten geprüft. Reale Adresszuweisung und externer Beitritt offen.
 
 Neue Spielserver: LAN als Standard, playit.gg zusätzlich. Docker-Panel nutzt optional GAME_LAN_IP zur Anzeige der Hostadresse. TCP-Prüfcontainer über Loopback und eigene LAN-IP erreicht, Browser mit simulierten Netzwerkdaten 320/1366 geprüft. Zweites Gerät und externer Beitritt offen.

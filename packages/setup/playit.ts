@@ -6,21 +6,38 @@ const tunnel=z.object({
   display_address:z.string(),disabled_reason:z.string().nullish(),
   agent_config:z.object({fields:z.array(z.object({name:z.string(),value:z.string()}))})
 });
-const data=z.object({agent_id:z.uuid(),tunnels:z.array(tunnel),pending:z.array(z.unknown())});
+const data=z.object({agent_id:z.uuid(),permissions:z.object({is_self_managed:z.boolean()}).optional(),tunnels:z.array(tunnel),pending:z.array(z.unknown())});
 type Data=z.infer<typeof data>;
 type Target={port:number;protocol:string};
 
-async function request(secret:string){
-  const res=await fetch("https://api.playit.gg/v1/agents/rundata",{
+async function request(path:"claim/setup"|"claim/exchange"|"v1/agents/rundata"|"tunnels/create",body:object,secret?:string){
+  const res=await fetch(`https://api.playit.gg/${path}`,{
     method:"POST",redirect:"error",signal:AbortSignal.timeout(6000),
-    headers:{"Content-Type":"application/json",Authorization:`Agent-Key ${secret}`},
-    body:"{}"
+    headers:{"Content-Type":"application/json",...(secret?{Authorization:`Agent-Key ${secret}`}:{})},
+    body:JSON.stringify(body)
   });
   if(!res.ok)throw Error("playit request rejected");
   return z.object({status:z.literal("success"),data:z.unknown()}).parse(await res.json()).data;
 }
 export async function playitData(secret:string){
-  return data.parse(await request(secret));
+  return data.parse(await request("v1/agents/rundata",{},secret));
+}
+export async function claimStatus(code:string){
+  return z.enum(["WaitingForUserVisit","WaitingForUser","UserAccepted","UserRejected"]).parse(await request("claim/setup",{code,agent_type:"self-managed",version:"1.24.0"}));
+}
+export async function exchangeClaim(code:string){
+  const {secret_key}=z.object({secret_key:z.string().min(8)}).parse(await request("claim/exchange",{code}));
+  const snapshot=await playitData(secret_key);
+  if(!snapshot.permissions?.is_self_managed)throw Error("Agent permissions");
+  return {secret:secret_key,id:snapshot.agent_id};
+}
+export async function publishGame(secret:string,snapshot:Data,target:Target,kind:string){
+  if(!snapshot.permissions?.is_self_managed||snapshot.pending.length||!["tcp","udp"].includes(target.protocol)||
+    !Number.isInteger(target.port)||target.port<1024||target.port>65535||playitAddresses(snapshot,target,[]).length)throw Error("Invalid target");
+  const type=kind==="minecraft"&&target.protocol==="tcp"?"minecraft-java":kind==="bedrock"&&target.protocol==="udp"?"minecraft-bedrock":null;
+  await request("tunnels/create",{name:`Spielhafen ${target.port} ${target.protocol}`,enabled:true,tunnel_type:type,
+    port_type:target.protocol,port_count:1,alloc:null,firewall_id:null,proxy_protocol:null,
+    origin:{type:"agent",data:{agent_id:snapshot.agent_id,local_ip:"127.0.0.1",local_port:target.port}}},secret);
 }
 export function playitAddresses(snapshot:Data,target:Target,lan:string[]){
   const addresses=new Set<string>();

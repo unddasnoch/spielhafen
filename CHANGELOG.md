@@ -2,6 +2,10 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Added: playit.gg einmalig als selbstverwalteten Agenten verbinden und Tunnel für neue, ausdrücklich ausgewählte Server beim Start anfordern.
+- Fixed: Windows-Testport für TCP und UDP außerhalb fortlaufender dynamischer Reservierungen wählen.
+- Known issues: Automatische Anlage nach Kontofreigabe noch nicht live bestätigt. Beim Löschen oder Portwechsel bleiben Anbietertunnel bestehen.
+
 - Changed: Minecraft Java zeigt die Option zum Trennen entfernter Spieler erst bei aktiver Whitelist. Neue Server bieten Heimnetz und Heimnetz + playit.gg.
 - Fixed: LAN und playit.gg stehen untereinander im selben Adressblock. Ohne Tunnel erscheinen Anbieterlink und lokales Ziel.
 - Added: Automatischer Adressabgleich mit playit.gg in „Meine Server“ und „Ports“.
