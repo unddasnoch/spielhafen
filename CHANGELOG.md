@@ -2,6 +2,9 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Added: Variantenmatrix mit Katalogabgleich und isolierte Praxistests für Terraria und open.mp.
+- Fixed: TShock bricht bei fehlender, leerer oder unlesbarer Serverkonfiguration vor dem Start mit Exit 42 ab.
+
 - Added: Installationsassistent und Go-Auftragsadapter mit Lizenzprüfung, isoliertem Entpacken, Konfigurationsprüfung und kontrolliertem Erststart.
 - Known issues: Installationswege über Testadapter geprüft. Produktive Anbieter, Langzeitdownloads und echte Spielstarts stehen aus.
 

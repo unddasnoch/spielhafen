@@ -88,6 +88,7 @@ install)
   ;;
 start)
   test -s "$SERVER/TShock.Server" || { echo 'TShock-Serverdatei fehlt.' >&2; exit 41; }
+  test -s /data/serverconfig.txt && test -r /data/serverconfig.txt || { echo 'TShock-Konfiguration fehlt oder ist nicht lesbar.' >&2; exit 42; }
   mkdir -p /data/worlds
   export TERM=xterm
   FIFO="/tmp/tshock-console"

@@ -25,6 +25,7 @@ jobs:
       - run: node frontend/generate.mjs --check
       - run: node scripts/network-catalog.mjs --check
       - run: node scripts/registry.ts --check
+      - run: node scripts/g14-matrix.ts --check
       - name: Validate form and file vectors in Go
         run: |
           export SH_REGISTRY_VECTORS="$RUNNER_TEMP/registry-vectors.json"

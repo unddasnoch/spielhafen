@@ -1,11 +1,11 @@
-# Spielhafen 2.0 · Etappe 13 · 31.12.2026
+# Spielhafen 2.0 · Etappe 14 in Arbeit · 31.12.2026
 
-Branch `v2`, G12 siehe `git show 56ca4b1:STATUS.md`. Nächster Einstieg nach Freigabe A14.1. Keine produktive Migration, Anbieteranmeldung, Lizenzannahme, Spielserverdownloads oder öffentlichen Freigaben.
+`v2`, G13 siehe `git show c56c64c:STATUS.md`. G14 offen, nächster Schritt A14.2 nach Lizenz-/Testentscheidung. Kein produktiver Wechsel, keine öffentliche Freigabe, keine Anbieteranmeldung. Testressourcen entfernt.
 
-`backend/internal/database/task_install.go` und `frontend/install.tsx` separat geprüft. 40 Vorlagen, 51 Registereinträge einschließlich Varianten, zwölf Quellenarten über einen gemeinsamen Testadapter. Lokale ZIP-Daten, SQLite-Aufträge, echte Dateien und eigene Go-Kindprozesse. Keine Herstellerprogramme.
+A14.1: 37 Karten, nach Gruppierung 40 Spiel-IDs wie Website 3799dd8. 39 verwaltete Typen, Dune gesondert. `tests/g14-matrix.json`: 60 Zeilen inklusive optionaler Profile. Von 208 ursprünglichen Fällen 42 live, 5 teilweise, 9 Metadaten, 117 blockiert, 26 zurückgestellt, 2 nicht anwendbar, 7 offen. Valheim (1,91 GB) optional. Matrix per `node scripts/g14-matrix.ts --site --check` geprüft.
 
-- T13.1: Alte Testlizenz, fehlender Upload, Speicherplatz inklusive Entpacken, RAM, Architektur, Zugang, Portgruppe und unbestätigte Quelle: kein Downloadaufruf.
-- T13.2: Abbruch während Übertragung, Entpacken und nach kontrollierter Welterstellung. Eigene Dateien beseitigt, fremde Datei erhalten, fremde Eigentumskennung blockiert. Pause und Fortsetzung mit erneutem Bezug. Falsche Prüfsumme, Pfadausbruch und symbolischer Link abgewiesen.
-- T13.3: Getrennter Testprozess prüft Seed und Spielerlimit vor exklusiver Erstellung der Testwelt. Fehlerhaftes Rücklesen verhindert den Start. Netzwerk und Beitritt bleiben unbestätigt.
+- `scripts/g14-terraria.ts`: Vanilla 1.4.6.1 → 1.4.6.2, tModLoader 2026.10.3.0 → .1, TShock 6.1.0 → 6.2.1. Offline-Starts, TCP 7777, Seed 147258369 im Weltkopf, Restore und Update mit Bytevergleich, fehlende Konfiguration Exit 42 und Wiederanlauf. TShock-Startschutz ergänzt. Limit nur aus Datei belegt.
+- `scripts/g14-openmp.ts`: 1.5.8.3079 → 1.6.7.3218, Wiederherstellung, Spieldatenmarker. UDP-Antworten bestätigten Namen, Limits 12/13/14 und Passwortstatus aus/an/aus. `scripts/openmp-rcon-live.ts` mit Testdatei bestanden.
+- npm run check/templates und npm test (298 bestanden, 3 übersprungen). Spiele über vorhandene Docker-Skripte, keine durchgängige Go-Installation.
 
-Chrome DE/EN 320/1440 mit `node scripts/check-install-ui.mjs`: Entwurf ohne Zugangswert, erneute Lizenzentscheidung nach Variantenwechsel, Übergabe und Pause. Go vet/Race, Docker-Build, check-v2, npm run check/templates und npm test (298 bestanden, 3 übersprungen). Offen: geschützte UI-/API-Verbindung, echte Adapter, dauerhafte Übernahme der Installation in die Serververwaltung und Langzeitbetrieb.
+Minecraft Java und Bedrock: aktuelle EULA-Zustimmung fehlt. Factorio: Nutzungsbedingungen offen, beide Kanäle 2.1.28. Core Keeper: SteamCMD und Steam-Bedingungen offen. Ohne Zustimmung keine Installation. Weitere Nachweise für Passwortwirkung, Erweiterungen, Fehlstart und echte Clients siehe Matrix.

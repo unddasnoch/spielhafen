@@ -1,0 +1,1708 @@
+{
+  "date": "2026-12-31",
+  "site": {
+    "revision": "3799dd813087f4adcc9a15e0933ed08da29d0054",
+    "ids": [
+      "ark-se",
+      "ark-survival-ascended",
+      "arma-3",
+      "arma-reforger",
+      "bedrock",
+      "cod",
+      "cod-bo3",
+      "cod-uo",
+      "cod-waw",
+      "cod2",
+      "cod4x",
+      "conan-exiles",
+      "core-keeper",
+      "cs2",
+      "csgo-legacy",
+      "dayz",
+      "dont-starve-together",
+      "dune-awakening",
+      "enshrouded",
+      "factorio",
+      "fivem",
+      "garrys-mod",
+      "hytale",
+      "minecraft",
+      "openmp",
+      "palworld",
+      "project-zomboid",
+      "rust",
+      "satisfactory",
+      "seven-days-to-die",
+      "sons-of-the-forest",
+      "soulmask",
+      "space-engineers",
+      "terraria",
+      "tf2",
+      "unturned",
+      "v-rising",
+      "valheim",
+      "venice-unleashed",
+      "windrose"
+    ]
+  },
+  "panel": [
+    "7-days-to-die",
+    "ark-survival-ascended",
+    "ark-survival-evolved",
+    "arma-3",
+    "arma-reforger",
+    "bf3",
+    "call-of-duty",
+    "conan-exiles",
+    "core-keeper",
+    "cs2",
+    "csgo",
+    "dayz",
+    "dont-starve-together",
+    "dune-awakening",
+    "enshrouded",
+    "factorio",
+    "garrys-mod",
+    "gtav",
+    "hytale",
+    "minecraft-bedrock",
+    "openmp",
+    "palworld",
+    "project-zomboid",
+    "rust",
+    "satisfactory",
+    "sons-of-the-forest",
+    "soulmask",
+    "space-engineers",
+    "terraria",
+    "terraria-tmodloader",
+    "terraria-tshock",
+    "tf2",
+    "unturned",
+    "v-rising",
+    "valheim",
+    "vanilla",
+    "windrose"
+  ],
+  "normalized": [
+    "ark-se",
+    "ark-survival-ascended",
+    "arma-3",
+    "arma-reforger",
+    "bedrock",
+    "cod",
+    "cod-bo3",
+    "cod-uo",
+    "cod-waw",
+    "cod2",
+    "cod4x",
+    "conan-exiles",
+    "core-keeper",
+    "cs2",
+    "csgo-legacy",
+    "dayz",
+    "dont-starve-together",
+    "dune-awakening",
+    "enshrouded",
+    "factorio",
+    "fivem",
+    "garrys-mod",
+    "hytale",
+    "minecraft",
+    "openmp",
+    "palworld",
+    "project-zomboid",
+    "rust",
+    "satisfactory",
+    "seven-days-to-die",
+    "sons-of-the-forest",
+    "soulmask",
+    "space-engineers",
+    "terraria",
+    "tf2",
+    "unturned",
+    "v-rising",
+    "valheim",
+    "venice-unleashed",
+    "windrose"
+  ],
+  "diff": {
+    "panelOnly": [],
+    "siteOnly": [],
+    "newManaged": [],
+    "removedManaged": [],
+    "siteWithoutManaged": [
+      "dune-awakening"
+    ],
+    "templatesAdded": [],
+    "templatesRemoved": []
+  },
+  "rows": [
+    {
+      "id": "ark-se.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "ark-survival-ascended.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "arma-3.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "arma-reforger.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "bedrock.preview",
+      "scope": "required",
+      "build": "1.27.0.22",
+      "url": "https://net-secondary.web.minecraft-services.net/api/v1.0/download/links?platform=serverBedrockLinux",
+      "bytes": 101967456,
+      "blocker": "EULA",
+      "results": [
+        {
+          "test": "T14.bedrock.preview.01",
+          "name": "source",
+          "state": "metadata",
+          "evidence": "https://net-secondary.web.minecraft-services.net/api/v1.0/download/links?platform=serverBedrockLinux"
+        },
+        {
+          "test": "T14.bedrock.preview.02",
+          "name": "requirements",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.bedrock.preview.03",
+          "name": "install",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.bedrock.preview.04",
+          "name": "settings",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.bedrock.preview.05",
+          "name": "credentials",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.bedrock.preview.06",
+          "name": "world-input",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.bedrock.preview.07",
+          "name": "world-effect",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.bedrock.preview.08",
+          "name": "local",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.bedrock.preview.09",
+          "name": "external",
+          "state": "deferred",
+          "evidence": "external network / player test"
+        },
+        {
+          "test": "T14.bedrock.preview.10",
+          "name": "client",
+          "state": "deferred",
+          "evidence": "external network / player test"
+        },
+        {
+          "test": "T14.bedrock.preview.11",
+          "name": "restart",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.bedrock.preview.12",
+          "name": "restore",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.bedrock.preview.13",
+          "name": "update",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.bedrock.preview.14",
+          "name": "rollback",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.bedrock.preview.15",
+          "name": "extensions",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.bedrock.preview.16",
+          "name": "cleanup",
+          "state": "blocked",
+          "evidence": "EULA"
+        }
+      ]
+    },
+    {
+      "id": "bedrock.release",
+      "scope": "required",
+      "build": "1.26.71.1",
+      "url": "https://net-secondary.web.minecraft-services.net/api/v1.0/download/links?platform=serverBedrockLinux",
+      "bytes": 102077898,
+      "blocker": "EULA",
+      "results": [
+        {
+          "test": "T14.bedrock.release.01",
+          "name": "source",
+          "state": "metadata",
+          "evidence": "https://net-secondary.web.minecraft-services.net/api/v1.0/download/links?platform=serverBedrockLinux"
+        },
+        {
+          "test": "T14.bedrock.release.02",
+          "name": "requirements",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.bedrock.release.03",
+          "name": "install",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.bedrock.release.04",
+          "name": "settings",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.bedrock.release.05",
+          "name": "credentials",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.bedrock.release.06",
+          "name": "world-input",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.bedrock.release.07",
+          "name": "world-effect",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.bedrock.release.08",
+          "name": "local",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.bedrock.release.09",
+          "name": "external",
+          "state": "deferred",
+          "evidence": "external network / player test"
+        },
+        {
+          "test": "T14.bedrock.release.10",
+          "name": "client",
+          "state": "deferred",
+          "evidence": "external network / player test"
+        },
+        {
+          "test": "T14.bedrock.release.11",
+          "name": "restart",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.bedrock.release.12",
+          "name": "restore",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.bedrock.release.13",
+          "name": "update",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.bedrock.release.14",
+          "name": "rollback",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.bedrock.release.15",
+          "name": "extensions",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.bedrock.release.16",
+          "name": "cleanup",
+          "state": "blocked",
+          "evidence": "EULA"
+        }
+      ]
+    },
+    {
+      "id": "cod-bo3.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "cod-uo.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "cod-waw.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "cod.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "cod2.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "cod4x.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "conan-exiles.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "core-keeper.standard",
+      "scope": "required",
+      "build": "27121972",
+      "url": "https://api.steamcmd.net/v1/info/1963720",
+      "bytes": 192830624,
+      "blocker": "SteamCMD consent; third-party depot metadata",
+      "results": [
+        {
+          "test": "T14.core-keeper.standard.01",
+          "name": "source",
+          "state": "metadata",
+          "evidence": "https://api.steamcmd.net/v1/info/1963720"
+        },
+        {
+          "test": "T14.core-keeper.standard.02",
+          "name": "requirements",
+          "state": "blocked",
+          "evidence": "SteamCMD consent; third-party depot metadata"
+        },
+        {
+          "test": "T14.core-keeper.standard.03",
+          "name": "install",
+          "state": "blocked",
+          "evidence": "SteamCMD consent; third-party depot metadata"
+        },
+        {
+          "test": "T14.core-keeper.standard.04",
+          "name": "settings",
+          "state": "blocked",
+          "evidence": "SteamCMD consent; third-party depot metadata"
+        },
+        {
+          "test": "T14.core-keeper.standard.05",
+          "name": "credentials",
+          "state": "blocked",
+          "evidence": "SteamCMD consent; third-party depot metadata"
+        },
+        {
+          "test": "T14.core-keeper.standard.06",
+          "name": "world-input",
+          "state": "blocked",
+          "evidence": "SteamCMD consent; third-party depot metadata"
+        },
+        {
+          "test": "T14.core-keeper.standard.07",
+          "name": "world-effect",
+          "state": "blocked",
+          "evidence": "SteamCMD consent; third-party depot metadata"
+        },
+        {
+          "test": "T14.core-keeper.standard.08",
+          "name": "local",
+          "state": "blocked",
+          "evidence": "SteamCMD consent; third-party depot metadata"
+        },
+        {
+          "test": "T14.core-keeper.standard.09",
+          "name": "external",
+          "state": "deferred",
+          "evidence": "external network / player test"
+        },
+        {
+          "test": "T14.core-keeper.standard.10",
+          "name": "client",
+          "state": "deferred",
+          "evidence": "external network / player test"
+        },
+        {
+          "test": "T14.core-keeper.standard.11",
+          "name": "restart",
+          "state": "blocked",
+          "evidence": "SteamCMD consent; third-party depot metadata"
+        },
+        {
+          "test": "T14.core-keeper.standard.12",
+          "name": "restore",
+          "state": "blocked",
+          "evidence": "SteamCMD consent; third-party depot metadata"
+        },
+        {
+          "test": "T14.core-keeper.standard.13",
+          "name": "update",
+          "state": "blocked",
+          "evidence": "SteamCMD consent; third-party depot metadata"
+        },
+        {
+          "test": "T14.core-keeper.standard.14",
+          "name": "rollback",
+          "state": "blocked",
+          "evidence": "SteamCMD consent; third-party depot metadata"
+        },
+        {
+          "test": "T14.core-keeper.standard.15",
+          "name": "extensions",
+          "state": "blocked",
+          "evidence": "SteamCMD consent; third-party depot metadata"
+        },
+        {
+          "test": "T14.core-keeper.standard.16",
+          "name": "cleanup",
+          "state": "blocked",
+          "evidence": "SteamCMD consent; third-party depot metadata"
+        }
+      ]
+    },
+    {
+      "id": "cs2.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "csgo-legacy.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "custom.blueprint",
+      "scope": "optional"
+    },
+    {
+      "id": "custom.dotnet",
+      "scope": "optional"
+    },
+    {
+      "id": "custom.java",
+      "scope": "optional"
+    },
+    {
+      "id": "custom.node",
+      "scope": "optional"
+    },
+    {
+      "id": "custom.python",
+      "scope": "optional"
+    },
+    {
+      "id": "custom.rails",
+      "scope": "optional"
+    },
+    {
+      "id": "dayz.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "dont-starve-together.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "dune-awakening.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "enshrouded.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "factorio.experimental",
+      "scope": "required",
+      "build": "2.1.28",
+      "url": "https://factorio.com/api/latest-releases",
+      "bytes": 62999124,
+      "blocker": "terms",
+      "results": [
+        {
+          "test": "T14.factorio.experimental.01",
+          "name": "source",
+          "state": "metadata",
+          "evidence": "https://factorio.com/api/latest-releases"
+        },
+        {
+          "test": "T14.factorio.experimental.02",
+          "name": "requirements",
+          "state": "blocked",
+          "evidence": "terms"
+        },
+        {
+          "test": "T14.factorio.experimental.03",
+          "name": "install",
+          "state": "blocked",
+          "evidence": "terms"
+        },
+        {
+          "test": "T14.factorio.experimental.04",
+          "name": "settings",
+          "state": "blocked",
+          "evidence": "terms"
+        },
+        {
+          "test": "T14.factorio.experimental.05",
+          "name": "credentials",
+          "state": "blocked",
+          "evidence": "terms"
+        },
+        {
+          "test": "T14.factorio.experimental.06",
+          "name": "world-input",
+          "state": "blocked",
+          "evidence": "terms"
+        },
+        {
+          "test": "T14.factorio.experimental.07",
+          "name": "world-effect",
+          "state": "blocked",
+          "evidence": "terms"
+        },
+        {
+          "test": "T14.factorio.experimental.08",
+          "name": "local",
+          "state": "blocked",
+          "evidence": "terms"
+        },
+        {
+          "test": "T14.factorio.experimental.09",
+          "name": "external",
+          "state": "deferred",
+          "evidence": "external network / player test"
+        },
+        {
+          "test": "T14.factorio.experimental.10",
+          "name": "client",
+          "state": "deferred",
+          "evidence": "external network / player test"
+        },
+        {
+          "test": "T14.factorio.experimental.11",
+          "name": "restart",
+          "state": "blocked",
+          "evidence": "terms"
+        },
+        {
+          "test": "T14.factorio.experimental.12",
+          "name": "restore",
+          "state": "blocked",
+          "evidence": "terms"
+        },
+        {
+          "test": "T14.factorio.experimental.13",
+          "name": "update",
+          "state": "blocked",
+          "evidence": "terms"
+        },
+        {
+          "test": "T14.factorio.experimental.14",
+          "name": "rollback",
+          "state": "blocked",
+          "evidence": "terms"
+        },
+        {
+          "test": "T14.factorio.experimental.15",
+          "name": "extensions",
+          "state": "blocked",
+          "evidence": "terms"
+        },
+        {
+          "test": "T14.factorio.experimental.16",
+          "name": "cleanup",
+          "state": "blocked",
+          "evidence": "terms"
+        }
+      ]
+    },
+    {
+      "id": "factorio.stable",
+      "scope": "required",
+      "build": "2.1.28",
+      "url": "https://factorio.com/api/latest-releases",
+      "bytes": 62999124,
+      "blocker": "terms",
+      "results": [
+        {
+          "test": "T14.factorio.stable.01",
+          "name": "source",
+          "state": "metadata",
+          "evidence": "https://factorio.com/api/latest-releases"
+        },
+        {
+          "test": "T14.factorio.stable.02",
+          "name": "requirements",
+          "state": "blocked",
+          "evidence": "terms"
+        },
+        {
+          "test": "T14.factorio.stable.03",
+          "name": "install",
+          "state": "blocked",
+          "evidence": "terms"
+        },
+        {
+          "test": "T14.factorio.stable.04",
+          "name": "settings",
+          "state": "blocked",
+          "evidence": "terms"
+        },
+        {
+          "test": "T14.factorio.stable.05",
+          "name": "credentials",
+          "state": "blocked",
+          "evidence": "terms"
+        },
+        {
+          "test": "T14.factorio.stable.06",
+          "name": "world-input",
+          "state": "blocked",
+          "evidence": "terms"
+        },
+        {
+          "test": "T14.factorio.stable.07",
+          "name": "world-effect",
+          "state": "blocked",
+          "evidence": "terms"
+        },
+        {
+          "test": "T14.factorio.stable.08",
+          "name": "local",
+          "state": "blocked",
+          "evidence": "terms"
+        },
+        {
+          "test": "T14.factorio.stable.09",
+          "name": "external",
+          "state": "deferred",
+          "evidence": "external network / player test"
+        },
+        {
+          "test": "T14.factorio.stable.10",
+          "name": "client",
+          "state": "deferred",
+          "evidence": "external network / player test"
+        },
+        {
+          "test": "T14.factorio.stable.11",
+          "name": "restart",
+          "state": "blocked",
+          "evidence": "terms"
+        },
+        {
+          "test": "T14.factorio.stable.12",
+          "name": "restore",
+          "state": "blocked",
+          "evidence": "terms"
+        },
+        {
+          "test": "T14.factorio.stable.13",
+          "name": "update",
+          "state": "blocked",
+          "evidence": "terms"
+        },
+        {
+          "test": "T14.factorio.stable.14",
+          "name": "rollback",
+          "state": "blocked",
+          "evidence": "terms"
+        },
+        {
+          "test": "T14.factorio.stable.15",
+          "name": "extensions",
+          "state": "blocked",
+          "evidence": "terms"
+        },
+        {
+          "test": "T14.factorio.stable.16",
+          "name": "cleanup",
+          "state": "blocked",
+          "evidence": "terms"
+        }
+      ]
+    },
+    {
+      "id": "fivem.enhanced",
+      "scope": "optional"
+    },
+    {
+      "id": "fivem.legacy",
+      "scope": "optional"
+    },
+    {
+      "id": "garrys-mod.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "hytale.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "minecraft.curseforge",
+      "scope": "optional"
+    },
+    {
+      "id": "minecraft.fabric",
+      "scope": "required",
+      "build": "26.4.1 / loader 0.20.1",
+      "url": "https://meta.fabricmc.net/v2/versions/loader/26.4.1",
+      "bytes": 64187408,
+      "blocker": "EULA; Vanilla bytes only",
+      "results": [
+        {
+          "test": "T14.minecraft.fabric.01",
+          "name": "source",
+          "state": "metadata",
+          "evidence": "https://meta.fabricmc.net/v2/versions/loader/26.4.1"
+        },
+        {
+          "test": "T14.minecraft.fabric.02",
+          "name": "requirements",
+          "state": "blocked",
+          "evidence": "EULA; Vanilla bytes only"
+        },
+        {
+          "test": "T14.minecraft.fabric.03",
+          "name": "install",
+          "state": "blocked",
+          "evidence": "EULA; Vanilla bytes only"
+        },
+        {
+          "test": "T14.minecraft.fabric.04",
+          "name": "settings",
+          "state": "blocked",
+          "evidence": "EULA; Vanilla bytes only"
+        },
+        {
+          "test": "T14.minecraft.fabric.05",
+          "name": "credentials",
+          "state": "blocked",
+          "evidence": "EULA; Vanilla bytes only"
+        },
+        {
+          "test": "T14.minecraft.fabric.06",
+          "name": "world-input",
+          "state": "blocked",
+          "evidence": "EULA; Vanilla bytes only"
+        },
+        {
+          "test": "T14.minecraft.fabric.07",
+          "name": "world-effect",
+          "state": "blocked",
+          "evidence": "EULA; Vanilla bytes only"
+        },
+        {
+          "test": "T14.minecraft.fabric.08",
+          "name": "local",
+          "state": "blocked",
+          "evidence": "EULA; Vanilla bytes only"
+        },
+        {
+          "test": "T14.minecraft.fabric.09",
+          "name": "external",
+          "state": "deferred",
+          "evidence": "external network / player test"
+        },
+        {
+          "test": "T14.minecraft.fabric.10",
+          "name": "client",
+          "state": "deferred",
+          "evidence": "external network / player test"
+        },
+        {
+          "test": "T14.minecraft.fabric.11",
+          "name": "restart",
+          "state": "blocked",
+          "evidence": "EULA; Vanilla bytes only"
+        },
+        {
+          "test": "T14.minecraft.fabric.12",
+          "name": "restore",
+          "state": "blocked",
+          "evidence": "EULA; Vanilla bytes only"
+        },
+        {
+          "test": "T14.minecraft.fabric.13",
+          "name": "update",
+          "state": "blocked",
+          "evidence": "EULA; Vanilla bytes only"
+        },
+        {
+          "test": "T14.minecraft.fabric.14",
+          "name": "rollback",
+          "state": "blocked",
+          "evidence": "EULA; Vanilla bytes only"
+        },
+        {
+          "test": "T14.minecraft.fabric.15",
+          "name": "extensions",
+          "state": "blocked",
+          "evidence": "EULA; Vanilla bytes only"
+        },
+        {
+          "test": "T14.minecraft.fabric.16",
+          "name": "cleanup",
+          "state": "blocked",
+          "evidence": "EULA; Vanilla bytes only"
+        }
+      ]
+    },
+    {
+      "id": "minecraft.forge",
+      "scope": "optional"
+    },
+    {
+      "id": "minecraft.local-pack",
+      "scope": "optional"
+    },
+    {
+      "id": "minecraft.modrinth",
+      "scope": "optional"
+    },
+    {
+      "id": "minecraft.neoforge",
+      "scope": "optional"
+    },
+    {
+      "id": "minecraft.paper",
+      "scope": "required",
+      "build": "26.3 #278 STABLE",
+      "url": "https://fill.papermc.io/v3/projects/paper/versions/26.3/builds",
+      "bytes": 55330203,
+      "blocker": "EULA",
+      "results": [
+        {
+          "test": "T14.minecraft.paper.01",
+          "name": "source",
+          "state": "metadata",
+          "evidence": "https://fill.papermc.io/v3/projects/paper/versions/26.3/builds"
+        },
+        {
+          "test": "T14.minecraft.paper.02",
+          "name": "requirements",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.minecraft.paper.03",
+          "name": "install",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.minecraft.paper.04",
+          "name": "settings",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.minecraft.paper.05",
+          "name": "credentials",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.minecraft.paper.06",
+          "name": "world-input",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.minecraft.paper.07",
+          "name": "world-effect",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.minecraft.paper.08",
+          "name": "local",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.minecraft.paper.09",
+          "name": "external",
+          "state": "deferred",
+          "evidence": "external network / player test"
+        },
+        {
+          "test": "T14.minecraft.paper.10",
+          "name": "client",
+          "state": "deferred",
+          "evidence": "external network / player test"
+        },
+        {
+          "test": "T14.minecraft.paper.11",
+          "name": "restart",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.minecraft.paper.12",
+          "name": "restore",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.minecraft.paper.13",
+          "name": "update",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.minecraft.paper.14",
+          "name": "rollback",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.minecraft.paper.15",
+          "name": "extensions",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.minecraft.paper.16",
+          "name": "cleanup",
+          "state": "blocked",
+          "evidence": "EULA"
+        }
+      ]
+    },
+    {
+      "id": "minecraft.purpur",
+      "scope": "optional"
+    },
+    {
+      "id": "minecraft.quilt",
+      "scope": "optional"
+    },
+    {
+      "id": "minecraft.vanilla",
+      "scope": "required",
+      "build": "26.4.1",
+      "url": "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json",
+      "bytes": 64187408,
+      "blocker": "EULA",
+      "results": [
+        {
+          "test": "T14.minecraft.vanilla.01",
+          "name": "source",
+          "state": "metadata",
+          "evidence": "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
+        },
+        {
+          "test": "T14.minecraft.vanilla.02",
+          "name": "requirements",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.minecraft.vanilla.03",
+          "name": "install",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.minecraft.vanilla.04",
+          "name": "settings",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.minecraft.vanilla.05",
+          "name": "credentials",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.minecraft.vanilla.06",
+          "name": "world-input",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.minecraft.vanilla.07",
+          "name": "world-effect",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.minecraft.vanilla.08",
+          "name": "local",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.minecraft.vanilla.09",
+          "name": "external",
+          "state": "deferred",
+          "evidence": "external network / player test"
+        },
+        {
+          "test": "T14.minecraft.vanilla.10",
+          "name": "client",
+          "state": "deferred",
+          "evidence": "external network / player test"
+        },
+        {
+          "test": "T14.minecraft.vanilla.11",
+          "name": "restart",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.minecraft.vanilla.12",
+          "name": "restore",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.minecraft.vanilla.13",
+          "name": "update",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.minecraft.vanilla.14",
+          "name": "rollback",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.minecraft.vanilla.15",
+          "name": "extensions",
+          "state": "blocked",
+          "evidence": "EULA"
+        },
+        {
+          "test": "T14.minecraft.vanilla.16",
+          "name": "cleanup",
+          "state": "blocked",
+          "evidence": "EULA"
+        }
+      ]
+    },
+    {
+      "id": "openmp.standard",
+      "scope": "required",
+      "build": "1.6.7.3218",
+      "url": "https://github.com/openmultiplayer/open.mp/releases/tag/v1.6.7.3218",
+      "bytes": 32109734,
+      "blocker": "",
+      "results": [
+        {
+          "test": "T14.openmp.standard.01",
+          "name": "source",
+          "state": "live",
+          "evidence": "https://github.com/openmultiplayer/open.mp/releases/tag/v1.6.7.3218"
+        },
+        {
+          "test": "T14.openmp.standard.02",
+          "name": "requirements",
+          "state": "live",
+          "evidence": "scripts/g14-openmp.ts"
+        },
+        {
+          "test": "T14.openmp.standard.03",
+          "name": "install",
+          "state": "live",
+          "evidence": "scripts/g14-openmp.ts"
+        },
+        {
+          "test": "T14.openmp.standard.04",
+          "name": "settings",
+          "state": "live",
+          "evidence": "scripts/g14-openmp.ts; UDP 7777, names and limits 12/13/14"
+        },
+        {
+          "test": "T14.openmp.standard.05",
+          "name": "credentials",
+          "state": "partial",
+          "evidence": "scripts/g14-openmp.ts; query lock 0/1/0; scripts/openmp-rcon-live.ts fixture"
+        },
+        {
+          "test": "T14.openmp.standard.06",
+          "name": "world-input",
+          "state": "n/a",
+          "evidence": "Bundled modes do not generate a persistent world"
+        },
+        {
+          "test": "T14.openmp.standard.07",
+          "name": "world-effect",
+          "state": "n/a",
+          "evidence": "Bundled modes do not generate a persistent world"
+        },
+        {
+          "test": "T14.openmp.standard.08",
+          "name": "local",
+          "state": "live",
+          "evidence": "scripts/g14-openmp.ts"
+        },
+        {
+          "test": "T14.openmp.standard.09",
+          "name": "external",
+          "state": "deferred",
+          "evidence": "external network / player test"
+        },
+        {
+          "test": "T14.openmp.standard.10",
+          "name": "client",
+          "state": "deferred",
+          "evidence": "external network / player test"
+        },
+        {
+          "test": "T14.openmp.standard.11",
+          "name": "restart",
+          "state": "live",
+          "evidence": "scripts/g14-openmp.ts"
+        },
+        {
+          "test": "T14.openmp.standard.12",
+          "name": "restore",
+          "state": "live",
+          "evidence": "scripts/g14-openmp.ts; 1.5.8.3079 → 1.6.7.3218, config, scriptfiles marker and restored UDP response"
+        },
+        {
+          "test": "T14.openmp.standard.13",
+          "name": "update",
+          "state": "live",
+          "evidence": "scripts/g14-openmp.ts; 1.5.8.3079 → 1.6.7.3218, config, scriptfiles marker and restored UDP response"
+        },
+        {
+          "test": "T14.openmp.standard.14",
+          "name": "rollback",
+          "state": "open",
+          "evidence": "No current live evidence"
+        },
+        {
+          "test": "T14.openmp.standard.15",
+          "name": "extensions",
+          "state": "partial",
+          "evidence": "scripts/g14-openmp.ts; three bundled gamemode configurations"
+        },
+        {
+          "test": "T14.openmp.standard.16",
+          "name": "cleanup",
+          "state": "live",
+          "evidence": "scripts/g14-openmp.ts"
+        }
+      ]
+    },
+    {
+      "id": "palworld.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "project-zomboid.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "rust.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "satisfactory.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "seven-days-to-die.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "sons-of-the-forest.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "soulmask.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "space-engineers.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "terraria.tmodloader",
+      "scope": "required",
+      "build": "2026.10.3.1",
+      "url": "https://github.com/tModLoader/tModLoader/releases/tag/v2026.10.3.1",
+      "bytes": 61168136,
+      "blocker": "",
+      "results": [
+        {
+          "test": "T14.terraria.tmodloader.01",
+          "name": "source",
+          "state": "live",
+          "evidence": "https://github.com/tModLoader/tModLoader/releases/tag/v2026.10.3.1"
+        },
+        {
+          "test": "T14.terraria.tmodloader.02",
+          "name": "requirements",
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts tmodloader"
+        },
+        {
+          "test": "T14.terraria.tmodloader.03",
+          "name": "install",
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts tmodloader"
+        },
+        {
+          "test": "T14.terraria.tmodloader.04",
+          "name": "settings",
+          "state": "partial",
+          "evidence": "scripts/g14-terraria.ts tmodloader; TCP 7777, maxplayers=6 file only"
+        },
+        {
+          "test": "T14.terraria.tmodloader.05",
+          "name": "credentials",
+          "state": "open",
+          "evidence": "No current live evidence"
+        },
+        {
+          "test": "T14.terraria.tmodloader.06",
+          "name": "world-input",
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts tmodloader; seed 147258369, world copy and failed start exit 42"
+        },
+        {
+          "test": "T14.terraria.tmodloader.07",
+          "name": "world-effect",
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts tmodloader; seed 147258369, world copy and failed start exit 42"
+        },
+        {
+          "test": "T14.terraria.tmodloader.08",
+          "name": "local",
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts tmodloader"
+        },
+        {
+          "test": "T14.terraria.tmodloader.09",
+          "name": "external",
+          "state": "deferred",
+          "evidence": "external network / player test"
+        },
+        {
+          "test": "T14.terraria.tmodloader.10",
+          "name": "client",
+          "state": "deferred",
+          "evidence": "external network / player test"
+        },
+        {
+          "test": "T14.terraria.tmodloader.11",
+          "name": "restart",
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts tmodloader"
+        },
+        {
+          "test": "T14.terraria.tmodloader.12",
+          "name": "restore",
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts tmodloader; seed 147258369, world copy and failed start exit 42"
+        },
+        {
+          "test": "T14.terraria.tmodloader.13",
+          "name": "update",
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts tmodloader; from 2026.10.3.0; world and config byte comparison, seed after restart"
+        },
+        {
+          "test": "T14.terraria.tmodloader.14",
+          "name": "rollback",
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts tmodloader; seed 147258369, world copy and failed start exit 42"
+        },
+        {
+          "test": "T14.terraria.tmodloader.15",
+          "name": "extensions",
+          "state": "open",
+          "evidence": "No current live evidence"
+        },
+        {
+          "test": "T14.terraria.tmodloader.16",
+          "name": "cleanup",
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts tmodloader"
+        }
+      ]
+    },
+    {
+      "id": "terraria.tshock",
+      "scope": "required",
+      "build": "6.2.1 / Terraria 1.4.5.8",
+      "url": "https://github.com/Pryaxis/TShock/releases/tag/v6.2.1",
+      "bytes": 34419595,
+      "blocker": "",
+      "results": [
+        {
+          "test": "T14.terraria.tshock.01",
+          "name": "source",
+          "state": "live",
+          "evidence": "https://github.com/Pryaxis/TShock/releases/tag/v6.2.1"
+        },
+        {
+          "test": "T14.terraria.tshock.02",
+          "name": "requirements",
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts tshock"
+        },
+        {
+          "test": "T14.terraria.tshock.03",
+          "name": "install",
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts tshock"
+        },
+        {
+          "test": "T14.terraria.tshock.04",
+          "name": "settings",
+          "state": "partial",
+          "evidence": "scripts/g14-terraria.ts tshock; TCP 7777, maxplayers=6 file only"
+        },
+        {
+          "test": "T14.terraria.tshock.05",
+          "name": "credentials",
+          "state": "open",
+          "evidence": "No current live evidence"
+        },
+        {
+          "test": "T14.terraria.tshock.06",
+          "name": "world-input",
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts tshock; seed 147258369, world copy and failed start exit 42"
+        },
+        {
+          "test": "T14.terraria.tshock.07",
+          "name": "world-effect",
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts tshock; seed 147258369, world copy and failed start exit 42"
+        },
+        {
+          "test": "T14.terraria.tshock.08",
+          "name": "local",
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts tshock"
+        },
+        {
+          "test": "T14.terraria.tshock.09",
+          "name": "external",
+          "state": "deferred",
+          "evidence": "external network / player test"
+        },
+        {
+          "test": "T14.terraria.tshock.10",
+          "name": "client",
+          "state": "deferred",
+          "evidence": "external network / player test"
+        },
+        {
+          "test": "T14.terraria.tshock.11",
+          "name": "restart",
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts tshock"
+        },
+        {
+          "test": "T14.terraria.tshock.12",
+          "name": "restore",
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts tshock; seed 147258369, world copy and failed start exit 42"
+        },
+        {
+          "test": "T14.terraria.tshock.13",
+          "name": "update",
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts tshock; from 6.1.0; world and config byte comparison, seed after restart"
+        },
+        {
+          "test": "T14.terraria.tshock.14",
+          "name": "rollback",
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts tshock; seed 147258369, world copy and failed start exit 42"
+        },
+        {
+          "test": "T14.terraria.tshock.15",
+          "name": "extensions",
+          "state": "open",
+          "evidence": "No current live evidence"
+        },
+        {
+          "test": "T14.terraria.tshock.16",
+          "name": "cleanup",
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts tshock"
+        }
+      ]
+    },
+    {
+      "id": "terraria.vanilla",
+      "scope": "required",
+      "build": "1.4.6.2",
+      "url": "https://terraria.org/api/get/dedicated-servers-names/",
+      "bytes": 57392259,
+      "blocker": "",
+      "results": [
+        {
+          "test": "T14.terraria.vanilla.01",
+          "name": "source",
+          "state": "live",
+          "evidence": "https://terraria.org/api/get/dedicated-servers-names/"
+        },
+        {
+          "test": "T14.terraria.vanilla.02",
+          "name": "requirements",
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts vanilla"
+        },
+        {
+          "test": "T14.terraria.vanilla.03",
+          "name": "install",
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts vanilla"
+        },
+        {
+          "test": "T14.terraria.vanilla.04",
+          "name": "settings",
+          "state": "partial",
+          "evidence": "scripts/g14-terraria.ts vanilla; TCP 7777, maxplayers=6 file only"
+        },
+        {
+          "test": "T14.terraria.vanilla.05",
+          "name": "credentials",
+          "state": "open",
+          "evidence": "No current live evidence"
+        },
+        {
+          "test": "T14.terraria.vanilla.06",
+          "name": "world-input",
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts vanilla; seed 147258369, world copy and failed start exit 42"
+        },
+        {
+          "test": "T14.terraria.vanilla.07",
+          "name": "world-effect",
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts vanilla; seed 147258369, world copy and failed start exit 42"
+        },
+        {
+          "test": "T14.terraria.vanilla.08",
+          "name": "local",
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts vanilla"
+        },
+        {
+          "test": "T14.terraria.vanilla.09",
+          "name": "external",
+          "state": "deferred",
+          "evidence": "external network / player test"
+        },
+        {
+          "test": "T14.terraria.vanilla.10",
+          "name": "client",
+          "state": "deferred",
+          "evidence": "external network / player test"
+        },
+        {
+          "test": "T14.terraria.vanilla.11",
+          "name": "restart",
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts vanilla"
+        },
+        {
+          "test": "T14.terraria.vanilla.12",
+          "name": "restore",
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts vanilla; seed 147258369, world copy and failed start exit 42"
+        },
+        {
+          "test": "T14.terraria.vanilla.13",
+          "name": "update",
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts vanilla; from 1.4.6.1; world and config byte comparison, seed after restart"
+        },
+        {
+          "test": "T14.terraria.vanilla.14",
+          "name": "rollback",
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts vanilla; seed 147258369, world copy and failed start exit 42"
+        },
+        {
+          "test": "T14.terraria.vanilla.15",
+          "name": "extensions",
+          "state": "open",
+          "evidence": "No current live evidence"
+        },
+        {
+          "test": "T14.terraria.vanilla.16",
+          "name": "cleanup",
+          "state": "live",
+          "evidence": "scripts/g14-terraria.ts vanilla"
+        }
+      ]
+    },
+    {
+      "id": "tf2.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "unturned.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "v-rising.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "valheim.standard",
+      "scope": "optional-size",
+      "build": "27032955",
+      "url": "https://api.steamcmd.net/v1/info/896660",
+      "bytes": 1912381408,
+      "blocker": "large Linux depots; SteamCMD consent; third-party metadata",
+      "results": [
+        {
+          "test": "T14.valheim.standard.01",
+          "name": "source",
+          "state": "metadata",
+          "evidence": "https://api.steamcmd.net/v1/info/896660"
+        },
+        {
+          "test": "T14.valheim.standard.02",
+          "name": "requirements",
+          "state": "blocked",
+          "evidence": "large Linux depots; SteamCMD consent; third-party metadata"
+        },
+        {
+          "test": "T14.valheim.standard.03",
+          "name": "install",
+          "state": "blocked",
+          "evidence": "large Linux depots; SteamCMD consent; third-party metadata"
+        },
+        {
+          "test": "T14.valheim.standard.04",
+          "name": "settings",
+          "state": "blocked",
+          "evidence": "large Linux depots; SteamCMD consent; third-party metadata"
+        },
+        {
+          "test": "T14.valheim.standard.05",
+          "name": "credentials",
+          "state": "blocked",
+          "evidence": "large Linux depots; SteamCMD consent; third-party metadata"
+        },
+        {
+          "test": "T14.valheim.standard.06",
+          "name": "world-input",
+          "state": "blocked",
+          "evidence": "large Linux depots; SteamCMD consent; third-party metadata"
+        },
+        {
+          "test": "T14.valheim.standard.07",
+          "name": "world-effect",
+          "state": "blocked",
+          "evidence": "large Linux depots; SteamCMD consent; third-party metadata"
+        },
+        {
+          "test": "T14.valheim.standard.08",
+          "name": "local",
+          "state": "blocked",
+          "evidence": "large Linux depots; SteamCMD consent; third-party metadata"
+        },
+        {
+          "test": "T14.valheim.standard.09",
+          "name": "external",
+          "state": "deferred",
+          "evidence": "external network / player test"
+        },
+        {
+          "test": "T14.valheim.standard.10",
+          "name": "client",
+          "state": "deferred",
+          "evidence": "external network / player test"
+        },
+        {
+          "test": "T14.valheim.standard.11",
+          "name": "restart",
+          "state": "blocked",
+          "evidence": "large Linux depots; SteamCMD consent; third-party metadata"
+        },
+        {
+          "test": "T14.valheim.standard.12",
+          "name": "restore",
+          "state": "blocked",
+          "evidence": "large Linux depots; SteamCMD consent; third-party metadata"
+        },
+        {
+          "test": "T14.valheim.standard.13",
+          "name": "update",
+          "state": "blocked",
+          "evidence": "large Linux depots; SteamCMD consent; third-party metadata"
+        },
+        {
+          "test": "T14.valheim.standard.14",
+          "name": "rollback",
+          "state": "blocked",
+          "evidence": "large Linux depots; SteamCMD consent; third-party metadata"
+        },
+        {
+          "test": "T14.valheim.standard.15",
+          "name": "extensions",
+          "state": "blocked",
+          "evidence": "large Linux depots; SteamCMD consent; third-party metadata"
+        },
+        {
+          "test": "T14.valheim.standard.16",
+          "name": "cleanup",
+          "state": "blocked",
+          "evidence": "large Linux depots; SteamCMD consent; third-party metadata"
+        }
+      ]
+    },
+    {
+      "id": "venice-unleashed.standard",
+      "scope": "optional"
+    },
+    {
+      "id": "windrose.standard",
+      "scope": "optional"
+    }
+  ]
+}

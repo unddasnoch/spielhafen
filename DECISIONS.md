@@ -1,5 +1,11 @@
 # Entscheidungen
 
+## 2.0 · Etappe 14 · 31.12.2026
+
+Katalogkarten auf Spiel-IDs abbilden: Call of Duty umfasst sechs Titel, Terraria drei Karten und Paper gehört zu Minecraft Java. Der Vergleich verwendet das lokale Website-Repository, ohne dessen JavaScript auszuführen. `node scripts/g14-matrix.ts --site` erzeugt das Testinventar. Die Ergebnisse sind datierte, manuell gepflegte Befunde. CI prüft nur Konsistenz und führt keine Herstellerdownloads aus.
+
+Die 13 ausgewählten Varianten behalten ihre 208 Protokoll-IDs. Valheim wegen rund 1,91 GB gemeldeter Linux-Depots auf die optionale Liste setzen. Steam-Depotgrößen und Buildnummern aus Drittanbieter-Metadaten bleiben Hinweise. Kein SteamCMD-Start. Externe Erreichbarkeit und Spielbeitritt getrennt zurückgestellt. Keine Übernahme früherer Einmalzustimmungen. Lokale Spieltests über vorhandene Docker-Startskripte belegen die jeweilige Herstellerreaktion; der vollständige 2.0-Installationsweg ist separat abzunehmen.
+
 ## 2.0 · Etappe 13 · 31.12.2026
 
 Der Installationsadapter nutzt die SQLite-Warteschlange. Anbieter liefern einen gebundenen Plan mit Architektur, Version, Dateiliste, Integritätswert, Ressourcen und Konfigurationsrevision. Die Zustimmung zum jeweiligen Lizenzinhalt wird getrennt ermittelt. Das Aufgabenjournal enthält nur Planfingerabdruck, zufälligen Stagingnamen und Eigentumskennung. Im Prüfstand repräsentieren Adapter die Quelle, Speicher- und Ressourcenmessung, Portreservierung, Zugangsprüfung und Startkontrolle.
