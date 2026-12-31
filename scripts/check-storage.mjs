@@ -17,7 +17,7 @@ docker("volume","create","--label",`${key}=${owner}`,volume);
 try{
   verifyVolume();
   docker("run","--rm",...args,"--cap-add=CHOWN","-v",`${volume}:/pool`,"debian:bookworm-slim","chown","1000:1000","/pool");
-  const game=docker("create",...args,"-v",`${volume}:/game`,"debian:bookworm-slim","true");
+  const game=docker("create",...args,"-p","127.0.0.1:39451:39451/tcp","-p","127.0.0.1:39451:39451/udp","-v",`${volume}:/game`,"debian:bookworm-slim","true");
   ids.push(game);
   const gid=process.platform==="linux"?execFileSync("stat",["-c","%g","/var/run/docker.sock"],{encoding:"utf8"}).trim():"0";
   assert.match(gid,/^\d+$/);
@@ -26,7 +26,7 @@ try{
   ids.push(panel);
   docker("cp",process.argv[2],`${panel}:/tmp/storage-test`);
   console.log(docker("exec","-e","SH_STORAGE_TEST=1","-e",`PANEL=${panel}`,"-e",`GAME=${game}`,
-    "-e",`OWNER=${owner}`,"-e",`VOLUME=${volume}`,panel,"/tmp/storage-test","-test.v","-test.run=^TestMountedVolume$"));
+    "-e",`OWNER=${owner}`,"-e",`VOLUME=${volume}`,"-e","SH_STOPPED_PORTS=1",panel,"/tmp/storage-test","-test.v","-test.run=^(TestMountedVolume|TestStoppedPorts)$"));
 }finally{
   for(const id of ids.reverse()){
     const c=JSON.parse(docker("inspect",id))[0];

@@ -1,0 +1,892 @@
+{
+  "ark-se": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 7777,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 7778,
+      "offset": 1,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "query",
+      "protocol": "udp",
+      "internal": 27015,
+      "offset": 19238,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "ark-survival-ascended": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 7777,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 7778,
+      "offset": 1,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "query",
+      "protocol": "udp",
+      "internal": 27015,
+      "offset": 19238,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "arma-3": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 2302,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "query",
+      "protocol": "udp",
+      "internal": 2303,
+      "offset": 1,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "service",
+      "protocol": "udp",
+      "internal": 2304,
+      "offset": 2,
+      "count": 1,
+      "mutable": true,
+      "required": false,
+      "publishable": false
+    },
+    {
+      "role": "voice",
+      "protocol": "udp",
+      "internal": 2305,
+      "offset": 3,
+      "count": 1,
+      "mutable": true,
+      "required": false,
+      "publishable": true
+    },
+    {
+      "role": "service",
+      "protocol": "udp",
+      "internal": 2306,
+      "offset": 4,
+      "count": 1,
+      "mutable": true,
+      "required": false,
+      "publishable": false
+    }
+  ],
+  "arma-reforger": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 2001,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "query",
+      "protocol": "udp",
+      "internal": 17777,
+      "offset": 15776,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "bedrock": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 19132,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "service",
+      "protocol": "tcp",
+      "internal": 19132,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": false,
+      "publishable": false
+    }
+  ],
+  "cod-bo3": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 27017,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "cod-uo": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 28960,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "cod-waw": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 28960,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "cod": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 28960,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "cod2": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 28960,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "cod4x": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 28960,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "conan-exiles": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 7777,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "query",
+      "protocol": "udp",
+      "internal": 7778,
+      "offset": 1,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "query",
+      "protocol": "udp",
+      "internal": 27015,
+      "offset": 19238,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "core-keeper": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 7777,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "cs2": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 27015,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "csgo-legacy": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 27015,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "dayz": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 2302,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "service",
+      "protocol": "udp",
+      "internal": 2303,
+      "offset": 1,
+      "count": 1,
+      "mutable": true,
+      "required": false,
+      "publishable": false
+    },
+    {
+      "role": "service",
+      "protocol": "udp",
+      "internal": 2304,
+      "offset": 2,
+      "count": 1,
+      "mutable": true,
+      "required": false,
+      "publishable": false
+    },
+    {
+      "role": "service",
+      "protocol": "udp",
+      "internal": 2305,
+      "offset": 3,
+      "count": 1,
+      "mutable": true,
+      "required": false,
+      "publishable": false
+    },
+    {
+      "role": "query",
+      "protocol": "udp",
+      "internal": 27016,
+      "offset": 24714,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "dont-starve-together": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 10999,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 10998,
+      "offset": 1,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "service",
+      "protocol": "udp",
+      "internal": 27016,
+      "offset": 16017,
+      "count": 1,
+      "mutable": true,
+      "required": false,
+      "publishable": false
+    },
+    {
+      "role": "service",
+      "protocol": "udp",
+      "internal": 27017,
+      "offset": 16018,
+      "count": 1,
+      "mutable": true,
+      "required": false,
+      "publishable": false
+    },
+    {
+      "role": "service",
+      "protocol": "udp",
+      "internal": 8766,
+      "offset": 2,
+      "count": 1,
+      "mutable": true,
+      "required": false,
+      "publishable": false
+    },
+    {
+      "role": "service",
+      "protocol": "udp",
+      "internal": 8767,
+      "offset": 3,
+      "count": 1,
+      "mutable": true,
+      "required": false,
+      "publishable": false
+    }
+  ],
+  "enshrouded": [
+    {
+      "role": "query",
+      "protocol": "udp",
+      "internal": 15637,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "factorio": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 34197,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "fivem": [
+    {
+      "role": "game",
+      "protocol": "tcp",
+      "internal": 30120,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 30120,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "garrys-mod": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 27015,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "management",
+      "protocol": "tcp",
+      "internal": 27015,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": false,
+      "publishable": false
+    }
+  ],
+  "hytale": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 5520,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "openmp": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 7777,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "palworld": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 8211,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "paper": [
+    {
+      "role": "game",
+      "protocol": "tcp",
+      "internal": 25565,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "project-zomboid": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 16261,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 16262,
+      "offset": 1,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "rust": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 28015,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "query",
+      "protocol": "udp",
+      "internal": 28017,
+      "offset": 2,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "satisfactory": [
+    {
+      "role": "game",
+      "protocol": "tcp",
+      "internal": 7777,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 7777,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "game",
+      "protocol": "tcp",
+      "internal": 8888,
+      "offset": 1,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "seven-days-to-die": [
+    {
+      "role": "game",
+      "protocol": "tcp",
+      "internal": 26900,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 26900,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 26901,
+      "offset": 1,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 26902,
+      "offset": 2,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 26903,
+      "offset": 3,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "sons-of-the-forest": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 8766,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "query",
+      "protocol": "udp",
+      "internal": 8767,
+      "offset": 1,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 8768,
+      "offset": 2,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "soulmask": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 8777,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "query",
+      "protocol": "udp",
+      "internal": 27015,
+      "offset": 18238,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "space-engineers": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 27016,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "terraria": [
+    {
+      "role": "game",
+      "protocol": "tcp",
+      "internal": 7777,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "tf2": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 27015,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "unturned": [
+    {
+      "role": "query",
+      "protocol": "udp",
+      "internal": 27015,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 27016,
+      "offset": 1,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "v-rising": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 9876,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "query",
+      "protocol": "udp",
+      "internal": 9877,
+      "offset": 1,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "management",
+      "protocol": "tcp",
+      "internal": 25575,
+      "offset": 2,
+      "count": 1,
+      "mutable": true,
+      "required": false,
+      "publishable": false
+    }
+  ],
+  "valheim": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 2456,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "query",
+      "protocol": "udp",
+      "internal": 2457,
+      "offset": 1,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "venice-unleashed": [
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 25200,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "service",
+      "protocol": "udp",
+      "internal": 7948,
+      "offset": 1,
+      "count": 1,
+      "mutable": true,
+      "required": false,
+      "publishable": false
+    },
+    {
+      "role": "management",
+      "protocol": "tcp",
+      "internal": 47200,
+      "offset": 2,
+      "count": 1,
+      "mutable": true,
+      "required": false,
+      "publishable": false
+    }
+  ],
+  "windrose": [
+    {
+      "role": "game",
+      "protocol": "tcp",
+      "internal": 7777,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    },
+    {
+      "role": "game",
+      "protocol": "udp",
+      "internal": 7777,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ],
+  "minecraft": [
+    {
+      "role": "game",
+      "protocol": "tcp",
+      "internal": 25565,
+      "offset": 0,
+      "count": 1,
+      "mutable": true,
+      "required": true,
+      "publishable": true
+    }
+  ]
+}

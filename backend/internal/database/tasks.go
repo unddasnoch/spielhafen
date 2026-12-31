@@ -135,6 +135,15 @@ func (q *Queue) Submit(ctx context.Context, key string, s TaskSpec) (string, err
 		}
 		return id, nil
 	}
+	for _, port := range s.Ports {
+		var count int
+		if err := tx.QueryRow("SELECT count(*) FROM ports WHERE host_id=? AND port=? AND server_id<>?", s.Host, port, s.Server).Scan(&count); err != nil {
+			return "", err
+		}
+		if count > 0 {
+			return "", ErrBusy
+		}
+	}
 	for _, k := range keys {
 		r, e := tx.Exec("INSERT INTO task_locks VALUES(?,?) ON CONFLICT DO NOTHING", k, id)
 		if e != nil {

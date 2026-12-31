@@ -23,6 +23,7 @@ jobs:
           cache: false
       - run: npm ci --no-audit --no-fund
       - run: node frontend/generate.mjs --check
+      - run: node scripts/network-catalog.mjs --check
       - run: npm run check
       - run: npm audit --audit-level=high
       - working-directory: backend

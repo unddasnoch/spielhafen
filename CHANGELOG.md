@@ -2,6 +2,8 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Added: Serverbezogene Portgruppen, TCP-/UDP-Konfliktprüfung, getrennte Panelprofile und Bestätigungsfrist für Zugriffswechsel.
+
 - Added: Dauerhafte Aufträge, Fortschrittsmessung, begrenzte Wiederholungen und wiederaufnehmbare Speicherwechsel mit SQLite-Zuordnung.
 
 - Added: Geprüfter direkter Volume-Zugriff, Versionsvergleich beim Speichern und wiederaufnehmbare Speicherkopie.

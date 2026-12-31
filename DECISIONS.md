@@ -1,5 +1,13 @@
 # Entscheidungen
 
+## 2.0 · G09 · 31.12.2026
+
+Standard beginnt auf `127.0.0.1`. Hostrolle, Panelprofil und Spielzugang sind getrennt. Nur bestätigte, frische Hostmessungen für LAN/VPN/IPv4 verwenden. VPN-Adapter anhand bekannter Namen sind Hinweise; Sonderrouten separat bestätigen. Firewallwirkung bleibt ohne Gegenprobe unbekannt. Bestehende Routerregeln und globales IPv6 können den Zugang erweitern. Keine Routeränderungen durch Reservierung.
+
+Der Katalog entsteht mit `node scripts/network-catalog.mjs` aus den 1.x-Vorlagen. Rollen und Freigabefähigkeit sind konservative Vorgaben für die weitere Spielabnahme. Verwaltungs- und Dienstports bleiben geschützt, Sprache erfordert Aktivierung. Portgruppen werden gemeinsam reserviert, Alternativen nur vorgeschlagen. Vor Start erneut prüfen, da externe Programme keine SQLite-Sperren beachten. Die TCP-/UDP-Prüfung muss im Zielhost laufen.
+
+Panelwechsel mit 60 Sekunden Bestätigungsfrist. Alte Bindung bis zum Nachweis über den Kandidaten erhalten. Identität des Listeners aus vertrauenswürdiger Serverkonfiguration ableiten. Kein Versand des Sitzungscookies an andere Hosts. Bei geändertem Hostnamen später gesonderte Neuanmeldung und sichere Verknüpfung vorsehen. Der TLS-Test liefert die Sitzung ausdrücklich über den Testadapter.
+
 ## 2.0 · G08 · 31.12.2026
 
 SQLite-Aufträge mit eindeutiger Anforderungs-ID, unveränderlicher Spezifikation und versionierter Zustandschronik. Die neue Warteschlange bleibt von importierten 1.x-Zeitplänen getrennt. Eine Prozesssperre je Datenbank und maximal vier gleichzeitige Ausführungen. Konservative Serialisierung je Host; sortierte Sperren für Server, Host, Pfad, Port und Image entstehen gemeinsam mit dem Auftrag. Pausierte und wartende Aufgaben behalten ihre Reservierung bis zur überprüften Freigabe. Terminalzustand und Freigabe eigener Sperren sind eine Transaktion.
