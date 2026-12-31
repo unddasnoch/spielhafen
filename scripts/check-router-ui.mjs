@@ -30,6 +30,11 @@ try{
   await p.evaluate(()=>window.render({fingerprint:"changed",supported:false}));
   await dialog.waitFor();
   assert(await grant.isDisabled());
+  await p.locator("summary").click();
+  assert(!(await dialog.innerText()).includes("192.168.97.2:25565"));
+  await p.evaluate(()=>window.render({fingerprint:"changed",supported:false,verifiedLAN:true}));
+  await p.getByText("192.168.97.2:25565",{exact:false}).waitFor();
+  assert(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth+1));
   await p.locator("button").first().click();
   assert.equal(await p.evaluate(()=>window.result.action),"decline");
   await p.evaluate(()=>window.render({fingerprint:"active",active:true}));

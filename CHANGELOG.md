@@ -2,6 +2,8 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Changed: Manuelle Portanleitung nur mit bestätigter LAN-Adresse; veraltete Routerprüfung oder geänderte Ports entwerten den Erreichbarkeitsstatus.
+
 - Added: Eigentumsprüfung und ereignisgesteuerter Abgleich bestehender Freigaben im Routerprüfstand.
 
 - Added: Lokale Routererkennung im isolierten Prüfstand mit begrenzten Antworten und Prüfung der Gateway-Adresse.

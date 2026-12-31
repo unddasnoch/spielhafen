@@ -152,13 +152,16 @@ type Gateway interface {
 }
 
 func (l Lease) Status(now time.Time, e Environment, wan netip.Addr) string {
+	if !containsPort(l.Scope.Ports, l.Port) || l.Scope.Check(e, l.Consent, true) != "" || l.Checked.IsZero() || now.Before(l.Checked) || now.Sub(l.Checked) > time.Minute {
+		return "unchecked"
+	}
 	if l.State != "active" || !l.Scope.Matches(e) || e.Process != l.Process || e.Mode != "public4" || !e.Bound || !e.Ready || !now.Before(l.Expires) || l.Public != wan {
 		return "unchecked"
 	}
 	if l.Problem != "" {
 		return "restricted"
 	}
-	if !l.Verified.IsZero() && !now.Before(l.Verified) && now.Sub(l.Verified) < 5*time.Minute {
+	if l.Consent.ExternalCheck && PublicIPv4(wan) && !l.Verified.IsZero() && !now.Before(l.Verified) && now.Sub(l.Verified) < 5*time.Minute {
 		return "external"
 	}
 	return "router"

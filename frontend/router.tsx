@@ -32,7 +32,8 @@ const hints={
 type Row={protocol:"TCP"|"UDP";internal:number;host:number;external:number;role:"game"|"query"|"voice";
   state:keyof typeof states;source:string;at?:string;problem?:keyof typeof hints};
 type Request={fingerprint:string;game:string;server:string;network:string;host:string;method:string;
-  seconds:number;renew:boolean;ports:Row[];owner:boolean;supported:boolean;active:boolean;canVerify:boolean};
+  seconds:number;renew:boolean;ports:Row[];owner:boolean;supported:boolean;active:boolean;canVerify:boolean;
+  verifiedLAN?:boolean;canFirewall?:boolean};
 type Action={action:"grant"|"decline"|"revoke";fingerprint:string;externalCheck:boolean;firewall:boolean};
 export function RouterDialog(props:{request:Request;en:boolean;submit:(value:Action)=>Promise<void>}){
   return <Consent key={props.request.fingerprint} {...props}/>;
@@ -46,7 +47,7 @@ function Consent({request:r,en,submit}:{request:Request;en:boolean;submit:(value
   async function send(action:Action["action"]){
     if(pending)return;
     busy(true);fail(false);
-    try{await submit({action,fingerprint:r.fingerprint,externalCheck:action==="grant"&&external,firewall:action==="grant"&&firewall});ref.current?.close()}
+    try{await submit({action,fingerprint:r.fingerprint,externalCheck:action==="grant"&&r.canVerify&&external,firewall:action==="grant"&&!!r.canFirewall&&firewall});ref.current?.close()}
     catch{fail(true)}finally{busy(false)}
   }
   const eligible=r.owner&&r.supported&&r.seconds>=60&&r.seconds<=3600&&r.ports.length>0;
@@ -63,7 +64,7 @@ function Consent({request:r,en,submit}:{request:Request;en:boolean;submit:(value
         {r.ports.map(p=><StatusBox key={`${p.protocol}:${p.host}`} tone={p.state==="external"?"good":p.state==="error"?"bad":p.state==="restricted"?"warning":"neutral"}
           title={`${p.protocol} · ${p.role} · ${p.internal} → ${p.host} → ${p.external}`}>
           <div>{states[p.state][+en]} · {p.source} {p.at}</div>
-          {p.problem&&<div>{hints[p.problem][+en]}</div>}
+          {p.problem&&<div>{hints[p.problem]?.[+en]??t("Ursache unbekannt. Netzwerk prüfen.","Unknown cause. Check your network.")}</div>}
         </StatusBox>)}
         <p>{r.seconds} s · {r.renew?t("Automatische Erneuerung bis Stopp oder Widerruf","Renew automatically until stop or revocation"):t("Keine Erneuerung","No renewal")}</p>
         <StatusBox tone="warning" title={t("Zugriff aus dem Internet","Internet access")}>
@@ -72,9 +73,18 @@ function Consent({request:r,en,submit}:{request:Request;en:boolean;submit:(value
         {!r.active&&<div className="setup-fields">
           <label><input type="checkbox" disabled={!eligible} checked={yes} onChange={e=>agree(e.target.checked)}/>{t("Diese Routerregeln erlauben","Allow these router rules")}</label>
           {r.canVerify&&<label><input type="checkbox" checked={external} onChange={e=>verify(e.target.checked)}/>{t("Unabhängige Spielprüfung erlauben","Allow independent game verification")}</label>}
-          <label><input type="checkbox" checked={firewall} onChange={e=>authorize(e.target.checked)}/>{t("Separate Host-Firewalländerung erlauben","Authorize separate host firewall change")}</label>
+          {r.canFirewall&&<label><input type="checkbox" checked={firewall} onChange={e=>authorize(e.target.checked)}/>{t("Separate Host-Firewalländerung erlauben","Authorize separate host firewall change")}</label>}
         </div>}
-        {!r.active&&!eligible&&<p>{t("Privat weiterspielen oder die oben genannten Ports manuell zur geprüften LAN-IP weiterleiten. Verwaltungsports geschlossen lassen.","Keep playing privately or forward the listed ports manually to the verified LAN IP. Keep management ports closed.")}</p>}
+        {!r.active&&!eligible&&r.owner&&<details>
+          <summary>{t("Alternativen zur automatischen Freigabe","Alternatives to automatic forwarding")}</summary>
+          <p>{t("Privat weiterspielen oder für Freunde ein privates Netzwerk wählen. Bei CGNAT oder DS-Lite kann ein geeigneter Tunnel helfen.","Keep playing privately or choose a private network for friends. With CGNAT or DS-Lite a compatible tunnel may help.")}</p>
+          {r.verifiedLAN&&r.ports.length>0&&r.ports.every(p=>!p.problem||p.problem==="disabled")?<ol>
+            <li>{t("Bei öffentlicher IPv4 im Router die Portfreigaben öffnen. Ziel ist der Spielserver-Host: ","With public IPv4 open port forwarding on the router. Target the game host: ")}{r.host}</li>
+            {r.ports.map(p=><li key={p.protocol+p.host}>{p.protocol}: {t("extern","external")} {p.external} → {r.host}:{p.host}</li>)}
+            <li>{t("Bestehende Regeln erhalten. Kein Exposed Host. Nur diese Spielports freigeben und später selbst entfernen.","Keep existing rules. Avoid exposed host mode. Forward only these game ports and remove them manually afterwards.")}</li>
+            <li>{t("Spielbeitritt aus einem anderen Netz prüfen.","Test a game connection from another network.")}</li>
+          </ol>:<p>{t("Zuerst Hostadresse und Anschluss prüfen. Keine Containeradresse freigeben.","Verify the host address and connection first. Do not forward to a container address.")}</p>}
+        </details>}
         {error&&<StatusBox tone="bad" title={t("Status unklar. Router vor erneutem Versuch prüfen.","Status unknown. Check router before retrying.")}/>}
         <ActionBar>
           <button type="button" className="quiet" onClick={()=>send("decline")}>{r.active?t("Schließen","Close"):t("Privat bleiben","Keep private")}</button>

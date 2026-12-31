@@ -352,6 +352,14 @@ func TestGatewayPolicy(t *testing.T) {
 		if l.Status(x.now, x.env, l.Public) != "unchecked" {
 			t.Fatal("process")
 		}
+		x.env.Process = l.Process
+		if l.Status(x.now.Add(61*time.Second), x.env, l.Public) != "unchecked" {
+			t.Fatal("stale router")
+		}
+		l.Port.External++
+		if l.Status(x.now, x.env, l.Public) != "unchecked" {
+			t.Fatal("port changed")
+		}
 	})
 	t.Run("T10.17-ipv6", func(t *testing.T) {
 		x := gatewayLab(t, "minecraft")
