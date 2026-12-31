@@ -1100,7 +1100,7 @@ app.get("/api/setup/check",async req=>{
 app.post("/api/setup/relay-secret",async req=>{
   const {secret}=z.strictObject({secret:z.string().min(1).max(4096)}).parse(req.body);
   try{ vault.save("playit-agent-secret","global",secret.trim()); }
-  catch{ throw userError("playit.gg Agent-Secret ungültig.",{hint:"Das Secret ohne Leerzeichen und vollständig von playit.gg kopieren (Konto → Agenten → Secret). Es wird verschlüsselt gespeichert und nie im Klartext angezeigt."}); }
+  catch{ throw userError("playit.gg Agent-Secret ungültig.",{hint:"Bei playit.gg unter Download → Other → Start Docker setup nur den Wert hinter SECRET_KEY= kopieren."}); }
   return {ok:true,secretStored:true};
 });
 app.get("/api/relay/status",async()=>await relayStatus());

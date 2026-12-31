@@ -644,13 +644,13 @@ export function evaluateChecks(input: CheckInput): CheckReport {
       } else {
         list.push({
           id: "relayAgent", need: "recommended", status: "warn", title: "Relay-Agent ist noch nicht gestartet", detail: "Das Secret ist gespeichert, der Relay-Agent läuft aber noch nicht.",
-          hint: "Unter „Relay-Host (playit.gg)“ auf „Relay-Agent starten“ klicken. Danach im playit.gg-Dashboard einen Tunnel für deine Spielports anlegen.",
+          hint: "In Spielhafen unter „playit.gg · Docker“ auf „Relay-Agent starten“ klicken. Danach bei playit.gg den Online-Status prüfen und einen Spieltunnel anlegen.",
         });
       }
     } else {
       list.push({
         id: "relaySecret", need: "recommended", status: "warn", title: "playit.gg Agent-Secret fehlt", detail: "Ohne Agent-Secret kann der Relay-Agent nicht starten.",
-        hint: "Auf playit.gg anmelden, einen Agenten anlegen, das Secret kopieren und unter „Relay-Host (playit.gg)“ speichern (wird verschlüsselt abgelegt).",
+        hint: "Bei playit.gg → Download → Other → Start Docker setup den Wert hinter SECRET_KEY= kopieren. In Spielhafen unter „playit.gg · Docker“ einfügen. Die Windows-App wird separat verwaltet.",
       });
     }
   }

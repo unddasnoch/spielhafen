@@ -418,16 +418,18 @@ function RelayTargets(){
     <button type="button" className="quiet" disabled={busy} onClick={()=>void load()}>{english?"Refresh game ports":"Spielports aktualisieren"}</button>
   </section>;
 }
-function RelayBox({disabled,onChanged}:{disabled:boolean;onChanged:()=>void}){
+function RelayBox({disabled,onChanged,onBusy}:{disabled:boolean;onChanged:()=>void;onBusy?:(value:boolean)=>void}){
+  const t=(de:string,en:string)=>english?en:de;
   const [status,setStatus]=useState<RelayStatus>();
   const [secret,setSecret]=useState("");
   const [error,setError]=useState("");
   const [dialog,setDialog]=useState<null|"start"|"stop">(null);
   const [busy,setBusy]=useState(false);
   const [dialogError,setDialogError]=useState("");
+  useEffect(()=>{onBusy?.(busy);return ()=>onBusy?.(false);},[busy,onBusy]);
   async function load(){
     try{ setStatus(await api("relay/status") as RelayStatus); setError(""); }
-    catch(e){ setError(errorText(e)); }
+    catch(e){ setStatus(undefined);setError(errorText(e)); }
   }
   useEffect(()=>{ void load(); },[]);
   async function saveSecret(){
@@ -452,39 +454,50 @@ function RelayBox({disabled,onChanged}:{disabled:boolean;onChanged:()=>void}){
     catch(e){ setDialogError(errorText(e)); }
     finally{ setBusy(false); }
   }
-  const canStart=!!status?.dockerReachable&&(!!status?.secretStored||!!secret.trim());
+  const invalid=!!secret.trim()&&(/SECRET_KEY=|:\/\//i.test(secret.trim())||!/^[\x21-\x7e]{8,4096}$/.test(secret.trim()));
+  const canStart=!invalid&&!!status?.dockerReachable&&(!!status?.secretStored||!!secret.trim());
   return <div className="wizard-box relay-box">
-    <h3><SetupIcon name="broadcast" size={20}/> Relay-Host (playit.gg)</h3>
-    <NetworkMap path="relay" agent={error||!status?.dockerReachable?"unknown":status.running?"running":status.container==="stopped"?"stopped":"unknown"}/>
-    <p>Der Relay-Agent auf deinem PC baut eine Verbindung zu playit.gg auf. Spieler nutzen die playit.gg-Adresse; der Dienst leitet den Verkehr an deine Spielports weiter. <b>Drittanbieter:</b> kostenloser Tarif möglich, aber geteilte Adressen, Latenz und Limits beachten.</p>
-    <div className="vpn-status">
-      <span className={`status-dot${status?.running?" is-on":""}`} aria-hidden="true"/>
-      <span>{status?.running?"Relay-Agent läuft":status?.container==="restarting"?"Relay-Agent startet neu – Secret und Logs prüfen":status?.container==="stopped"?"Relay-Agent ist gestoppt":status?.container==="none"?"Relay-Agent noch nicht gestartet":"Relay-Status unbekannt"}{status?.secretStored?" · Secret gespeichert":" · Secret fehlt"}</span>
+    <h3><SetupIcon name="broadcast" size={20}/> playit.gg · Docker</h3>
+    <div className="setup-block playit-guide" translate="no">
+      <strong translate="no">{t("1. Bei playit.gg einen Docker-Agenten anlegen","1. Create a Docker agent at playit.gg")}</strong>
+      <p translate="no">{t("Melde dich bei playit.gg an. Wähle im Assistenten „Docker“ und gib dem Agenten einen Namen, z. B. Spielhafen.","Sign in to playit.gg. Choose “Docker” in the wizard and name your agent, for example Spielhafen.")}</p>
+      <a href="https://playit.gg/account/setup/wizard/new-account/docker/docker-name" target="_blank" rel="noreferrer" translate="no">{t("Docker-Einrichtung bei playit.gg öffnen","Open Docker setup at playit.gg")} ↗</a>
+      <p translate="no">{t("Im angezeigten Docker-Befehl steht der Schlüssel hinter ","In the Docker command, find ")}<code>SECRET_KEY=</code>{t(". Kopiere nur den Wert bis zum nächsten Leerzeichen, ohne Anführungszeichen. Führe den Befehl nicht aus.",". Copy only the value up to the next space, without quotes. Do not run the command.")}</p>
+      <code className="playit-example" translate="no">-e SECRET_KEY=<mark>••••••••••••</mark> ghcr.io/…</code>
+      <details><summary translate="no">{t("Ich sehe nur einen Link oder einen Code","I only see a link or a code")}</summary>
+        <p translate="no">{t("Die Windows-App verbindet sich über ihren eigenen Link. Ein Claim-Code ist kein Docker-Schlüssel. Wenn die App bereits läuft, richte den Tunnel dort ein und starte hier keinen zweiten Agenten. Spielhafen prüft nur seinen eigenen Container.","The Windows app links through its own link. A claim code is not a Docker key. If the app is already running, use it for the tunnel and skip starting a second agent here. Spielhafen checks only its own container.")}</p>
+        <a href="https://playit.gg/download/other#docker" target="_blank" rel="noreferrer">Other options → Docker → Start Docker setup ↗</a>
+      </details>
+      <strong translate="no">{t("2. Hier in Spielhafen starten","2. Start the agent here in Spielhafen")}</strong>
+      <p translate="no">{t("Docker Desktop ab 4.34: Für diesen Container muss „Settings → Resources → Network → Enable host networking“ aktiv sein. Ein Docker-Neustart unterbricht laufende Server.","Docker Desktop 4.34 or later: this container needs Settings → Resources → Network → Enable host networking. Restarting Docker interrupts running servers.")}</p>
     </div>
+    <StatusBox tone={error?"bad":!status?.dockerReachable?"neutral":status.running?"good":"neutral"}
+      title={error?t("Status erneut prüfen","Check status again"):!status?t("Status wird geprüft …","Checking status…"):!status.dockerReachable?t("Docker nicht erreichbar","Docker unavailable"):status.running?t("Agent-Container läuft","Agent container running"):status.container==="restarting"?t("Neustart – Schlüssel prüfen","Restarting – check key"):t("Agent-Container inaktiv","Agent container inactive")}>
+      {error|| (status?.running&&t("Online-Status bei playit.gg prüfen.","Check online status at playit.gg."))}
+    </StatusBox>
     <div className="setup-fields">
-      <label>playit.gg Agent-Secret {status?.secretStored&&"(gespeichert – neues Secret nur zum Ersetzen)"}
-        <input type="password" value={secret} onChange={e=>setSecret(e.target.value)} placeholder="Secret aus dem playit.gg-Konto" autoComplete="off" spellCheck={false} disabled={disabled||busy}/>
+      <label translate="no">Agent-Secret (SECRET_KEY) {status?.secretStored&&t("· gespeichert","· saved")}
+        <input type="password" value={secret} onChange={e=>setSecret(e.target.value)} placeholder={t("Nur den Schlüssel einfügen","Paste only the key")} autoComplete="off" spellCheck={false} disabled={disabled||busy||status?.running} maxLength={4096}/>
       </label>
     </div>
-    <div className="vpn-actions">
-      <button type="button" className="quiet" disabled={disabled||busy||!secret.trim()} onClick={()=>void saveSecret()}>Secret speichern</button>
+    {invalid&&<StatusBox tone="bad" title={t("Bitte nur den Schlüssel eingeben. Keine Befehle, Links oder Claim-Codes.","Enter the key only. Do not paste commands, links or claim codes.")}/>}
+    {status&&!status.running&&!canStart&&!invalid&&<small translate="no">{!status.dockerReachable?t("Prüfe Docker im Systemcheck.","Check Docker in the system check."):t("Füge den Schlüssel ein, um „Relay-Agent starten“ zu aktivieren.","Paste the key to enable “Start relay agent”.")}</small>}
+    <ActionBar>
+      {!status?.running&&status?.container==="none"&&<button type="button" className="quiet" disabled={disabled||busy||invalid||!secret.trim()} onClick={()=>void saveSecret()}>Secret speichern</button>}
       {status?.running
         ? <button type="button" className="quiet" disabled={disabled||busy} onClick={()=>{setDialogError("");setDialog("stop");}}>Relay-Agent stoppen</button>
-        : <button type="button" disabled={disabled||busy||!canStart} onClick={()=>{setDialogError("");setDialog("start");}}>Relay-Agent starten</button>}
+        : <button type="button" translate="no" disabled={disabled||busy||!canStart} onClick={()=>{setDialogError("");setDialog("start");}}>{t("Relay-Agent starten","Start relay agent")}</button>}
       <button type="button" className="quiet" disabled={disabled||busy} onClick={()=>void load()}><SetupIcon name="refresh" size={15}/> Status aktualisieren</button>
-    </div>
-    <ol className="relay-steps">
-      <li>Auf <a href="https://playit.gg/account/" target="_blank" rel="noreferrer">playit.gg ↗</a> anmelden und einen Agenten anlegen; das Secret kopieren und hier speichern (wird verschlüsselt abgelegt).</li>
-      <li>„Relay-Agent starten“ – das Panel startet den Container <code>spielhafen-playit</code> (Image von ghcr.io, <code>--network host</code>).</li>
-      <li>Im Dashboard den Online-Status prüfen. Als Ziel die lokale Spieladresse mit passendem Port und Protokoll wählen. Keine Panel- oder Verwaltungsports veröffentlichen.</li>
-      <li>Spieler verbinden sich mit der playit.gg-Adresse und dem dort angezeigten Port.</li>
-    </ol>
+    </ActionBar>
+    <strong translate="no">{t("3. Bei playit.gg den Spieltunnel anlegen","3. Create the game tunnel at playit.gg")}</strong>
+    <p translate="no">{t("Prüfe, ob dein Agent bei playit.gg online ist. Wähle unter „Tunnels“ den Agenten, das Spiel und den lokalen Spielport mit dem richtigen Protokoll. Gib nur die öffentliche Spieladresse weiter. Keine Panel- oder Verwaltungsports freigeben.","Check that playit.gg shows the agent online. In Tunnels, choose the agent, game, local game port and protocol. Share only the public game address. Never expose panel or administration ports.")}</p>
+    <a href="https://playit.gg/account/tunnels" target="_blank" rel="noreferrer">playit.gg → Tunnels ↗</a>
+    <NetworkMap path="relay" agent={error||!status?.dockerReachable?"unknown":status.running?"running":status.container==="stopped"?"stopped":"unknown"}/>
     <RelayTargets/>
     {status?.logs&&<details className="container-logs"><summary>Logs des Relay-Agenten</summary><pre>{status.logs}</pre></details>}
-    {error&&<p role="alert">{error}</p>}
-    {dialog==="start"&&<ConsentDialog title="Relay-Agent (playit.gg) starten" intro="Das Panel startet einen kleinen Container, der sich mit playit.gg verbindet und deine Spielports erreichbar macht." busy={busy} error={dialogError} confirmLabel="Relay-Agent starten"
+    {dialog==="start"&&<ConsentDialog title="Relay-Agent (playit.gg) starten" intro={t("Ein zusätzlicher Container verbindet sich mit playit.gg. Bereits eingerichtete Tunnel können sofort öffentlich erreichbar werden. Docker-Administratoren können den Schlüssel in der Containerumgebung lesen.","An additional container connects to playit.gg. Existing tunnels may become public immediately. Docker administrators can read the key in the container environment.")} busy={busy} error={dialogError} confirmLabel="Relay-Agent starten"
       onCancel={()=>{if(!busy)setDialog(null);}} onConfirm={()=>void start()}
-      points={["Speichert das oben eingegebene Secret verschlüsselt im Tresor (falls noch keins gespeichert ist).","Lädt bei Bedarf das Image ghcr.io/playit-cloud/playit-agent:latest (einmalig) und startet den Container spielhafen-playit mit --network host und Wiederstart (unless-stopped).","Der Agent baut eine ausgehende Verbindung zu playit.gg auf – es wird kein Port im Router geöffnet.","Tunnel-Regeln (welcher Spielport veröffentlicht wird) legst du danach im playit.gg-Dashboard an.","Voraussetzung: Linux-Host mit Docker; unter Windows/macOS kann --network host abweichen."]}/>}
+      points={[t("Ein eingegebener Schlüssel ersetzt den bisherigen im verschlüsselten Tresor und der Agent wird neu erstellt.","Entering a key replaces the saved key in the encrypted vault and recreates the agent."),t("Docker lädt bei Bedarf ghcr.io/playit-cloud/playit-agent:latest und startet spielhafen-playit mit Hostnetzwerk und automatischem Neustart (unless-stopped).","Docker downloads ghcr.io/playit-cloud/playit-agent:latest if needed and starts spielhafen-playit with host networking and automatic restart (unless-stopped).")]}/>}
     {dialog==="stop"&&<ConsentDialog title="Relay-Agent (playit.gg) stoppen" intro="Die Tunnel-Verbindung zu playit.gg wird beendet." busy={busy} error={dialogError} confirmLabel="Relay-Agent stoppen"
       onCancel={()=>{if(!busy)setDialog(null);}} onConfirm={()=>void stop()}
       points={["Der Container spielhafen-playit wird gestoppt (docker stop).","Die playit.gg-Adressen funktionieren erst wieder, wenn du den Agenten erneut startest.","Secret und Einstellungen bleiben erhalten."]}/>}
@@ -513,7 +526,7 @@ function NextSteps({path,profile,check}:{path:SetupPath;profile?:Profile;check?:
   }
   if(path==="relay") return <div className="wizard-next">
     <strong><SetupIcon name="broadcast" size={17}/> So geht’s weiter: Relay-Agent & Tunnel</strong>
-    <p>Unter „System“ → „Relay-Host (playit.gg)“ das Agent-Secret speichern und den Relay-Agenten starten. Danach im playit.gg-Dashboard einen Tunnel für deine Spielports anlegen; Spieler verbinden sich mit der playit.gg-Adresse + Port. playit.gg ist ein Drittanbieter (Free-Tarif mit Limits).</p>
+    <p translate="no">{english?"Open System → Network → Network services → playit.gg. Start the Docker agent in Spielhafen, then configure game tunnels at playit.gg.":"Öffne System → Netzwerk → Netzwerkdienste → playit.gg. Starte den Docker-Agenten in Spielhafen und richte danach bei playit.gg die Spieltunnel ein."}</p>
   </div>;
   if(path==="fleet") return <div className="wizard-next">
     <strong><SetupIcon name="network" size={17}/> So geht’s weiter</strong>
@@ -532,6 +545,7 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
   const [en,language]=useState(()=>auth.authenticated?english:(sessionStorage.getItem("setup.language")??(english?"en":"de"))==="en");
   const t=(de:string,eng:string)=>en?eng:de;
   const [step,setStep]=useState<Step>(auth.authenticated?"path":"account");
+  const [relayBusy,setRelayBusy]=useState(false);
   const [expired,setExpired]=useState(false);
   const [clock,setClock]=useState<{end:number;ttl:number}>();
   const [remaining,tick]=useState<number>();
@@ -762,6 +776,14 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
         <h1 id="wizard-title">{t("Wie möchtest du Spielhafen nutzen?","How would you like to use Spielhafen?")}</h1>
         <p>{t("Wähle die Einrichtung, die zu deinem Vorhaben passt. Du kannst später weitere Verbindungsmöglichkeiten hinzufügen.","Choose the setup that fits your plans. You can add other connection methods later.")}</p>
       </>}
+      {(step==="configure"||step==="check"||(step==="done"&&outcome==="blocked"))&&
+        <ActionBar>
+          <button type="button" className="quiet" disabled={busy||relayBusy} translate="no"
+            onClick={()=>{requestId.current++;setChecking(false);setCheck(undefined);setError("");setStep("path");}}>
+            ← {t("Modus ändern","Change mode")}
+          </button>
+          {step==="check"&&path==="relay"&&<button type="button" className="quiet" disabled={busy} translate="no" onClick={()=>{setError("");setStep("configure");}}>{t("playit.gg einrichten","Set up playit.gg")}</button>}
+        </ActionBar>}
       {step==="configure"&&<h1 id="wizard-title">{modes[path].name}</h1>}
       {step==="check"&&<>
         <h1 id="wizard-title">{t("Ist dein System bereit?","Is your system ready?")}</h1>
@@ -828,7 +850,7 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
         onCheck={()=>void refreshCheck()} checking={checking} disabled={busy}/>:null}
       {path==="fleet"&&<Fleet/>}
       {path==="vpn"&&<><VpnBox provider={vpnProvider} onProvider={v=>{if(v!==vpnProvider){setVpnAddress("");allowVpn(false);}setVpnProvider(v);}} vpnAddress={vpnAddress} onVpnAddress={setVpnAddress} disabled={busy} onChanged={()=>{}}/><PanelVpn value={vpnPanel} change={allowVpn}/></>}
-      {path==="relay"&&<RelayBox disabled={busy} onChanged={()=>{}}/>}
+      {path==="relay"&&<RelayBox disabled={busy} onBusy={setRelayBusy} onChanged={()=>{}}/>}
       {path==="local"&&<div className="setup-block">
         <h3>{t("Zugriff auf das Panel","Panel access")}</h3>
         <p>{t("Spielports wählst du bei der Servererstellung. Bestehende Weiterleitungen, IPv6 und öffentliche Hosts können Zugriffe von außen ermöglichen.","Choose game ports during server creation. Existing forwarding, IPv6 and public hosts can allow external access.")}</p>
@@ -839,8 +861,8 @@ export function SetupWizard({auth,onAuth,onDone}:{auth:AuthState;onAuth:(next:Au
         <small>{t("Bei Zugriff über ein NAS oder einen anderen Rechner bleibt der Netzwerkzugang ausgewählt. Downloads und Spielkonten hängen vom Spiel ab.","When connecting to a NAS or another computer, network access stays selected. Downloads and accounts depend on the game.")}</small>
       </div>}
       {check&&path==="cgnat"&&<CheckReportView report={check} actions={check.actions} onAction={()=>dockerFix.setOpen(true)}/>}
-      <ActionBar><button className="quiet" type="button" onClick={()=>{setError("");setStep("path");}}>{t("Zurück","Back")}</button>
-        <button type="button" onClick={()=>{setError("");setStep("check");}}>{t("System prüfen","Check system")}</button></ActionBar>
+      <ActionBar><button className="quiet" type="button" disabled={relayBusy} onClick={()=>{setError("");setStep("path");}}>{t("Zurück","Back")}</button>
+        <button type="button" disabled={relayBusy} onClick={()=>{setError("");setStep("check");}}>{t("System prüfen","Check system")}</button></ActionBar>
     </>}
     {step==="check"&&<>
       <NetworkMap path={path} https={path==="cgnat"&&https}/>

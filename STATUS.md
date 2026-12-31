@@ -1,5 +1,7 @@
 # Spielhafen 2.0 · Etappe 14 · 31.12.2026
 
+Moduswechsel und playit.gg-Hilfe: Web-Bundle auf Port 3001, neue Backend-Hinweise nur im Quellstand. Chrome DE/EN 320/1366 mit simulierten API-Antworten. Öffentliche Docker-Anleitung und Agent v2.1.1 geprüft, keine Anmeldung, kein Agentenstart oder Tunneltest.
+
 Sichtprüfung: Codehilfe in der 1.x-Oberfläche auf `v2`, Vorschau in `spielhafen-frisch-panel-1` auf Port 3001 per kopiertem Web-Bundle. Bei Container-Neuerstellung aus dem alten Image entfällt die Vorschau. Chrome DE/EN 320/1366 geprüft. Ursprüngliches Panel gestoppt.
 
 Pause für die Sichtprüfung durch den Nutzer. G14-Resttests auf Nutzerwunsch zur persönlichen Abnahme verschoben. 13 Pflichtvarianten einschließlich Valheim, 208 Fälle in `tests/g14-matrix.json`: 150 live, 24 teilweise, 26 externe/Clientprüfungen verschoben, 2 blockiert, 6 nicht anwendbar. Danach A15.1 nach Freigabe. Lokal läuft 1.24.0, die 2.0-Oberfläche zeigt bislang die Diagnose.
