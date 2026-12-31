@@ -103,7 +103,11 @@ export function Games({go,busy,install}:{go:(page:string)=>void;busy:boolean;ins
     if(target)go(target);
     else open({kitId:id});
   }
-  function clear(){setQuery("");input.current?.focus();}
+  function clear(){
+    setQuery("");
+    const box=input.current;
+    if(box){box.value="";box.focus({preventScroll:true});}
+  }
   return <><div className="plan-heading"><h1>Spielekatalog</h1><button disabled={busy} onClick={()=>open({})}>+ Neues Spiel hinzufügen</button></div>
     {editor&&<PlanEditor {...editor} install={install} close={()=>open(undefined)} update={next=>{set(next);setFilter("Baupläne");clear();}}/>}
     {error&&<p role="alert">{error}</p>}
@@ -111,16 +115,22 @@ export function Games({go,busy,install}:{go:(page:string)=>void;busy:boolean;ins
       <button type="button" aria-label={english?"Top of catalog":"Zum Kataloganfang"} onClick={()=>jump(0)}>↑</button>
       {scroll.down&&<button type="button" aria-label={english?"End of catalog":"Zum Katalogende"} onClick={()=>jump(document.documentElement.scrollHeight)}>↓</button>}
     </div>}
-    <div role="search" className="game-search">
+    <form role="search" className="game-search" autoComplete="off" onSubmit={e=>e.preventDefault()}>
       <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-      <input ref={input} type="search" aria-label="Spiele suchen" placeholder="Spiel suchen, z. B. Minecraft, FiveM oder BO3" value={query} maxLength={80}
-        onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{
+      <input ref={input} type="search" name="game-catalog-filter" autoComplete="off" data-1p-ignore="" data-lpignore="true" data-bwignore="true"
+        aria-label="Spiele suchen" placeholder="Spiel suchen, z. B. Minecraft, FiveM oder BO3" value={query} maxLength={80}
+        onChange={e=>{
+          const box=e.currentTarget;
+          // A password manager may fill the search field when the login form disappears.
+          if(box.matches(":autofill")||document.activeElement!==box){box.value=query;return;}
+          setQuery(box.value);
+        }} onKeyDown={e=>{
           if(e.nativeEvent.isComposing)return;
           if(e.key==="Escape"){e.preventDefault();clear();}
           if(e.key==="Enter"&&!busy&&count===1){if(own[0])chooseOwn(own[0]);else if(software)document.querySelector<HTMLButtonElement>(".games article:last-child button")?.click();else choose(results[0]);}
         }}/>
       {query&&<button type="button" aria-label="Suche löschen" onClick={clear}>×</button>}
-    </div>
+    </form>
     <div className="game-filters">
       {["Spiele","Baupläne"].map(f=><button key={f} aria-pressed={filter===f} onClick={()=>{setFilter(f);clear();}}>{f}</button>)}
       <output aria-live="polite">{count} {plans?(count===1?"Bauplan":"Baupläne"):(count===1?"Spiel":"Spiele")}</output>

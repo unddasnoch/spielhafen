@@ -2,6 +2,8 @@
 
 ## [2.0.0-dev] - 2026-12-31
 
+- Fixed: Katalogsuche vom Login getrennt. Automatisch eingetragene Kontonamen werden beim Öffnen verworfen, Zurücksetzen leert auch den Feldinhalt.
+
 - Changed: Nur Konto, Modus und Einrichtung als Schritte. Bestätigung, Systemprüfung, Speichern und Ergebnis im selben Fenster. Bei blockierter Prüfung bleibt der Entwurf bearbeitbar.
 
 - Changed: Terminalbefehle der Einrichtungshilfe kennzeichnen die Ausgabe mit `Code:`.
