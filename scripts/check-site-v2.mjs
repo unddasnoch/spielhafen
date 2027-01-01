@@ -62,7 +62,9 @@ try{
      for(const platform of ["unraid","casaos","windows","linux","compose","vps"]){
       await p.locator(`[data-os=${platform}]`).press("Enter");
       if(["linux","vps","casaos"].includes(platform)){
-       assert.equal(await p.locator("#guide > section pre").first().textContent(),"curl -fsSL https://unddasnoch.github.io/spielhafen-site/install.sh | sh -s -- "+(platform==="casaos"?"lan":"local"));
+       const commands=p.locator("#guide > section pre");
+       assert.match(await commands.first().textContent(),/apt-get update .*curl ca-certificates .*prepare\.sh/);
+       assert.equal(await commands.nth(1).textContent(),"curl -fsSL https://unddasnoch.github.io/spielhafen-site/install.sh | sh -s -- "+(platform==="casaos"?"lan":"local"));
        await fit();
        await p.locator("#guide > details > summary").press("Enter");
       }

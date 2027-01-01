@@ -2,6 +2,8 @@
 
 ## [2.0.0-dev] - 2027-01-01
 
+- Added: Separates Kopierfeld für die Paketvorbereitung auf Debian und Ubuntu, einschließlich CasaOS mit APT.
+
 - Added: Website-Schnellstart für Linux-Terminals mit privatem Einrichtungscode, optionalem LAN-Modus für CasaOS und separatem SSH-Zugang für VPS.
 
 - Changed: Abgleich von README und Website mit dem gemeinsamen Spielinventar und dem geprüften Quellstand der Installationsanleitung.
