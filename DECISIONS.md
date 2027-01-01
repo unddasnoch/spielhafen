@@ -1,5 +1,15 @@
 # Entscheidungen
 
+## 01.01.2027 · Diagnose und Selbstheilung
+
+Diagnosen erscheinen an der betroffenen Serverkarte mit Logberechtigung. SH-101 Port, SH-102 Verbindung, SH-103 Docker-OOM, SH-104 Heap, SH-105 Konfiguration, SH-106 Welt, SH-107 Speicherplatz, SH-108 unklarer Abbruch, SH-109 wiederholte Fehler, SH-110 fehlende Messwerte. Nur das Docker-OOM-Kennzeichen bestätigt einen OOM-Abbruch. Die begrenzte Auswertung bekannter Logmuster kann frühere Ereignisse enthalten oder unbekannte Meldungen übersehen. Der Export baut ein neues JSON-Dokument ausschließlich aus festgelegten Hilfetexten, Code und booleschen Angaben auf. Benachrichtigungen bleiben im Panel.
+
+Die Wiederverbindung wartet 2,5, 5 und 10 Sekunden. Die Auftragswarteschlange behält ihre eigene Begrenzung bei. Das Panel startet keine gestoppten Spiele aufgrund einer Diagnose. Für verwaltete Startanforderungen nach Fehlern gelten maximal drei Versuche in zwei Minuten und Wartezeiten. Der Monitor sperrt beobachtete Absturzserien und kritische Fehler im laufenden Prozess. Nach manueller Prüfung und Korrektur den Zustand über die Hostverwaltung kontrollieren. Die Sperre gilt für Spielhafens Engine und ändert keine externen Docker-Neustartrichtlinien. Keine automatische Weltreparatur, Wiederherstellung, Portänderung oder RAM-Erhöhung.
+
+`POST /api/v2/diagnosis/ports` benötigt zusätzlich Netzwerkrechte und prüft vor und nach der Docker-Abfrage. Kandidaten ergeben sich aus dem Spielprofil einschließlich zusammengehöriger Ports, Docker-Bindings, Reservierungen, Gateway-Leases und Auftragssperren. Der Panel-Container kann fremde Hostprozesse nicht zuverlässig erkennen. Vor einer Übernahme muss die vollständige Gruppe im Hostnetz erneut geprüft werden.
+
+Reproduktion: `deploy/Dockerfile.v2` mit `build` und `runtime` als `spielhafen-v2:g21-build` und `spielhafen-v2:g21-runtime` bauen. `SH_G21=1` mit `node scripts/check-inventory-live.mjs` für Port, zusätzlich `SH_FAULT=world`, `config`, `network` oder `heap` für die weiteren Fälle. `node scripts/check-workspace.mjs` prüft beide Sprachen, Export und Abbruch.
+
 ## 01.01.2027 · Ersteinrichtung
 
 Für eine neue Testinstallation `PANEL_V2_FRESH=1` und `PANEL_V2_ROOT` auf einen leeren privaten Ordner setzen (0700, UID 1000). TLS-Zertifikat, Schlüssel und `PANEL_ORIGIN` separat konfigurieren. Der erste Start erzeugt exklusiv `generation-0`. Ein vorhandenes aktives Inventar bleibt erhalten. Bei einem abgebrochenen Datenbankaufbau den Ordner zur Diagnose aufbewahren und einen neuen leeren Ordner verwenden.

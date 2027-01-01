@@ -36,6 +36,7 @@ function InventoryView({en}:{en:boolean}){
   const [inventory,set]=useState<Inventory>();
   const [error,fail]=useState("");
   const [attempt,retry]=useState(0);
+  const [paused,pauseRetries]=useState(false),[round,count]=useState(0);
   const [busy,wait]=useState(false),[notice,notify]=useState("");
   async function authenticate(form?:HTMLFormElement){
     wait(true);notify("");
@@ -54,7 +55,13 @@ function InventoryView({en}:{en:boolean}){
     finally{wait(false)}
   }
   useEffect(()=>{
-    let active=true,revision=0,timer:number,stream:EventSource|undefined;
+    if(paused)return;
+    let active=true,revision=0,timer:number,stream:EventSource|undefined,tries=0;
+    function reconnect(){
+      clearTimeout(timer);set(undefined);fail("unavailable");
+      if(tries>=3){pauseRetries(true);return}
+      count(++tries);timer=window.setTimeout(read,2500*2**(tries-1))
+    }
     async function read(){
       stream?.close();
       clearTimeout(timer);
@@ -68,7 +75,7 @@ function InventoryView({en}:{en:boolean}){
         if(!active||current!==revision)return;
         set(undefined);
         fail((e as {code?:string})?.code==="forbidden"?"forbidden":"unavailable");
-        if((e as {code?:string})?.code!=="forbidden")timer=window.setTimeout(read,10000);
+        if((e as {code?:string})?.code!=="forbidden")reconnect();
         return;
       }
       const source=stream=events();
@@ -79,19 +86,19 @@ function InventoryView({en}:{en:boolean}){
       };
       source.onmessage=event=>{
         if(!active||current!==revision)return;
-        try{set(JSON.parse(event.data));reset()}catch{source.close();void read()}
+        try{set(JSON.parse(event.data));tries=0;count(0);reset()}catch{source.close();reconnect()}
       };
       source.onerror=()=>{
         if(!active||current!==revision)return;
         source.close();clearTimeout(timer);set(undefined);
-        timer=window.setTimeout(read,2500);
+        reconnect();
       };
       reset();
     }
     document.addEventListener("visibilitychange",read);
     void read();
     return ()=>{active=false;stream?.close();clearTimeout(timer);document.removeEventListener("visibilitychange",read)};
-  },[attempt]);
+  },[attempt,paused]);
   const refresh=()=>{set(undefined);fail("");retry(n=>n+1)};
   if(error==="forbidden")return <Welcome en={en} refresh={refresh}><form className="inventory-login" onSubmit={e=>{e.preventDefault();void authenticate(e.currentTarget)}}>
     <h2>{en?"Sign in":"Anmelden"}</h2>
@@ -101,8 +108,10 @@ function InventoryView({en}:{en:boolean}){
     {notice&&<p role="alert">{notice}</p>}
     <button disabled={busy}>{en?"Sign in":"Anmelden"}</button>
   </form><Join en={en}/></Welcome>;
-  if(error)return <><p>{en?"Server inventory unavailable. Check the panel connection.":"Serverliste nicht verfügbar. Prüfe die Panelverbindung."}</p>
-    <button onClick={()=>{fail("");retry(n=>n+1)}}>{en?"Retry":"Erneut versuchen"}</button></>;
+  if(error)return <div className="surface"><p role="alert">SH-102 · {en?"Server inventory unavailable. Check the panel connection.":"Serverliste nicht verfügbar. Prüfe die Panelverbindung."}</p>
+    <p>{paused?(en?"Automatic retries stopped.":"Automatische Versuche gestoppt."):`${en?"Reconnect":"Wiederverbindung"} ${round}/3`}</p>
+    {!paused&&<button onClick={()=>pauseRetries(true)}>{en?"Cancel retries":"Versuche abbrechen"}</button>}
+    <button onClick={()=>{pauseRetries(false);count(0);refresh()}}>{en?"Retry":"Erneut versuchen"}</button></div>;
   if(!inventory)return <p role="status">{en?"Loading servers…":"Server werden geladen …"}</p>;
   return <><button className="logout" disabled={busy} onClick={()=>void authenticate()}>{en?"Sign out":"Abmelden"}</button>
     {notice&&<p role="alert">{notice}</p>}

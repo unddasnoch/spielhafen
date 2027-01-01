@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
 import "./server-cards.css";
+import {Diagnosis} from "./diagnosis.tsx";
 import {useState} from "react";
 
 const states={
@@ -7,6 +8,7 @@ const states={
   installing:["Installation läuft","Installing"],failed:["Fehler","Failed"],unknown:["Unbekannt","Unknown"]
 } as const;
 export type ServerSnapshot={
+  diagnosis?:string;loop?:boolean;portCheck?:boolean;
   id:string;name:string;game:string;cover?:string;version?:string;
   state:keyof typeof states;observedAt?:number;
   players?:number;capacity?:number;cpuPercent?:number;ramBytes?:number;diskBytes?:number;
@@ -73,6 +75,7 @@ export function ServerCards({servers,en,now}:{servers:ServerSnapshot[];en:boolea
         <strong data-state={state}>{live&&s.gameReady?t("Spiel antwortet","Game responding"):live?t("Container läuft","Container running"):states[state][en?1:0]}</strong>
         {!fresh&&<p>{t("Keine aktuellen Messwerte. Verbindung prüfen.","No recent readings. Check the connection.")}</p>}
       </header>
+      <Diagnosis key={s.id+":"+s.diagnosis+":"+s.portCheck} s={s} en={en}/>
       {selected&&<nav aria-label={t("Serverdetails","Server details")}>{tabs.map(item=><button key={item.id} aria-pressed={item===active} onClick={()=>choose(item.id)}>{item.name}</button>)}</nav>}
       {active.id==="logs"?<div className="state-log">
         {!!s.dropped&&<p>{s.dropped} {t("ältere Einträge ausgelassen","older entries omitted")}</p>}

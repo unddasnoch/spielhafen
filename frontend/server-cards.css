@@ -1,3 +1,8 @@
+.diagnosis{margin:0 1rem 1rem;padding:.8rem;background:#30271e;border:1px solid #98764a;border-radius:.75rem;overflow-wrap:anywhere}
+.diagnosis summary{color:#ffda99;cursor:pointer}
+.diagnosis small{display:block;color:#eadac8;margin:.6rem 0}
+.diagnosis h3{margin-top:1rem}
+.diagnosis button{margin:.5rem 0}
 .server-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));gap:1rem}
 .server-cards article{min-width:0;overflow-wrap:anywhere;border:1px solid #335361;background:#101f2a;border-radius:1rem;overflow:hidden}
 .server-cards img{width:100%;aspect-ratio:460/215;object-fit:cover}

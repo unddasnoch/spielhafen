@@ -30,6 +30,9 @@ type Reservation struct {
 }
 
 func ReservePorts(ctx context.Context, db *sql.DB, b Bindings, probe Availability) (Reservation, error) {
+	return reserve(ctx, db, b, probe, false)
+}
+func reserve(ctx context.Context, db *sql.DB, b Bindings, probe Availability, preview bool) (Reservation, error) {
 	var empty Reservation
 	if probe == nil || b.Endpoint.Validate(b.Profile) != nil || b.Base < 1024 || b.Base > 65535 {
 		return empty, ErrInvalid
@@ -42,14 +45,16 @@ func ReservePorts(ctx context.Context, db *sql.DB, b Bindings, probe Availabilit
 	}
 	defer tx.Rollback()
 	// Take the SQLite write lock before reading any existing reservation.
-	if _, e = tx.Exec("INSERT OR IGNORE INTO host_network(host_id) VALUES(?)", b.Host); e != nil {
-		return empty, e
+	if !preview {
+		if _, e = tx.Exec("INSERT OR IGNORE INTO host_network(host_id) VALUES(?)", b.Host); e != nil {
+			return empty, e
+		}
 	}
 	var count int
 	if tx.QueryRow("SELECT count(*) FROM servers WHERE id=? AND host_id=?", b.Server, b.Host).Scan(&count) != nil || count != 1 {
 		return empty, ErrInvalid
 	}
-	if tx.QueryRow("SELECT count(*) FROM ports WHERE server_id=?", b.Server).Scan(&count) != nil || count != 0 {
+	if tx.QueryRow("SELECT count(*) FROM ports WHERE server_id=?", b.Server).Scan(&count) != nil || count != 0 && !preview {
 		return empty, ErrBusy
 	}
 	occupied, e := probe.Published(ctx, b.Host)
@@ -124,20 +129,20 @@ func ReservePorts(ctx context.Context, db *sql.DB, b Bindings, probe Availabilit
 				return nil, false
 			}
 			for _, x := range occupied {
-				if p.Conflicts(x) {
+				if p.Conflicts(x) || preview && p.Host == x.Host && p.Protocol == x.Protocol {
 					return nil, false
 				}
 			}
 		}
 		for _, p := range ports {
-			if !probe.HostFree(ctx, b.Host, p) {
+			if !preview && !probe.HostFree(ctx, b.Host, p) {
 				return nil, false
 			}
 		}
 		return ports, true
 	}
 	ports, ok := fits(b.Base)
-	if !ok {
+	if !ok || preview {
 		for n := 1; n <= 64 && ctx.Err() == nil; n++ {
 			for _, base := range []int{b.Base + n, b.Base - n, 20000 + n} {
 				if alt, free := fits(base); free {

@@ -10,11 +10,14 @@ import (
 	"github.com/moby/moby/client"
 	"io"
 	"net"
+	"strings"
 	"time"
 )
 
 // Observation is read-only. Legacy targets cannot be used for Engine.Change.
 type Observation struct {
+	Fault      string `json:"-"`
+	Restarts   int    `json:"-"`
 	counters   counters
 	Files      []string `json:"files,omitempty"`
 	Extensions []string `json:"extensions,omitempty"`
@@ -50,6 +53,18 @@ func consoleSummary(src io.Reader) ([]string, bool) {
 		raw = raw[8+n:]
 		code := ""
 		switch {
+		case bytes.Contains(line, []byte("FAILED TO BIND TO PORT")), bytes.Contains(line, []byte("Address already in use")):
+			code = "port"
+		case bytes.Contains(line, []byte("Failed to load level.dat")), bytes.Contains(line, []byte("Corrupt world")), bytes.Contains(line, []byte("Failed to read chunk")):
+			code = "world"
+		case bytes.Contains(line, []byte("Failed to parse configuration")), bytes.Contains(line, []byte("Invalid configuration")), bytes.Contains(line, []byte("Failed to load server.properties")):
+			code = "config"
+		case bytes.Contains(line, []byte("Network is unreachable")), bytes.Contains(line, []byte("Temporary failure in name resolution")):
+			code = "network"
+		case bytes.Contains(line, []byte("OutOfMemoryError")):
+			code = "heap"
+		case bytes.Contains(line, []byte("No space left on device")):
+			code = "disk"
 		case bytes.Contains(line, []byte("]: Done (")):
 			code = "ready"
 		case bytes.Contains(line, []byte("]: Saving chunks")):
@@ -209,7 +224,8 @@ func (e *Engine) Observe(ctx context.Context, owner, kind, id, volume string) Ob
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2500*time.Millisecond)
 	defer cancel()
-	var endpoint string
+	var endpoint, fault string
+	var restarts int
 	inspect := func() (string, string) {
 		result, err := e.cli.ContainerInspect(ctx, id, client.ContainerInspectOptions{})
 		c := result.Container
@@ -235,6 +251,8 @@ func (e *Engine) Observe(ctx context.Context, owner, kind, id, volume string) Ob
 				endpoint = net.JoinHostPort(bridge.IPAddress.String(), "25565")
 			}
 		}
+		restarts = c.RestartCount
+		fault = exitFault(string(c.State.Status), c.State.Error, c.State.ExitCode, c.State.OOMKilled)
 		switch c.State.Status {
 		case "running":
 			return c.ID, "running"
@@ -251,9 +269,17 @@ func (e *Engine) Observe(ctx context.Context, owner, kind, id, volume string) Ob
 	if container == "" {
 		return unknown
 	}
-	o := Observation{State: state}
+	o := Observation{State: state, Fault: fault, Restarts: restarts}
 	if kind == "minecraft" {
 		e.javaDetails(ctx, container, &o)
+	}
+	if fault == "exit" || state == "starting" && fault == "" {
+		logs, err := e.cli.ContainerLogs(ctx, container, client.ContainerLogsOptions{ShowStdout: true, ShowStderr: true, Tail: "100"})
+		if err == nil {
+			events, _ := consoleSummary(logs)
+			logs.Close()
+			o.Fault = logFault(events, fault)
+		}
 	}
 	if state == "running" {
 		if endpoint != "" {
@@ -276,4 +302,35 @@ func (e *Engine) Observe(ctx context.Context, owner, kind, id, volume string) Ob
 	}
 	o.ObservedAt = time.Now().UnixMilli()
 	return o
+}
+
+func exitFault(state, msg string, exit int, oom bool) string {
+	if state == "running" {
+		return ""
+	}
+	msg = strings.ToLower(msg)
+	switch {
+	case oom:
+		return "oom"
+	case strings.Contains(msg, "port is already allocated"), strings.Contains(msg, "address already in use"):
+		return "port"
+	case strings.Contains(msg, "no space left on device"):
+		return "disk"
+	case strings.Contains(msg, "network is unreachable"):
+		return "network"
+	case state == "dead" || exit != 0 || msg != "":
+		return "exit"
+	}
+	return ""
+}
+
+func logFault(events []string, otherwise string) string {
+	for _, priority := range []string{"world", "disk", "heap", "config", "port", "network"} {
+		for _, v := range events {
+			if v == priority {
+				return v
+			}
+		}
+	}
+	return otherwise
 }

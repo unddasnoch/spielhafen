@@ -6,6 +6,7 @@
     "description": "Breaking changes require a new URL major. GET is repeatable. Never retry writes without durable idempotency support. Requests time out after 5 seconds."
   },
   "paths": {
+    "/api/v2/diagnosis/ports":{"post":{"operationId":"portPreview","security":[{"session":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PortRequest"}}}},"responses":{"200":{"description":"Unreserved candidate group; host check required","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PortPreview"}}}},"default":{"$ref":"#/components/responses/Failure"}}}},
     "/api/v2/setup":{"post":{"operationId":"setup","security":[{},{"session":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/SetupInput"}}}},"responses":{"200":{"description":"Local onboarding progress","content":{"application/json":{"schema":{"$ref":"#/components/schemas/SetupState"}}}},"default":{"$ref":"#/components/responses/Failure"}}}},
     "/api/v2/draft":{"post":{"operationId":"draft","security":[{"session":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DraftInput"}}}},"responses":{"200":{"description":"Sanitized editor draft","content":{"application/json":{"schema":{"$ref":"#/components/schemas/DraftResult"}}}},"default":{"$ref":"#/components/responses/Failure"}}}},
     "/api/v2/security/mask":{"post":{"operationId":"mask","security":[{"session":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/VaultInput"}}}},"responses":{"200":{"description":"Credential status","content":{"application/json":{"schema":{"$ref":"#/components/schemas/VaultResult"}}}},"default":{"$ref":"#/components/responses/Failure"}}}},
@@ -217,6 +218,8 @@
       }
     },
     "schemas": {
+      "PortRequest":{"type":"object","required":["server"],"properties":{"server":{"type":"string"}}},
+      "PortPreview":{"type":"object","required":["ports"],"properties":{"ports":{"type":"array","items":{"type":"string"}}}},
       "SetupInput":{"type":"object","required":["operation"],"properties":{"operation":{"type":"string","enum":["status","claim","mode","configure","back","test","finish"]},"login":{"type":"string"},"password":{"type":"string","writeOnly":true},"code":{"type":"string","writeOnly":true},"mode":{"type":"string"},"goal":{"type":"string"}}},
       "SetupState":{"type":"object","required":["step"],"properties":{"step":{"type":"integer"},"mode":{"type":"string"},"goal":{"type":"string"},"cpus":{"type":"integer"},"free":{"type":"integer"}}},
       "DraftInput":{"type":"object","required":["operation","game"],"properties":{"operation":{"type":"string","enum":["read","save","reset"]},"game":{"type":"string"},"revision":{"type":"integer"},"name":{"type":"string"},"mode":{"type":"string"},"variant":{"type":"string"},"values":{"type":"object","additionalProperties":{"type":"string"}},"enabled":{"type":"array","items":{"type":"string"}}}},
@@ -323,6 +326,9 @@
           "update":{"type":"string","enum":["current","available"]},
           "diskBytes":{"type":"number"},
           "gameReady":{"type":"boolean"},
+          "diagnosis":{"type":"string"},
+          "loop":{"type":"boolean"},
+          "portCheck":{"type":"boolean"},
           "files":{"type":"array","items":{"type":"string"}},
           "extensions":{"type":"array","items":{"type":"string"}},
           "console":{"type":"array","items":{"type":"string"}},

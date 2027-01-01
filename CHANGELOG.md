@@ -2,6 +2,9 @@
 
 ## [2.0.0-dev] - 2027-01-01
 
+- Added: Zehn Diagnosecodes mit Plattformhilfe, geschützte Vorschläge für Portgruppen und lokaler Diagnoseexport ohne Rohprotokolle.
+- Changed: Wiederverbindung begrenzt und abbrechbar. Startversuche nach Abbrüchen werden begrenzt und bei kritischen Beobachtungen gesperrt.
+
 - Added: Fünfstufige Ersteinrichtung für neue private 2.0-Testinstallationen mit lokalem Einmalcode, Fortsetzung nach Neustart und lokalem Java-Statustest. Die Modusauswahl öffnet keine Ports.
 
 - Added: Responsive DE/EN-Navigation, Katalog mit Favoriten, Verlauf und Varianten, geschützte Entwürfe, Tresoransicht und animierte Netzwerkwege in der 2.0-Entwicklungsansicht.

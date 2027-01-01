@@ -1,4 +1,12 @@
-# Spielhafen 2.0 · Etappe 20 · 01.01.2027
+# Spielhafen 2.0 · Etappe 21 · 01.01.2027
+
+**G21 im isolierten Prüfstand bestanden.** Vor Etappe 22 Freigabe abwarten. Zehn Diagnosecodes, Hilfen auf Deutsch und Englisch, Abbruch der Wiederverbindung, Schutz vor wiederholten Starts und lokaler JSON-Export.
+
+- T21.1: Tatsächlich belegter TCP-Port im isolierten Netz; vollständige TCP/UDP-Alternative per Bind-Test geprüft, keine Reservierung. HTTPS-Vorschau mit Docker-Inventar, Rechte- und CSRF-Prüfung. Hostbelegung außerhalb von Docker bleibt vor einer Änderung separat zu prüfen.
+- T21.2: Fünf Docker-Testcontainer mit kontrolliertem Exit und simulierten Meldungen zu Port, Netzwerk, Heap, Konfiguration und Welt. Chrome über HTTPS zeigte die erwarteten Hinweise; kein Wiederanlauf. Docker-OOM-Kennzeichen und Exit 137 getrennt im Go-Test geprüft. Kein realer Speichermangel ausgelöst, keine Welt beschädigt.
+- T21.3: Zehn Downloads pro Sprache in Chrome und fünf HTTPS-Downloads auf Testmarker geprüft. Abbruch und Ausschöpfen der drei Wiederverbindungsversuche geprüft. Docker-Race-Build, vet, TypeScript, Client, Vorlagen, Browser und 305 Node-Tests bestanden, drei übersprungen.
+
+## Etappe 20
 
 **G20 im isolierten Prüfstand bestanden.** Freigabe vor Etappe 21 abwarten. Der lokale Testserver beantwortet die Java-Statusabfrage innerhalb des Panels. Eine spielbare Welt und eine persönliche Einsteigerprüfung bleiben offen.
 

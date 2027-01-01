@@ -100,11 +100,35 @@ try{
   await page.locator(".bar .tools button").last().click();
   await page.waitForFunction(()=>document.querySelector(".catalog-grid").scrollTop>0);
   await go("servers");
+  for(const [index,diagnosis] of ["port","network","oom","heap","config","world","disk","exit","loop","unknown"].entries()){
+    const sample={...servers[0],diagnosis,loop:diagnosis==="loop",name:"private-marker",history:["password=private-marker"],addresses:["token=private-marker"],console:["private-marker"]};
+    await page.evaluate(s=>window.emit([s]),sample);
+    const code=`SH-${101+index}`;
+    const box=page.locator(".diagnosis").filter({hasText:code});
+    await box.locator(":scope > summary").click();
+    await fit(code);
+    const download=page.waitForEvent("download");
+    await box.locator("button").last().click();
+    const file=readFileSync(await (await download).path(),"utf8");
+    assert(!file.includes("private-marker"));
+    assert.equal(JSON.parse(file).code,code);
+  }
+  await page.evaluate(s=>window.emit(s),servers);
   await page.keyboard.type("abc");
   assert.equal(await page.locator("input[type=search]").count(),0);
   assert(!await page.evaluate(()=>JSON.stringify(localStorage).includes("TestSecret")));
+  let requests=0;
+  await page.route("https://panel.invalid/api/v2/servers",r=>{requests++;return r.fulfill({status:503,json:{code:"unavailable"}})});
+  await page.reload();
+  await page.getByText(locale==="de"?"Versuche abbrechen":"Cancel retries",{exact:true}).click();
+  await page.getByText(/Automatische Versuche gestoppt|Automatic retries stopped/).waitFor();
+  assert.equal(requests,1);
+  await page.getByText(locale==="de"?"Erneut versuchen":"Retry",{exact:true}).click();
+  await page.getByText(/Automatische Versuche gestoppt|Automatic retries stopped/).waitFor({timeout:26000});
+  assert.equal(requests,5);
   await page.close();
  }
  assert.deepEqual(errors,[]);
+ console.log("DE/EN: ten diagnoses, marker-free downloads, cancel and retry limit OK");
  console.log("Chrome DE/EN 320/390/768/1024/1440, 1× and 2× layout, navigation, dialog, IME, favorites, draft OK");
 }finally{await browser.close()}

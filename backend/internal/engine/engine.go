@@ -32,11 +32,13 @@ func (t Target) valid() bool {
 }
 
 type Engine struct {
-	cli     *client.Client
-	changes sync.Mutex
-	mu      sync.RWMutex
-	state   map[string]Status
-	online  bool
+	cli           *client.Client
+	changes       sync.Mutex
+	failedStarts  map[string][]time.Time
+	blockedStarts map[string]bool
+	mu            sync.RWMutex
+	state         map[string]Status
+	online        bool
 }
 
 func New() (*Engine, error) {
@@ -154,6 +156,9 @@ func (e *Engine) Change(ctx context.Context, t Target, action string, memory int
 		if c.State.Running {
 			return nil
 		}
+		if !e.allowStart(t.ID, time.Now(), c.State.OOMKilled, c.State.ExitCode, c.RestartCount) {
+			return conflict
+		}
 		_, err = e.cli.ContainerStart(ctx, t.ID, client.ContainerStartOptions{})
 	case "stop":
 		if !c.State.Running {
@@ -171,6 +176,41 @@ func (e *Engine) Change(ctx context.Context, t Target, action string, memory int
 		return conflict
 	}
 	return err
+}
+
+// Called under changes. A successful clean stop clears earlier failures.
+func (e *Engine) allowStart(id string, now time.Time, oom bool, exit, restarts int) bool {
+	if e.failedStarts == nil {
+		e.failedStarts = map[string][]time.Time{}
+	}
+	for key, attempts := range e.failedStarts {
+		if now.Sub(attempts[len(attempts)-1]) >= 2*time.Minute {
+			delete(e.failedStarts, key)
+		}
+	}
+	if e.blockedStarts[id] || oom || exit != 0 && restarts >= 3 {
+		return false
+	}
+	if exit == 0 {
+		delete(e.failedStarts, id)
+		return true
+	}
+	hits := e.failedStarts[id]
+	for len(hits) > 0 && now.Sub(hits[0]) >= 2*time.Minute {
+		hits = hits[1:]
+	}
+	if len(hits) >= 3 || len(hits) > 0 && now.Sub(hits[len(hits)-1]) < time.Second*(1<<len(hits)) {
+		return false
+	}
+	e.failedStarts[id] = append(hits, now)
+	return true
+}
+
+// Replace the observed safety interlocks as a single inventory snapshot.
+func (e *Engine) SetStartBlocks(ids map[string]bool) {
+	e.changes.Lock()
+	defer e.changes.Unlock()
+	e.blockedStarts = ids
 }
 func (e *Engine) Stats(ctx context.Context, t Target) (uint64, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)

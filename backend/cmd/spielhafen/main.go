@@ -73,6 +73,7 @@ func main() {
 		defer closeDB()
 		mux := http.NewServeMux()
 		mux.HandleFunc("/api/v2/setup", security.Setup(root, docker.Ping))
+		mux.HandleFunc("/api/v2/diagnosis/ports", security.PortPreview(engine.PortInventory{Engine: docker}))
 		mux.Handle("/api/v2/security/login", security)
 		mux.Handle("/api/v2/security/logout", security)
 		mux.HandleFunc("/api/v2/events", security.Events)

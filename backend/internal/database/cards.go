@@ -14,10 +14,13 @@ import (
 )
 
 type serverCard struct {
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	Game    string `json:"game"`
-	Version string `json:"version,omitempty"`
+	Diagnosis string `json:"diagnosis,omitempty"`
+	Loop      bool   `json:"loop,omitempty"`
+	PortCheck bool   `json:"portCheck,omitempty"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Game      string `json:"game"`
+	Version   string `json:"version,omitempty"`
 	reading
 	Addresses []string `json:"addresses,omitempty"`
 	Capacity  *int     `json:"capacity,omitempty"`
@@ -88,6 +91,10 @@ func (s *Security) Cards(w http.ResponseWriter, r *http.Request) {
 		if p.permits("local", card.ID, "read") {
 			card.reading = s.live.get(identity{card.ID, card.Game, id, volume})
 			can := func(action string) bool { return p.permits("local", card.ID, action) }
+			if can("logs") {
+				card.Diagnosis, card.Loop = diagnose(card.reading)
+				card.PortCheck = can("network") && card.Diagnosis == "port" && port.Valid && port.Int64 >= 1024 && port.Int64 <= 65535
+			}
 			if !can("console") {
 				card.Console = nil
 				card.Truncated = false

@@ -1,4 +1,6 @@
-// Generated from OpenAPI: 36d91b75087fdcb18b8ebdee22e3d1e3f8b114b3522afd4ca0fc6c0bf0ca1750
+// Generated from OpenAPI: 089c553bdc3ef571e46aa85c3dac1ac6422a000e401fdc07c145c16b88786b78
+export type PortRequest={server:string};
+export type PortPreview={ports:string[]};
 export type SetupInput={operation:"status"|"claim"|"mode"|"configure"|"back"|"test"|"finish";login?:string;password?:string;code?:string;mode?:string;goal?:string};
 export type SetupState={step:number;mode?:string;goal?:string;cpus?:number;free?:number};
 export type DraftInput={operation:"read"|"save"|"reset";game:string;revision?:number;name?:string;mode?:string;variant?:string;values?:Record<string,string>;enabled?:string[]};
@@ -14,7 +16,7 @@ export type AuditEvent={at:string;actor:string;event:string;target:string};
 export type Cleanup={requestId:string;items:Candidate[]};
 export type Candidate={ID:string;Owner:string;Kind:string;Tag:string;State:string;KeepUntil:number;Reason:string;Bytes:number|null};
 export type Inventory={canReview?:boolean;requestId:string;servers:ServerCard[]};
-export type ServerCard={id:string;name:string;game:string;version?:string;state:"running"|"stopped"|"starting"|"installing"|"failed"|"unknown";backupAt:number|null;observedAt?:number;cpuPercent?:number;ramBytes?:number;addresses?:string[];capacity?:number;history?:string[];update?:"current"|"available";diskBytes?:number;gameReady?:boolean;files?:string[];extensions?:string[];console?:string[];truncated?:boolean;heap?:number;scheduled?:number;players?:number;dropped?:number};
+export type ServerCard={id:string;name:string;game:string;version?:string;state:"running"|"stopped"|"starting"|"installing"|"failed"|"unknown";backupAt:number|null;observedAt?:number;cpuPercent?:number;ramBytes?:number;addresses?:string[];capacity?:number;history?:string[];update?:"current"|"available";diskBytes?:number;gameReady?:boolean;diagnosis?:string;loop?:boolean;portCheck?:boolean;files?:string[];extensions?:string[];console?:string[];truncated?:boolean;heap?:number;scheduled?:number;players?:number;dropped?:number};
 export type Health={state:"starting"|"ready"|"engine_unavailable"|"invalid_config"|"maintenance"|"stopping";requestId:string};
 export type Failure={code:string;field?:string;requestId:string};
 export type Login={login:string;password:string;code?:string};
@@ -25,6 +27,11 @@ async function get<T>(path:string):Promise<T>{
   const body=await r.json();
   if(!r.ok)throw body as Failure;
   return body;
+}
+export async function portPreview(body:PortRequest,csrf=""):Promise<PortPreview>{
+  const r=await fetch("/api/v2/diagnosis/ports",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(5000)});
+  if(!r.ok)throw Error("denied");
+  return r.json();
 }
 export async function setup(body:SetupInput,csrf=""):Promise<SetupState>{
   const r=await fetch("/api/v2/setup",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(5000)});

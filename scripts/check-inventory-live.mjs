@@ -4,9 +4,10 @@ import {randomUUID} from "node:crypto";
 import assert from "node:assert/strict";
 import {createServer} from "node:net";
 const {chromium}=createRequire(import.meta.url)("playwright-core");
-const tag=process.env.SH_G20==="1"?"g20":process.env.SH_G19==="1"?"g19":process.env.SH_G18==="1"?"g18":process.env.SH_G17==="1"?"g17":"g15";
+const tag=process.env.SH_G21==="1"?"g21":process.env.SH_G20==="1"?"g20":process.env.SH_G19==="1"?"g19":process.env.SH_G18==="1"?"g18":process.env.SH_G17==="1"?"g17":"g15";
 const docker=(...args)=>execFileSync("docker",args,{encoding:"utf8",timeout:180000}).trim();
 const prefix="sh-g15-"+randomUUID(),label="test.g15="+prefix;
+const fault=({config:["Invalid configuration","SH-105"],world:["Failed to load level.dat","SH-106"],network:["Network is unreachable","SH-102"],heap:["OutOfMemoryError","SH-104"]})[process.env.SH_FAULT]??["Address already in use","SH-101"];
 const volumes=[],containers=[];
 const volume=name=>{
   const id=docker("volume","create","--label",label,prefix+"-"+name);
@@ -30,7 +31,7 @@ try{
     const status=Buffer.from(JSON.stringify({version:{name:"fixture"},players:{online:2}}));
     require("node:net").createServer(c=>c.once("data",()=>c.end(Buffer.concat([Buffer.from([status.length+2,0,status.length]),status])))).listen(25565);
     for(let i=0;i<10000;i++)console.log('[main/WARN]: private-marker');
-    process.on('SIGTERM',()=>process.exit(0));
+    process.on('SIGTERM',()=>{if(${tag==="g21"}){console.error("${fault[0]} password=private-marker token=private-marker");process.exitCode=1;setImmediate(()=>process.exit(1))}else process.exit(0)});
   `);
   docker("run","--rm","--network","none","-v",`${temp}:/work`,"-v",`${process.cwd()}/backend:/src:ro`,
     "-e","SH_FIXTURE=/fixture","-e","SH_INVENTORY_FIXTURE=1","-e",`SH_CONTAINER_ID=${game}`,"-e",`SH_GAME_VOLUME=${data}`,
@@ -133,6 +134,20 @@ try{
       document.dispatchEvent(new Event("visibilitychange"));
     });
     await card.locator("[data-state=stopped]").waitFor();
+    if(tag==="g21"){
+      await card.locator(".diagnosis > summary").filter({hasText:fault[1]}).click();
+      if(fault[1]==="SH-101"){
+      await card.getByText("Alternativen prüfen",{exact:true}).click();
+      await card.getByText(/Vorschlag nach Docker/).waitFor();
+      }else assert.equal(await card.getByText("Alternativen prüfen",{exact:true}).count(),0);
+      const pending=page.waitForEvent("download");
+      await card.getByText("Diagnose exportieren",{exact:true}).click();
+      const report=(await import("node:fs")).readFileSync(await (await pending).path(),"utf8");
+      assert.equal(JSON.parse(report).code,fault[1]);
+      for(const value of [game,owner,"private-marker","Hafen 0","fixture-only-password",url])assert(!report.includes(value));
+      assert.equal(docker("inspect","--format","{{.State.Status}}",game),"exited");
+      console.log("OK HTTPS Docker exit",fault[1],"redacted download, no automatic start");
+    }
     if(tag==="g19"){
       await page.click('[href="#catalog"]');
       await page.fill('input[type=search]',"valheim");

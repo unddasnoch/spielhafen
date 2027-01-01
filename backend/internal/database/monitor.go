@@ -14,6 +14,8 @@ import (
 
 type identity struct{ Owner, Kind, ID, Volume string }
 type reading struct {
+	Unexpected []int64 `json:"-"`
+	Locked     bool    `json:"-"`
 	engine.Observation
 	History []string `json:"history,omitempty"`
 	Dropped int      `json:"dropped,omitempty"`
@@ -28,6 +30,21 @@ func (m *monitor) put(k identity, o engine.Observation) {
 	m.Lock()
 	defer m.Unlock()
 	old := m.data[k]
+	if o.ObservedAt > 0 {
+		cut := o.ObservedAt - 120000
+		for len(old.Unexpected) > 0 && old.Unexpected[0] < cut {
+			old.Unexpected = old.Unexpected[1:]
+		}
+		if (old.State == "running" || old.State == "starting") && (o.State == "failed" || o.State == "stopped" && o.Fault != "") {
+			old.Unexpected = append(old.Unexpected, o.ObservedAt)
+		}
+		if len(old.Unexpected) >= 3 || o.State == "starting" && o.Restarts >= 3 {
+			old.Locked = true
+		}
+		if o.State == "running" && len(old.Unexpected) == 0 && old.State == "running" && o.Restarts == old.Restarts {
+			old.Locked = false
+		}
+	}
 	if old.State == "running" && o.State == "running" && o.ObservedAt-old.ObservedAt <= 30000 {
 		o.Compare(old.Observation)
 	}
@@ -114,6 +131,15 @@ func (s *Security) track(ctx context.Context, e *engine.Engine) {
 				})
 			}
 			group.Wait()
+			blocks := map[string]bool{}
+			s.live.RLock()
+			for k, v := range s.live.data {
+				if v.Locked || v.Fault == "world" || v.Fault == "oom" || v.Fault == "disk" || v.Fault == "config" || v.Fault == "heap" {
+					blocks[k.ID] = true
+				}
+			}
+			s.live.RUnlock()
+			e.SetStartBlocks(blocks)
 		}
 		select {
 		case <-ctx.Done():
