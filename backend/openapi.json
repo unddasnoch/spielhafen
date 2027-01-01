@@ -67,6 +67,15 @@
         }
       }
     },
+    "/api/v2/access": {
+      "post": {
+        "operationId":"access",
+        "description":"Only accept is public. All other operations require a session and X-CSRF-Token.",
+        "security":[{},{"session":[]}],
+        "requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AccessInput"}}}},
+        "responses":{"200":{"description":"Access operation result","content":{"application/json":{"schema":{"$ref":"#/components/schemas/AccessResult"}}}},"default":{"$ref":"#/components/responses/Failure"}}
+      }
+    },
     "/api/v2/security/login": {
       "post": {
         "operationId": "login",
@@ -204,6 +213,18 @@
       }
     },
     "schemas": {
+      "AccessInput":{"type":"object","required":["operation"],"properties":{
+        "operation":{"type":"string","enum":["overview","check","custom","invite","accept","assign","remove","revoke"]},
+        "host":{"type":"string"},"server":{"type":"string"},"action":{"type":"string"},"actions":{"type":"array","items":{"type":"string"}},"role":{"type":"string"},"target":{"type":"string"},"name":{"type":"string"},"minutes":{"type":"integer"},"login":{"type":"string"},"password":{"type":"string","writeOnly":true},"invitation":{"type":"string","writeOnly":true}
+      }},
+      "AccessResult":{"type":"object","required":["ok","requestId"],"properties":{
+        "ok":{"type":"boolean"},"requestId":{"type":"string"},"owner":{"type":"boolean"},"role":{"type":"string"},"invitation":{"type":"string"},"expires":{"type":"integer"},
+        "devices":{"type":"array","items":{"$ref":"#/components/schemas/Device"}},"accounts":{"type":"array","items":{"$ref":"#/components/schemas/Account"}},"roles":{"type":"array","items":{"$ref":"#/components/schemas/CustomRole"}},"audit":{"type":"array","items":{"$ref":"#/components/schemas/AuditEvent"}}
+      }},
+      "Device":{"type":"object","required":["handle","login","created","expires","current"],"properties":{"handle":{"type":"string"},"login":{"type":"string"},"created":{"type":"integer"},"expires":{"type":"integer"},"current":{"type":"boolean"}}},
+      "Account":{"type":"object","required":["id","login","role"],"properties":{"id":{"type":"string"},"login":{"type":"string"},"role":{"type":"string"}}},
+      "CustomRole":{"type":"object","required":["id","name","actions"],"properties":{"id":{"type":"string"},"name":{"type":"string"},"actions":{"type":"string"}}},
+      "AuditEvent":{"type":"object","required":["at","actor","event","target"],"properties":{"at":{"type":"string"},"actor":{"type":"string"},"event":{"type":"string"},"target":{"type":"string"}}},
       "Cleanup":{"type":"object","required":["items","requestId"],"properties":{"requestId":{"type":"string"},"items":{"type":"array","items":{"$ref":"#/components/schemas/Candidate"}}}},
       "Candidate":{"type":"object","required":["ID","Owner","Kind","Tag","State","KeepUntil","Reason","Bytes"],"properties":{"ID":{"type":"string"},"Owner":{"type":"string"},"Kind":{"type":"string"},"Tag":{"type":"string"},"State":{"type":"string"},"KeepUntil":{"type":"integer"},"Reason":{"type":"string"},"Bytes":{"type":["integer","null"]}}},
       "Inventory": {

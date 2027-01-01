@@ -13,14 +13,17 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
+	"github.com/google/uuid"
 	"github.com/pquerna/otp/totp"
 	"golang.org/x/crypto/argon2"
 )
 
 type Security struct {
+	output               sync.RWMutex
 	live                 *monitor
 	db                   *sql.DB
 	legacy, keys, origin string
@@ -33,7 +36,7 @@ func NewSecurity(db *sql.DB, legacy, keys, origin string) (*Security, error) {
 	if e != nil || u.Scheme != "https" || u.Hostname() == "" || origin != "https://"+u.Host {
 		return nil, denied
 	}
-	return &Security{nil, db, legacy, keys, origin, time.Now, nil}, nil
+	return &Security{db: db, legacy: legacy, keys: keys, origin: origin, now: time.Now}, nil
 }
 
 type credential struct{ Salt, Digest string }
@@ -147,7 +150,7 @@ type input struct {
 func allowed(role, action, server, record string) bool {
 	switch action {
 	case "logout", "enroll":
-		return role == "owner" || role == "viewer" || role == "operator"
+		return defaults[role] != nil || strings.HasPrefix(role, "custom:")
 	case "read", "control", "reveal", "store", "mask":
 		if server == "" {
 			return false
@@ -186,6 +189,10 @@ func (s *Security) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !ok || dec.Decode(&b) != nil || dec.Decode(new(any)) != io.EOF || len(b.Password) > 1024 || len(b.Login) > 256 {
 		fail()
 		return
+	}
+	if action == "logout" || action == "enroll" {
+		s.output.Lock()
+		defer s.output.Unlock()
 	}
 	tx, e := s.db.BeginTx(r.Context(), nil)
 	if e != nil {
@@ -226,6 +233,9 @@ func (s *Security) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		sid := token()
 		csrf = token()
 		_, e = tx.Exec("INSERT INTO sessions VALUES(?,?,?,0,?)", sum(sid), id, s.now().Add(8*time.Hour).UnixMilli(), sum(csrf))
+		if e == nil {
+			_, e = tx.Exec("INSERT INTO devices VALUES(?,?,?)", sum(sid), uuid.NewString(), s.now().UnixMilli())
+		}
 		cookie = &http.Cookie{Name: "__Host-session", Value: sid, Secure: true, HttpOnly: true, Path: "/", SameSite: http.SameSiteStrictMode}
 		result["csrf"] = csrf
 	} else {
@@ -236,9 +246,16 @@ func (s *Security) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		sid := sum(c.Value)
 		e = tx.QueryRow(`SELECT a.id,a.role,a.record,a.login,s.csrf FROM accounts a JOIN sessions s ON a.id=s.account_id WHERE s.id=? AND revoked=0 AND expires>?`, sid, s.now().UnixMilli()).Scan(&id, &role, &record, &login, &csrf)
-		if e != nil || !same(csrf, sum(r.Header.Get("X-CSRF-Token"))) || !allowed(role, action, b.Server, record) {
+		if e != nil || !same(csrf, sum(r.Header.Get("X-CSRF-Token"))) {
 			fail()
 			return
+		}
+		if action != "logout" && action != "enroll" {
+			p, err := resolvePolicy(tx, id, role, record)
+			if err != nil || !slices.Contains([]string{"store", "mask", "reveal"}, action) || !p.check(tx, "local", b.Server, "secrets") {
+				fail()
+				return
+			}
 		}
 		if action == "logout" {
 			_, e = tx.Exec("UPDATE sessions SET revoked=1 WHERE id=?", sid)
@@ -326,7 +343,12 @@ func (s *Security) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if e != nil || tx.Commit() != nil {
+	if e != nil || audit(tx, s.now().UnixMilli(), id, action, func() string {
+		if action == "login" || action == "logout" || action == "enroll" {
+			return ""
+		}
+		return b.Server
+	}()) != nil || tx.Commit() != nil {
 		fail()
 		return
 	}

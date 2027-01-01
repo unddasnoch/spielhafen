@@ -3,6 +3,7 @@ import {useEffect,useState} from "react";
 import {createRoot} from "react-dom/client";
 import {status,serverCards,login,logout,events,type Health,type Inventory} from "./client.ts";
 import {ServerCards} from "./server-cards.tsx";
+import {AccessView,Join} from "./access.tsx";
 import {cleanupPreview,type Candidate} from "./client.ts";
 import "./style.css";
 const messages:Record<Health["state"]|"offline",[string,string]>={
@@ -90,14 +91,14 @@ function InventoryView({en}:{en:boolean}){
     void read();
     return ()=>{active=false;stream?.close();clearTimeout(timer);document.removeEventListener("visibilitychange",read)};
   },[attempt]);
-  if(error==="forbidden")return <form className="inventory-login" onSubmit={e=>{e.preventDefault();void authenticate(e.currentTarget)}}>
+  if(error==="forbidden")return <><form className="inventory-login" onSubmit={e=>{e.preventDefault();void authenticate(e.currentTarget)}}>
     <h2>{en?"Sign in":"Anmelden"}</h2>
     <label>{en?"Username":"Benutzername"}<input name="login" autoComplete="username" required maxLength={256}/></label>
     <label>{en?"Password":"Passwort"}<input name="password" autoComplete="current-password" type="password" required maxLength={1024}/></label>
     <label>{en?"Two-factor code (if enabled)":"Zwei-Faktor-Code (falls aktiviert)"}<input name="code" autoComplete="one-time-code" maxLength={40}/></label>
     {notice&&<p role="alert">{notice}</p>}
     <button disabled={busy}>{en?"Sign in":"Anmelden"}</button>
-  </form>;
+  </form><Join en={en}/></>;
   if(error)return <><p>{en?"Server inventory unavailable. Check the panel connection.":"Serverliste nicht verfügbar. Prüfe die Panelverbindung."}</p>
     <button onClick={()=>{fail("");retry(n=>n+1)}}>{en?"Retry":"Erneut versuchen"}</button></>;
   if(!inventory)return <p role="status">{en?"Loading servers…":"Server werden geladen …"}</p>;
@@ -106,6 +107,7 @@ function InventoryView({en}:{en:boolean}){
     {notice&&<p role="alert">{notice}</p>}
     {!inventory.servers.length?<p>{en?"No servers assigned.":"Keine Server zugeordnet."}</p>:
       <ServerCards servers={inventory.servers} en={en} now={Date.now()}/>}
+    <AccessView en={en} servers={inventory.servers}/>
     {inventory.canReview&&<CleanupView en={en}/>}</>;
 }
 function App(){

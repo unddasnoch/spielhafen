@@ -21,6 +21,7 @@ import (
 )
 
 type TaskSpec struct {
+	Device                          string `json:",omitempty"`
 	Kind, Server, Host, Image, Path string
 	Ports                           []uint16
 }
@@ -123,6 +124,9 @@ func (q *Queue) Submit(ctx context.Context, key string, s TaskSpec) (string, err
 		return "", e
 	}
 	defer tx.Rollback()
+	if !taskAllowed(tx, s, q.now().UnixMilli()) {
+		return "", denied
+	}
 	id := uuid.NewString()
 	now := q.now().UnixMilli()
 	result, e := tx.Exec("INSERT INTO tasks(id,request,spec,phase,activity) VALUES(?,?,?,'planned',?) ON CONFLICT(request) DO NOTHING", id, key, string(spec), now)
@@ -308,6 +312,23 @@ func (q *Queue) Step(ctx context.Context, id string, worker Executor) error {
 		}
 	}
 	change := func(next, reason string) error { return q.transition(ctx, j, next, reason) }
+	authorized := func() bool {
+		if j.Spec.Device == "" || j.Phase == "rollback" {
+			return true
+		}
+		tx, err := q.db.BeginTx(ctx, nil)
+		if err != nil {
+			return false
+		}
+		defer tx.Rollback()
+		return taskAllowed(tx, j.Spec, q.now().UnixMilli())
+	}
+	if !authorized() {
+		if j.Phase == "planned" || j.Phase == "checking" || j.Phase == "waiting" && j.Resume == "checking" {
+			return change("cancelled", "access_revoked")
+		}
+		return change("rollback", "cancel")
+	}
 	switch j.Command {
 	case "pause":
 		j.Resume = j.Phase
@@ -346,6 +367,9 @@ func (q *Queue) Step(ctx context.Context, id string, worker Executor) error {
 		if j.Phase == "verifying" {
 			result = Broken
 		} else {
+			if !authorized() {
+				return change("rollback", "cancel")
+			}
 			result = worker.Apply(phase, j, q.progress(phase, j))
 			if result == Complete {
 				result = worker.Observe(phase, j)

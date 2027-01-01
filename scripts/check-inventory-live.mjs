@@ -4,7 +4,7 @@ import {randomUUID} from "node:crypto";
 import assert from "node:assert/strict";
 import {createServer} from "node:net";
 const {chromium}=createRequire(import.meta.url)("playwright-core");
-const tag=process.env.SH_G17==="1"?"g17":"g15";
+const tag=process.env.SH_G18==="1"?"g18":process.env.SH_G17==="1"?"g17":"g15";
 const docker=(...args)=>execFileSync("docker",args,{encoding:"utf8",timeout:180000}).trim();
 const prefix="sh-g15-"+randomUUID(),label="test.g15="+prefix;
 const volumes=[],containers=[];
@@ -79,9 +79,50 @@ try{
       document.dispatchEvent(new Event("visibilitychange"));
     });
     await card.locator("[data-state=stopped]").waitFor();
-    if(tag==="g17"){
+    if(tag==="g17"||tag==="g18"){
       await page.getByText("Bereinigung prüfen",{exact:true}).click();
       await page.getByText(/Geschätzt freigebbar: 0 B/).waitFor();
+    }
+    if(tag==="g18"){
+      await page.getByText("Benutzer und Sitzungen",{exact:true}).click();
+      await page.getByText("Eigene Rolle erstellen",{exact:true}).click();
+      await page.fill(".access [name=name]","Archivteam");
+      await page.check('.access [value=backup]');
+      await page.locator(".access form button").click();
+      await page.locator(".access option",{hasText:"Archivteam"}).waitFor({state:"attached"});
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await page.getByText("Einladung für 1 Stunde erstellen",{exact:true}).click();
+      const code=await page.locator(".access code").innerText();
+      assert.equal(code.length,64);
+      const guest=await browser.newPage({ignoreHTTPSErrors:true,locale:"en",viewport:{width:320,height:760}});
+      guest.setDefaultTimeout(16000);
+      await guest.goto(url);
+      await guest.getByText("Use invitation",{exact:true}).click();
+      await guest.fill("[name=invite]",code);
+      await guest.fill("[name=user]","BrowserGuest");
+      await guest.fill("[name=new]","fixture-only-password");
+      await guest.getByText("Create account",{exact:true}).click();
+      await guest.getByText("Account created. Sign in above.",{exact:true}).waitFor();
+      await guest.fill("[name=invite]",code);
+      await guest.fill("[name=user]","BrowserReplay");
+      await guest.fill("[name=new]","fixture-only-password");
+      await guest.getByText("Create account",{exact:true}).click();
+      await guest.getByText("Check the invitation, username and password.",{exact:true}).waitFor();
+      await guest.fill("[name=login]","BrowserGuest");
+      await guest.fill("[name=password]","fixture-only-password");
+      await guest.click(".inventory-login button");
+      await guest.getByText("Hafen 0",{exact:true}).waitFor();
+      assert.equal(await guest.locator("article").count(),1);
+      await guest.getByText("Users and sessions",{exact:true}).click();
+      await guest.getByText("Active sessions",{exact:true}).waitFor();
+      assert.equal(await guest.locator(".access select").count(),0);
+      assert(await guest.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await page.getByText("Aktualisieren",{exact:true}).click();
+      await page.locator(".access fieldset > div").filter({hasText:"BrowserGuest"}).getByText("Widerrufen",{exact:true}).click();
+      await guest.waitForSelector("[name=login]");
+      assert.equal(await guest.locator("article").count(),0);
+      await guest.close();
+      console.log("OK HTTPS DE/EN invitation, viewer scope, session list, live revocation");
     }
     await page.getByText("Abmelden",{exact:true}).click();
     await page.waitForSelector("[name=login]");

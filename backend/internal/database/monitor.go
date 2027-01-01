@@ -177,25 +177,33 @@ func (s *Security) Events(w http.ResponseWriter, r *http.Request) {
 	defer tick.Stop()
 	started := false
 	for {
-		body, code := s.snapshot(r)
-		if code != 200 {
-			if !started {
-				http.Error(w, "forbidden", code)
+		if !func() bool {
+			// Revocation commits between frames. The write deadline bounds the lock.
+			s.output.RLock()
+			defer s.output.RUnlock()
+			body, code := s.snapshot(r)
+			if code != 200 {
+				if !started {
+					http.Error(w, "forbidden", code)
+				}
+				return false
 			}
-			return
-		}
-		if !started {
-			w.Header().Set("Content-Type", "text/event-stream")
-			w.Header().Set("Cache-Control", "no-store")
-			started = true
-		}
-		if controller.SetWriteDeadline(time.Now().Add(3*time.Second)) != nil {
-			return
-		}
-		if _, err := w.Write(append(append([]byte("data: "), body...), '\n', '\n')); err != nil || controller.Flush() != nil {
-			return
-		}
-		if controller.SetWriteDeadline(time.Time{}) != nil {
+			if !started {
+				w.Header().Set("Content-Type", "text/event-stream")
+				w.Header().Set("Cache-Control", "no-store")
+				started = true
+			}
+			if controller.SetWriteDeadline(time.Now().Add(3*time.Second)) != nil {
+				return false
+			}
+			if _, err := w.Write(append(append([]byte("data: "), body...), '\n', '\n')); err != nil || controller.Flush() != nil {
+				return false
+			}
+			if controller.SetWriteDeadline(time.Time{}) != nil {
+				return false
+			}
+			return true
+		}() {
 			return
 		}
 		select {

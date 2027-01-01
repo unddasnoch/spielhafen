@@ -59,6 +59,7 @@ func TestPreviewOwner(t *testing.T) {
 	}
 	check("GET", 200)
 	check("DELETE", 403)
+	spareOwner(t, s)
 	_, e = s.db.Exec("UPDATE accounts SET role='viewer' WHERE id='owner'")
 	must(t, e)
 	check("GET", 403)
@@ -103,6 +104,7 @@ func TestInventorySubscription(t *testing.T) {
 	if extra.StatusCode != 503 {
 		t.Fatal("stream quota")
 	}
+	spareOwner(t, s)
 	_, err = s.db.Exec(`UPDATE accounts SET role='viewer',record='{"servers":[]}' WHERE id='owner'`)
 	must(t, err)
 	if strings.Contains(frame(), "Hafen") {
@@ -164,6 +166,7 @@ func TestCardsScope(t *testing.T) {
 	if len(read(origin, 200)) != 5 {
 		t.Fatal("missing software or database")
 	}
+	spareOwner(t, s)
 	_, err = s.db.Exec(`UPDATE accounts SET role='viewer',record=json_object('servers',json_array(?)) WHERE id='owner'`, all[0].ID)
 	must(t, err)
 	if got := read(origin, 200); len(got) != 1 || got[0].ID != all[0].ID || len(got[0].History) != 0 || len(got[0].Files)+len(got[0].Console)+len(got[0].Extensions) != 0 {

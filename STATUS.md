@@ -1,6 +1,16 @@
-# Spielhafen 2.0 · Etappe 17 · 01.01.2027
+# Spielhafen 2.0 · Etappe 18 · 01.01.2027
 
-**G17 im isolierten Prüfstand bestanden.** Vor Etappe 18 Freigabe abwarten. Produktive Updateanbieter, Selbstupdate und automatische Bereinigung sind nicht aktiviert. Die HTTPS-Vorschau ist für Eigentümer mit Schema 8 verfügbar.
+**G18 im isolierten Prüfstand bestanden.** Vor Etappe 19 Freigabe abwarten. Schema 9 und HTTPS erforderlich. Keine automatische Produktivmigration.
+
+- Rollen: Eigentümer, Admin, Serververwalter, Moderator, Beobachter, bisheriger Operator und eigene Rollen. 455 direkte API-Prüfungen (7 Rollen × 5 Zielkombinationen × 12 Aktionen und eine unbekannte Aktion), ergänzt um eine gültige entfernte Zuordnung und negative Gegenproben. Geprüft wurde die Autorisierung. Die Prüfung startet keine Spielaktionen.
+- Einladungen: einmalige Annahme, Ablauf, erneute Verwendung und Kontenanmeldung geprüft. Eigene Rollen, Sitzungsübersicht, Widerruf, Auditlog sowie Schutz vor Löschung und Herabstufung des letzten Eigentümers.
+- T18.2: Wartender gerätegebundener Auftrag nach Widerruf abgebrochen. Rollenwechsel, Neuzuordnung und Kontolöschung entziehen Sitzungen. Chrome über HTTPS: eigener Rollenname, Einladung, abgelehnte Wiederverwendung, eingeschränkte Sicht des zweiten Benutzers und Widerruf bei laufendem Stream.
+- Docker-Build mit Go-Race-Tests, vet und Formatprüfung, OpenAPI-Client, TypeScript, Vorlagen und Chrome DE/EN geprüft. Node: 305 bestanden, drei übersprungen.
+- Grenzen: Die Oberfläche weist einen lokalen Server je neuer Zuordnung zu. Entfernte Hosts wurden mit SQLite-Testdaten geprüft. Die produktive Anbindung weiterer Spielaktionen und die persönliche Abnahme bleiben ausstehend.
+
+## Etappe 17
+
+**G17 im isolierten Prüfstand bestanden.** Produktive Updateanbieter, Selbstupdate und automatische Bereinigung sind nicht aktiviert. Die HTTPS-Vorschau ist für Eigentümer mit Schema 8 verfügbar.
 
 - T17.1: Vier getrennte Updatearten, jeweils Fehler vor und nach der SQLite-Änderung, fehlgeschlagene Funktionsprüfung und Erfolg. Ein eigener Testprozess liest Schema und Weltkennung. Zusätzlich echter Panelwechsel 8d2453c → G17 → 8d2453c mit getrennten Datenkopien, HTTPS-Anmeldung und Inventar in Chrome.
 - T17.2: Zwei Docker-Container, davon einer gestoppt. Image bei zwei und einer Referenz geschützt, nach der letzten entfernt. Letzter Test: 244.089.628 B gesamt, 244.070.661 B geteilt, rechnerisch 18.967 B exklusiv. Keine Messung des tatsächlich freigewordenen Dateisystemplatzes.

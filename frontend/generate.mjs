@@ -23,7 +23,8 @@ lines.push(`async function get<T>(path:string):Promise<T>{
 for(const [path,ops] of Object.entries(paths)){
   if(ops.post){
     const request=ops.post.requestBody.content["application/json"].schema.$ref.split("/").at(-1);
-    lines.push(`export async function ${ops.post.operationId}(body:${request},csrf=""):Promise<SessionResult>{
+    const response=ops.post.responses[200].content["application/json"].schema.$ref.split("/").at(-1);
+    lines.push(`export async function ${ops.post.operationId}(body:${request},csrf=""):Promise<${response}>{
   const r=await fetch(${JSON.stringify(path)},{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(5000)});
   if(!r.ok)throw Error("denied");
   return r.json();

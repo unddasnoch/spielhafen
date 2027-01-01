@@ -1,5 +1,25 @@
 # Entscheidungen
 
+## 01.01.2027 · Benutzer und Rechte
+
+Die Berechtigungen gelten für die Kombination aus Host, Server und Aktion. Eigentümer haben globalen Zugriff und verwalten Konten. Alle weiteren Rollen benötigen eine Zuordnung. Bisherige lokale Serverlisten für Operator und Beobachter bleiben bis zur expliziten Neuzuweisung gültig. Eine Neuzuweisung ersetzt die vorherige Zuordnung und widerruft bestehende Sitzungen. Eine Eigentümerrolle kann nur einem vorhandenen Konto zugewiesen werden.
+
+| Rolle | Befugnisse |
+|---|---|
+| Beobachter | Ansicht |
+| Operator | Ansicht und Betrieb |
+| Moderator | Ansicht, Logs und Spieler |
+| Serververwalter | Moderator sowie Betrieb, Konsole, Dateien, Mods, Sicherungen und Wiederherstellung |
+| Admin | Serververwalter sowie Netzwerk und Löschen |
+| Eigentümer | Alle Aktionen einschließlich Geheimnissen und Kontoverwaltung |
+| Eigene Rolle | Ansicht und explizit gewählte Aktionen |
+
+`POST /api/v2/access` prüft HTTPS, Origin, Sitzung und CSRF. Nur die Annahme eines einmaligen Einladungscodes funktioniert ohne Sitzung. Der Code wird bei der Erstellung einmal ausgegeben und ausschließlich als Hash gespeichert. Die API erlaubt 1 bis 1.440 Minuten, die Oberfläche verwendet 60 Minuten. Das Auditprotokoll speichert Zeitpunkt, Akteur, Ereignis und Ziel. Die Geräteübersicht verwendet separate Kennungen. SQLite verhindert die Entfernung des letzten Eigentümers.
+
+Der Stream prüft vor jeder Ausgabe neu. Widerruf und Ausgabe sind synchronisiert. Die Queue prüft die Gerätezuordnung bei Einreichung und vor Ausführung erneut. Interne Wartungsaufträge ohne Gerät bleiben dem vertrauenswürdigen Backend vorbehalten. Die Zugriffsprüfung allein führt keine Serveroperation aus.
+
+Prüfstand: `deploy/Dockerfile.v2` als `spielhafen-v2:g18-build` und `spielhafen-v2:g18-runtime` bauen. `SH_G18=1` für `node scripts/check-inventory-live.mjs` setzen. Der Test benötigt Chrome, playwright-core und Docker mit Linux-Containern.
+
 ## 01.01.2027 · Updates und Bereinigung
 
 `UpdateExecutor` verwendet pro Updateart einen eigenen vertrauenswürdigen Anbieter. Der Anbieter liefert geprüfte Quelle, Artefakt-Hash, Kompatibilität und eine aufsteigende Revisionsnummer. Für Spiel und Mod ist eine Vorwarnung vorgeschrieben. Das Wartungsfenster gilt bis zur Aktivierung. Der Auftrag speichert die Sicherungskennung, schützt beide Images und bestätigt die neue Generation erst nach erfolgreicher Funktionsprüfung. Bei Fehlern wird die bisherige Kombination aus Image und Daten erneut gestartet. Eine ältere Version öffnet keine neuere Welt.

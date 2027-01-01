@@ -1,4 +1,10 @@
-// Generated from OpenAPI: de39b9c3d3d8418d5942da4dcca9a3e6e884fdc0e31960927ddaf2f256b05139
+// Generated from OpenAPI: f8216a03f6d513750a857438a0dd2e5f62af7e20128677e827267d4403aeb733
+export type AccessInput={operation:"overview"|"check"|"custom"|"invite"|"accept"|"assign"|"remove"|"revoke";host?:string;server?:string;action?:string;actions?:string[];role?:string;target?:string;name?:string;minutes?:number;login?:string;password?:string;invitation?:string};
+export type AccessResult={ok:boolean;requestId:string;owner?:boolean;role?:string;invitation?:string;expires?:number;devices?:Device[];accounts?:Account[];roles?:CustomRole[];audit?:AuditEvent[]};
+export type Device={handle:string;login:string;created:number;expires:number;current:boolean};
+export type Account={id:string;login:string;role:string};
+export type CustomRole={id:string;name:string;actions:string};
+export type AuditEvent={at:string;actor:string;event:string;target:string};
 export type Cleanup={requestId:string;items:Candidate[]};
 export type Candidate={ID:string;Owner:string;Kind:string;Tag:string;State:string;KeepUntil:number;Reason:string;Bytes:number|null};
 export type Inventory={canReview?:boolean;requestId:string;servers:ServerCard[]};
@@ -19,6 +25,11 @@ export const serverCards=()=>get<Inventory>("/api/v2/servers");
 export const status=()=>get<Health>("/api/v2/status");
 export const live=()=>get<Health>("/livez");
 export const ready=()=>get<Health>("/readyz");
+export async function access(body:AccessInput,csrf=""):Promise<AccessResult>{
+  const r=await fetch("/api/v2/access",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(5000)});
+  if(!r.ok)throw Error("denied");
+  return r.json();
+}
 export async function login(body:Login,csrf=""):Promise<SessionResult>{
   const r=await fetch("/api/v2/security/login",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(5000)});
   if(!r.ok)throw Error("denied");

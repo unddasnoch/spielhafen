@@ -16,6 +16,11 @@ import (
 const origin = "https://panel.test"
 const marker = "TEST-VALUE-a7f438"
 
+func spareOwner(t *testing.T, s *Security) {
+	_, e := s.db.Exec(`INSERT INTO accounts VALUES('spare','spare','owner','{}')`)
+	must(t, e)
+}
+
 func securityFixture(t *testing.T, n int) (*Security, Offline) {
 	o, _ := fixture(t, n)
 	must(t, o.Switch(t.Context(), false))
@@ -113,6 +118,7 @@ func TestLegacyLogin(t *testing.T) {
 	if second.call("mask", in, 200)["configured"] != false {
 		t.Fatal("not removed")
 	}
+	spareOwner(t, s)
 	_, e := s.db.Exec("UPDATE accounts SET role='viewer' WHERE id='owner'")
 	must(t, e)
 	second.call("mask", in, 403)

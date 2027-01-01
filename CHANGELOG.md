@@ -2,6 +2,9 @@
 
 ## [2.0.0-dev] - 2027-01-01
 
+- Added: Benutzer- und Sitzungsverwaltung mit zeitlich begrenzten Einladungen, eigenen Rollen, Gerätewiderruf und Prüfprotokoll in der HTTPS-Entwicklungsansicht.
+- Changed: Serverseitige Rechteprüfung nach Host, Server und Aktion. Der letzte Eigentümer bleibt geschützt. Widerrufene Sitzungen verlieren Zugriff auf Live-Daten und wartende gerätegebundene Aufgaben.
+
 - Added: Getrennte Updatepläne für Panel, Spiele, Mods und Software mit gemeinsamer Rückkehr von Version und Daten. Eigentümer können die geschätzte Speicherfreigabe und Ausschlussgründe für erfasste Images prüfen.
 - Changed: Abgebrochene Installationen werden protokolliert. Laufende und gestoppte Container, geteilte Layer und Rückkehrimages werden bei der Bereinigung berücksichtigt.
 

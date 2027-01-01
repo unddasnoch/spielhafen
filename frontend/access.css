@@ -1,0 +1,12 @@
+.access{clear:both;margin:1.2rem 0;border:1px solid #34516a;border-radius:1rem;background:#0d2031;padding:1rem;overflow-wrap:anywhere}
+.access summary{cursor:pointer;color:#86efd1;font-weight:650;padding:.5rem 0}
+.access button{float:none;margin:.4rem .3rem .4rem 0;max-width:100%;font:inherit}
+.access button:disabled{opacity:.55;cursor:default}
+.access fieldset{min-width:0;border:0;margin:1rem 0 0;padding:0}
+.access legend{font-weight:bold}
+.access label{display:block;margin:.5rem 0}
+.access input:not([type=checkbox]),.access select{display:block;box-sizing:border-box;width:100%;padding:.7rem;border-radius:.6rem;font:inherit;color:inherit;background:#07121d;border:1px solid #587892}
+.access input[type=checkbox]{accent-color:#7aebce}
+.access div{border-top:1px solid #34516a;padding:.7rem 0}
+.access code{display:block;background:#07121d;padding:.8rem;user-select:all;word-break:break-all}
+.access [role=alert]{color:#ffb6a8}

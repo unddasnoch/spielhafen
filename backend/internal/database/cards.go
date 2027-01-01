@@ -53,10 +53,11 @@ func (s *Security) Cards(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback()
-	var role, record string
-	err = tx.QueryRowContext(ctx, `SELECT a.role,a.record FROM accounts a JOIN sessions s ON a.id=s.account_id
-		WHERE s.id=? AND revoked=0 AND expires>?`, sum(c.Value), s.now().UnixMilli()).Scan(&role, &record)
-	if err != nil || (role != "owner" && role != "viewer" && role != "operator") {
+	var role, record, account string
+	err = tx.QueryRowContext(ctx, `SELECT a.role,a.record,a.id FROM accounts a JOIN sessions s ON a.id=s.account_id
+		WHERE s.id=? AND revoked=0 AND expires>?`, sum(c.Value), s.now().UnixMilli()).Scan(&role, &record, &account)
+	p, policyErr := resolvePolicy(tx, account, role, record)
+	if err != nil || policyErr != nil {
 		fail(403, "forbidden")
 		return
 	}
@@ -68,7 +69,7 @@ func (s *Security) Cards(w http.ResponseWriter, r *http.Request) {
 		COALESCE((SELECT CASE json_type(j.value,'$.available') WHEN 'true' THEN 'available' WHEN 'false' THEN 'current' END
 		FROM settings u,json_each(u.v) j WHERE u.k='updateChecks' AND j.key=s.kind||':'||s.id AND json_extract(j.value,'$.at') BETWEEN ? AND ?
 		AND json_extract(j.value,'$.error') IS NULL),'')
-		FROM (`+targets+`) s WHERE ?='owner' OR (s.kind NOT IN ('software','database') AND s.id IN (SELECT value FROM json_each(?,'$.servers'))) ORDER BY s.id LIMIT 501`, s.now().Add(-6*time.Hour).UnixMilli(), s.now().UnixMilli(), role, record)
+		FROM (`+targets+`) s WHERE ?='owner' OR (s.kind NOT IN ('software','database') AND (s.id IN (SELECT value FROM json_each(?,'$.servers')) OR s.id=?)) ORDER BY s.id LIMIT 501`, s.now().Add(-6*time.Hour).UnixMilli(), s.now().UnixMilli(), role, record, p.server)
 	if err != nil {
 		fail(503, "unavailable")
 		return
@@ -84,19 +85,35 @@ func (s *Security) Cards(w http.ResponseWriter, r *http.Request) {
 			fail(503, "inventory_invalid")
 			return
 		}
-		if allowed(role, "read", card.ID, record) {
+		if p.permits("local", card.ID, "read") {
 			card.reading = s.live.get(identity{card.ID, card.Game, id, volume})
-			if role != "owner" {
+			can := func(action string) bool { return p.permits("local", card.ID, action) }
+			if !can("console") {
 				card.Console = nil
 				card.Truncated = false
+			}
+			if !can("files") {
 				card.Files = nil
+			}
+			if !can("mods") {
 				card.Extensions = nil
+			}
+			if !can("backup") {
+				card.BackupAt = nil
+			}
+			if !can("players") {
+				card.Players = nil
+				card.Capacity = nil
+			}
+			if !can("control") {
 				card.Scheduled = nil
 				card.Heap = nil
+			}
+			if !can("logs") {
 				card.History = nil
 				card.Dropped = 0
 			}
-			if port.Valid && port.Int64 > 0 && port.Int64 <= 65535 && card.Game != "database" && card.Game != "software" {
+			if can("network") && port.Valid && port.Int64 > 0 && port.Int64 <= 65535 && card.Game != "database" && card.Game != "software" {
 				host := "127.0.0.1"
 				if exposure.String == "network" || exposure.String == "playit" {
 					host = os.Getenv("GAME_LAN_IP")
