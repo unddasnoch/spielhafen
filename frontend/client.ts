@@ -1,4 +1,4 @@
-// Generated from OpenAPI: 800ce5df6f0561c42d315390de5d5154554799426f9f495ae815b71f09af2b93
+// Generated from OpenAPI: 6db8cd01afbc16ab02d592a4aef37ac3581e627b9fd72c0e19c78dc5e633b92f
 export type TrialInput={confirm:"openmp-offline"};
 export type TrialResult={requestId:string;state:"running"};
 export type AgentReport={Host:string;Server:string;State:string;Code?:string;Ack?:string;Result?:string};
@@ -23,7 +23,8 @@ export type AuditEvent={at:string;actor:string;event:string;target:string};
 export type Cleanup={requestId:string;items:Candidate[]};
 export type Candidate={ID:string;Owner:string;Kind:string;Tag:string;State:string;KeepUntil:number;Reason:string;Bytes:number|null};
 export type Inventory={canReview?:boolean;localTrial?:boolean;requestId:string;servers:ServerCard[]};
-export type ServerCard={id:string;name:string;game:string;version?:string;state:"running"|"stopped"|"starting"|"installing"|"failed"|"unknown";backupAt:number|null;observedAt?:number;cpuPercent?:number;ramBytes?:number;addresses?:string[];capacity?:number;history?:string[];update?:"current"|"available";diskBytes?:number;gameReady?:boolean;diagnosis?:string;loop?:boolean;portCheck?:boolean;files?:string[];extensions?:string[];console?:string[];truncated?:boolean;heap?:number;scheduled?:number;players?:number;dropped?:number};
+export type CardEndpoint={scope:"local"|"lan"|"playit";address:string;protocol:string;role:"game"|"query"|"voice";localPort:number};
+export type ServerCard={id:string;name:string;game:string;version?:string;state:"running"|"stopped"|"starting"|"installing"|"failed"|"unknown";backupAt:number|null;observedAt?:number;cpuPercent?:number;ramBytes?:number;connections?:CardEndpoint[];addresses?:string[];capacity?:number;history?:string[];update?:"current"|"available";diskBytes?:number;gameReady?:boolean;diagnosis?:string;loop?:boolean;portCheck?:boolean;files?:string[];extensions?:string[];console?:string[];truncated?:boolean;heap?:number;scheduled?:number;players?:number;dropped?:number};
 export type Health={state:"starting"|"ready"|"engine_unavailable"|"invalid_config"|"maintenance"|"stopping";requestId:string};
 export type Failure={code:string;field?:string;requestId:string};
 export type Login={login:string;password:string;code?:string};

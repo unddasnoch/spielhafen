@@ -271,6 +271,7 @@
           }
         }
       },
+      "CardEndpoint":{"type":"object","required":["scope","address","protocol","role","localPort"],"properties":{"scope":{"type":"string","enum":["local","lan","playit"]},"address":{"type":"string"},"protocol":{"type":"string"},"role":{"type":"string","enum":["game","query","voice"]},"localPort":{"type":"integer"}}},
       "ServerCard": {
         "type": "object",
         "required": [
@@ -319,6 +320,7 @@
           "ramBytes": {
             "type": "number"
           },
+          "connections":{"type":"array","items":{"$ref":"#/components/schemas/CardEndpoint"}},
           "addresses": {
             "type": "array",
             "items": {

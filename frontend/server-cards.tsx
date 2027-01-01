@@ -2,6 +2,7 @@
 import "./server-cards.css";
 import {Diagnosis} from "./diagnosis.tsx";
 import {useState} from "react";
+import type {CardEndpoint} from "./client.ts";
 
 const states={
   running:["Läuft","Running"],stopped:["Gestoppt","Stopped"],starting:["Startet","Starting"],
@@ -13,6 +14,7 @@ export type ServerSnapshot={
   state:keyof typeof states;observedAt?:number;
   players?:number;capacity?:number;cpuPercent?:number;ramBytes?:number;diskBytes?:number;
   addresses?:string[];backupAt?:number|null;update?:"current"|"available";
+  connections?:CardEndpoint[];
   history?:string[];dropped?:number;
   gameReady?:boolean;scheduled?:number;heap?:number;
   files?:string[];extensions?:string[];console?:string[];truncated?:boolean;
@@ -20,6 +22,35 @@ export type ServerSnapshot={
 const covers:Record<string,string>={minecraft:"minecraft-java.png",bedrock:"minecraft-bedrock.png",fivem:"gtav.jpeg",openmp:"openmp-game.jpeg","venice-unleashed":"bf3.jpeg","ark-se":"ark-survival-evolved.jpeg","seven-days-to-die":"7-days-to-die.jpeg","csgo-legacy":"csgo.jpeg"};
 
 export function coverFor(id:string){return "/brands/"+(id==="paper"?"paper.png":covers[id]??`${id}.jpeg`)}
+function Connections({s,en,expanded}:{s:ServerSnapshot;en:boolean;expanded:boolean}){
+ const t=(de:string,eng:string)=>en?eng:de;
+ const [feedback,setFeedback]=useState("");
+ const scopes={local:t("Dieser Rechner","This host"),lan:t("Heimnetz","LAN"),playit:"playit.gg",other:t("Adressen","Addresses")};
+ const roles={game:t("Spiel","Game"),query:t("Abfrage","Query"),voice:t("Sprache","Voice")};
+ const entries=s.connections?.length?s.connections:[...new Set(s.addresses)].map(address=>({address,scope:"other" as const,role:"game" as const,protocol:"",localPort:0}));
+ if(!entries.length)return null;
+ return <div className="join-list">
+  {Object.entries(scopes).map(([scope,title])=>{
+   const group=entries.filter(item=>item.scope===scope);
+   if(!group.length)return null;
+   return <div key={scope} className="join-group">
+    <div className="join-title">{title}{scope==="playit"&&<span> · {t("gespeichert","saved")}</span>}</div>
+    {group.map(({address,protocol,role,localPort})=>
+     <div className="join-line" key={`${address}-${protocol}-${role}-${localPort}`}>
+      <code dir="ltr" translate="no">{address||`Port ${localPort}`}</code>
+      <span>{roles[role]} {protocol.toUpperCase()}{expanded&&scope==="playit"&&` → ${localPort}`}</span>
+      {address&&<button type="button" aria-label={`${t("Kopieren","Copy")}: ${address} ${protocol}`} onClick={async e=>{
+       const text=e.currentTarget.parentElement?.querySelector("code");
+       try{await navigator.clipboard.writeText(address);setFeedback(t("Adresse kopiert","Address copied"))}
+       catch{if(text)window.getSelection()?.selectAllChildren(text);setFeedback(t("Markiert – bitte manuell kopieren","Selected – copy manually"))}
+      }}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M5 16H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1"/></svg></button>}
+     </div>)}
+   </div>
+  })}
+  {expanded&&<p>{t("Konfigurierte Adressen. Die Erreichbarkeit von außen wurde nicht geprüft.","Configured addresses. External reachability has not been verified.")}</p>}
+  <div role="status">{feedback}</div>
+ </div>
+}
 export function ServerCards({servers,en,now}:{servers:ServerSnapshot[];en:boolean;now:number}){
   const [detail,open]=useState(""),[tab,choose]=useState("overview");
   const selected=servers.find(s=>s.id===detail);
@@ -45,7 +76,6 @@ export function ServerCards({servers,en,now}:{servers:ServerSnapshot[];en:boolea
       ["CPU",live&&valid(s.cpuPercent)?`${number.format(s.cpuPercent)} %`:unknown],
       ["RAM",live?size(s.ramBytes):unknown],
       [t("Speicher","Disk"),fresh?size(s.diskBytes):unknown],
-      [t("Netzwerk","Network"),s.addresses?.join("\n")||unknown],
       [t("Letzte Sicherung","Last backup"),backup],
       ["Updates",s.update==="available"?t("Verfügbar","Available"):s.update==="current"?t("Aktuell","Up to date"):unknown]
     ];
@@ -60,8 +90,8 @@ export function ServerCards({servers,en,now}:{servers:ServerSnapshot[];en:boolea
       ...(s.files?.length?[{id:"files",name:t("Dateien","Files"),rows:[[t("Erkannte Dateien","Detected files"),s.files.join("\n")]]}]:[]),
       ...(s.extensions?.length?[{id:"mods",name:"Mods",rows:[[t("Verzeichnisse","Directories"),s.extensions.join("\n")]]}]:[]),
       {id:"resources",name:t("Ressourcen","Resources"),rows:rows.slice(2,5)},
-      ...(s.addresses?.length?[{id:"network",name:t("Netzwerk","Network"),rows:[rows[5]]}]:[]),
-      ...(s.backupAt!=null?[{id:"backup",name:t("Sicherungen","Backups"),rows:[rows[6]]}]:[]),
+      ...(s.connections?.length||s.addresses?.length?[{id:"network",name:t("Netzwerk","Network"),rows:[]}]:[]),
+      ...(s.backupAt!=null?[{id:"backup",name:t("Sicherungen","Backups"),rows:[rows[5]]}]:[]),
       ...(s.players!=null?[{id:"players",name:t("Spieler","Players"),rows:[rows[1]]}]:[]),
       ...(s.heap!=null?[{id:"settings",name:t("Einstellungen","Settings"),rows:[["Java Heap",`${s.heap} MiB`]]}]:[]),
       ...(s.scheduled!=null?[{id:"schedules",name:t("Zeitpläne","Schedules"),rows:[[t("Gespeicherte Zeitpläne","Saved schedules"),String(s.scheduled)]]}]:[]),
@@ -77,7 +107,8 @@ export function ServerCards({servers,en,now}:{servers:ServerSnapshot[];en:boolea
       </header>
       <Diagnosis key={s.id+":"+s.diagnosis+":"+s.portCheck} s={s} en={en}/>
       {selected&&<nav aria-label={t("Serverdetails","Server details")}>{tabs.map(item=><button key={item.id} aria-pressed={item===active} onClick={()=>choose(item.id)}>{item.name}</button>)}</nav>}
-      {active.id==="logs"?<div className="state-log">
+      {(active.id==="overview"||active.id==="network")&&<Connections s={s} en={en} expanded={active.id==="network"}/>}
+      {active.id==="network"?null:active.id==="logs"?<div className="state-log">
         {!!s.dropped&&<p>{s.dropped} {t("ältere Einträge ausgelassen","older entries omitted")}</p>}
         <ol>{s.history?.map((line,i)=><li key={i}>{line}</li>)}</ol>
       </div>:<dl>{active.rows.map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>}

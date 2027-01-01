@@ -10,7 +10,11 @@ Weitere G23-Prüfungen vom 01.01.2027:
 
 T23.4: Fünf lokale Seiten in Chrome auf Deutsch und Englisch bei 320/390/768/1440 CSS-Pixeln. Navigation per Tastatur, Netzwerkwege, Dialoge, alle sechs Installationswege, Animationen und reduzierte Bewegung geprüft. Ausgewählte axe-Regeln einschließlich Kontrast: keine gemeldeten Verstöße. Lokale Ladeereignisse 13–128 ms, kein öffentlicher Leistungstest. Quellarchiv `3946505` vollständig abgerufen (HTTP 200, 4.384.640 Bytes). Die Website und README beziehen das Inventar aus dem gleichen Generator.
 
-G23 bleibt bis zur Entscheidung über die offenen nativen Tests und die persönliche Designabnahme offen. Nur Docker Desktop ist verfügbar. Keine physische NAS-, native Linux-, VPS- oder Smartphone-Prüfung. Das öffentliche Go-Image ist noch nicht veröffentlicht. Spieltests nur unter 10 GB. Kein Wechsel auf Etappe 24.
+G23: native Plattformen und persönliche Abnahme offen. Spieltests nur unter 10 GB. GitHub und GHCR 2.0.0 wurden veröffentlicht. Keine Produktivmigration.
+
+V2-Durchsicht nach 2.0.0: Die API gab höchstens eine Adresse aus. Jetzt werden gespeicherte Spiel-, Abfrage- und Sprachports sowie passende `relayAddresses` nur mit Netzwerkrecht ausgegeben. Ohne gespeicherte Portbindungen dienen Pflichtports des Spielprofils als Orientierung. Kein Live-Abgleich mit playit.gg. Katalogentwürfe, isolierter Testserver und Bereinigungsvorschau bleiben getrennt von allgemeiner Installation, automatischen Sicherungen und Updates. Unraid bindet die private Standardroute; ein IP-Wechsel erfordert unverändert eine Zertifikatsprüfung.
+
+Prüfungen: Docker-Neuinstallation mit lokalem Build, Go-Race und Vet, Rechtewechsel, SSE, TypeScript, npm audit, 305 Node-Tests (3 übersprungen), Chrome DE/EN 320–1440. Mehrere Ports und Tunneladressen per Datenbanktest und Browser-Testantworten geprüft. Kein neuer Release.
 
 ## Etappe 22
 

@@ -161,6 +161,19 @@ func TestCardsScope(t *testing.T) {
 	if all[0].State != "stopped" || len(all[0].History) != 64 || len(all[0].Files) != 1 {
 		t.Fatal("missing state")
 	}
+	t.Setenv("GAME_LAN_IP", "192.168.1.15")
+	_, err = s.db.Exec(`UPDATE servers SET record=json_set(record,'$.exposure','playit','$.port',2456) WHERE id=?`, all[0].ID)
+	must(t, err)
+	_, err = s.db.Exec(`INSERT INTO ports(host_id,server_id,address,protocol,port,role) VALUES
+	('local',?,'0.0.0.0','udp',2456,'game'),('local',?,'0.0.0.0','udp',2457,'query'),
+	('local',?,'127.0.0.1','tcp',8080,'management')`, all[0].ID, all[0].ID, all[0].ID)
+	must(t, err)
+	_, err = s.db.Exec(`INSERT INTO settings VALUES('relayAddresses',json_object(?,'one.playit.gg:12345',?,'two.playit.gg:12346',?,'hidden.example:8080'))`, all[0].ID+":2456/udp", all[0].ID+":2457/udp", all[0].ID+":8080/tcp")
+	must(t, err)
+	got := read(origin, 200)[0]
+	if len(got.Connections) != 4 || strings.Join(got.Addresses, ",") != "192.168.1.15:2456,one.playit.gg:12345,192.168.1.15:2457,two.playit.gg:12346" || got.Connections[3].Role != "query" {
+		t.Fatal("incorrect endpoint mapping", got.Connections)
+	}
 	_, err = s.db.Exec(`INSERT INTO settings(k,v) VALUES('independent-databases','[{"id":"db","name":"Warehouse","engine":"postgres"}]'),('software','[{"id":"app","name":"Library","container":"private-engine-id","token":"hidden-test"}]')`)
 	must(t, err)
 	if len(read(origin, 200)) != 5 {
@@ -169,7 +182,7 @@ func TestCardsScope(t *testing.T) {
 	spareOwner(t, s)
 	_, err = s.db.Exec(`UPDATE accounts SET role='viewer',record=json_object('servers',json_array(?)) WHERE id='owner'`, all[0].ID)
 	must(t, err)
-	if got := read(origin, 200); len(got) != 1 || got[0].ID != all[0].ID || len(got[0].History) != 0 || len(got[0].Files)+len(got[0].Console)+len(got[0].Extensions) != 0 {
+	if got := read(origin, 200); len(got) != 1 || got[0].ID != all[0].ID || len(got[0].History) != 0 || len(got[0].Connections)+len(got[0].Addresses) != 0 || len(got[0].Files)+len(got[0].Console)+len(got[0].Extensions) != 0 {
 		t.Fatal("viewer scope")
 	}
 	_, err = s.db.Exec("UPDATE sessions SET revoked=1")

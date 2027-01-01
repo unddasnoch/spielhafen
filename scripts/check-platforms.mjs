@@ -7,11 +7,15 @@ import {readFileSync,existsSync} from "node:fs";
 const {chromium}=createRequire(import.meta.url)("playwright-core");
 const game=process.env.SH_OPENMP==="1"?await import("./platform-game.mjs"):null;
 const meta=JSON.parse(readFileSync("deploy/platforms.json"));
-const docker=(...args)=>execFileSync("docker",args,{timeout:90000,encoding:"utf8",stdio:["ignore","pipe","pipe"]}).trim();
+if(process.env.SH_TEST_IMAGE){
+ assert.match(process.env.SH_TEST_IMAGE,/^spielhafen-v2:[a-z0-9-]+$/);
+ meta.previewImage=process.env.SH_TEST_IMAGE;
+}
+const docker=(...args)=>execFileSync("docker",args,{timeout:90000,encoding:"utf8",input:args[0]==="compose"&&process.env.SH_TEST_IMAGE?JSON.stringify({services:{panel:{image:meta.previewImage}}}):undefined,stdio:["pipe","pipe","pipe"]}).trim();
 const project="sh23-"+randomUUID(),socket="/var/run/docker.sock";
 const local=(...args)=>docker("run","--rm","--network","none",...args);
 process.env.DOCKER_GID=local("-v",`${socket}:${socket}:ro`,"node:24-alpine","stat","-c","%g",socket);
-const compose=(...args)=>docker("compose","-p",project,"-f","deploy/compose.v2.yml",...(game&&existsSync(game.override)?["-f",game.override]:[]),...args);
+const compose=(...args)=>docker("compose","-p",project,"-f","deploy/compose.v2.yml",...(process.env.SH_TEST_IMAGE?["-f","-"]:[]),...(game&&existsSync(game.override)?["-f",game.override]:[]),...args);
 const listener=createServer();
 await new Promise(r=>listener.listen(0,"127.0.0.1",r));
 const port=listener.address().port,url=`https://127.0.0.1:${port}`;

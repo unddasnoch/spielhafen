@@ -88,7 +88,8 @@ export function Workspace({inventory,en,cleanup}:{inventory:Inventory;en:boolean
  <div className="surface"><h3>{t("Weg & Zugriff","Connection & access")}</h3><Network en={en}/><p>{t("Spieler im Heimnetz nutzen die lokale Spieladresse. Für externe Spieler nur die benötigten Spielports im Router weiterleiten. Den Panelport privat halten.","LAN players use the local game address. Forward only required game ports for outside players. Keep the panel port private.")}</p>
  {games.flatMap(s=>s.addresses?.map(a=><p key={s.id+a}>{s.name} · <code>{a}</code></p>)??[])}</div>
  <Hosts en={en} servers={inventory.servers} owner={!!inventory.canReview}/>{inventory.canReview&&cleanup}</>}
- {page==="notes"&&<div className="surface"><h3>2.0 · {t("Entwicklung","Development")}</h3><ul>
+ {page==="notes"&&<div className="surface"><h3>Spielhafen 2.0</h3><ul>
+ <li>{t("Meine Server zeigt Spielports und gespeicherte playit.gg-Adressen getrennt an.","My servers separates game ports and saved playit.gg addresses.")}</li>
  <li>{t("Katalog mit Favoriten und gespeicherten Entwürfen.","Catalog with favorites and saved drafts.")}</li>
  <li>{t("Rollen, Einladungen und Sitzungswiderruf.","Roles, invitations and session revocation.")}</li>
  <li>{t("Live-Daten, Serverdetails und Bereinigungsvorschau.","Live metrics, server details and cleanup preview.")}</li></ul>

@@ -15,6 +15,16 @@
 .server-cards dd{margin:0;text-align:right;white-space:pre-line;font-variant-numeric:tabular-nums}
 .server-cards nav{display:flex;flex-wrap:wrap;gap:.5rem;padding:1rem}
 .server-cards article>button{margin:1rem}
+.join-list{margin:0 1rem .75rem;min-width:0;font-size:.81rem;color:#adc2d5}
+.join-group{border-top:1px solid #314554;padding-top:.55rem;margin-bottom:.35rem}
+.join-title{font-weight:600;letter-spacing:.025em;color:#bed3e5}
+.join-title span{font-weight:400}
+.join-line{display:grid;grid-template-columns:minmax(0,1fr) auto 2rem;align-items:center;gap:.45rem;min-height:2rem}
+.join-line code{font:500 .82rem/1.5 ui-monospace,monospace;color:#d2dfeb;overflow-wrap:anywhere;user-select:all}
+.join-line span{font-size:.72rem;max-width:8rem;font-variant-numeric:tabular-nums}
+.server-cards .join-line button{display:grid;place-items:center;min-height:2rem;width:2rem;padding:0;border:0;background:transparent;color:#adc2d5}
+.server-cards .join-line button:hover,.server-cards .join-line button:focus-visible{color:#91ead7;background:#213747}
+.join-list [role=status]{color:#addfcf}
 .server-cards nav button[aria-pressed=true]{border-color:#7aebce}
 .state-log{max-height:24rem;overflow:auto;padding:1rem}
 .inventory-login,.inventory-login label{display:grid;gap:.7rem;min-width:0}
