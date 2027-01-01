@@ -2,6 +2,8 @@
 
 ## [2.0.0-dev] - 2027-01-01
 
+- Fixed: Bei bestehendem TLS-Schlüsselvolume und fehlender aktiver Datengeneration bricht die Vorschau ab, bevor sie eine neue Ersteinrichtung anlegen kann.
+
 - Added: Isolierte HTTPS-Neuinstallation der Go-Vorschau mit Compose, Linux-Vorprüfung und Tests zum Datenerhalt.
 - Changed: „Bots & Dienste“ erklärt Discord-Bots und Java-Dienste im Panel.
 - Known issues: Native NAS-Prüfungen und das veröffentlichte 2.0-Image stehen aus.

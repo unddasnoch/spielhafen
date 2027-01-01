@@ -75,8 +75,13 @@ func provision() string {
 	const key = "/keys/panel.key.pem"
 	u, _ := url.Parse(origin)
 	if pair, e := tls.LoadX509KeyPair(crt, key); e == nil {
+		// An existing key volume must never bootstrap a replacement account
+		// when Docker has silently recreated a missing data volume.
+		if info, err := os.Lstat("/data/active.json"); err != nil || !info.Mode().IsRegular() {
+			return "restore_matching_key_and_data_volumes"
+		}
 		leaf, e := x509.ParseCertificate(pair.Certificate[0])
-		if e != nil || leaf.VerifyHostname(u.Hostname()) != nil || !time.Now().Before(leaf.NotAfter) {
+		if e != nil || leaf.VerifyHostname(u.Hostname()) != nil || time.Now().Before(leaf.NotBefore) || !time.Now().Before(leaf.NotAfter) {
 			return "check_tls_address_or_expiry"
 		}
 		return ""

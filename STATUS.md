@@ -2,7 +2,13 @@
 
 **G23 läuft.** Isolierte 2.0-Installation mit eigenem TLS-Zertifikat, privaten Daten- und Schlüsselvolumes und lokalem Docker-Socket. Docker Desktop: `scripts/check-platforms.mjs` prüft Konto, lokalen TCP-Testdienst, Erhalt von Zertifikat und Entwurf nach Neuerstellung, Portkonflikt, fehlende und schreibgeschützte Mounts. Zwei Einzelmessungen ohne Spielserver: 8,18 und 22,63 MiB RAM nach Start, Image 28.196.155 Bytes. Kein Spiel heruntergeladen.
 
-Website separat zur Designabnahme. Native NAS-, Linux- und VPS-Prüfungen, spielbarer Server, Upgrade und Rückkehr sowie Release-Image offen. Für die Spieltests nur unter 10 GB, größere vorerst auslassen. Keine Veröffentlichung von `latest`.
+Weitere G23-Prüfungen vom 01.01.2027:
+
+- T23.1: open.mp 1.6.7.3218 (32.109.734 Byte, Prüfsumme geprüft) auf Docker Desktop ohne externe Ports. UDP vor und nach Neustart sowie nach Neuerstellung des Panels geprüft. Das Inventar wurde im angehaltenen Testpanel befüllt. Der Installationsablauf aus dem Panel und ein echter Spielerbeitritt bleiben offen.
+- T23.2: Veröffentlichtes 1.25.0 mit neuem Konto ohne Produktivdaten gestartet. Offline-Kopie auf 2.0 umgestellt und bytegleich zurückgekehrt. Erneut migriert, 2.0-Anmeldung geprüft, automatische Rückkehr nach Schreibzugriff blockiert. Anmeldung am unveränderten Original erfolgreich. XML-Download, manuelles Unraid-Formular und CasaOS-Compose getrennt ausgelesen; Laufzeit mit Ersatzvolumes, isoliertem Netz, HTTPS und Neustart geprüft.
+- T23.3: Ersetzte Daten- oder Schlüsselvolumes führen zum Abbruch. Debian 12.15 mit simulierter Docker-CLI, acht Installer-Fälle. Go-Build mit Race und Vet sowie 305 Node-Tests bestanden, drei übersprungen.
+
+Website und Designabnahme zurückgestellt. Native NAS-, Linux- und VPS-Prüfungen, produktive Installation und Release-Image offen. Spieltests nur unter 10 GB. Kein Wechsel auf Etappe 24.
 
 ## Etappe 22
 

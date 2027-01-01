@@ -67,6 +67,23 @@ Unter Linux alternativ `export DOCKER_GID=$(stat -c %g /var/run/docker.sock)` un
 
 NAS: Die folgenden 1.x-Vorlagen sind für das Go-Image ungeeignet. Die separate 2.0-Vorschau erfordert ein lokal geladenes Image, getrennte private Ordner (0700, UID/GID 1000), die Socket-GID und eine private HTTPS-Adresse. Native Abnahme ausstehend.
 
+### Prüfstand der 2.0-Vorschau
+
+| Plattform | Version und tatsächliche Prüfung | Neustart mit unveränderten Daten |
+|---|---|---|
+| Windows | Windows 11 26200 · Docker Desktop 4.103.0.249122 · Engine 29.10.2 · Compose 5.8.1. Konto, HTTPS, Entwurf, Container-Neuerstellung und open.mp 1.6.7.3218 über isolierten Testeintrag geprüft. | Docker Desktop → Containers → spielhafen-preview → Restart |
+| Unraid | XML und Formular unter Docker Desktop getrennt geprüft. Native Version offen. | Docker → Spielhafen-v2 → Restart |
+| CasaOS | Compose unter Docker Desktop geprüft. Native Version offen. | App-Menü → Neustart |
+| Debian | Debian 12.15 · Docker CLI simuliert. Acht Vorprüfungen im Container, native Installation offen. | Compose-Neustart im Projekt |
+| Ubuntu | Native Version und Installation offen. | Compose-Neustart im Projekt |
+| VPS | Anbieter, Betriebssystemversion und externer Zugriff offen. | Compose-Neustart per SSH |
+
+Für den **Compose-Neustart** die ursprüngliche Socket-GID, IP und Port wieder setzen und `docker compose -p spielhafen-preview -f deploy/compose.v2.yml restart` ausführen. Die Standardadresse ist `https://127.0.0.1:3443`. Auf dem NAS gilt die private IP aus der Vorlage. Unraid: Docker → Add Container, XML oder manuelles Formular, Daten unter `/mnt/user/appdata/spielhafen-v2/data`, Schlüssel im Nachbarordner `keys`. CasaOS: App Store → Eigene Installation → Compose importieren, Ordner unter `/DATA/AppData/spielhafen-v2`. Code über die Dateiverwaltung aus `data/setup-code.txt` lesen. Ohne passendes lokales Image und korrekt eingerichtete Ordner nicht starten.
+
+**Update und Rückkehr für alle Plattformen:** Vor dem Wechsel Panel und betroffene Spielserver anhalten, Image-ID, Version, Port und Volume-Zuordnungen dokumentieren, Daten, Schlüssel und Welten getrennt sichern. Neue Version nur mit separaten Kopien und ohne parallelen Weltstart prüfen. Bei einem Fehler die Kopie stoppen und das alte Image mit seinen ursprünglichen Zuordnungen starten. Nach Schreibzugriffen auf die neue Generation zuerst Änderungen abgleichen. Bereits die erste Anmeldung schreibt Sitzungsdaten und sperrt die automatische Rückkehr. Der geprüfte 1.25.0-Wechsel ist ein Offline-Test, kein freigegebenes Produktivupgrade.
+
+**Fehler:** Bei `restore_matching_key_and_data_volumes` die zusammengehörigen ursprünglichen Volumes wieder anbinden. Bei `volume_not_writable_uid_1000` Besitzer und Schreibrechte der beiden Ordner prüfen. Bei belegtem Port vor der Erstinstallation `PANEL_HTTPS_PORT` oder den NAS-Hostport samt `PANEL_ORIGIN` ändern. Für ARM gibt es noch keine Freigabe. Bei Zertifikatsabweichungen abbrechen.
+
 ## Das Panel
 
 Selbstgehostetes, deutschsprachiges Ein-Klick-Panel für eigene Spielserver. Ein Panel-Container liefert Oberfläche und API; jeder Spielserver läuft in einem eigenen Docker-Container mit eigenem Datenvolume. Verwaltung, Backups und Dateibrowser sind zentral im Panel gebündelt.

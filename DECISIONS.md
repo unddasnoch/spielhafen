@@ -1,5 +1,11 @@
 # Entscheidungen
 
+## 01.01.2027 · Installationsprüfung auf Kopien
+
+`scripts/check-upgrade.mjs` erwartet das per Digest festgelegte 1.25.0-Image und das Build-Ziel von `deploy/Dockerfile.v2` als `spielhafen-v2:g23-build`. Originaldaten des Testcontainers werden nur lesend an Go übergeben. Die erste Anmeldung in 2.0 verändert die Generation. Darum werden Rückkehr vor der Anmeldung und Ablehnung danach getrennt geprüft.
+
+`scripts/check-nas-v2.mjs` verwendet die lokale Website im Nachbarverzeichnis, Chrome, `playwright-core` und das Runtime-Image `spielhafen-v2:g23`. Die NAS-Pfade und Portwerte werden geprüft und anschließend durch isolierte Testressourcen ersetzt. `scripts/check-platforms.mjs` lädt nur mit `SH_OPENMP=1` einen Spielserver. Die temporäre Inventarzuordnung gilt ausschließlich für das leere Testprojekt. `scripts/check-linux-installer.sh` benötigt einen isolierten Debian-Container des Build-Ziels `web` mit `deploy` unter `/src/deploy` und ohne Host-Socket. Die Ergebnisse sind keine native NAS- oder Linux-Freigabe.
+
 ## 01.01.2027 · Optionale Hostverwaltung
 
 Schema 10 und eine private Zertifizierungsstelle sind Voraussetzung. `PANEL_AGENT_CA` verweist auf die PEM-Datei für Agentenzertifikate. Ohne diese Einstellung bleiben die Fleet-Routen abgeschaltet. Das Panel prüft bei jedem Agentenabruf TLS 1.3, Zertifikatskette, Clientzweck, Gültigkeit, hinterlegten SHA-256-Fingerabdruck des DER-Zertifikats, Host- und Serverkennung sowie Widerruf. Der Browser verwendet weiterhin Sitzung und CSRF. Der Agent baut ausschließlich ausgehende Verbindungen auf. System → Weitere Hosts zeigt die zugelassenen Ziele. Unter Benutzer und Sitzungen lassen sich Rechte je Ziel zuweisen.

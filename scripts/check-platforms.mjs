@@ -5,6 +5,7 @@ import {createServer} from "node:net";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const {chromium}=createRequire(import.meta.url)("playwright-core");
+const game=process.env.SH_OPENMP==="1"?await import("./platform-game.mjs"):null;
 const meta=JSON.parse(readFileSync("deploy/platforms.json"));
 const docker=(...args)=>execFileSync("docker",args,{timeout:90000,encoding:"utf8",stdio:["ignore","pipe","pipe"]}).trim();
 const project="sh23-"+randomUUID(),socket="/var/run/docker.sock";
@@ -41,21 +42,33 @@ try{
  await page.fill("[type=search]","Terraria");await page.click(".prepare");
  await page.fill("[name=draftName]","Hafen 23");await page.click("dialog .primary");
  await page.getByText(/Entwurf gespeichert/).waitFor();
- await page.close();
- compose("down");
- compose("up","-d","--pull","never");
- const p=await browser.newPage({ignoreHTTPSErrors:true,locale:"en"});
+  await page.close();
+  compose("down");
+  for(const [kept,missing] of [["keys","data"],["data","keys"]]){
+    assert.throws(()=>local("-v",`${project}_${kept}:/${kept}`,"-v",`/${missing}`,...args),
+      e=>e.stderr?.includes("restore_matching_key_and_data_volumes"));
+  }
+  if(game)await game.provision(project);
+  compose("up","-d","--pull","never");
+  const p=await browser.newPage({ignoreHTTPSErrors:true,locale:"en"});
  p.setDefaultTimeout(15000);
  await p.goto(url);await p.fill("[name=login]","Pruefung");await p.fill("[name=password]","temporary-check-only");await p.click(".inventory-login button");
- await p.click('.rail [href="#catalog"]');await p.fill("[type=search]","Terraria");await p.click(".prepare");
+  if(game){
+    await p.getByText("Hafen23",{exact:true}).first().waitFor();
+    await p.waitForSelector('[data-state=running]');
+    game.query();
+    console.log("OK inventory fixture: live game visible in panel after recreation");
+  }
+  await p.click('.rail [href="#catalog"]');await p.fill("[type=search]","Terraria");await p.click(".prepare");
  await p.waitForSelector("[name=draftName]");assert.equal(await p.inputValue("[name=draftName]"),"Hafen 23");
  assert.equal(pin,new X509Certificate(read("keys","panel.crt")).fingerprint256);
- console.log("OK port collision, missing and read-only mounts, local TLS, setup TCP fixture, account, certificate & draft after recreation; no game downloads");
+  console.log("OK port collision, missing, replaced and read-only mounts, local TLS, setup TCP fixture, account, certificate & draft after recreation");
 }catch(e){console.error(compose("logs","--tail","5").replace(/[a-f0-9]{64}/g,"[redacted]"));throw e}
 finally{
  if(listener.listening)listener.close();
- await browser?.close();
- compose("down");
+  await browser?.close();
+  compose("down");
+  game?.cleanup();
  for(const vol of docker("volume","ls","-q","--filter",`label=com.docker.compose.project=${project}`).split("\n")){
   if([project+"_data",project+"_keys"].includes(vol))docker("volume","rm",vol)
  }

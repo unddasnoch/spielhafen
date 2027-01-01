@@ -5,6 +5,7 @@
   "previewImage":"spielhafen-v2:g23",
   "architecture":"linux/amd64",
   "tested":{"windows":"Windows 11 26200 · Docker Desktop 4.103.0.249122 · Engine 29.10.2 · Compose 5.8.1"},
+  "isolated":{"debian":"Debian 12.15 · Docker CLI simuliert","unraid":"XML und Formular unter Docker Desktop","casaos":"Compose unter Docker Desktop"},
   "pending":["Unraid","CasaOS","Debian","Ubuntu","VPS"],
   "ram":{"ark-se":8,"ark-survival-ascended":16,"arma-3":8,"arma-reforger":8,"bedrock":4,"cod-bo3":4,"cod-uo":4,"cod-waw":4,"cod":4,"cod2":4,"cod4x":4,"conan-exiles":8,"core-keeper":8,"cs2":8,"csgo-legacy":8,"dayz":10,"dont-starve-together":6,"enshrouded":8,"factorio":4,"fivem":4,"garrys-mod":4,"hytale":7,"minecraft":3,"openmp":0.75,"palworld":8,"project-zomboid":7,"rust":8,"satisfactory":8,"seven-days-to-die":8,"sons-of-the-forest":8,"soulmask":8,"space-engineers":12,"terraria":4,"tf2":4,"unturned":8,"v-rising":8,"valheim":8,"venice-unleashed":4,"windrose":8},
   "experimental":["ark-survival-ascended","arma-3","cod-bo3","csgo-legacy","dayz","dont-starve-together","enshrouded","fivem","garrys-mod","hytale","space-engineers","tf2","venice-unleashed","v-rising","sons-of-the-forest"]
