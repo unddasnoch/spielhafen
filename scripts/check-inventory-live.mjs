@@ -4,7 +4,7 @@ import {randomUUID} from "node:crypto";
 import assert from "node:assert/strict";
 import {createServer} from "node:net";
 const {chromium}=createRequire(import.meta.url)("playwright-core");
-const tag=process.env.SH_G18==="1"?"g18":process.env.SH_G17==="1"?"g17":"g15";
+const tag=process.env.SH_G19==="1"?"g19":process.env.SH_G18==="1"?"g18":process.env.SH_G17==="1"?"g17":"g15";
 const docker=(...args)=>execFileSync("docker",args,{encoding:"utf8",timeout:180000}).trim();
 const prefix="sh-g15-"+randomUUID(),label="test.g15="+prefix;
 const volumes=[],containers=[];
@@ -79,11 +79,33 @@ try{
       document.dispatchEvent(new Event("visibilitychange"));
     });
     await card.locator("[data-state=stopped]").waitFor();
-    if(tag==="g17"||tag==="g18"){
+    if(tag==="g19"){
+      await page.click('[href="#catalog"]');
+      await page.fill('input[type=search]',"valheim");
+      await page.click(".prepare");
+      await page.fill('[name=draftName]',"Hafen 19");
+      await page.locator('dialog input[type=password]').first().fill("Secret-Fixture-19");
+      const request=page.waitForRequest(r=>r.url().endsWith("/api/v2/draft"));
+      await page.click("dialog .primary");
+      assert(!((await request).postData()??"").includes("Secret-Fixture-19"));
+      await page.getByText(/Entwurf gespeichert/).waitFor();
+      await page.keyboard.press("Escape");
+      docker("restart",panel);
+      await page.reload();
+      await page.fill('input[type=search]',"valheim");
+      await page.click(".prepare");
+      await page.waitForSelector("[name=draftName]");
+      assert.equal(await page.inputValue("[name=draftName]"),"Hafen 19");
+      assert.equal(await page.locator('dialog input[type=password]').first().inputValue(),"");
+      await page.keyboard.press("Escape");
+      await page.click('[href="#system"]');
+      console.log("OK G19 HTTPS draft across Docker restart, no password in request or restored input");
+    }
+    if(tag==="g17"||tag==="g18"||tag==="g19"){
       await page.getByText("Bereinigung prüfen",{exact:true}).click();
       await page.getByText(/Geschätzt freigebbar: 0 B/).waitFor();
     }
-    if(tag==="g18"){
+    if(tag==="g18"||tag==="g19"){
       await page.getByText("Benutzer und Sitzungen",{exact:true}).click();
       await page.getByText("Eigene Rolle erstellen",{exact:true}).click();
       await page.fill(".access [name=name]","Archivteam");
@@ -113,6 +135,7 @@ try{
       await guest.click(".inventory-login button");
       await guest.getByText("Hafen 0",{exact:true}).waitFor();
       assert.equal(await guest.locator("article").count(),1);
+      if(tag==="g19")await guest.click('[href="#system"]');
       await guest.getByText("Users and sessions",{exact:true}).click();
       await guest.getByText("Active sessions",{exact:true}).waitFor();
       assert.equal(await guest.locator(".access select").count(),0);

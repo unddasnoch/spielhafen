@@ -1,5 +1,31 @@
 # Entscheidungen
 
+## 01.01.2027 · Frontend und Bedienung
+
+Der Entwicklungsstand unter `frontend/` verwendet den generierten Client. `apps/panel/web/` bleibt als 1.25.0-Oberfläche mit den bestehenden Verwaltungsfunktionen erhalten. Die Seitenzuordnung beschreibt die getesteten Einstiege und benennt die Grenzen der 2.0-Ansichten.
+
+| Bisherige Seite oder Funktion | Einstieg in 2.0 | Umfang |
+|---|---|---|
+| Start, Dashboard, Startspiele | Home | Nur bei leerem Inventar; Einstieg in den Katalog |
+| Meine Server, Flotte, Server | Meine Server | Zugeordnete Server, Messwerte, Cover, Status und Details |
+| Konsole, Spieler, Protokolle, Aktivität | Serverdetails | Freigegebene Ereignisse, Spielerzahl und Statusverlauf; keine freien Befehle |
+| Dateien, Erweiterungen, Mods, Einstellungen | Serverdetails und Katalog | Erkannte Dateien und Verzeichnisse, Konfigurationsentwürfe; kein Dateiupload |
+| Sicherungen, Ressourcen, Speicherumzug, Automatisierung | Serverdetails | Sicherungszeit, Ressourcen und Zahl vorhandener Zeitpläne; Umzug und Wiederherstellung weiterhin Prüfstand |
+| Katalog, Erstellen, direkte Spiele, Steam-Spiele, Baupläne | Katalog → Konfigurieren | Varianten und ein kontogebundener Entwurf pro Spiel; bisherige individuelle Baupläne bleiben in 1.x |
+| Minecraft, Modpacks, Bedrock, Terraria, tModLoader, TShock, Factorio | Katalog → jeweiliges Spiel | Editionen und Varianten; Modpack-Import bleibt in 1.x |
+| open.mp, FiveM, Venice Unleashed, CoD, Enshrouded, Hytale, Windrose und übrige Spiele | Katalog → jeweiliges Spiel | Registeroptionen; Dune und Space Engineers nur Information |
+| Datenbankverwaltung, Software | Datenbanken und Software | Getrennte Inventaransichten; keine produktive Mutation |
+| Tresor | Tresor | Status und zeitlich begrenzte Anzeige von Spielpasswörtern nach erneuter Authentifizierung |
+| Konto, Mitglieder | System → Benutzer und Sitzungen | Rollen, Einladungen, Widerruf und Protokoll |
+| Netzwerk, Ports, VPN, VPS, playit.gg | System → Weg & Zugriff, Serverdetails, Entwurf | Adressen, Heimnetz, manuelle Weiterleitung und optionale playit.gg-Vorbereitung; keine Freigabe |
+| Updates, Speicherbereinigung | Serverdetails und System | Updatehinweis und Bereinigungsvorschau |
+| Startinformationen und Patch Notes | Patch Notes | Lokale Zusammenfassung und Link zum vollständigen Änderungsprotokoll |
+| Willkommen, Einrichtungscode, Systemprüfung, Einrichtung, Abschluss und Reset | Anmeldung / Ersteinrichtung | Anmeldung und Einladungen aktiv. Einrichtung ist Etappe 20. Geschützter Reset bleibt in 1.25.0 |
+
+Die Katalogsuche behandelt Tastendrücke ausschließlich auf der Katalogseite und außerhalb von Eingaben, Schaltflächen, Dialogen und IME-Komposition. Sprache, Bewegung, Favoriten und die letzten zehn Spielkennungen sind lokale Browserpräferenzen. Der Server prüft Entwürfe auf Eigentümer, TLS, Sitzung, CSRF, Revision, Variante und bekannte Felder. Bei Passwortfeldern bleiben nur die Kennungen für die erneute Eingabe erhalten. Die Zwischenablage wird ausschließlich durch die Kopieraktion im Editor beschrieben. Tresorwerte werden nach spätestens 20 Sekunden, bei Fokusverlust und Verlassen der Seite entfernt.
+
+Tests: `node scripts/check-workspace.mjs`, `node scripts/check-inventory.mjs`, `node scripts/check-server-cards.mjs` und `SH_G19=1` mit `node scripts/check-inventory-live.mjs`. Dafür `deploy/Dockerfile.v2` mit Ziel `build` bzw. `runtime` als `spielhafen-v2:g19-build` und `spielhafen-v2:g19-runtime` bauen. Chrome und playwright-core werden lokal benötigt.
+
 ## 01.01.2027 · Benutzer und Rechte
 
 Die Berechtigungen gelten für die Kombination aus Host, Server und Aktion. Eigentümer haben globalen Zugriff und verwalten Konten. Alle weiteren Rollen benötigen eine Zuordnung. Bisherige lokale Serverlisten für Operator und Beobachter bleiben bis zur expliziten Neuzuweisung gültig. Eine Neuzuweisung ersetzt die vorherige Zuordnung und widerruft bestehende Sitzungen. Eine Eigentümerrolle kann nur einem vorhandenen Konto zugewiesen werden.

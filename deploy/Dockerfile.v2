@@ -4,6 +4,8 @@ COPY package.json package-lock.json tsconfig.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend frontend
 COPY backend/openapi.json backend/
+COPY backend/internal/registry/catalog.json backend/internal/registry/
+COPY packages/config packages/config
 COPY packages/secrets/vault.ts packages/secrets/
 COPY scripts/fixture-v1.mjs scripts/
 RUN --network=none mv "$(node scripts/fixture-v1.mjs)" /fixture

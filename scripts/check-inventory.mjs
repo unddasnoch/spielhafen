@@ -35,11 +35,13 @@ try{
     await page.fill("[name=password]","fixture");
     await page.click("form button");
     await page.waitForSelector('[data-state=running]');
+    await page.click('[href="#system"]');
     const preview=page.getByText(locale==="de"?"Bereinigung prüfen":"Preview cleanup",{exact:true});
     await preview.click();
     await page.getByText(/spielhafen-fixture:old/).first().waitFor();
     assert.match(await page.locator("body").innerText(),/987 B/);
     assert.match(await page.locator("body").innerText(),/Rückkehrimage|Rollback image/);
+    await page.click('[href="#servers"]');
     await page.click("article>button");
     assert.equal(await page.locator("article nav button").count(),11);
     for(const button of await page.locator("article nav button").all()){

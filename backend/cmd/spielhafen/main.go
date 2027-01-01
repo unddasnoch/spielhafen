@@ -72,6 +72,9 @@ func main() {
 		mux.Handle("/api/v2/security/logout", security)
 		mux.HandleFunc("/api/v2/events", security.Events)
 		mux.HandleFunc("/api/v2/access", security.Access)
+		mux.HandleFunc("/api/v2/draft", security.Draft)
+		mux.Handle("/api/v2/security/mask", security)
+		mux.Handle("/api/v2/security/reveal", security)
 		mux.HandleFunc("/api/v2/cleanup", security.CleanupPreview(docker))
 		mux.Handle("/", panel.WithCards(assets, http.HandlerFunc(security.Cards)))
 		handler = mux

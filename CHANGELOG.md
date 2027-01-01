@@ -2,6 +2,10 @@
 
 ## [2.0.0-dev] - 2027-01-01
 
+- Added: Responsive DE/EN-Navigation, Katalog mit Favoriten, Verlauf und Varianten, geschützte Entwürfe, Tresoransicht und animierte Netzwerkwege in der 2.0-Entwicklungsansicht.
+- Changed: Bei Serverbestand öffnet sich die Serverliste. Entwürfe speichern normale Einstellungen und fordern Zugangsdaten erneut an.
+- Known issues: Die 2.0-Katalogansicht speichert Vorbereitungen. Produktive Installationen, Netzwerkänderungen und Panel-Reset sind dort noch nicht aktiviert.
+
 - Added: Benutzer- und Sitzungsverwaltung mit zeitlich begrenzten Einladungen, eigenen Rollen, Gerätewiderruf und Prüfprotokoll in der HTTPS-Entwicklungsansicht.
 - Changed: Serverseitige Rechteprüfung nach Host, Server und Aktion. Der letzte Eigentümer bleibt geschützt. Widerrufene Sitzungen verlieren Zugriff auf Live-Daten und wartende gerätegebundene Aufgaben.
 

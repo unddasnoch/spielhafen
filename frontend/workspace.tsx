@@ -1,0 +1,82 @@
+/** @jsxImportSource react */
+import {useEffect,useRef,useState,type ReactNode} from "react";
+import {mask,reveal,type Inventory,type ServerCard} from "./client.ts";
+import {showOnce} from "./reveal.ts";
+import {Catalog,Network} from "./catalog.tsx";
+import {ServerCards} from "./server-cards.tsx";
+import {AccessView} from "./access.tsx";
+
+function Vault({servers,en}:{servers:ServerCard[];en:boolean}){
+ const t=(de:string,eng:string)=>en?eng:de;
+ const [status,say]=useState(""),[configured,set]=useState(false),[busy,wait]=useState(false);
+ const node=useRef<HTMLElement>(null),clear=useRef<()=>void>(()=>{}),serial=useRef(0);
+ function reset(){serial.current++;clear.current();set(false);say("")}
+ useEffect(()=>()=>{serial.current++;clear.current()},[]);
+ if(!servers.length)return <p>{t("Noch keine Spielserver.","No game servers yet.")}</p>;
+ return <form className="surface" onSubmit={async e=>{
+  e.preventDefault();const form=e.currentTarget,f=new FormData(form),n=++serial.current;
+  const key={server:String(f.get("server")),role:String(f.get("role"))},csrf=sessionStorage.getItem("panel-csrf")??"";
+  wait(true);clear.current();say("");
+  try{
+   if(!configured){
+    const state=await mask(key,csrf);if(n!==serial.current)return;
+    set(!!state.configured);say(state.configured?t("Zum Anzeigen erneut anmelden.","Confirm your identity to reveal."):t("Kein Passwort hinterlegt.","No password stored."))
+   }else{
+    const body={...key,password:String(f.get("password")),code:String(f.get("code"))};
+    form.querySelectorAll("input").forEach(i=>i.value="");
+    const data=await reveal(body,csrf);if(n!==serial.current||!node.current||!data.value)return;
+    clear.current=showOnce(node.current,data.value);set(false);say(t("Anzeige für höchstens 20 Sekunden.","Visible for up to 20 seconds."))
+   }
+  }catch{if(n===serial.current)say(t("Zugriff verweigert. Berechtigung und Anmeldung prüfen.","Access denied. Check permissions and credentials."))}
+  finally{wait(false)}
+ }}>
+ <h3>{t("Spielpasswörter","Game passwords")}</h3>
+ <div className="fields"><label>Server<select name="server" onChange={reset}>{servers.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+ <label>{t("Zugang","Access")}<select name="role" onChange={reset}><option value="join">{t("Beitritt","Join")}</option><option value="admin">Admin</option></select></label></div>
+ {configured&&<div className="fields"><label>{t("Panel-Passwort","Panel password")}<input type="password" name="password" required autoComplete="current-password"/></label>
+ <label>{t("Zwei-Faktor-Code (falls aktiv)","Two-factor code (if enabled)")}<input name="code" autoComplete="one-time-code"/></label></div>}
+ <p role="status">{status}</p><code ref={node}/><button disabled={busy}>{configured?t("Anzeigen","Reveal"):t("Status prüfen","Check status")}</button></form>
+}
+
+export function Workspace({inventory,en,cleanup}:{inventory:Inventory;en:boolean;cleanup:ReactNode}){
+ const t=(de:string,eng:string)=>en?eng:de;
+ const games=inventory.servers.filter(s=>!["software","database"].includes(s.game));
+ const empty=!inventory.servers.length;
+ const home=empty?"home":"servers";
+ const names:Record<string,string>={[home]:empty?"Home":t("Meine Server","My servers"),catalog:t("Katalog","Catalog"),database:t("Datenbanken","Databases"),software:"Software",vault:t("Tresor","Vault"),system:"System",notes:"Patch Notes"};
+ const [hash,set]=useState(location.hash.slice(1));
+ const previous=useRef(empty);
+ useEffect(()=>{
+  const changed=()=>set(location.hash.slice(1));
+  window.addEventListener("hashchange",changed);
+  return()=>window.removeEventListener("hashchange",changed)
+ },[]);
+ useEffect(()=>{
+  if(previous.current!==empty||hash&&!Object.hasOwn(names,hash)){
+   previous.current=empty;history.replaceState(null,"","#"+home);set(home);
+  }
+ },[empty,hash]);
+ const page=Object.hasOwn(names,hash)?hash:home;
+ const heading=useRef<HTMLHeadingElement>(null);
+ useEffect(()=>{heading.current?.focus({preventScroll:true});window.scrollTo(0,0)},[page]);
+ const list=page==="servers"?games:inventory.servers.filter(s=>s.game===page);
+ const icons:Record<string,string>={home:"M3 11 12 3l9 8v10H3z",servers:"M3 4h18v6H3zM3 14h18v6H3zM6 7h1M6 17h1",catalog:"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",database:"M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0",software:"M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10",vault:"M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3",system:"M3 7h5m5 0h8M3 17h9m5 0h4M8 5h5v4H8zM12 15h5v4h-5z",notes:"M5 2h10l4 4v16H5zM9 10h6M9 14h6M9 18h4"};
+ return <div className="workspace">
+ <nav className="rail" aria-label={t("Hauptnavigation","Main navigation")}>{Object.entries(names).map(([k,name])=><a key={k} href={"#"+k} aria-current={page===k?"page":undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={icons[k]}/></svg>{name}</a>)}</nav>
+ <div className="content">
+ <div className="bar"><h2 ref={heading} tabIndex={-1}>{names[page]}</h2>{page==="servers"&&<a className="primary" href="#catalog">+ {t("Server vorbereiten","Prepare server")}</a>}</div>
+ {page==="home"&&<div className="surface welcome"><small>SPIELHAFEN · 2.0</small><h2>{t("Willkommen im Hafen","Welcome to your harbor")}</h2><p>{t("Wähle ein Spiel und bereite deinen ersten Server vor.","Choose a game and prepare your first server.")}</p><a className="primary" href="#catalog">{t("Katalog öffnen","Open catalog")} →</a><Network en={en}/></div>}
+ {["servers","database","software"].includes(page)&&(list.length?<ServerCards key={page} servers={list} en={en} now={Date.now()}/>:<p className="surface">{t("Keine Einträge für dieses Konto.","No entries for this account.")}</p>)}
+ {page==="catalog"&&<Catalog en={en} owner={!!inventory.canReview}/>}
+ {page==="vault"&&<Vault key={games.map(s=>s.id).join()} servers={games} en={en}/>}
+ {page==="system"&&<>
+ <div className="surface"><h3>{t("Weg & Zugriff","Connection & access")}</h3><Network en={en}/><p>{t("Spieler im Heimnetz nutzen die lokale Spieladresse. Für externe Spieler nur die benötigten Spielports im Router weiterleiten. Den Panelport privat halten.","LAN players use the local game address. Forward only required game ports for outside players. Keep the panel port private.")}</p>
+ {games.flatMap(s=>s.addresses?.map(a=><p key={s.id+a}>{s.name} · <code>{a}</code></p>)??[])}</div>
+ <AccessView en={en} servers={inventory.servers}/>{inventory.canReview&&cleanup}</>}
+ {page==="notes"&&<div className="surface"><h3>2.0 · {t("Entwicklung","Development")}</h3><ul>
+ <li>{t("Katalog mit Favoriten und gespeicherten Entwürfen.","Catalog with favorites and saved drafts.")}</li>
+ <li>{t("Rollen, Einladungen und Sitzungswiderruf.","Roles, invitations and session revocation.")}</li>
+ <li>{t("Live-Daten, Serverdetails und Bereinigungsvorschau.","Live metrics, server details and cleanup preview.")}</li></ul>
+ <a href="https://github.com/unddasnoch/spielhafen/blob/v2/CHANGELOG.md" target="_blank" rel="noreferrer">{t("Vollständiges Änderungsprotokoll auf GitHub","Full changelog on GitHub")} ↗</a></div>}
+ </div></div>
+}

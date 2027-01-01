@@ -17,6 +17,7 @@ export type ServerSnapshot={
 };
 const covers:Record<string,string>={minecraft:"minecraft-java.png",bedrock:"minecraft-bedrock.png",fivem:"gtav.jpeg",openmp:"openmp-game.jpeg","venice-unleashed":"bf3.jpeg","ark-se":"ark-survival-evolved.jpeg","seven-days-to-die":"7-days-to-die.jpeg","csgo-legacy":"csgo.jpeg"};
 
+export function coverFor(id:string){return "/brands/"+(id==="paper"?"paper.png":covers[id]??`${id}.jpeg`)}
 export function ServerCards({servers,en,now}:{servers:ServerSnapshot[];en:boolean;now:number}){
   const [detail,open]=useState(""),[tab,choose]=useState("overview");
   const selected=servers.find(s=>s.id===detail);
@@ -46,7 +47,7 @@ export function ServerCards({servers,en,now}:{servers:ServerSnapshot[];en:boolea
       [t("Letzte Sicherung","Last backup"),backup],
       ["Updates",s.update==="available"?t("Verfügbar","Available"):s.update==="current"?t("Aktuell","Up to date"):unknown]
     ];
-    const cover=s.cover??(["database","software"].includes(s.game)?"":"/brands/"+(covers[s.game]??`${s.game}.jpeg`));
+    const cover=s.cover??(["database","software"].includes(s.game)?"":coverFor(s.game));
     const events:Record<string,string>={ready:t("Bereit","Ready"),saving:t("Speichert","Saving"),stopping:t("Stoppt","Stopping"),error:t("Fehler","Error"),warning:t("Warnung","Warning")};
     const tabs=[
       {id:"overview",name:t("Übersicht","Overview"),rows},

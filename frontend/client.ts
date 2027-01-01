@@ -1,4 +1,8 @@
-// Generated from OpenAPI: f8216a03f6d513750a857438a0dd2e5f62af7e20128677e827267d4403aeb733
+// Generated from OpenAPI: 1e2797c465badc31be2f8c0a4f9e1f27f73cfe0546534a4661af02422e2ebc4a
+export type DraftInput={operation:"read"|"save"|"reset";game:string;revision?:number;name?:string;mode?:string;variant?:string;values?:Record<string,string>;enabled?:string[]};
+export type DraftResult={requestId:string;revision:number;name:string;mode:string;variant:string;values:Record<string,string>;missing:string[]};
+export type VaultInput={server:string;role:string;password?:string;code?:string};
+export type VaultResult={ok:boolean;configured?:boolean;value?:string;seconds?:number};
 export type AccessInput={operation:"overview"|"check"|"custom"|"invite"|"accept"|"assign"|"remove"|"revoke";host?:string;server?:string;action?:string;actions?:string[];role?:string;target?:string;name?:string;minutes?:number;login?:string;password?:string;invitation?:string};
 export type AccessResult={ok:boolean;requestId:string;owner?:boolean;role?:string;invitation?:string;expires?:number;devices?:Device[];accounts?:Account[];roles?:CustomRole[];audit?:AuditEvent[]};
 export type Device={handle:string;login:string;created:number;expires:number;current:boolean};
@@ -19,6 +23,21 @@ async function get<T>(path:string):Promise<T>{
   const body=await r.json();
   if(!r.ok)throw body as Failure;
   return body;
+}
+export async function draft(body:DraftInput,csrf=""):Promise<DraftResult>{
+  const r=await fetch("/api/v2/draft",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(5000)});
+  if(!r.ok)throw Error("denied");
+  return r.json();
+}
+export async function mask(body:VaultInput,csrf=""):Promise<VaultResult>{
+  const r=await fetch("/api/v2/security/mask",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(5000)});
+  if(!r.ok)throw Error("denied");
+  return r.json();
+}
+export async function reveal(body:VaultInput,csrf=""):Promise<VaultResult>{
+  const r=await fetch("/api/v2/security/reveal",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(5000)});
+  if(!r.ok)throw Error("denied");
+  return r.json();
 }
 export const cleanupPreview=()=>get<Cleanup>("/api/v2/cleanup");
 export const serverCards=()=>get<Inventory>("/api/v2/servers");

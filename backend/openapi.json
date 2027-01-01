@@ -6,6 +6,9 @@
     "description": "Breaking changes require a new URL major. GET is repeatable. Never retry writes without durable idempotency support. Requests time out after 5 seconds."
   },
   "paths": {
+    "/api/v2/draft":{"post":{"operationId":"draft","security":[{"session":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DraftInput"}}}},"responses":{"200":{"description":"Sanitized editor draft","content":{"application/json":{"schema":{"$ref":"#/components/schemas/DraftResult"}}}},"default":{"$ref":"#/components/responses/Failure"}}}},
+    "/api/v2/security/mask":{"post":{"operationId":"mask","security":[{"session":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/VaultInput"}}}},"responses":{"200":{"description":"Credential status","content":{"application/json":{"schema":{"$ref":"#/components/schemas/VaultResult"}}}},"default":{"$ref":"#/components/responses/Failure"}}}},
+    "/api/v2/security/reveal":{"post":{"operationId":"reveal","security":[{"session":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/VaultInput"}}}},"responses":{"200":{"description":"Explicit reauthenticated disclosure","content":{"application/json":{"schema":{"$ref":"#/components/schemas/VaultResult"}}}},"default":{"$ref":"#/components/responses/Failure"}}}},
     "/api/v2/cleanup":{"get":{"operationId":"cleanupPreview","security":[{"session":[]}],"responses":{"200":{"$ref":"#/components/responses/Cleanup"},"default":{"$ref":"#/components/responses/Failure"}}}},
     "/api/v2/servers": {
       "get": {
@@ -213,6 +216,10 @@
       }
     },
     "schemas": {
+      "DraftInput":{"type":"object","required":["operation","game"],"properties":{"operation":{"type":"string","enum":["read","save","reset"]},"game":{"type":"string"},"revision":{"type":"integer"},"name":{"type":"string"},"mode":{"type":"string"},"variant":{"type":"string"},"values":{"type":"object","additionalProperties":{"type":"string"}},"enabled":{"type":"array","items":{"type":"string"}}}},
+      "DraftResult":{"type":"object","required":["revision","values","missing","name","variant","mode","requestId"],"properties":{"requestId":{"type":"string"},"revision":{"type":"integer"},"name":{"type":"string"},"mode":{"type":"string"},"variant":{"type":"string"},"values":{"type":"object","additionalProperties":{"type":"string"}},"missing":{"type":"array","items":{"type":"string"}}}},
+      "VaultInput":{"type":"object","required":["server","role"],"properties":{"server":{"type":"string"},"role":{"type":"string"},"password":{"type":"string","writeOnly":true},"code":{"type":"string","writeOnly":true}}},
+      "VaultResult":{"type":"object","required":["ok"],"properties":{"ok":{"type":"boolean"},"configured":{"type":"boolean"},"value":{"type":"string"},"seconds":{"type":"integer"}}},
       "AccessInput":{"type":"object","required":["operation"],"properties":{
         "operation":{"type":"string","enum":["overview","check","custom","invite","accept","assign","remove","revoke"]},
         "host":{"type":"string"},"server":{"type":"string"},"action":{"type":"string"},"actions":{"type":"array","items":{"type":"string"}},"role":{"type":"string"},"target":{"type":"string"},"name":{"type":"string"},"minutes":{"type":"integer"},"login":{"type":"string"},"password":{"type":"string","writeOnly":true},"invitation":{"type":"string","writeOnly":true}

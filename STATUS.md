@@ -1,6 +1,16 @@
-# Spielhafen 2.0 · Etappe 18 · 01.01.2027
+# Spielhafen 2.0 · Etappe 19 · 01.01.2027
 
-**G18 im isolierten Prüfstand bestanden.** Vor Etappe 19 Freigabe abwarten. Schema 9 und HTTPS erforderlich. Keine automatische Produktivmigration.
+**G19 im isolierten Frontend-Prüfstand bestanden.** Vor Etappe 20 Freigabe abwarten. Die veröffentlichte Oberfläche 1.25.0 bleibt unverändert. Seitenzuordnung und Einschränkungen siehe DECISIONS.md.
+
+- React mit generiertem v2-Client: Home bei leerem Inventar, sonst Meine Server. Katalog, Datenbanken, Software, Tresor, System und Patch Notes. 40 Registereinträge plus Hinweis auf Dune. Dune und Space Engineers werden nur als Information angezeigt.
+- Chrome DE/EN: 320, 390, 768, 1024 und 1440 Pixel bei einfacher und doppelter Skalierung (CDP mit halbierter CSS-Breite und doppeltem Pixelfaktor). Navigation beim ersten und letzten Server, Reload, Dialog, Suche, IME-Ereignis, Favoriten, Verlauf, Filter, Scrollpfeil und Passwortgenerator. Layouttests mit Testantworten, keine physische Mobilgeräteabnahme.
+- HTTPS mit Docker: Entwurf gespeichert und nach Panelneustart wieder geöffnet. Passwort weder in der Anfrage noch im wiederhergestellten Eingabefeld. 40 Entwürfe mit 54 Geheimnisfeldern über die API nach erneutem Öffnen der Datenbank geprüft. Rollen, Widerruf, Live-Daten und Bereinigungsvorschau erneut geprüft.
+- Docker-Build mit Go-Race-Tests, vet und Formatprüfung, TypeScript, Client, Vorlagen und 305 Node-Tests bestanden, drei übersprungen.
+- Die Oberfläche bereitet Installationen vor. Produktive Installations-, Netzwerk- und Resetaktionen sowie vollständige Verwaltungsadapter bleiben offen. Keine Lizenzannahme, Veröffentlichung oder Produktivmigration.
+
+## Etappe 18
+
+**G18 im isolierten Prüfstand bestanden.** Schema 9 und HTTPS erforderlich. Keine automatische Produktivmigration.
 
 - Rollen: Eigentümer, Admin, Serververwalter, Moderator, Beobachter, bisheriger Operator und eigene Rollen. 455 direkte API-Prüfungen (7 Rollen × 5 Zielkombinationen × 12 Aktionen und eine unbekannte Aktion), ergänzt um eine gültige entfernte Zuordnung und negative Gegenproben. Geprüft wurde die Autorisierung. Die Prüfung startet keine Spielaktionen.
 - Einladungen: einmalige Annahme, Ablauf, erneute Verwendung und Kontenanmeldung geprüft. Eigene Rollen, Sitzungsübersicht, Widerruf, Auditlog sowie Schutz vor Löschung und Herabstufung des letzten Eigentümers.

@@ -2,8 +2,8 @@
 import {useEffect,useState} from "react";
 import {createRoot} from "react-dom/client";
 import {status,serverCards,login,logout,events,type Health,type Inventory} from "./client.ts";
-import {ServerCards} from "./server-cards.tsx";
-import {AccessView,Join} from "./access.tsx";
+import {Workspace} from "./workspace.tsx";
+import {Join} from "./access.tsx";
 import {cleanupPreview,type Candidate} from "./client.ts";
 import "./style.css";
 const messages:Record<Health["state"]|"offline",[string,string]>={
@@ -102,18 +102,15 @@ function InventoryView({en}:{en:boolean}){
   if(error)return <><p>{en?"Server inventory unavailable. Check the panel connection.":"Serverliste nicht verfügbar. Prüfe die Panelverbindung."}</p>
     <button onClick={()=>{fail("");retry(n=>n+1)}}>{en?"Retry":"Erneut versuchen"}</button></>;
   if(!inventory)return <p role="status">{en?"Loading servers…":"Server werden geladen …"}</p>;
-  return <><button disabled={busy} onClick={()=>void authenticate()}>{en?"Sign out":"Abmelden"}</button>
-    <h2>{en?"My servers":"Meine Server"}</h2>
+  return <><button className="logout" disabled={busy} onClick={()=>void authenticate()}>{en?"Sign out":"Abmelden"}</button>
     {notice&&<p role="alert">{notice}</p>}
-    {!inventory.servers.length?<p>{en?"No servers assigned.":"Keine Server zugeordnet."}</p>:
-      <ServerCards servers={inventory.servers} en={en} now={Date.now()}/>}
-    <AccessView en={en} servers={inventory.servers}/>
-    {inventory.canReview&&<CleanupView en={en}/>}</>;
+    <Workspace en={en} inventory={inventory} cleanup={<CleanupView en={en}/>}/></>;
 }
 function App(){
   const [state,set]=useState<keyof typeof messages>("starting");
-  const [en,language]=useState(navigator.language.startsWith("en"));
-  useEffect(()=>{document.documentElement.lang=en?"en":"de"},[en]);
+  const [en,language]=useState(()=>localStorage.getItem("sh19.lang")?localStorage.getItem("sh19.lang")==="en":navigator.language.startsWith("en"));
+  const [paused,pause]=useState(()=>localStorage.getItem("sh19.motion")==="off"||matchMedia("(prefers-reduced-motion: reduce)").matches);
+  useEffect(()=>{document.documentElement.lang=en?"en":"de";localStorage.setItem("sh19.lang",en?"en":"de")},[en]);
   useEffect(()=>{
     let active=true,timer:number;
     async function read(){
@@ -124,9 +121,12 @@ function App(){
     void read();
     return ()=>{active=false;clearTimeout(timer)};
   },[]);
-  return <section><button onClick={()=>language(!en)}>{en?"Deutsch":"English"}</button><small>2.0 · DEV</small><h1>Spielhafen</h1>
-    <p role="status">{messages[state][en?1:0]}</p>
+  return <section className={paused?"shell paused":"shell"}><header className="mast"><h1><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M18 3v23M11 12h14M5 19q1 11 13 13 12-2 13-13M2 23l3-4 5 3m16 0 5-3 3 4"/><circle cx="18" cy="6" r="4"/></svg>Spielhafen</h1><small>2.0 · DEV</small>
+    <span role="status" data-online={state==="ready"}>{messages[state][en?1:0]}</span>
+    <button aria-pressed={paused} aria-label={en?"Reduce motion":"Bewegung reduzieren"} onClick={()=>{localStorage.setItem("sh19.motion",paused?"on":"off");pause(!paused)}}>{paused?"▶":"Ⅱ"}</button>
+    <button onClick={()=>language(!en)}>{en?"Deutsch":"English"}</button></header>
     {state==="ready"&&location.protocol==="https:"?<InventoryView en={en}/>:
-      <p>{en?"Development preview. Server inventory requires HTTPS and an authenticated session.":"Entwicklungsvorschau. Die Serverliste erfordert HTTPS und eine angemeldete Sitzung."}</p>}</section>;
+      <p>{en?"Development preview. Server inventory requires HTTPS and an authenticated session.":"Entwicklungsvorschau. Die Serverliste erfordert HTTPS und eine angemeldete Sitzung."}</p>}
+    <footer><a href="https://github.com/unddasnoch/spielhafen/tree/v2">{en?"Source code":"Quellcode"}</a> · <a href="https://github.com/unddasnoch/spielhafen/blob/v2/LICENSE">AGPL-3.0-only</a> · {en?"No warranty":"Ohne Gewährleistung"}</footer></section>;
 }
 createRoot(document.getElementById("root")!).render(<App/>);

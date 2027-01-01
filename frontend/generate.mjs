@@ -6,7 +6,7 @@ const {paths,components}=JSON.parse(text);
 const lines=[`// Generated from OpenAPI: ${createHash('sha256').update(text).digest('hex')}`];
 for(const [name,s] of Object.entries(components.schemas)){
   const fields=Object.entries(s.properties).map(([field,p])=>{
-    const type=p.type==="array"?`${p.items.$ref?.split("/").at(-1)??p.items.type}[]`:
+    const type=p.type==="object"&&p.additionalProperties?.type==="string"?"Record<string,string>":p.type==="array"?`${p.items.$ref?.split("/").at(-1)??p.items.type}[]`:
       p.type==="integer"?"number":
       Array.isArray(p.type)?p.type.map(v=>v==="integer"?"number":v).join("|"):
       p.enum?.map(x=>JSON.stringify(x)).join('|')||p.type;
