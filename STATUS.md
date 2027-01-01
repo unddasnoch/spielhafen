@@ -1,9 +1,13 @@
 # Spielhafen 2.0 · Etappe 16 · 01.01.2027
 
-**G16 offen.** Backend-Prüfstand für verschlüsselte Sicherungen, Aufbewahrung, Quoten, Tagesplanung und Wiederherstellung. Die Queue benötigt einen vertrauenswürdigen Laufzeitadapter für Spielstopp, Wiederanlauf und die Prüfung der Speicherzuordnung. Kein produktiver Zeitgeber oder Bedienzugriff im Panel. Keine automatische Migration vorhandener Generationen.
+**G16 im isolierten Prüfstand bestanden.** Vor Etappe 17 Freigabe abwarten. Die Go-Bausteine für Sicherungen, Tagesplanung und Wiederherstellung sind noch nicht im laufenden Panel aktiviert. Keine automatische Migration vorhandener Generationen.
 
 - Geprüft: Getrennte Archive für SQLite-Testdaten und Schlüssel, Integritätsprüfung nach Wiederherstellung, 13 synthetische Dateistrukturen nach G14, beschädigte Archive, simulierte Platznot, entfernter Zielpfad, Zeitumstellung in Berlin, private Kopie und Rückkehr nach erneutem Öffnen der Queue. Docker-Build mit go vet und Race-Tests, TypeScript und 305 Node-Tests bestanden, drei übersprungen.
-- Offen: T14.12 mit echten Spielinstallationen wiederholen. Keine neuen SteamCMD-Läufe oder Lizenzannahmen freigegeben. Der Test mit umbenanntem Verzeichnis ersetzt keine physische NAS-Prüfung. Getestete Containerwechsel verwenden Adapterattrappen.
+- Docker: TestEngineLive mit kontrolliertem Stopp und Wiederanlauf bestanden. Private Portzuordnung und Austausch in SQLite mit simuliertem Containeradapter. NAS-Ausfall über entfernten Zielpfad simuliert.
+- T14.12 wiederholt: 13 echte Spielvarianten, verschlüsseltes Archiv ausgewählter persistenter Daten, Wiederherstellung in leerer Kopie, Dateivergleich und erneuter Spielstart. Keine externe Clientprüfung.
+- Java Vanilla und Fabric 26.4 → 26.4.1, Paper 26.2 → 26.3 #278. Fabric- und Paper-Erweiterung aktiv. Bedrock Release 1.26.71.1 und Preview 1.27.0.22 mit Verhaltenspaket, offline.
+- Terraria 1.4.6.1 → 1.4.6.2, tModLoader 2026.10.3.0 → 2026.10.3.1 und TShock 6.1.0 → 6.2.1: Welt Hafen14 und Seed 147258369. Factorio Stable und Experimental jeweils 2.1.27 → 2.1.28, gleicher Seed über RCON bestätigt.
+- open.mp 1.5.8.3079 → 1.6.7.3218: Konfiguration, Skriptmarker und UDP-Antwort. Core Keeper 27381648 und Valheim 27032955: anonyme Installation, Wiederherstellung und zweite Speicherung nach erneutem Start.
 
 ## Etappe 15
 

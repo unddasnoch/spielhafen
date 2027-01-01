@@ -1,5 +1,19 @@
 # Entscheidungen
 
+## 01.01.2027 · Sicherungen und Wiederherstellung
+
+Der Sicherungsauftrag benötigt exklusiven Zugriff auf den Server. `engine.BackupTarget` prüft das verwaltete Docker-Ziel, führt bei Bedarf den Speichervorgang des Spieladapters aus und kontrolliert den Exit nach dem Stopp. Der Auftrag merkt sich vor dem Stopp, ob ein Wiederanlauf nötig ist. `RunBackupClock` liest ausdrücklich aktivierte Tagespläne alle 30 Sekunden. Dieselbe lokale Kalenderdatumsangabe erzeugt pro Plan und Server dieselbe Auftragskennung, auch beim Zurückstellen der Uhr.
+
+`storage.Repository` verschlüsselt Dateinamen, Inhalte und Versionsinformationen mit age. Der vertrauenswürdige Katalog enthält Prüfsummen und Metadaten. Das Ziel braucht Platz für die zusätzliche vollständige Kopie sowie Unterstützung für Hardlinks und Verzeichnissynchronisierung. Erst nach vollständigem Entschlüsseln, Hashvergleich und erneutem Abgleich mit der Quelle wird das Archiv freigegeben. Die Aufbewahrung darf nur freigegebene, ungeschützte Katalogeinträge erhalten. Ein defektes Archiv verhindert die Bereinigung.
+
+Für den Offline-Export Panel und Schlüssel in getrennten Verzeichnissen mit unterschiedlichen age-Identitäten sichern. Beide Wiederherstellungsschlüssel und den Katalog separat aufbewahren. Bei einem Austausch die aktive Zuordnung erst nach Prüfung der neuen Kopie ändern. Vor dem Start ausstehende Wechsel über `PendingSwaps` abfragen und beide Container vor `RecoverSwap` sperren. Die vorherige Zuordnung bleibt bis zur Bestätigung erhalten.
+
+### Spielprüfung
+
+Die G14-Skripte führen mit `SH_G16=fixture` den zusätzlichen Archivtest aus. Dafür im Go-Build-Image aus `deploy/Dockerfile.v2` mit `go test -c -o /check ./internal/storage` ein Testimage `spielhafen-v2:g16-test` erstellen. Die Revisionsprüfungen für die Spielbedingungen gelten weiterhin. Nur mit gesonderter Freigabe und frischen Testvolumes ausführen.
+
+Der Test übernimmt die ausgewählten Spielstände, Konfigurationen und vorhandenen Test-Erweiterungen aus dem gestoppten Testserver. `TestGameArchiveLive` erstellt ein verschlüsseltes Archiv und stellt es unter neuer UUID in einem leeren Verzeichnis wieder her. Nach dem Dateivergleich verwendet der nächste Spielstart die zurückgespielten Daten. Bei open.mp dienen Konfiguration und ein Marker im Skriptverzeichnis als persistente Daten. Der Test für private Portzuordnungen erfolgt separat in SQLite mit einem simulierten Containeradapter.
+
 ## 01.01.2027 · G15 Serververwaltung
 
 Die Diagnose bleibt ohne `PANEL_V2_ROOT` aktiv. Für die Serveransicht sind eine bereits aktivierte 2.0-Generation, `PANEL_ORIGIN` (HTTPS), `PANEL_TLS_CERT`, `PANEL_TLS_KEY`, `PANEL_KEY_FILE` und gegebenenfalls `PANEL_V2_KEYS` erforderlich. Keine automatische Migration. Der Docker-Socket muss für die Panel-UID zugänglich sein.

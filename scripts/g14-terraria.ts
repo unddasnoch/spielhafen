@@ -1,3 +1,4 @@
+import {roundtrip} from "./g16-roundtrip.mjs";
 import {execFileSync} from "node:child_process";
 import {randomUUID} from "node:crypto";
 import {resolve} from "node:path";
@@ -83,6 +84,7 @@ try{
   text("stop","-t","45",id);
   assert.equal(text("inspect","-f","{{.State.ExitCode}}",id),"0");
   if(pass===0){
+   roundtrip(name,owner,"terraria."+kind,old.version,[world.split("/")[0],"serverconfig.txt"]);
    helper(`cp -a ${world} world.copy
  cp -a serverconfig.txt config.copy
  mv ${world} world.old

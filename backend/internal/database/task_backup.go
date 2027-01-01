@@ -48,6 +48,46 @@ type BackupRuntime interface {
 	Start(context.Context) error
 	Source(context.Context) (*storage.Store, error)
 }
+
+type BackupSchedule struct {
+	Task  TaskSpec
+	Daily Daily
+}
+
+// RunBackupClock reads only explicitly enabled schedules. The task request
+// survives scheduler restarts and prevents duplicate local-day submissions.
+func (q *Queue) RunBackupClock(ctx context.Context, enabled func(context.Context) ([]BackupSchedule, error)) error {
+	if enabled == nil {
+		return ErrInvalid
+	}
+	tick := time.NewTicker(30 * time.Second)
+	defer tick.Stop()
+	return q.backupClock(ctx, enabled, tick.C)
+}
+func (q *Queue) backupClock(ctx context.Context, enabled func(context.Context) ([]BackupSchedule, error), ticks <-chan time.Time) error {
+	for {
+		list, err := enabled(ctx)
+		if err != nil {
+			return err
+		}
+		now := q.now()
+		for _, schedule := range list {
+			_, err = q.DueBackup(ctx, schedule.Task, schedule.Daily, now)
+			if err != nil && !errors.Is(err, ErrBusy) {
+				return err
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case _, ok := <-ticks:
+			if !ok {
+				return nil
+			}
+		}
+	}
+}
+
 type BackupJob struct {
 	Runtime          BackupRuntime
 	Repo             storage.Repository

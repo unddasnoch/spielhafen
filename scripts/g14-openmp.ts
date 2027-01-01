@@ -47,6 +47,14 @@ try{
   docker("cp",c+":/srv/Server/config.json",backup);
   docker("cp",c+":/srv/Server/scriptfiles/save.txt",marker);
   assert.equal(readFileSync(marker,"utf8"),key);
+  if(c===previous&&process.env.SH_G16==="fixture"){
+   docker("run","--rm","--network","none","-v",dir+":/work","-e","SH_G16=fixture","-e","VARIANT=openmp","-e","BUILD=1.5.8.3079","spielhafen-v2:g16-test","bash","-ec",`
+    mkdir -m700 /tmp/input /tmp/output
+    cp /work/{backup.json,save.txt} /tmp/input/
+    /check -test.v -test.run '^TestGameArchiveLive$'
+    diff -qr /tmp/input /tmp/output
+    cp /tmp/output/* /work/`);
+  }
  }
   console.log("1.5.8.3079 →",ompVersion,"config and scriptfiles OK");
   writeFileSync(join(dir,"probe.pwn"),`#include <open.mp>

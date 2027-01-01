@@ -1,3 +1,4 @@
+import {roundtrip} from "./g16-roundtrip.mjs";
 import {execFileSync,spawnSync} from "node:child_process";
 import {randomUUID} from "node:crypto";
 import {mkdtempSync,mkdirSync,writeFileSync,rmSync} from "node:fs";
@@ -149,6 +150,7 @@ try{
    assert(data.includes(seed),"seed");
   }
   if(!i){
+   roundtrip(vol,owner,k,bed?(k==="preview"?"1.27.0.22":"1.26.71.1"):fac?"2.1.27":k==="paper"?"26.2":"26.4",[world,fac?"config":file,...(bed?["behavior_packs"]:fac||k==="fabric"?["mods"]:k==="paper"?["plugins"]:[])]);
    helper(`cp -a ${world} snapshot; mv ${world} original; cp -a snapshot ${world}; diff -qr original ${world}; cp -a ${file} saved`);
    if(!core){
     d("rm",id);id="";

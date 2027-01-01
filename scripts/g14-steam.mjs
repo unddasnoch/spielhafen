@@ -1,3 +1,4 @@
+import {roundtrip} from "./g16-roundtrip.mjs";
 import {execFileSync} from "node:child_process";
 import {randomUUID} from "node:crypto";
 import assert from "node:assert/strict";
@@ -18,7 +19,14 @@ let id="";
 try{
  assert.equal(d("volume","create","--label","spielhafen.g14="+key,vol),vol);
  for(let i=0;i<2;i++){
-  d("run","--rm",...mount,image,"install");
+  if(process.env.SH_G16==="fixture"){
+   d("run","--rm",...mount,"--entrypoint","bash",image,"-ec",`
+    /home/game/run.sh install || {
+      code=$?
+      test "$code" = 8 || exit "$code"
+      /home/game/run.sh install
+    }`);
+  }else d("run","--rm",...mount,image,"install");
   console.log(game,i,helper(`grep buildid steamapps/appmanifest_${app}.acf`));
   if(i)helper(`diff -qr ${world} snapshot; ${core?"":"cmp panel/valheim.cfg config.old"}`);
   else helper(core?`echo '{"worldName":"Hafen14","worldMode":0,"maxNumberPlayers":6,"seasonOverride":-1}' > data/ServerConfig.json`:
@@ -29,7 +37,10 @@ try{
   d("stop",id);
   assert.equal(d("inspect","-f","{{.State.ExitCode}}",id),"0");
   helper(core?"test -s data/worlds/0.world.gzip":"find save-data/worlds_local/Hafen14 -name '*.db2' -size +0c | grep -q .");
-  if(!i)helper(`cp -a ${world} snapshot`);
+  if(!i){
+   roundtrip(vol,key,game,helper(`grep buildid steamapps/appmanifest_${app}.acf`),core?[world]:[world,"panel"]);
+   helper(`cp -a ${world} snapshot`);
+  }
   else helper(core?"cmp snapshot/worlds/0.world.gzip data/worlds/0.world.gzip.pugbackup":"test -s save-data/worlds_local/Hafen14/_main.2.db2");
   console.log(game,"saved",i);
   d("rm",id);id="";

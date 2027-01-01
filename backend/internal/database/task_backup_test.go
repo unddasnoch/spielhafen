@@ -57,6 +57,22 @@ func TestBackupClock(t *testing.T) {
 	}
 }
 
+func TestBackupClockRestart(t *testing.T) {
+	q, _ := testQueue(t)
+	s := BackupSchedule{taskSpec("backup"), Daily{uuid.NewString(), "Europe/Berlin", 0, 0}}
+	for range 2 {
+		q.now = func() time.Time { return time.Date(2026, 10, 25, 1, 30, 0, 0, time.UTC) }
+		ticks := make(chan time.Time)
+		close(ticks)
+		must(t, q.backupClock(t.Context(), func(context.Context) ([]BackupSchedule, error) { return []BackupSchedule{s}, nil }, ticks))
+		var n int
+		must(t, q.db.QueryRow("SELECT count(*) FROM tasks").Scan(&n))
+		if n != 1 {
+			t.Fatal("duplicate scheduled backup")
+		}
+	}
+}
+
 func TestOfflinePanelPair(t *testing.T) {
 	ctx := t.Context()
 	o, _ := fixture(t, 1)

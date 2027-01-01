@@ -142,6 +142,14 @@ func TestEngineLive(t *testing.T) {
 		v, x := e.Logs(ctx, a, io.ReadAll)
 		return x == nil && strings.Contains(string(v), "fixture-ready")
 	})
+	flushed := false
+	backup := BackupTarget{Engine: e, Target: a, Flush: func(context.Context) error { flushed = true; return nil }}
+	check(t, backup.SaveAndStop(ctx))
+	if active, x := backup.Running(ctx); x != nil || active || !flushed {
+		t.Fatal("backup stop")
+	}
+	check(t, backup.Start(ctx))
+	state("running")
 	_, err = e.cli.ContainerPause(ctx, a.ID, client.ContainerPauseOptions{})
 	check(t, err)
 	state("paused")
