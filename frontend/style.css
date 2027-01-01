@@ -53,7 +53,6 @@ h3{font-size:1.13rem}
 .server-cards dl{padding-bottom:1rem}
 .server-cards img,.catalog-grid img{display:block;width:100%;aspect-ratio:460/215;object-fit:cover}
 .server-cards h2{font-size:1.4rem}
-.server-cards nav button[aria-pressed=true]{border-color:var(--sky);background:#223f61}
 .catalog-tools{margin:1rem 0}
 .catalog-tools input,.catalog-tools select{flex:1 1 11rem;margin:0}
 .catalog-tools input{flex-grow:3}

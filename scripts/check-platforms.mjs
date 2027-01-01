@@ -87,7 +87,9 @@ try{
   if(relay){
     const editor=async()=>{
       await p.click(".server-cards article>button");
-      await p.getByRole("button",{name:"Network",exact:true}).click();
+      const menu=p.locator("article nav select");
+      if(await menu.isVisible())await menu.selectOption("network");
+      else await p.getByRole("button",{name:"Network",exact:true}).click();
       await p.click(".relay-editor summary");
     };
     await editor();

@@ -1,5 +1,7 @@
 # Spielhafen 2.1 · 02.01.2027
 
+Serverdetails: Gruppierte Navigation mit Seitenmenü und mobiler Auswahl. Alle elf Bereiche mit Testantworten bei 320 und 1366 Pixeln in DE/EN geprüft. Keine Erweiterung der Verwaltungsfunktionen.
+
 Nach 2.1.0: Gleich große Serverzeilen mit Spielbild links, ausgerichteten Kennzahlen, scrollbarer Adressliste und Zahnrad für die Detailansicht. Online und Offline beschreiben den aktuellen Containerzustand, die Spielantwort bleibt separat. Chrome DE/EN 320 bis 1920 mit Beispieldaten, Zeilengrößen, Statusfarben, Rechtewechsel und TypeScript geprüft.
 
 2.1.0: Mehrere Adressen in den Serverkarten, Kopierfunktion, port- und protokollgebundene playit.gg-Zuordnungen im Netzwerk-Reiter für Eigentümer. Keine automatische Tunnelaktivierung oder Live-Erkennung. Upgrade-Test vom veröffentlichten 2.0.0-Image zum lokalen 2.1-Build mit leerer Testinstallation, Konto, Entwurf und TLS-Zertifikat bestanden. Chrome DE/EN, TypeScript, Clientgenerator, Regelkatalog, npm audit, Go Race/Vet und 305 Node-Tests bestanden (3 übersprungen). Native Plattformen, Gesamtprüfung, allgemeine Spielinstallation und produktive Automatisierung bleiben offen.

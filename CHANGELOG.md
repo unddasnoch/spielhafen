@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht
 
+- Serverdetails: Seitenmenü mit Symbolen und den Gruppen Betrieb, Konfiguration und Wartung. Auf schmalen Bildschirmen steht eine gruppierte Auswahl bereit.
 - Meine Server: gleich große Zeilen mit Spielbild links, festen Spalten für Kennzahlen und Adressen sowie einem Zahnrad für Details und Einstellungen.
 - Kompakte Serverkarten mit runden Online-/Offline-Anzeigen. Veraltete Messwerte bleiben grau und unbekannt; eine bestätigte Spielantwort erscheint separat.
 

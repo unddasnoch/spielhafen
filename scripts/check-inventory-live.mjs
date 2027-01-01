@@ -115,13 +115,18 @@ try{
     assert.equal(await card.locator("dd").nth(1).innerText(),"2");
     await card.locator("dd").nth(2).filter({hasText:"%"}).waitFor();
     assert.match(await card.locator("dd").nth(4).innerText(),/B/);
-    await card.getByText("Details öffnen",{exact:true}).click();
-    await card.getByText("Konsole",{exact:true}).click();
+    await card.getByRole("button",{name:/^Details und Einstellungen:/}).click();
+    const section=async label=>{
+      const menu=card.locator("nav select");
+      if(await menu.isVisible())await menu.selectOption({label});
+      else await card.getByRole("button",{name:label,exact:true}).click();
+    };
+    await section("Konsole");
     assert.match(await card.innerText(),/ausgelassen/);
     assert.doesNotMatch(await card.innerText(),/private-marker/);
-    await card.getByText("Dateien",{exact:true}).click();
+    await section("Dateien");
     assert.match(await card.innerText(),/server.properties/);
-    await card.getByText("Mods",{exact:true}).click();
+    await section("Mods");
     assert.match(await card.innerText(),/mods/);
     await card.locator("img").evaluate(i=>i.decode());
     await page.evaluate(()=>{

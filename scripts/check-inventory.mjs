@@ -58,7 +58,12 @@ try{
     assert.equal(await gear.locator("svg circle").count(),1);
     await gear.click();
     assert.equal(await page.locator("article nav button").count(),11);
-    await page.getByRole("button",{name:locale==="de"?"Netzwerk":"Network",exact:true}).click();
+    const menu=page.locator("article nav select");
+    const mobile=await menu.isVisible();
+    assert.equal(mobile,width===320);
+    assert.equal(await menu.locator("optgroup").count(),3);
+    if(mobile)await menu.selectOption("network");
+    else await page.getByRole("button",{name:locale==="de"?"Netzwerk":"Network",exact:true}).click();
     await page.click(".relay-editor summary");
     await page.selectOption(".relay-editor select","2457/udp");
     await page.fill("[name=relayAddress]","hafen.playit.gg:30000");
@@ -67,11 +72,11 @@ try{
     assert.deepEqual(relay,{operation:"add",server:"test",port:2457,protocol:"udp",address:"hafen.playit.gg:30000"});
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     for(const button of await page.locator("article nav button").all()){
-      await button.click();
+      if(mobile)await menu.selectOption({label:await button.textContent()});
+      else await button.click();
       assert.equal(await button.getAttribute("aria-pressed"),"true");
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     }
-    await page.locator("article nav button").last().click();
     assert.match(await page.locator(".state-log").innerText(),/4 /);
     await page.evaluate(()=>window.visibility(true));
     await page.waitForSelector("article",{state:"detached"});
