@@ -43,7 +43,7 @@ export function Workspace({inventory,en,cleanup}:{inventory:Inventory;en:boolean
  const games=inventory.servers.filter(s=>!["software","database"].includes(s.game));
  const empty=!inventory.servers.length;
  const home=empty?"home":"servers";
- const names:Record<string,string>={[home]:empty?"Home":t("Meine Server","My servers"),catalog:t("Katalog","Catalog"),database:t("Datenbanken","Databases"),software:t("Eigene Apps","My apps"),vault:t("Tresor","Vault"),system:"System",notes:"Patch Notes"};
+ const names:Record<string,string>={[home]:empty?"Home":t("Meine Server","My servers"),catalog:t("Katalog","Catalog"),database:t("Datenbanken","Databases"),software:t("Bots & Dienste","Bots & services"),vault:t("Tresor","Vault"),system:"System",notes:"Patch Notes"};
  const [hash,set]=useState(location.hash.slice(1));
  const previous=useRef(empty);
  useEffect(()=>{
@@ -66,7 +66,7 @@ export function Workspace({inventory,en,cleanup}:{inventory:Inventory;en:boolean
  <div className="content">
  <div className="bar"><h2 ref={heading} tabIndex={-1}>{names[page]}</h2>{page==="servers"&&<a className="primary" href="#catalog">+ {t("Server vorbereiten","Prepare server")}</a>}</div>
  {page==="home"&&<div className="surface welcome"><small>SPIELHAFEN · 2.0</small><h2>{t("Willkommen im Hafen","Welcome to your harbor")}</h2><p>{t("Wähle ein Spiel und bereite deinen ersten Server vor.","Choose a game and prepare your first server.")}</p><a className="primary" href="#catalog">{t("Katalog öffnen","Open catalog")} →</a><Network en={en}/></div>}
- {page==="software"&&<p>{t("Hier siehst du Apps, die du neben deinen Spielservern betreibst, etwa einen Discord-Bot oder eine Website für deine Gruppe. Prüfe, ob sie laufen und wie viel CPU und Arbeitsspeicher sie nutzen.","See apps you host alongside your game servers, such as a Discord bot or your community website. Check whether they’re running and how much CPU and memory they use.")}</p>}
+ {page==="software"&&<p>{t("Hier siehst du, ob dein Discord-Bot oder dein Java-Dienst läuft und wie viel CPU und Arbeitsspeicher er nutzt. Spielserver wie Valheim findest du unter „Meine Server“.","Check whether your Discord bot or Java service is running and how much CPU and memory it uses. Game servers like Valheim appear under My servers.")}</p>}
  {["servers","database","software"].includes(page)&&(list.length?<ServerCards key={page} servers={list} en={en} now={Date.now()}/>:<p className="surface">{t("Keine Einträge für dieses Konto.","No entries for this account.")}</p>)}
  {page==="catalog"&&<Catalog en={en} owner={!!inventory.canReview}/>}
  {page==="vault"&&<Vault key={games.map(s=>s.id).join()} servers={games} en={en}/>}
