@@ -131,10 +131,10 @@ export function ServerCards({servers,en,now}:{servers:ServerSnapshot[];en:boolea
       {cover&&/^\/[a-z0-9/_-]+\.(png|jpe?g|webp)$/i.test(cover)&&
         <img src={cover} loading="lazy" alt="" onError={e=>{e.currentTarget.hidden=true}}/>}
       <header>
-        <div className="card-status"><small>{s.game}</small>
+        <div className="card-status"><small title={s.game}>{s.game}</small>
           <strong role="status" data-state={state} title={live?t("Container läuft. Externer Zugriff nicht geprüft.","Container running. External access not verified."):undefined}>{states[state][en?1:0]}</strong>
         </div>
-        <h2>{s.name}</h2>
+        <h2 title={s.name}>{s.name}</h2>
         {live&&s.gameReady&&<small>{t("Spiel antwortet","Game responding")}</small>}
         {state==="failed"&&<small className="card-failure">{t("Fehler","Failed")}</small>}
         {!fresh&&<p>{t("Keine aktuellen Messwerte. Verbindung prüfen.","No recent readings. Check the connection.")}</p>}
@@ -145,8 +145,8 @@ export function ServerCards({servers,en,now}:{servers:ServerSnapshot[];en:boolea
       {active.id==="network"?null:active.id==="logs"?<div className="state-log">
         {!!s.dropped&&<p>{s.dropped} {t("ältere Einträge ausgelassen","older entries omitted")}</p>}
         <ol>{s.history?.map((line,i)=><li key={i}>{line}</li>)}</ol>
-      </div>:<dl>{active.rows.map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>}
-      <button onClick={()=>{choose("overview");open(selected?"":s.id)}}>{selected?t("Zurück zur Liste","Back to list"):t("Details öffnen","View details")}</button>
+      </div>:<dl>{(selected?active.rows:rows.slice(1,5)).map(([key,value])=><div key={key}><dt>{key}</dt><dd>{!selected&&value===unknown?"—":value}</dd></div>)}</dl>}
+      <button aria-label={selected?t("Zurück zur Liste","Back to list"):t("Details öffnen","View details")} title={selected?undefined:t("Details öffnen","View details")} onClick={()=>{choose("overview");open(selected?"":s.id)}}>{selected?t("Zurück zur Liste","Back to list"):<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>}</button>
     </article>;
   })}</div>;
 }

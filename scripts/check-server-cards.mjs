@@ -25,8 +25,10 @@ try{
     for(const f of outputFiles)await (f.path.endsWith(".css")?page.addStyleTag({content:f.text}):page.addScriptTag({content:f.text}));
     await page.locator("article img").first().evaluate(img=>img.decode());
     const cards=page.locator("article");
-    assert((await cards.first().boundingBox()).width<=384);
-    if(width>=768)assert.equal((await cards.first().boundingBox()).y,(await cards.nth(1).boundingBox()).y);
+    const boxes=await cards.evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
+    assert(boxes.every(b=>b.width===boxes[0].width&&Math.abs(b.height-boxes[0].height)<1));
+    assert(boxes[1].y>=boxes[0].bottom&&boxes[2].y>=boxes[1].bottom);
+    assert(await cards.first().evaluate(n=>n.querySelector("img").getBoundingClientRect().right<=n.querySelector("header").getBoundingClientRect().left));
     assert.equal(await cards.first().locator("strong").textContent(),"Online");
     assert.equal(await cards.last().locator("strong").textContent(),"Offline");
     assert.deepEqual(await page.locator(".card-status strong").evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n,"::before").backgroundColor)),["rgb(66, 223, 133)","rgb(162, 175, 194)","rgb(255, 87, 106)"]);
@@ -38,5 +40,5 @@ try{
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.close();
   }
-  console.log("Server cards: DE/EN 320–1920, compact grid and status dots OK");
+  console.log("Server cards: DE/EN 320–1920, equal rows, left covers and status dots OK");
 }finally{await browser.close()}

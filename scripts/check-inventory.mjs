@@ -39,7 +39,7 @@ try{
     await page.click("form button");
     await page.waitForSelector('[data-state=running]');
     assert.equal(await page.locator(".card-status strong").textContent(),"Online");
-    assert((await page.locator(".server-cards article").boundingBox()).width<=384);
+    if(width>1000)assert((await page.locator(".server-cards article").boundingBox()).height<240);
     await page.click('[href="#system"]');
     const preview=page.getByText(locale==="de"?"Bereinigung prüfen":"Preview cleanup",{exact:true});
     await preview.click();

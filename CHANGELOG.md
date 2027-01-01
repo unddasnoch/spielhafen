@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht
 
+- Meine Server: gleich große Zeilen mit Spielbild links, festen Spalten für Kennzahlen und Adressen sowie einem Pfeil zur Detailansicht.
 - Kompakte Serverkarten mit runden Online-/Offline-Anzeigen. Veraltete Messwerte bleiben grau und unbekannt; eine bestätigte Spielantwort erscheint separat.
 
 ## [2.1.0] - 2027-01-02

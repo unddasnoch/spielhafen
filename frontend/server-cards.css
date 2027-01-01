@@ -3,8 +3,39 @@
 .diagnosis small{display:block;color:#eadac8;margin:.6rem 0}
 .diagnosis h3{margin-top:1rem}
 .diagnosis button{margin:.5rem 0}
-.server-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr));gap:1rem;align-items:start}
-.server-cards[data-view=list] article{width:100%;max-width:24rem}
+.server-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:.8rem}
+.server-cards[data-view=list]{container:serverlist / inline-size;grid-auto-rows:1fr;max-width:76rem}
+.server-cards[data-view=list] article{display:grid;align-items:center;gap:1rem;padding:.85rem;grid-template-columns:15% 18% 19% minmax(0,1fr) 2.75rem;grid-template-areas:"art title stats joins open" "alert alert alert alert alert";row-gap:0}
+.server-cards[data-view=list] article>img{grid-area:art;height:7rem;width:100%;border-radius:.7rem;object-fit:cover}
+.server-cards[data-view=list] header{grid-area:title;display:flex;flex-direction:column;align-items:start;min-width:0;padding:0}
+.server-cards[data-view=list] .card-status{display:contents}
+.server-cards[data-view=list] .card-status small{order:-2;text-transform:uppercase;letter-spacing:.07em;font-size:.7rem}
+.server-cards[data-view=list] h2{order:-1;font-size:1.13rem;line-height:1.35;margin:.2rem 0 .55rem}
+.server-cards[data-view=list] :is(h2,header small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.server-cards[data-view=list] header>small,.server-cards[data-view=list] header p{font-size:.72rem;margin:.25rem 0 0;color:#adc2d5}
+.server-cards[data-view=list] header .card-failure{color:#ffb4bc}
+.server-cards[data-view=list] dl{grid-area:stats;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem .35rem;padding:0}
+.server-cards[data-view=list] dl>div{display:block;border:0;padding:0}
+.server-cards[data-view=list] dt{font-size:.75rem}
+.server-cards[data-view=list] dd{text-align:left;font-size:.85rem;font-weight:600;margin-top:.12rem}
+.server-cards[data-view=list] .join-list{grid-area:joins;margin:0;padding-left:1rem;border-left:1px solid #314554;max-height:9rem;overflow:auto;scrollbar-width:thin}
+.server-cards[data-view=list] .join-group{padding:0;border:0;margin:0}
+.server-cards[data-view=list] .join-title{font-size:.73rem}
+.server-cards[data-view=list] article>button{grid-area:open;display:grid;place-items:center;margin:0;min-height:2.75rem;padding:0;width:100%;color:#bad7eb}
+.server-cards[data-view=list] .diagnosis{grid-area:alert;margin:.65rem 0 0}
+.server-cards[data-view=list]:has(.diagnosis[open]){grid-auto-rows:auto}
+@container serverlist (max-width:59rem){
+ .server-cards[data-view=list] article{grid-template-columns:23% minmax(0,1fr) 30% 2.75rem;grid-template-areas:"art title stats open" "joins joins joins joins" "alert alert alert alert"}
+ .server-cards[data-view=list] .join-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:0 1rem;margin-top:.8rem;padding:.55rem 0 0;border-left:0;border-top:1px solid #314554}
+}
+@container serverlist (max-width:37rem){
+ .server-cards[data-view=list] article{padding:.7rem;column-gap:.7rem;grid-template-columns:26% minmax(0,1fr) 2.5rem;grid-template-areas:"art title open" "stats stats stats" "joins joins joins" "alert alert alert"}
+ .server-cards[data-view=list] article>img{height:5.7rem}
+ .server-cards[data-view=list] dl{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:.8rem}
+ .server-cards[data-view=list] dd{font-size:.77rem}
+ .server-cards[data-view=list] .card-status strong{font-size:.74rem;padding:.25rem .55rem}
+ .server-cards[data-view=list] .join-line{gap:.2rem}
+}
 .server-cards[data-view=detail]{grid-template-columns:minmax(0,1fr);max-width:54rem}
 .server-cards[data-view=detail] article>img{max-height:12rem}
 .server-cards article{min-width:0;overflow-wrap:anywhere;border:1px solid #335361;background:#101f2a;border-radius:1rem;overflow:hidden}
