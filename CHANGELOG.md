@@ -1,5 +1,9 @@
 # Changelog
 
+## Unveröffentlicht
+
+- Kompakte Serverkarten mit runden Online-/Offline-Anzeigen. Veraltete Messwerte bleiben grau und unbekannt; eine bestätigte Spielantwort erscheint separat.
+
 ## [2.1.0] - 2027-01-02
 
 ### Added

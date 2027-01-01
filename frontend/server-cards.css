@@ -3,13 +3,22 @@
 .diagnosis small{display:block;color:#eadac8;margin:.6rem 0}
 .diagnosis h3{margin-top:1rem}
 .diagnosis button{margin:.5rem 0}
-.server-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));gap:1rem}
+.server-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr));gap:1rem;align-items:start}
+.server-cards[data-view=list] article{width:100%;max-width:24rem}
+.server-cards[data-view=detail]{grid-template-columns:minmax(0,1fr);max-width:54rem}
+.server-cards[data-view=detail] article>img{max-height:12rem}
 .server-cards article{min-width:0;overflow-wrap:anywhere;border:1px solid #335361;background:#101f2a;border-radius:1rem;overflow:hidden}
 .server-cards img{width:100%;aspect-ratio:460/215;object-fit:cover}
 .server-cards header,.server-cards dl{padding:1rem;margin:0}
 .server-cards h2{margin:.25rem 0}
-.server-cards strong[data-state=running]{color:#7aebce}
-.server-cards strong[data-state=failed]{color:#ff9ba4}
+.card-status{display:flex;align-items:center;justify-content:space-between;gap:.45rem;flex-wrap:wrap;margin-bottom:.4rem}
+.card-status small{color:#abc0d5}
+.card-status strong{--dot:#a2afc2;display:inline-flex;align-items:center;gap:.48rem;padding:.32rem .72rem;border-radius:999px;background:#233246;color:#d1dce9;border:1px solid #43536b;font-size:.81rem;font-weight:650;line-height:1.35}
+.card-status strong::before{content:"";width:.55rem;height:.55rem;border-radius:50%;background:var(--dot);box-shadow:0 0 0 3px color-mix(in srgb,var(--dot) 12%,transparent)}
+.card-status [data-state=running]{--dot:#42df85;color:#9af2ba;background:#103427;border-color:#246347}
+.card-status :is([data-state=stopped],[data-state=failed]){--dot:#ff576a;color:#ffb4bc;background:#3c1f2b;border-color:#803848}
+.card-status :is([data-state=starting],[data-state=installing]){--dot:#ffc252;color:#ffdc95;background:#382d1a;border-color:#785924}
+.card-failure{color:#ffb4bc}
 .server-cards dl>div{display:grid;grid-template-columns:2fr 3fr;gap:.5rem;padding:.4rem 0;border-top:1px solid #335361}
 .server-cards dt{color:#b4c6d9}
 .server-cards dd{margin:0;text-align:right;white-space:pre-line;font-variant-numeric:tabular-nums}

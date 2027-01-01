@@ -38,6 +38,8 @@ try{
     await page.fill("[name=password]","fixture");
     await page.click("form button");
     await page.waitForSelector('[data-state=running]');
+    assert.equal(await page.locator(".card-status strong").textContent(),"Online");
+    assert((await page.locator(".server-cards article").boundingBox()).width<=384);
     await page.click('[href="#system"]');
     const preview=page.getByText(locale==="de"?"Bereinigung prüfen":"Preview cleanup",{exact:true});
     await preview.click();
@@ -74,6 +76,7 @@ try{
     owner=false;state="stopped";
     await page.evaluate(()=>window.visibility(false));
     await page.waitForSelector('[data-state=stopped]');
+    assert.equal(await page.locator(".card-status strong").textContent(),"Offline");
     assert.equal(await preview.count(),0);
     assert.equal(await page.locator(".join-line").count(),0);
     await page.click("article>button");

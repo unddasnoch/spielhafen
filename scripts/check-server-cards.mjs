@@ -16,7 +16,7 @@ const {outputFiles}=await build({stdin:{resolveDir:process.cwd(),loader:"tsx",co
 `},bundle:true,jsx:"automatic",write:false,outfile:"preview.js"});
 const browser=await chromium.launch({channel:"chrome"});
 try{
-  for(const lang of ["de","en"])for(const width of [320,1366]){
+  for(const lang of ["de","en"])for(const width of [320,390,768,1366,1920]){
     const page=await browser.newPage({viewport:{width,height:800}});
     await page.route("https://panel.invalid/**",route=>route.request().url().endsWith(".png")
       ?route.fulfill({contentType:"image/png",body:readFileSync("apps/panel/web/brands/minecraft-java.png")})
@@ -25,6 +25,11 @@ try{
     for(const f of outputFiles)await (f.path.endsWith(".css")?page.addStyleTag({content:f.text}):page.addScriptTag({content:f.text}));
     await page.locator("article img").first().evaluate(img=>img.decode());
     const cards=page.locator("article");
+    assert((await cards.first().boundingBox()).width<=384);
+    if(width>=768)assert.equal((await cards.first().boundingBox()).y,(await cards.nth(1).boundingBox()).y);
+    assert.equal(await cards.first().locator("strong").textContent(),"Online");
+    assert.equal(await cards.last().locator("strong").textContent(),"Offline");
+    assert.deepEqual(await page.locator(".card-status strong").evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n,"::before").backgroundColor)),["rgb(66, 223, 133)","rgb(162, 175, 194)","rgb(255, 87, 106)"]);
     assert.match(await cards.first().innerText(),/0 \/ 10/);
     assert.match(await cards.first().innerText(),/1 GiB/);
     assert.equal(await cards.nth(1).locator("strong").getAttribute("data-state"),"unknown");
@@ -33,5 +38,5 @@ try{
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.close();
   }
-  console.log("Server cards: DE/EN 320/1366 OK");
+  console.log("Server cards: DE/EN 320–1920, compact grid and status dots OK");
 }finally{await browser.close()}

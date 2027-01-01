@@ -5,8 +5,8 @@ import {useState} from "react";
 import {editRelay,type CardEndpoint} from "./client.ts";
 
 const states={
-  running:["Läuft","Running"],stopped:["Gestoppt","Stopped"],starting:["Startet","Starting"],
-  installing:["Installation läuft","Installing"],failed:["Fehler","Failed"],unknown:["Unbekannt","Unknown"]
+  running:["Online","Online"],stopped:["Offline","Offline"],starting:["Startet","Starting"],
+  installing:["Installation","Installing"],failed:["Offline","Offline"],unknown:["Unbekannt","Unknown"]
 } as const;
 export type ServerSnapshot={
   diagnosis?:string;loop?:boolean;portCheck?:boolean;
@@ -93,7 +93,7 @@ export function ServerCards({servers,en,now}:{servers:ServerSnapshot[];en:boolea
     const unit=Math.min(4,Math.floor(Math.log(Math.max(1,bytes))/Math.log(1024)));
     return `${number.format(bytes/1024**unit)} ${["B","KiB","MiB","GiB","TiB"][unit]}`;
   }
-  return <div className="server-cards">{(selected?[selected]:servers).map(s=>{
+  return <div className="server-cards" data-view={selected?"detail":"list"}>{(selected?[selected]:servers).map(s=>{
     const fresh=valid(s.observedAt)&&now>=s.observedAt&&now-s.observedAt<=30000;
     const live=fresh&&s.state==="running";
     const state=fresh?s.state:"unknown";
@@ -130,8 +130,13 @@ export function ServerCards({servers,en,now}:{servers:ServerSnapshot[];en:boolea
     return <article key={s.id}>
       {cover&&/^\/[a-z0-9/_-]+\.(png|jpe?g|webp)$/i.test(cover)&&
         <img src={cover} loading="lazy" alt="" onError={e=>{e.currentTarget.hidden=true}}/>}
-      <header><small>{s.game}</small><h2>{s.name}</h2>
-        <strong data-state={state}>{live&&s.gameReady?t("Spiel antwortet","Game responding"):live?t("Container läuft","Container running"):states[state][en?1:0]}</strong>
+      <header>
+        <div className="card-status"><small>{s.game}</small>
+          <strong role="status" data-state={state} title={live?t("Container läuft. Externer Zugriff nicht geprüft.","Container running. External access not verified."):undefined}>{states[state][en?1:0]}</strong>
+        </div>
+        <h2>{s.name}</h2>
+        {live&&s.gameReady&&<small>{t("Spiel antwortet","Game responding")}</small>}
+        {state==="failed"&&<small className="card-failure">{t("Fehler","Failed")}</small>}
         {!fresh&&<p>{t("Keine aktuellen Messwerte. Verbindung prüfen.","No recent readings. Check the connection.")}</p>}
       </header>
       <Diagnosis key={s.id+":"+s.diagnosis+":"+s.portCheck} s={s} en={en}/>
