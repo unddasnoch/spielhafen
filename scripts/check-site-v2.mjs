@@ -63,8 +63,8 @@ try{
       await p.locator(`[data-os=${platform}]`).press("Enter");
       if(["linux","vps","casaos"].includes(platform)){
        const commands=p.locator("#guide > section pre");
-       assert.match(await commands.first().textContent(),/apt-get update .*curl ca-certificates .*prepare\.sh/);
-       assert.equal(await commands.nth(1).textContent(),"curl -fsSL https://unddasnoch.github.io/spielhafen-site/install.sh | sh -s -- "+(platform==="casaos"?"lan":"local"));
+       assert.equal(await commands.first().textContent(),"curl -fsSL https://unddasnoch.github.io/spielhafen-site/install.sh | sh -s -- "+(platform==="casaos"?"lan":"local")+" auto");
+       assert.equal(await commands.nth(1).isVisible(),false);
        await fit();
        await p.locator("#guide > details > summary").press("Enter");
       }
