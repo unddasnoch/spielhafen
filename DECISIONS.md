@@ -1,5 +1,13 @@
 # Entscheidungen
 
+## 01.01.2027 · Ersteinrichtung
+
+Für eine neue Testinstallation `PANEL_V2_FRESH=1` und `PANEL_V2_ROOT` auf einen leeren privaten Ordner setzen (0700, UID 1000). TLS-Zertifikat, Schlüssel und `PANEL_ORIGIN` separat konfigurieren. Der erste Start erzeugt exklusiv `generation-0`. Ein vorhandenes aktives Inventar bleibt erhalten. Bei einem abgebrochenen Datenbankaufbau den Ordner zur Diagnose aufbewahren und einen neuen leeren Ordner verwenden.
+
+Nach Öffnen des Panels `setup-code.txt` aus dem privaten Datenordner lesen (0600, zehn Minuten). Bei Ablauf Seite neu laden und Datei neu öffnen. Die Kontoanlage verbraucht den Code. Nach einem Abbruch mit demselben Konto anmelden. Der Fortschritt enthält Schritt, Modus und Ziel. Externe Dienste werden erst separat freigegeben. Die Prüfung verwendet Docker-Ping, mindestens 64 MiB freien Platz und einen kurzlebigen Java-Statusserver auf Loopback. Diese Schwelle betrifft die Einrichtung; Spielanforderungen separat prüfen.
+
+Wiederholung: `deploy/Dockerfile.v2` mit Zielen `build` und `runtime` als `spielhafen-v2:g20-build` bzw. `spielhafen-v2:g20-runtime` bauen, `SH_G20=1` setzen und `node scripts/check-inventory-live.mjs` ausführen. Kein automatischer Spiel-Download oder Lizenzabschluss.
+
 ## 01.01.2027 · Frontend und Bedienung
 
 Der Entwicklungsstand unter `frontend/` verwendet den generierten Client. `apps/panel/web/` bleibt als 1.25.0-Oberfläche mit den bestehenden Verwaltungsfunktionen erhalten. Die Seitenzuordnung beschreibt die getesteten Einstiege und benennt die Grenzen der 2.0-Ansichten.

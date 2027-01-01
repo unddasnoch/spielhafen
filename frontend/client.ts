@@ -1,4 +1,6 @@
-// Generated from OpenAPI: 1e2797c465badc31be2f8c0a4f9e1f27f73cfe0546534a4661af02422e2ebc4a
+// Generated from OpenAPI: 36d91b75087fdcb18b8ebdee22e3d1e3f8b114b3522afd4ca0fc6c0bf0ca1750
+export type SetupInput={operation:"status"|"claim"|"mode"|"configure"|"back"|"test"|"finish";login?:string;password?:string;code?:string;mode?:string;goal?:string};
+export type SetupState={step:number;mode?:string;goal?:string;cpus?:number;free?:number};
 export type DraftInput={operation:"read"|"save"|"reset";game:string;revision?:number;name?:string;mode?:string;variant?:string;values?:Record<string,string>;enabled?:string[]};
 export type DraftResult={requestId:string;revision:number;name:string;mode:string;variant:string;values:Record<string,string>;missing:string[]};
 export type VaultInput={server:string;role:string;password?:string;code?:string};
@@ -23,6 +25,11 @@ async function get<T>(path:string):Promise<T>{
   const body=await r.json();
   if(!r.ok)throw body as Failure;
   return body;
+}
+export async function setup(body:SetupInput,csrf=""):Promise<SetupState>{
+  const r=await fetch("/api/v2/setup",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(5000)});
+  if(!r.ok)throw Error("denied");
+  return r.json();
 }
 export async function draft(body:DraftInput,csrf=""):Promise<DraftResult>{
   const r=await fetch("/api/v2/draft",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(5000)});

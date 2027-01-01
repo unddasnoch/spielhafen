@@ -4,7 +4,7 @@ import {randomUUID} from "node:crypto";
 import assert from "node:assert/strict";
 import {createServer} from "node:net";
 const {chromium}=createRequire(import.meta.url)("playwright-core");
-const tag=process.env.SH_G19==="1"?"g19":process.env.SH_G18==="1"?"g18":process.env.SH_G17==="1"?"g17":"g15";
+const tag=process.env.SH_G20==="1"?"g20":process.env.SH_G19==="1"?"g19":process.env.SH_G18==="1"?"g18":process.env.SH_G17==="1"?"g17":"g15";
 const docker=(...args)=>execFileSync("docker",args,{encoding:"utf8",timeout:180000}).trim();
 const prefix="sh-g15-"+randomUUID(),label="test.g15="+prefix;
 const volumes=[],containers=[];
@@ -41,6 +41,60 @@ try{
   await new Promise(resolve=>listener.close(resolve));
   const url=`https://127.0.0.1:${port}`;
   const gid=docker("run","--rm","--network","none","-v","/var/run/docker.sock:/var/run/docker.sock:ro","node:24-alpine","stat","-c","%g","/var/run/docker.sock");
+  if(tag==="g20"){
+    const fresh=volume("fresh");
+    const local=(...args)=>docker("run","--rm","--network","none","-v",`${fresh}:/data`,"node:24-alpine",...args);
+    local("sh","-c","mkdir -m 700 /data/private && chown 1000:1000 /data/private");
+    const id=run("--group-add",gid,"-v","/var/run/docker.sock:/var/run/docker.sock","-v",`${temp}:/work:ro`,"-v",`${fresh}:/data`,
+      "-e","PANEL_V2_ROOT=/data/private","-e","PANEL_V2_FRESH=1","-e","PANEL_TLS_KEY=/work/fixture/key.pem",
+      "-e","PANEL_TLS_CERT=/work/fixture/cert.pem","-e",`PANEL_ORIGIN=${url}`,"-p",`127.0.0.1:${port}:3000`,`spielhafen-v2:${tag}-runtime`);
+    browser=await chromium.launch({channel:"chrome"});
+    let p=await browser.newPage({ignoreHTTPSErrors:true,locale:"de",viewport:{width:320,height:800}});
+    await p.goto(url);
+    await p.waitForSelector("[name=setupCode]");
+    const code=local("cat","/data/private/setup-code.txt");
+    assert.equal(code.length,64);
+    await p.fill("[name=setupCode]",code);
+    await p.fill("[name=user]","TestOwner");
+    await p.fill("[name=password]","fixture-only-password");
+    await p.click(".wizard .primary");
+    await p.waitForSelector("[name=mode]");
+    assert(await p.isChecked('[value=standard]'));
+    await p.check('[value=vpn]');
+    await p.click(".wizard .primary");
+    await p.waitForSelector("[name=goal]");
+    await p.close();
+    docker("restart",id);
+    p=await browser.newPage({ignoreHTTPSErrors:true,locale:"en"});
+    await p.goto(url);
+    await p.fill("[name=login]","TestOwner");
+    await p.fill("[name=password]","fixture-only-password");
+    await p.click(".inventory-login button");
+    await p.waitForSelector("[name=goal]");
+    assert((await p.innerText(".wizard")).includes("VPN"));
+    const back=()=>p.click(".wizard button[type=button]");
+    const next=()=>p.click(".wizard .primary");
+    await back();
+    for(const online of [true,false]){
+      await p.evaluate(v=>{Object.defineProperty(navigator,"onLine",{value:v,configurable:true});dispatchEvent(new Event(v?"online":"offline"))},online);
+      for(const mode of ["vpn","tunnel","fleet","vps","standard"]){
+        await p.check(`[value=${mode}]`);await next();
+        await p.selectOption("[name=goal]","lan");await next();
+        await p.waitForSelector('progress[value="4"]');await next();
+        await p.waitForSelector('progress[value="5"]');
+        if(!online)assert((await p.innerText(".wizard")).includes("Offline"));
+        if(online||mode!=="standard"){
+          for(const n of [4,3,2]){await back();await p.waitForSelector(`progress[value="${n}"]`)}
+        }
+      }
+    }
+    await next();await p.waitForSelector(".catalog-grid");
+    await p.reload();await p.waitForSelector(".catalog-grid");
+    assert(!docker("logs",id).includes(code));
+    assert(!local("ls","/data/private").includes("setup-code.txt"));
+    console.log("OK fresh HTTPS, browser close, restart, DE/EN, five modes with both browser connectivity signals, local TCP, catalog");
+    await browser.close();docker("stop",id);
+  }
   const panel=run("--group-add",gid,"-v","/var/run/docker.sock:/var/run/docker.sock","-v",`${temp}:/work`,
     "-e","PANEL_V2_ROOT=/work/fixture","-e","PANEL_KEY_FILE=/work/fixture/legacy.key","-e","PANEL_TLS_KEY=/work/fixture/key.pem",
     "-e","PANEL_TLS_CERT=/work/fixture/cert.pem","-e",`PANEL_ORIGIN=${url}`,"-p",`127.0.0.1:${port}:3000`,`spielhafen-v2:${tag}-runtime`);

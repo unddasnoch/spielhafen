@@ -61,6 +61,10 @@ func main() {
 			log.Print("secure_inventory_configuration_required")
 			return
 		}
+		if os.Getenv("PANEL_V2_FRESH") == "1" && database.Fresh(ctx, root) != nil {
+			log.Print("private_empty_directory_required")
+			return
+		}
 		security, closeDB, err := database.OpenInventory(ctx, root, os.Getenv("PANEL_KEY_FILE"), os.Getenv("PANEL_V2_KEYS"), os.Getenv("PANEL_ORIGIN"), docker)
 		if err != nil {
 			log.Print("inventory_unavailable")
@@ -68,6 +72,7 @@ func main() {
 		}
 		defer closeDB()
 		mux := http.NewServeMux()
+		mux.HandleFunc("/api/v2/setup", security.Setup(root, docker.Ping))
 		mux.Handle("/api/v2/security/login", security)
 		mux.Handle("/api/v2/security/logout", security)
 		mux.HandleFunc("/api/v2/events", security.Events)

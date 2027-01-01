@@ -3,6 +3,7 @@ import {useEffect,useState} from "react";
 import {createRoot} from "react-dom/client";
 import {status,serverCards,login,logout,events,type Health,type Inventory} from "./client.ts";
 import {Workspace} from "./workspace.tsx";
+import {Welcome} from "./setup.tsx";
 import {Join} from "./access.tsx";
 import {cleanupPreview,type Candidate} from "./client.ts";
 import "./style.css";
@@ -91,20 +92,21 @@ function InventoryView({en}:{en:boolean}){
     void read();
     return ()=>{active=false;stream?.close();clearTimeout(timer);document.removeEventListener("visibilitychange",read)};
   },[attempt]);
-  if(error==="forbidden")return <><form className="inventory-login" onSubmit={e=>{e.preventDefault();void authenticate(e.currentTarget)}}>
+  const refresh=()=>{set(undefined);fail("");retry(n=>n+1)};
+  if(error==="forbidden")return <Welcome en={en} refresh={refresh}><form className="inventory-login" onSubmit={e=>{e.preventDefault();void authenticate(e.currentTarget)}}>
     <h2>{en?"Sign in":"Anmelden"}</h2>
     <label>{en?"Username":"Benutzername"}<input name="login" autoComplete="username" required maxLength={256}/></label>
     <label>{en?"Password":"Passwort"}<input name="password" autoComplete="current-password" type="password" required maxLength={1024}/></label>
     <label>{en?"Two-factor code (if enabled)":"Zwei-Faktor-Code (falls aktiviert)"}<input name="code" autoComplete="one-time-code" maxLength={40}/></label>
     {notice&&<p role="alert">{notice}</p>}
     <button disabled={busy}>{en?"Sign in":"Anmelden"}</button>
-  </form><Join en={en}/></>;
+  </form><Join en={en}/></Welcome>;
   if(error)return <><p>{en?"Server inventory unavailable. Check the panel connection.":"Serverliste nicht verfügbar. Prüfe die Panelverbindung."}</p>
     <button onClick={()=>{fail("");retry(n=>n+1)}}>{en?"Retry":"Erneut versuchen"}</button></>;
   if(!inventory)return <p role="status">{en?"Loading servers…":"Server werden geladen …"}</p>;
   return <><button className="logout" disabled={busy} onClick={()=>void authenticate()}>{en?"Sign out":"Abmelden"}</button>
     {notice&&<p role="alert">{notice}</p>}
-    <Workspace en={en} inventory={inventory} cleanup={<CleanupView en={en}/>}/></>;
+    <Welcome en={en} refresh={refresh}><Workspace en={en} inventory={inventory} cleanup={<CleanupView en={en}/>}/></Welcome></>;
 }
 function App(){
   const [state,set]=useState<keyof typeof messages>("starting");

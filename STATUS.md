@@ -1,6 +1,14 @@
-# Spielhafen 2.0 · Etappe 19 · 01.01.2027
+# Spielhafen 2.0 · Etappe 20 · 01.01.2027
 
-**G19 im isolierten Frontend-Prüfstand bestanden.** Vor Etappe 20 Freigabe abwarten. Die veröffentlichte Oberfläche 1.25.0 bleibt unverändert. Seitenzuordnung und Einschränkungen siehe DECISIONS.md.
+**G20 im isolierten Prüfstand bestanden.** Freigabe vor Etappe 21 abwarten. Der lokale Testserver beantwortet die Java-Statusabfrage innerhalb des Panels. Eine spielbare Welt und eine persönliche Einsteigerprüfung bleiben offen.
+
+- Chrome über HTTPS mit lokalem Testzertifikat: frischer privater Datenordner, deutsches Kontoformular bei 320 px, Browser geschlossen, Panel neu gestartet, englische Anmeldung, Fortsetzung, alle fünf Modi mit beiden simulierten Browser-Netzwerkzuständen und Wechsel zum Katalog. Reale externe Dienste wurden nicht verbunden.
+- Go mit abgeschaltetem Netzwerk: Ablauf, konkurrierende Kontoanlage, Wiederaufnahme, Docker-Blocker, lokale Statusverbindung, bestehendes Adminprofil und erneute Einrichtung. Docker-Build mit Race-Tests und vet, Client, TypeScript, Vorlagen und Chrome-Regression bestanden. 305 Node-Tests bestanden, drei übersprungen.
+- Website-Rebranding für Etappe 23 eingeplant. Die veröffentlichte Website bleibt bis zur gesonderten Freigabe unverändert.
+
+## Etappe 19
+
+**G19 im isolierten Frontend-Prüfstand bestanden.** Die veröffentlichte Oberfläche 1.25.0 bleibt unverändert. Seitenzuordnung und Einschränkungen siehe DECISIONS.md.
 
 - React mit generiertem v2-Client: Home bei leerem Inventar, sonst Meine Server. Katalog, Datenbanken, Software, Tresor, System und Patch Notes. 40 Registereinträge plus Hinweis auf Dune. Dune und Space Engineers werden nur als Information angezeigt.
 - Chrome DE/EN: 320, 390, 768, 1024 und 1440 Pixel bei einfacher und doppelter Skalierung (CDP mit halbierter CSS-Breite und doppeltem Pixelfaktor). Navigation beim ersten und letzten Server, Reload, Dialog, Suche, IME-Ereignis, Favoriten, Verlauf, Filter, Scrollpfeil und Passwortgenerator. Layouttests mit Testantworten, keine physische Mobilgeräteabnahme.

@@ -2,6 +2,8 @@
 
 ## [2.0.0-dev] - 2027-01-01
 
+- Added: Fünfstufige Ersteinrichtung für neue private 2.0-Testinstallationen mit lokalem Einmalcode, Fortsetzung nach Neustart und lokalem Java-Statustest. Die Modusauswahl öffnet keine Ports.
+
 - Added: Responsive DE/EN-Navigation, Katalog mit Favoriten, Verlauf und Varianten, geschützte Entwürfe, Tresoransicht und animierte Netzwerkwege in der 2.0-Entwicklungsansicht.
 - Changed: Bei Serverbestand öffnet sich die Serverliste. Entwürfe speichern normale Einstellungen und fordern Zugangsdaten erneut an.
 - Known issues: Die 2.0-Katalogansicht speichert Vorbereitungen. Produktive Installationen, Netzwerkänderungen und Panel-Reset sind dort noch nicht aktiviert.
