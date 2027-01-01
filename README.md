@@ -6,7 +6,7 @@
 
 <h1 align="center">Spielhafen</h1>
 
-> **Spielhafen v2.0.0** · [Neu installieren](https://unddasnoch.github.io/spielhafen-site/install.html) · `ghcr.io/unddasnoch/spielhafen:2.0.0`. Für getrennte Neuinstallationen. Der Katalog speichert Entwürfe; allgemeine Spielinstallation, native NAS-Abnahme und Gesamtprüfung sind offen. Bestehende [1.x-Installationen](https://github.com/unddasnoch/spielhafen/tree/v1.25.0) behalten ihre Volumes und `latest`.
+> **Spielhafen v2.1.0** · [Neu installieren](https://unddasnoch.github.io/spielhafen-site/install.html) · `ghcr.io/unddasnoch/spielhafen:2.1.0`. Für getrennte Neuinstallationen. Der Katalog speichert Entwürfe; allgemeine Spielinstallation, native NAS-Abnahme und Gesamtprüfung sind offen. Bestehende [1.x-Installationen](https://github.com/unddasnoch/spielhafen/tree/v1.25.0) behalten ihre Volumes und `latest`.
 
 <p align="center">
   <strong>Deine Gameserver. Dein Heimathafen.</strong><br>
@@ -45,7 +45,11 @@
   <a href="https://unddasnoch.github.io/spielhafen-site/install.html#install-windows">Windows</a>
 </p>
 
-## Spielhafen 2.0 installieren
+## Spielhafen 2.1 installieren
+
+**Von 2.0 auf 2.1:** Panel stoppen, Daten und Schlüssel getrennt sichern. In der bisherigen Containerkonfiguration nur das Image auf `ghcr.io/unddasnoch/spielhafen:2.1.0` ändern. Dieselben Verzeichnisse, IP, Port und Rechte beibehalten. Nach dem Start Zertifikat und Anmeldung prüfen. Erscheint unerwartet die Ersteinrichtung, stoppen und beide Volume-Zuordnungen prüfen. Keine 1.x-Daten einbinden.
+
+**Meine Server → Details → Netzwerk:** Eigentümer können bei Servern mit playit.gg bestehende öffentliche Adressen je Spielport und Protokoll hinterlegen und entfernen. Das ändert die Anzeige im Panel. Der Tunnel selbst wird bei playit.gg verwaltet.
 
 Spielhafen 2.0 auf `v2`: isolierte Neuinstallation für Linux/amd64 mit lokaler Docker Engine und Compose. Keine bestehenden Daten, Volumes oder Schlüssel einbinden. Der Docker-Socket gewährt Hostzugriff. Kein produktives Upgrade. Das Image startet `/panel` mit UID/GID 1000 und der zusätzlichen Socket-Gruppe.
 
@@ -58,7 +62,7 @@ $env:DOCKER_GID = docker run --rm --network none -v /var/run/docker.sock:/var/ru
 if ($env:DOCKER_GID -notmatch '^\d+$') { throw 'Docker socket' }
 $env:PANEL_IP = '127.0.0.1'
 $env:PANEL_HTTPS_PORT = '3443'
-docker pull ghcr.io/unddasnoch/spielhafen:2.0.0
+docker pull ghcr.io/unddasnoch/spielhafen:2.1.0
 if ($LASTEXITCODE) { throw 'Build' }
 docker compose -p spielhafen-preview -f deploy/compose.v2.yml up -d --pull never
 ```

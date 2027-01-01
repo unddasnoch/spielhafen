@@ -132,7 +132,7 @@ function App(){
     void read();
     return ()=>{active=false;clearTimeout(timer)};
   },[]);
-  return <section className={paused?"shell paused":"shell"}><header className="mast"><h1><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M18 3v23M11 12h14M5 19q1 11 13 13 12-2 13-13M2 23l3-4 5 3m16 0 5-3 3 4"/><circle cx="18" cy="6" r="4"/></svg>Spielhafen</h1><small>2.0</small>
+  return <section className={paused?"shell paused":"shell"}><header className="mast"><h1><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M18 3v23M11 12h14M5 19q1 11 13 13 12-2 13-13M2 23l3-4 5 3m16 0 5-3 3 4"/><circle cx="18" cy="6" r="4"/></svg>Spielhafen</h1><small>2.1</small>
     <span role="status" data-online={state==="ready"}>{messages[state][en?1:0]}</span>
     <button aria-pressed={paused} aria-label={en?"Reduce motion":"Bewegung reduzieren"} onClick={()=>{localStorage.setItem("sh19.motion",paused?"on":"off");pause(!paused)}}>{paused?"▶":"Ⅱ"}</button>
     <button onClick={()=>language(!en)}>{en?"Deutsch":"English"}</button></header>

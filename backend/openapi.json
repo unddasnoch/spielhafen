@@ -2,10 +2,11 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Spielhafen",
-    "version": "2.0.0-dev",
+    "version": "2.1.0",
     "description": "Breaking changes require a new URL major. GET is repeatable. Never retry writes without durable idempotency support. Requests time out after 5 seconds."
   },
   "paths": {
+    "/api/v2/relay-address":{"post":{"operationId":"editRelay","security":[{"session":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/RelayEdit"}}}},"responses":{"200":{"description":"Saved display address only","content":{"application/json":{"schema":{"$ref":"#/components/schemas/RelayResult"}}}},"default":{"$ref":"#/components/responses/Failure"}}}},
     "/api/v2/local-trial":{"post":{"operationId":"localTrial","security":[{"session":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TrialInput"}}}},"responses":{"200":{"description":"Isolated container running","content":{"application/json":{"schema":{"$ref":"#/components/schemas/TrialResult"}}}},"default":{"$ref":"#/components/responses/Failure"}}}},
     "/api/v2/fleet":{"post":{"operationId":"fleet","security":[{"session":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/FleetInput"}}}},"responses":{"200":{"description":"Permitted hosts or single-use enrollment","content":{"application/json":{"schema":{"$ref":"#/components/schemas/FleetResult"}}}},"default":{"$ref":"#/components/responses/Failure"}}}},
     "/api/v2/fleet/poll":{"post":{"operationId":"agentPoll","description":"Agent only: mutual TLS with pinned client certificate","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AgentReport"}}}},"responses":{"200":{"description":"Host-bound command","content":{"application/json":{"schema":{"$ref":"#/components/schemas/AgentCommand"}}}},"default":{"$ref":"#/components/responses/Failure"}}}},
@@ -221,6 +222,8 @@
       }
     },
     "schemas": {
+      "RelayEdit":{"type":"object","required":["operation","server","protocol","port","address"],"properties":{"operation":{"type":"string","enum":["add","remove"]},"server":{"type":"string"},"protocol":{"type":"string"},"port":{"type":"integer"},"address":{"type":"string"}}},
+      "RelayResult":{"type":"object","required":["ok","requestId"],"properties":{"ok":{"type":"boolean"},"requestId":{"type":"string"}}},
       "TrialInput":{"type":"object","required":["confirm"],"properties":{"confirm":{"type":"string","enum":["openmp-offline"]}}},
       "TrialResult":{"type":"object","required":["requestId","state"],"properties":{"requestId":{"type":"string"},"state":{"type":"string","enum":["running"]}}},
       "AgentReport":{"type":"object","required":["Host","Server","State"],"properties":{"Host":{"type":"string"},"Server":{"type":"string"},"State":{"type":"string"},"Code":{"type":"string","writeOnly":true},"Ack":{"type":"string"},"Result":{"type":"string"}}},
@@ -320,6 +323,7 @@
           "ramBytes": {
             "type": "number"
           },
+          "editRelay":{"type":"boolean"},
           "connections":{"type":"array","items":{"$ref":"#/components/schemas/CardEndpoint"}},
           "addresses": {
             "type": "array",

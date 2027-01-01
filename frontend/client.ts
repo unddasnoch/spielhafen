@@ -1,4 +1,6 @@
-// Generated from OpenAPI: 6db8cd01afbc16ab02d592a4aef37ac3581e627b9fd72c0e19c78dc5e633b92f
+// Generated from OpenAPI: 51c2bb9c82d7e56bff991694f7a9da8912e8791d6d0c6aa8877095d7219a458e
+export type RelayEdit={operation:"add"|"remove";server:string;protocol:string;port:number;address:string};
+export type RelayResult={ok:boolean;requestId:string};
 export type TrialInput={confirm:"openmp-offline"};
 export type TrialResult={requestId:string;state:"running"};
 export type AgentReport={Host:string;Server:string;State:string;Code?:string;Ack?:string;Result?:string};
@@ -24,7 +26,7 @@ export type Cleanup={requestId:string;items:Candidate[]};
 export type Candidate={ID:string;Owner:string;Kind:string;Tag:string;State:string;KeepUntil:number;Reason:string;Bytes:number|null};
 export type Inventory={canReview?:boolean;localTrial?:boolean;requestId:string;servers:ServerCard[]};
 export type CardEndpoint={scope:"local"|"lan"|"playit";address:string;protocol:string;role:"game"|"query"|"voice";localPort:number};
-export type ServerCard={id:string;name:string;game:string;version?:string;state:"running"|"stopped"|"starting"|"installing"|"failed"|"unknown";backupAt:number|null;observedAt?:number;cpuPercent?:number;ramBytes?:number;connections?:CardEndpoint[];addresses?:string[];capacity?:number;history?:string[];update?:"current"|"available";diskBytes?:number;gameReady?:boolean;diagnosis?:string;loop?:boolean;portCheck?:boolean;files?:string[];extensions?:string[];console?:string[];truncated?:boolean;heap?:number;scheduled?:number;players?:number;dropped?:number};
+export type ServerCard={id:string;name:string;game:string;version?:string;state:"running"|"stopped"|"starting"|"installing"|"failed"|"unknown";backupAt:number|null;observedAt?:number;cpuPercent?:number;ramBytes?:number;editRelay?:boolean;connections?:CardEndpoint[];addresses?:string[];capacity?:number;history?:string[];update?:"current"|"available";diskBytes?:number;gameReady?:boolean;diagnosis?:string;loop?:boolean;portCheck?:boolean;files?:string[];extensions?:string[];console?:string[];truncated?:boolean;heap?:number;scheduled?:number;players?:number;dropped?:number};
 export type Health={state:"starting"|"ready"|"engine_unavailable"|"invalid_config"|"maintenance"|"stopping";requestId:string};
 export type Failure={code:string;field?:string;requestId:string};
 export type Login={login:string;password:string;code?:string};
@@ -35,6 +37,11 @@ async function get<T>(path:string):Promise<T>{
   const body=await r.json();
   if(!r.ok)throw body as Failure;
   return body;
+}
+export async function editRelay(body:RelayEdit,csrf=""):Promise<RelayResult>{
+  const r=await fetch("/api/v2/relay-address",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(5000)});
+  if(!r.ok)throw Error("denied");
+  return r.json();
 }
 export async function localTrial(body:TrialInput,csrf=""):Promise<TrialResult>{
   const r=await fetch("/api/v2/local-trial",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(5000)});

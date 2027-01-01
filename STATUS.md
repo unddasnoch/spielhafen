@@ -1,4 +1,8 @@
-# Spielhafen 2.0 · Etappe 23 · 01.01.2027
+# Spielhafen 2.1 · 02.01.2027
+
+2.1.0: Mehrere Adressen in den Serverkarten, Kopierfunktion, port- und protokollgebundene playit.gg-Zuordnungen im Netzwerk-Reiter für Eigentümer. Keine automatische Tunnelaktivierung oder Live-Erkennung. Upgrade-Test vom veröffentlichten 2.0.0-Image zum lokalen 2.1-Build mit leerer Testinstallation, Konto, Entwurf und TLS-Zertifikat bestanden. Chrome DE/EN, TypeScript, Clientgenerator, Regelkatalog, npm audit, Go Race/Vet und 305 Node-Tests bestanden (3 übersprungen). Native Plattformen, Gesamtprüfung, allgemeine Spielinstallation und produktive Automatisierung bleiben offen.
+
+## Frühere Prüfungen zu 2.0
 
 **G23 läuft.** Isolierte 2.0-Installation mit eigenem TLS-Zertifikat, privaten Daten- und Schlüsselvolumes und lokalem Docker-Socket. Docker Desktop: `scripts/check-platforms.mjs` prüft Konto, lokalen TCP-Testdienst, Erhalt von Zertifikat und Entwurf nach Neuerstellung, Portkonflikt, fehlende und schreibgeschützte Mounts. Zwei Einzelmessungen ohne Spielserver: 8,18 und 22,63 MiB RAM nach Start, Image 28.196.155 Bytes. Kein Spiel heruntergeladen.
 

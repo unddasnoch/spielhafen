@@ -25,6 +25,11 @@
 .server-cards .join-line button{display:grid;place-items:center;min-height:2rem;width:2rem;padding:0;border:0;background:transparent;color:#adc2d5}
 .server-cards .join-line button:hover,.server-cards .join-line button:focus-visible{color:#91ead7;background:#213747}
 .join-list [role=status]{color:#addfcf}
+.relay-editor{padding:.75rem;border-radius:.75rem;border:1px solid #335361;background:#102231;color:#d2dfeb}
+.relay-editor summary{cursor:pointer;font-weight:600}
+.relay-editor form,.relay-editor label{display:grid;gap:.45rem;min-width:0}
+.relay-editor input,.relay-editor select{width:100%;min-width:0}
+.relay-editor p{overflow-wrap:anywhere}
 .server-cards nav button[aria-pressed=true]{border-color:#7aebce}
 .state-log{max-height:24rem;overflow:auto;padding:1rem}
 .inventory-login,.inventory-login label{display:grid;gap:.7rem;min-width:0}

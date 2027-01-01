@@ -2,7 +2,7 @@
 import "./server-cards.css";
 import {Diagnosis} from "./diagnosis.tsx";
 import {useState} from "react";
-import type {CardEndpoint} from "./client.ts";
+import {editRelay,type CardEndpoint} from "./client.ts";
 
 const states={
   running:["Läuft","Running"],stopped:["Gestoppt","Stopped"],starting:["Startet","Starting"],
@@ -15,6 +15,7 @@ export type ServerSnapshot={
   players?:number;capacity?:number;cpuPercent?:number;ramBytes?:number;diskBytes?:number;
   addresses?:string[];backupAt?:number|null;update?:"current"|"available";
   connections?:CardEndpoint[];
+  editRelay?:boolean;
   history?:string[];dropped?:number;
   gameReady?:boolean;scheduled?:number;heap?:number;
   files?:string[];extensions?:string[];console?:string[];truncated?:boolean;
@@ -22,6 +23,33 @@ export type ServerSnapshot={
 const covers:Record<string,string>={minecraft:"minecraft-java.png",bedrock:"minecraft-bedrock.png",fivem:"gtav.jpeg",openmp:"openmp-game.jpeg","venice-unleashed":"bf3.jpeg","ark-se":"ark-survival-evolved.jpeg","seven-days-to-die":"7-days-to-die.jpeg","csgo-legacy":"csgo.jpeg"};
 
 export function coverFor(id:string){return "/brands/"+(id==="paper"?"paper.png":covers[id]??`${id}.jpeg`)}
+function RelayEditor({s,en}:{s:ServerSnapshot;en:boolean}){
+ const t=(de:string,eng:string)=>en?eng:de;
+ const [busy,wait]=useState(false),[message,notify]=useState(""),[value,setValue]=useState("");
+ const ports=new Map((s.connections??[]).filter(c=>c.protocol&&c.scope!=="playit").map(c=>[`${c.localPort}/${c.protocol}`,c]));
+ async function change(operation:"add"|"remove",item:CardEndpoint,address:string){
+  if(busy||!address)return;
+  if(operation==="remove"&&!confirm(t("Nur die gespeicherte Zuordnung entfernen? Der Tunnel bleibt bestehen.","Remove the saved mapping only? The tunnel will stay active.")))return;
+  wait(true);notify("");
+  try{
+   await editRelay({operation,server:s.id,port:item.localPort,protocol:item.protocol,address},sessionStorage.getItem("panel-csrf")??"");
+   if(operation==="add")setValue("");
+   notify(t("Gespeichert. Die Liste aktualisiert sich in wenigen Sekunden.","Saved. The list will refresh in a few seconds."));
+  }catch{notify(t("Änderung nicht bestätigt. Prüfe Adresse, Port und Berechtigung.","Change unconfirmed. Check address, port and permissions."))}
+  finally{wait(false)}
+ }
+ if(!ports.size)return null;
+ return <details className="relay-editor"><summary>{t("playit.gg-Adressen verwalten","Manage playit.gg addresses")}</summary>
+  <p>{t("Nur bestehende Tunnel zuordnen. Kein Konto wird verbunden, kein Port geöffnet. Bis zu acht Adressen je Port und Protokoll.","Map existing tunnels only. This does not link an account or open ports. Up to eight addresses per port and protocol.")}</p>
+  <form onSubmit={e=>{e.preventDefault();const item=ports.get(String(new FormData(e.currentTarget).get("target")));if(item)void change("add",item,value.trim())}}>
+   <label>{t("Lokaler Port","Local port")}<select name="target" disabled={busy}>{[...ports.keys()].map(k=><option key={k} value={k}>{k.toUpperCase()}</option>)}</select></label>
+   <label>{t("Öffentliche Spieladresse","Public game address")}<input name="relayAddress" required maxLength={259} autoComplete="off" disabled={busy} value={value} onChange={e=>setValue(e.target.value)} placeholder="hafen.playit.gg:30000"/></label>
+   <button disabled={busy||!value.trim()}>{t("Adresse hinzufügen","Add address")}</button>
+  </form>
+  {s.connections?.filter(c=>c.scope==="playit").map(c=><p key={`${c.address}-${c.localPort}-${c.protocol}`}>{c.address} → {c.localPort}/{c.protocol} <button type="button" disabled={busy} onClick={()=>void change("remove",c,c.address)}>{t("Entfernen","Remove")}</button></p>)}
+  <p role="status">{message}</p>
+ </details>
+}
 function Connections({s,en,expanded}:{s:ServerSnapshot;en:boolean;expanded:boolean}){
  const t=(de:string,eng:string)=>en?eng:de;
  const [feedback,setFeedback]=useState("");
@@ -48,6 +76,7 @@ function Connections({s,en,expanded}:{s:ServerSnapshot;en:boolean;expanded:boole
    </div>
   })}
   {expanded&&<p>{t("Konfigurierte Adressen. Die Erreichbarkeit von außen wurde nicht geprüft.","Configured addresses. External reachability has not been verified.")}</p>}
+  {expanded&&s.editRelay&&<RelayEditor s={s} en={en}/>}
   <div role="status">{feedback}</div>
  </div>
 }

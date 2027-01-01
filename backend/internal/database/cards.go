@@ -11,6 +11,7 @@ import (
 )
 
 type serverCard struct {
+	EditRelay bool   `json:"editRelay,omitempty"`
 	Diagnosis string `json:"diagnosis,omitempty"`
 	Loop      bool   `json:"loop,omitempty"`
 	PortCheck bool   `json:"portCheck,omitempty"`
@@ -124,6 +125,7 @@ func (s *Security) Cards(w http.ResponseWriter, r *http.Request) {
 				var ports []cardBinding
 				if json.Unmarshal([]byte(bindings), &ports) == nil {
 					card.endpoints(port, exposure.String, ports, relay)
+					card.EditRelay = role == "owner" && exposure.String == "playit" && len(card.Connections) > 0
 				}
 			}
 			cards = append(cards, card)

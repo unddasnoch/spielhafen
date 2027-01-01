@@ -1,8 +1,19 @@
 # Changelog
 
-## Unveröffentlicht
+## [2.1.0] - 2027-01-02
+
+### Added
+- Eigentümer können vorhandene playit.gg-Adressen pro Port und Protokoll speichern und wieder entfernen.
+
+### Changed
 
 - Meine Server: kompakte, einzeln kopierbare Spieladressen nach lokalem Zugriff, Heimnetz und playit.gg gruppiert. Mehrere Ports, TCP/UDP und Verwendungszweck bleiben sichtbar. Die API berücksichtigt Netzwerkrechte und blendet Verwaltungsports aus.
+
+### Fixed
+- Die Serverliste zeigt mehrere Zuordnungen an. Bei unbekannter LAN-IP bleibt der Port sichtbar.
+
+### Known issues
+- Gespeicherte Adressen werden nicht live mit dem Tunnelanbieter synchronisiert. Die allgemeine Spielinstallation und die native Plattformabnahme sind offen.
 
 ## [2.0.0] - 2027-01-01
 

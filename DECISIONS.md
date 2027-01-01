@@ -1,5 +1,9 @@
 # Entscheidungen
 
+## 02.01.2027 · Spieladressen in 2.1
+
+Nur Eigentümer dürfen vorhandene Spieltunnel für lokale Server mit `playit`-Konfiguration zuordnen. Der Server prüft Sitzung, CSRF, Port, Protokoll und Verwendungszweck erneut. Die Anzeige benötigt Netzwerkrecht. Die API arbeitet ausschließlich mit lokalen Adressdaten, ohne Netzwerkprobe oder Aufruf des Anbieters. Bestehende Einzelwerte bleiben lesbar, mehrere Zuordnungen werden als Liste gespeichert. Das Entfernen löst keine Tunneländerung aus. Ein Upgrade von 2.0 lässt sich mit `SH_UPGRADE_20=1` im isolierten Plattformtest prüfen.
+
 ## 01.01.2027 · Unraid und v2.0.0
 
 Der Nutzer hat die Veröffentlichung ausdrücklich angefordert. Für neue Installationen gilt der versionierte GHCR-Tag. Frühere Installationen verwenden zum Teil `latest` mit inkompatiblen Startbefehlen und Daten. Dieser Tag bleibt vor einer geprüften Produktivumstellung bei 1.x. Die Veröffentlichung dokumentiert die offenen Abnahmen.

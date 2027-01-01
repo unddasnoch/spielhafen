@@ -11,11 +11,12 @@ if(process.env.SH_TEST_IMAGE){
  assert.match(process.env.SH_TEST_IMAGE,/^spielhafen-v2:[a-z0-9-]+$/);
  meta.previewImage=process.env.SH_TEST_IMAGE;
 }
-const docker=(...args)=>execFileSync("docker",args,{timeout:90000,encoding:"utf8",input:args[0]==="compose"&&process.env.SH_TEST_IMAGE?JSON.stringify({services:{panel:{image:meta.previewImage}}}):undefined,stdio:["pipe","pipe","pipe"]}).trim();
+let initial=process.env.SH_UPGRADE_20==="1";
+const docker=(...args)=>execFileSync("docker",args,{timeout:90000,encoding:"utf8",input:args[0]==="compose"&&(initial||process.env.SH_TEST_IMAGE)?JSON.stringify({services:{panel:{image:initial?"ghcr.io/unddasnoch/spielhafen@sha256:a14e1017695b16d0408bbad9945d353fcd3636f644233162c6ce745d38fa588a":meta.previewImage}}}):undefined,stdio:["pipe","pipe","pipe"]}).trim();
 const project="sh23-"+randomUUID(),socket="/var/run/docker.sock";
 const local=(...args)=>docker("run","--rm","--network","none",...args);
 process.env.DOCKER_GID=local("-v",`${socket}:${socket}:ro`,"node:24-alpine","stat","-c","%g",socket);
-const compose=(...args)=>docker("compose","-p",project,"-f","deploy/compose.v2.yml",...(process.env.SH_TEST_IMAGE?["-f","-"]:[]),...(game&&existsSync(game.override)?["-f",game.override]:[]),...args);
+const compose=(...args)=>docker("compose","-p",project,"-f","deploy/compose.v2.yml",...(initial||process.env.SH_TEST_IMAGE?["-f","-"]:[]),...(game&&existsSync(game.override)?["-f",game.override]:[]),...args);
 const listener=createServer();
 await new Promise(r=>listener.listen(0,"127.0.0.1",r));
 const port=listener.address().port,url=`https://127.0.0.1:${port}`;
@@ -59,6 +60,7 @@ try{
   }
   await page.close();
   compose("down");
+  initial=false;
   for(const [kept,missing] of [["keys","data"],["data","keys"]]){
     assert.throws(()=>local("-v",`${project}_${kept}:/${kept}`,"-v",`/${missing}`,...args),
       e=>e.stderr?.includes("restore_matching_key_and_data_volumes"));

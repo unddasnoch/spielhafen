@@ -2,7 +2,7 @@ name: Spielhafen Docker image
 
 on:
   push:
-    tags: ['v2.0.0']
+    tags: ['v2.1.0']
   workflow_dispatch:
 
 permissions:
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   publish:
-    if: github.ref == 'refs/tags/v2.0.0'
+    if: github.ref == 'refs/tags/v2.1.0'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,24 +27,24 @@ jobs:
           docker build --platform linux/amd64 -f deploy/Dockerfile.v2 --target runtime \
             --label org.opencontainers.image.source=https://github.com/unddasnoch/spielhafen \
             --label org.opencontainers.image.revision="$GITHUB_SHA" \
-            -t ghcr.io/unddasnoch/spielhafen:2.0.0 .
+            -t ghcr.io/unddasnoch/spielhafen:2.1.0 .
 
       - name: Verify clean installation
         run: |
           id=$(docker run -d --user 0:0 --cap-drop ALL --cap-add CHOWN --cap-add FOWNER --cap-add SETUID --cap-add SETGID \
             --security-opt no-new-privileges:true --read-only -e PANEL_UNRAID=1 -e PANEL_PORT=3443 \
-            -v /data -v /keys -v /var/run/docker.sock:/var/run/docker.sock ghcr.io/unddasnoch/spielhafen:2.0.0)
+            -v /data -v /keys -v /var/run/docker.sock:/var/run/docker.sock ghcr.io/unddasnoch/spielhafen:2.1.0)
           trap 'docker rm -fv "$id"' EXIT
           ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$id")
           curl --retry 5 --retry-connrefused -kfsS -H "Origin: https://$ip:3443" -H 'Content-Type: application/json' \
             -d '{"operation":"status"}' "https://$ip:3443/api/v2/setup" | grep -q '"step":0'
 
-      - name: Publish 2.0 without redirecting existing 1.x installations
+      - name: Publish 2.1 without redirecting existing 1.x installations
         env:
           GH_TOKEN: ${{ secrets.OPENCODE }}
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           image=ghcr.io/unddasnoch/spielhafen
-          docker tag "$image:2.0.0" "$image:sha-$GITHUB_SHA"
+          docker tag "$image:2.1.0" "$image:sha-$GITHUB_SHA"
           docker push "$image:sha-$GITHUB_SHA"
-          docker push "$image:2.0.0"
+          docker push "$image:2.1.0"
