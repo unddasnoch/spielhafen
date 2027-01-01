@@ -1,5 +1,11 @@
 # Entscheidungen
 
+## 01.01.2027 · Unraid und v2.0.0
+
+Der Nutzer hat die Veröffentlichung ausdrücklich angefordert. Für neue Installationen gilt der versionierte GHCR-Tag. Frühere Installationen verwenden zum Teil `latest` mit inkompatiblen Startbefehlen und Daten. Dieser Tag bleibt vor einer geprüften Produktivumstellung bei 1.x. Die Veröffentlichung dokumentiert die offenen Abnahmen.
+
+Unraid: `PANEL_UNRAID=1` nur in der Hostnetz-Vorlage. Vor dem Start werden die private IPv4 der Standardroute, die Docker-Gruppe und die beiden dedizierten Verzeichnisse geprüft. Nur leere Verzeichnisse erhalten bei Bedarf UID/GID 1000 und 0700. Nach dem Wechsel auf UID 1000 bleibt die normale TLS- und Origin-Prüfung aktiv. DHCP-Wechsel erfordern eine Zertifikatsprüfung. Keine automatische Routerregel und keine Anmeldung bei Community Applications.
+
 ## 01.01.2027 · Installationsprüfung auf Kopien
 
 `node scripts/platforms.mjs` prüft die lokale Schwester-Website, den README-Katalog, die geprüfte Quellrevision und die Installationsvorlagen. `--sync-site` und `--sync-readme` erzeugen die jeweiligen Inventare. Der Quellstand für die Anleitung bleibt bis zur nächsten geprüften Revision fest. `node scripts/check-site-v2.mjs` verwendet Chrome, `playwright-core` und `axe-core` 4.10.3 aus der lokalen Testumgebung. Die automatische Kontrastprüfung erkennt nicht jede Kombination aus Text und Bild. Die persönliche Sichtprüfung bleibt erforderlich.

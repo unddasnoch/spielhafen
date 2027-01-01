@@ -1,6 +1,17 @@
 # Changelog
 
-## [2.0.0-dev] - 2027-01-01
+## [2.0.0] - 2027-01-01
+
+### Added
+- Unraid-Vorlage mit automatischer privater IPv4, Socket-Gruppe und Einrichtung leerer Appdata-Verzeichnisse.
+### Changed
+- Eigenständiges Go-Panel für Neuinstallationen mit React und HTTPS.
+### Fixed
+- Die Unraid-Einrichtung benötigt keine manuell eingegebene IP oder GID.
+### Known issues
+- Keine direkte 1.x-Migration. Katalogentwürfe ersetzen keine vollständige Spieleinstallation. Native Plattformabnahme und G24 offen.
+
+### Entwicklung
 
 - Added: Separates Kopierfeld für die Paketvorbereitung auf Debian und Ubuntu, einschließlich CasaOS mit APT.
 

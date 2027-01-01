@@ -1,8 +1,8 @@
 name: spielhafen-preview
 services:
   panel:
-    image: spielhafen-v2:g23
-    pull_policy: never
+    image: ghcr.io/unddasnoch/spielhafen:2.0.0
+    pull_policy: missing
     platform: linux/amd64
     user: "1000:1000"
     group_add: ["${DOCKER_GID:?Set Docker socket GID}"]

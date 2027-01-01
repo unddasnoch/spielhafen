@@ -61,6 +61,13 @@ try{
      assert.equal(download,`https://github.com/unddasnoch/spielhafen/archive/${meta.source}.zip`);
      for(const platform of ["unraid","casaos","windows","linux","compose","vps"]){
       await p.locator(`[data-os=${platform}]`).press("Enter");
+      if(platform==="unraid"){
+       await fit();
+       assert.equal(await p.locator("#guide input").count(),0);
+       assert(await p.locator("#xml").isVisible());
+       if(reduced)await check();
+       continue;
+      }
       if(["linux","vps","casaos"].includes(platform)){
        const commands=p.locator("#guide > section pre");
        assert.equal(await commands.first().textContent(),"curl -fsSL https://unddasnoch.github.io/spielhafen-site/install.sh | sh -s -- "+(platform==="casaos"?"lan":"local")+" auto");

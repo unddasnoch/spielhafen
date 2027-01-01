@@ -38,7 +38,7 @@ try{
       "-v",`${volumes[0]}:/old-data:ro`,"-v",`${volumes[1]}:/old-keys:ro`,
       "-v",`${process.cwd()}/backend:/src:ro`,"spielhafen-v2:g23-build","go","test","-count=1","-run","^TestPublishedUpgrade$","./internal/database"));
   }
-  console.log("OK published",meta.stable,"account → copy → upgrade → rollback → upgrade → v2 login → rollback refused after write; original login OK");
+  console.log("OK published",meta.legacy,"account → copy → upgrade → rollback → upgrade → v2 login → rollback refused after write; original login OK");
 }finally{
   if(id)run("rm","-f",id);
   for(const v of volumes)if(run("volume","inspect","--format",'{{index .Labels "sh.test"}}',v)===name)run("volume","rm",v);

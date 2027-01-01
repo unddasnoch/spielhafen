@@ -100,3 +100,5 @@ Linux-Schnellstart (Website `install.sh`): Debian-Container mit Docker Desktop, 
 
 Linux-Vorbereitung: Debian 12 im isolierten Container installierte Docker CE und Buildx aus der Docker-Paketquelle. Dienststart mangels systemd nicht möglich; die Vorbereitung prüft jetzt vor einer Neuinstallation auf systemd. Bestehende Engine mit simulierter Paketinstallation geprüft. Chrome DE/EN und NAS-Prüfstand bestanden.
 
+01.01.2027 · v2.0.0 für getrennte Neuinstallationen. Unraid-XML und manuelle Werte erzeugen die HTTPS-Adresse aus der privaten Standardroute. Docker Desktop mit isolierter Bridge als Ersatznetz: HTTPS-Setup, UID 1000 und Zertifikat nach Neustart geprüft. Kein echter Unraid-Host. 305 Node-Tests bestanden, drei übersprungen; Go-Race, Vet, TypeScript, Chrome DE/EN, Compose-Neuinstallation und CasaOS-Prüfstand bestanden. G24, native Geräte und vollständige Spielinstallation offen. `latest` bleibt zum Schutz bestehender Installationen auf 1.x.
+

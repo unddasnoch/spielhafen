@@ -6,7 +6,7 @@
 
 <h1 align="center">Spielhafen</h1>
 
-> **Versionen:** Die veröffentlichte Installation ist [v1.25.0](https://github.com/unddasnoch/spielhafen/tree/v1.25.0). Die folgenden 1.x-Anleitungen verwenden Node. Für die isolierte **Go-Vorschau 2.0.0-dev** gilt ausschließlich [diese Anleitung](#go-vorschau). `latest` bleibt auf 1.x.
+> **Spielhafen v2.0.0** · [Neu installieren](https://unddasnoch.github.io/spielhafen-site/install.html) · `ghcr.io/unddasnoch/spielhafen:2.0.0`. Für getrennte Neuinstallationen. Der Katalog speichert Entwürfe; allgemeine Spielinstallation, native NAS-Abnahme und Gesamtprüfung sind offen. Bestehende [1.x-Installationen](https://github.com/unddasnoch/spielhafen/tree/v1.25.0) behalten ihre Volumes und `latest`.
 
 <p align="center">
   <strong>Deine Gameserver. Dein Heimathafen.</strong><br>
@@ -45,7 +45,7 @@
   <a href="https://unddasnoch.github.io/spielhafen-site/install.html#install-windows">Windows</a>
 </p>
 
-## Go-Vorschau
+## Spielhafen 2.0 installieren
 
 Spielhafen 2.0 auf `v2`: isolierte Neuinstallation für Linux/amd64 mit lokaler Docker Engine und Compose. Keine bestehenden Daten, Volumes oder Schlüssel einbinden. Der Docker-Socket gewährt Hostzugriff. Kein produktives Upgrade. Das Image startet `/panel` mit UID/GID 1000 und der zusätzlichen Socket-Gruppe.
 
@@ -58,16 +58,16 @@ $env:DOCKER_GID = docker run --rm --network none -v /var/run/docker.sock:/var/ru
 if ($env:DOCKER_GID -notmatch '^\d+$') { throw 'Docker socket' }
 $env:PANEL_IP = '127.0.0.1'
 $env:PANEL_HTTPS_PORT = '3443'
-docker build -f deploy/Dockerfile.v2 --target runtime -t spielhafen-v2:g23 .
+docker pull ghcr.io/unddasnoch/spielhafen:2.0.0
 if ($LASTEXITCODE) { throw 'Build' }
 docker compose -p spielhafen-preview -f deploy/compose.v2.yml up -d --pull never
 ```
 
 Unter Linux alternativ `export DOCKER_GID=$(stat -c %g /var/run/docker.sock)` und die beiden Docker-Befehle oben. Vor der Anmeldung das Zertifikat unter `https://127.0.0.1:3443` mit `/keys/panel.crt` aus dem Schlüsselvolume vergleichen. Bei Abweichung abbrechen. Einrichtung öffnen, `setup-code.txt` im privaten Datenvolume lesen (zehn Minuten gültig), Konto erstellen und Systemprüfung durchführen. Unter Docker Desktop: Volumes → spielhafen-preview_data. Für den Neustart beide Volumes behalten. Bei fehlenden Zuordnungen stoppen und die ursprünglichen Daten- und Schlüsselvolumes gemeinsam wiederherstellen.
 
-NAS: Die folgenden 1.x-Vorlagen sind für das Go-Image ungeeignet. Die separate 2.0-Vorschau erfordert ein lokal geladenes Image, getrennte private Ordner (0700, UID/GID 1000), die Socket-GID und eine private HTTPS-Adresse. Native Abnahme ausstehend.
+**Unraid:** [Vorlage laden](https://unddasnoch.github.io/spielhafen-site/install.html#install-unraid), auf Flash unter `/boot/config/plugins/dockerMan/templates-user/` ablegen. Docker → Add Container → Spielhafen-v2 → Apply → WebUI. Hostnetz, private IPv4 der Standardroute, Port 3443. Der Startprozess richtet leere Ordner und die Socket-Gruppe ein und wechselt vor dem Serverstart auf UID/GID 1000. Keine Routerfreigabe. Bei geänderter Adresse oder falscher Schnittstelle bricht die Zertifikatsprüfung ab. Native Abnahme offen.
 
-### Prüfstand der 2.0-Vorschau
+### Prüfstand von 2.0
 
 | Plattform | Version und tatsächliche Prüfung | Neustart mit unveränderten Daten |
 |---|---|---|
@@ -91,6 +91,8 @@ Die Liste enthält Vorlagen und Hinweise, keine Zusage einer vollständigen Inst
 <!-- g23-games -->
 7 Days to Die · ARK: Survival Ascended · ARK: Survival Evolved · Arma 3 · Arma Reforger · Battlefield 3 – Venice Unleashed · Call of Duty · Call of Duty 2 · Call of Duty 4: Modern Warfare · Call of Duty: Black Ops III · Call of Duty: United Offensive · Call of Duty: World at War · Conan Exiles · Core Keeper · Counter-Strike 2 · Counter-Strike: Global Offensive (Legacy) · DayZ · Don't Starve Together · Dune: Awakening · Enshrouded · Factorio · FiveM FXServer · GTA San Andreas · open.mp · Garry's Mod · Hytale · Minecraft Bedrock · Minecraft Java · Palworld · Project Zomboid · Rust · Satisfactory · Sons of the Forest · Soulmask · Space Engineers · Team Fortress 2 · Terraria · Unturned · V Rising · Valheim · Windrose
 <!-- /g23-games -->
+
+## Archiv: Die folgenden Anleitungen gelten nur für 1.x
 
 ## Das Panel
 
