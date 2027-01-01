@@ -146,7 +146,12 @@ export function ServerCards({servers,en,now}:{servers:ServerSnapshot[];en:boolea
         {!!s.dropped&&<p>{s.dropped} {t("ältere Einträge ausgelassen","older entries omitted")}</p>}
         <ol>{s.history?.map((line,i)=><li key={i}>{line}</li>)}</ol>
       </div>:<dl>{(selected?active.rows:rows.slice(1,5)).map(([key,value])=><div key={key}><dt>{key}</dt><dd>{!selected&&value===unknown?"—":value}</dd></div>)}</dl>}
-      <button aria-label={selected?t("Zurück zur Liste","Back to list"):t("Details öffnen","View details")} title={selected?undefined:t("Details öffnen","View details")} onClick={()=>{choose("overview");open(selected?"":s.id)}}>{selected?t("Zurück zur Liste","Back to list"):<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>}</button>
+      <button aria-label={selected?t("Zurück zur Liste","Back to list"):`${t("Details und Einstellungen","Details and settings")}: ${s.name}`} title={selected?undefined:t("Details und Einstellungen","Details and settings")} onClick={()=>{choose("overview");open(selected?"":s.id)}}>
+        {selected?t("Zurück zur Liste","Back to list"):<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+          <path d="M10.4 2h3.2l.6 2.5 1.6.7 2.2-1.4 2.2 2.2-1.4 2.2.7 1.6 2.5.6v3.2l-2.5.6-.7 1.6 1.4 2.2-2.2 2.2-2.2-1.4-1.6.7-.6 2.5h-3.2l-.6-2.5-1.6-.7-2.2 1.4L3.8 18l1.4-2.2-.7-1.6-2.5-.6v-3.2l2.5-.6.7-1.6L3.8 6 6 3.8l2.2 1.4 1.6-.7Z"/>
+          <circle cx="12" cy="12" r="3.3"/>
+        </svg>}
+      </button>
     </article>;
   })}</div>;
 }

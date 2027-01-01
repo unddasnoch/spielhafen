@@ -54,7 +54,9 @@ try{
     await page.evaluate(()=>Object.defineProperty(navigator,"clipboard",{value:{writeText:async text=>window.copied=text}}));
     await page.locator(".join-line button").last().click();
     assert.equal(await page.evaluate(()=>window.copied),"very-long-tunnel-name-query.playit.gg:30001");
-    await page.click("article>button");
+    const gear=page.getByRole("button",{name:/^(Details und Einstellungen|Details and settings): /});
+    assert.equal(await gear.locator("svg circle").count(),1);
+    await gear.click();
     assert.equal(await page.locator("article nav button").count(),11);
     await page.getByRole("button",{name:locale==="de"?"Netzwerk":"Network",exact:true}).click();
     await page.click(".relay-editor summary");
