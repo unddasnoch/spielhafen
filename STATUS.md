@@ -4,7 +4,7 @@
 
 Weitere G23-Prüfungen vom 01.01.2027:
 
-- T23.1: open.mp 1.6.7.3218 (32.109.734 Byte, Prüfsumme geprüft) auf Docker Desktop ohne externe Ports. UDP vor und nach Neustart sowie nach Neuerstellung des Panels geprüft. Das Inventar wurde im angehaltenen Testpanel befüllt. Der Installationsablauf aus dem Panel und ein echter Spielerbeitritt bleiben offen.
+- T23.1: open.mp 1.6.7.3218 (32.109.734 Byte, Prüfsumme geprüft) auf Docker Desktop ohne externe Ports. Nach dem ersten Inventartest wurde ein zweiter Testserver vom Eigentümer im HTTPS-Katalog erstellt und gestartet. Der Prüfstand bereitet das Image und das Volume vor. UDP vor und nach Neustart sowie nach Neuerstellung des Panels geprüft. Keine direkte Datenbankbefüllung im zweiten Durchlauf. Allgemeine Spieleinstallation und echter Spielerbeitritt bleiben offen.
 - T23.2: Veröffentlichtes 1.25.0 mit neuem Konto ohne Produktivdaten gestartet. Offline-Kopie auf 2.0 umgestellt und bytegleich zurückgekehrt. Erneut migriert, 2.0-Anmeldung geprüft, automatische Rückkehr nach Schreibzugriff blockiert. Anmeldung am unveränderten Original erfolgreich. XML-Download, manuelles Unraid-Formular und CasaOS-Compose getrennt ausgelesen; Laufzeit mit Ersatzvolumes, isoliertem Netz, HTTPS und Neustart geprüft.
 - T23.3: Ersetzte Daten- oder Schlüsselvolumes führen zum Abbruch. Debian 12.15 mit simulierter Docker-CLI, acht Installer-Fälle. Go-Build mit Race und Vet sowie 305 Node-Tests bestanden, drei übersprungen.
 

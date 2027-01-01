@@ -6,6 +6,7 @@
     "description": "Breaking changes require a new URL major. GET is repeatable. Never retry writes without durable idempotency support. Requests time out after 5 seconds."
   },
   "paths": {
+    "/api/v2/local-trial":{"post":{"operationId":"localTrial","security":[{"session":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TrialInput"}}}},"responses":{"200":{"description":"Isolated container running","content":{"application/json":{"schema":{"$ref":"#/components/schemas/TrialResult"}}}},"default":{"$ref":"#/components/responses/Failure"}}}},
     "/api/v2/fleet":{"post":{"operationId":"fleet","security":[{"session":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/FleetInput"}}}},"responses":{"200":{"description":"Permitted hosts or single-use enrollment","content":{"application/json":{"schema":{"$ref":"#/components/schemas/FleetResult"}}}},"default":{"$ref":"#/components/responses/Failure"}}}},
     "/api/v2/fleet/poll":{"post":{"operationId":"agentPoll","description":"Agent only: mutual TLS with pinned client certificate","requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/AgentReport"}}}},"responses":{"200":{"description":"Host-bound command","content":{"application/json":{"schema":{"$ref":"#/components/schemas/AgentCommand"}}}},"default":{"$ref":"#/components/responses/Failure"}}}},
     "/api/v2/diagnosis/ports":{"post":{"operationId":"portPreview","security":[{"session":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/PortRequest"}}}},"responses":{"200":{"description":"Unreserved candidate group; host check required","content":{"application/json":{"schema":{"$ref":"#/components/schemas/PortPreview"}}}},"default":{"$ref":"#/components/responses/Failure"}}}},
@@ -220,6 +221,8 @@
       }
     },
     "schemas": {
+      "TrialInput":{"type":"object","required":["confirm"],"properties":{"confirm":{"type":"string","enum":["openmp-offline"]}}},
+      "TrialResult":{"type":"object","required":["requestId","state"],"properties":{"requestId":{"type":"string"},"state":{"type":"string","enum":["running"]}}},
       "AgentReport":{"type":"object","required":["Host","Server","State"],"properties":{"Host":{"type":"string"},"Server":{"type":"string"},"State":{"type":"string"},"Code":{"type":"string","writeOnly":true},"Ack":{"type":"string"},"Result":{"type":"string"}}},
       "AgentCommand":{"type":"object","required":["Host","Server","ID","Action","Until","ReceiptOnly"],"properties":{"ReceiptOnly":{"type":"boolean"},"Host":{"type":"string"},"Server":{"type":"string"},"ID":{"type":"string"},"Action":{"type":"string"},"Until":{"type":"integer"}}},
       "FleetInput":{"type":"object","required":["operation"],"properties":{"operation":{"type":"string","enum":["list","pair","revoke","start","stop"]},"host":{"type":"string"},"server":{"type":"string"},"name":{"type":"string"},"fingerprint":{"type":"string"},"request":{"type":"string"}}},
@@ -255,6 +258,7 @@
         ],
         "properties": {
           "canReview":{"type":"boolean"},
+          "localTrial":{"type":"boolean"},
           "requestId": {
             "type": "string"
           },

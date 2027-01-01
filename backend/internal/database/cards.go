@@ -139,5 +139,12 @@ func (s *Security) Cards(w http.ResponseWriter, r *http.Request) {
 		fail(503, "unavailable")
 		return
 	}
-	json.NewEncoder(w).Encode(map[string]any{"servers": cards, "requestId": request, "canReview": role == "owner"})
+	result := map[string]any{"servers": cards, "requestId": request, "canReview": role == "owner"}
+	if role == "owner" && s.localTrial != "" && len(cards) == 0 {
+		var count int
+		if tx.QueryRow("SELECT count(*) FROM settings WHERE k=?", s.localTrial).Scan(&count) == nil && count == 0 {
+			result["localTrial"] = true
+		}
+	}
+	json.NewEncoder(w).Encode(result)
 }

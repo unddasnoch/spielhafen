@@ -3,7 +3,7 @@ import {randomUUID,X509Certificate} from "node:crypto";
 import {createRequire} from "node:module";
 import {createServer} from "node:net";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {readFileSync,existsSync} from "node:fs";
 const {chromium}=createRequire(import.meta.url)("playwright-core");
 const game=process.env.SH_OPENMP==="1"?await import("./platform-game.mjs"):null;
 const meta=JSON.parse(readFileSync("deploy/platforms.json"));
@@ -11,7 +11,7 @@ const docker=(...args)=>execFileSync("docker",args,{timeout:90000,encoding:"utf8
 const project="sh23-"+randomUUID(),socket="/var/run/docker.sock";
 const local=(...args)=>docker("run","--rm","--network","none",...args);
 process.env.DOCKER_GID=local("-v",`${socket}:${socket}:ro`,"node:24-alpine","stat","-c","%g",socket);
-const compose=(...args)=>docker("compose","-p",project,"-f","deploy/compose.v2.yml",...args);
+const compose=(...args)=>docker("compose","-p",project,"-f","deploy/compose.v2.yml",...(game&&existsSync(game.override)?["-f",game.override]:[]),...args);
 const listener=createServer();
 await new Promise(r=>listener.listen(0,"127.0.0.1",r));
 const port=listener.address().port,url=`https://127.0.0.1:${port}`;
@@ -19,6 +19,7 @@ process.env.PANEL_HTTPS_PORT=String(port);process.env.PANEL_IP="127.0.0.1";
 const read=(vol,path)=>local("-v",`${project}_${vol}:/read:ro`,"node:24-alpine","cat","/read/"+path);
 let browser;
 try{
+ if(game)await game.provision(project);
  compose("config","--quiet");
  assert.throws(()=>compose("up","-d","--pull","never"),e=>/bind|allocated|ports are not available/i.test(e.stderr));
  await new Promise(r=>listener.close(r));
@@ -42,22 +43,31 @@ try{
  await page.fill("[type=search]","Terraria");await page.click(".prepare");
  await page.fill("[name=draftName]","Hafen 23");await page.click("dialog .primary");
  await page.getByText(/Entwurf gespeichert/).waitFor();
+  if(game){
+    await page.keyboard.press("Escape");
+    page.once("dialog",d=>d.accept());
+    await page.getByText("Testserver anlegen",{exact:true}).click();
+    await page.getByText("open.mp · Offline",{exact:true}).first().waitFor();
+    await page.waitForSelector('[data-state=running]');
+    game.query();
+    game.restart();
+    game.query();
+  }
   await page.close();
   compose("down");
   for(const [kept,missing] of [["keys","data"],["data","keys"]]){
     assert.throws(()=>local("-v",`${project}_${kept}:/${kept}`,"-v",`/${missing}`,...args),
       e=>e.stderr?.includes("restore_matching_key_and_data_volumes"));
   }
-  if(game)await game.provision(project);
   compose("up","-d","--pull","never");
   const p=await browser.newPage({ignoreHTTPSErrors:true,locale:"en"});
  p.setDefaultTimeout(15000);
  await p.goto(url);await p.fill("[name=login]","Pruefung");await p.fill("[name=password]","temporary-check-only");await p.click(".inventory-login button");
   if(game){
-    await p.getByText("Hafen23",{exact:true}).first().waitFor();
+    await p.getByText("open.mp · Offline",{exact:true}).first().waitFor();
     await p.waitForSelector('[data-state=running]');
     game.query();
-    console.log("OK inventory fixture: live game visible in panel after recreation");
+    console.log("OK created by owner via HTTPS, UDP before and after restart, live card after panel recreation");
   }
   await p.click('.rail [href="#catalog"]');await p.fill("[type=search]","Terraria");await p.click(".prepare");
  await p.waitForSelector("[name=draftName]");assert.equal(await p.inputValue("[name=draftName]"),"Hafen 23");

@@ -90,6 +90,9 @@ func main() {
 		}
 		defer closeDB()
 		mux := http.NewServeMux()
+		if os.Getenv("PANEL_PREVIEW") == "1" && os.Getenv("PANEL_TRIAL_OWNER") != "" {
+			mux.HandleFunc("/api/v2/local-trial", security.LocalTrial(docker, os.Getenv("PANEL_TRIAL_OWNER"), os.Getenv("PANEL_TRIAL_IMAGE")))
+		}
 		if file := os.Getenv("PANEL_AGENT_CA"); file != "" {
 			roots := trust(file)
 			if roots == nil {

@@ -1,4 +1,6 @@
-// Generated from OpenAPI: 59e1d55f2e055f06181208cac0ba084db8aac1e8ba80a901ef8b0e76d08b8d31
+// Generated from OpenAPI: 800ce5df6f0561c42d315390de5d5154554799426f9f495ae815b71f09af2b93
+export type TrialInput={confirm:"openmp-offline"};
+export type TrialResult={requestId:string;state:"running"};
 export type AgentReport={Host:string;Server:string;State:string;Code?:string;Ack?:string;Result?:string};
 export type AgentCommand={ReceiptOnly:boolean;Host:string;Server:string;ID:string;Action:string;Until:number};
 export type FleetInput={operation:"list"|"pair"|"revoke"|"start"|"stop";host?:string;server?:string;name?:string;fingerprint?:string;request?:string};
@@ -20,7 +22,7 @@ export type CustomRole={id:string;name:string;actions:string};
 export type AuditEvent={at:string;actor:string;event:string;target:string};
 export type Cleanup={requestId:string;items:Candidate[]};
 export type Candidate={ID:string;Owner:string;Kind:string;Tag:string;State:string;KeepUntil:number;Reason:string;Bytes:number|null};
-export type Inventory={canReview?:boolean;requestId:string;servers:ServerCard[]};
+export type Inventory={canReview?:boolean;localTrial?:boolean;requestId:string;servers:ServerCard[]};
 export type ServerCard={id:string;name:string;game:string;version?:string;state:"running"|"stopped"|"starting"|"installing"|"failed"|"unknown";backupAt:number|null;observedAt?:number;cpuPercent?:number;ramBytes?:number;addresses?:string[];capacity?:number;history?:string[];update?:"current"|"available";diskBytes?:number;gameReady?:boolean;diagnosis?:string;loop?:boolean;portCheck?:boolean;files?:string[];extensions?:string[];console?:string[];truncated?:boolean;heap?:number;scheduled?:number;players?:number;dropped?:number};
 export type Health={state:"starting"|"ready"|"engine_unavailable"|"invalid_config"|"maintenance"|"stopping";requestId:string};
 export type Failure={code:string;field?:string;requestId:string};
@@ -32,6 +34,11 @@ async function get<T>(path:string):Promise<T>{
   const body=await r.json();
   if(!r.ok)throw body as Failure;
   return body;
+}
+export async function localTrial(body:TrialInput,csrf=""):Promise<TrialResult>{
+  const r=await fetch("/api/v2/local-trial",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(5000)});
+  if(!r.ok)throw Error("denied");
+  return r.json();
 }
 export async function fleet(body:FleetInput,csrf=""):Promise<FleetResult>{
   const r=await fetch("/api/v2/fleet",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(5000)});

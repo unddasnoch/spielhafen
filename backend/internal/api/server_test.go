@@ -61,7 +61,7 @@ func TestContract(t *testing.T) {
 			}
 			w := httptest.NewRecorder()
 			h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
-			if path == "/api/v2/fleet" || path == "/api/v2/fleet/poll" {
+			if path == "/api/v2/fleet" || path == "/api/v2/fleet/poll" || path == "/api/v2/local-trial" {
 				if w.Code != 404 {
 					t.Fatal(path)
 				}

@@ -2,6 +2,8 @@
 
 ## 01.01.2027 · Installationsprüfung auf Kopien
 
+Der lokale open.mp-Test erscheint im leeren Katalog nur für Eigentümer und nur mit `PANEL_PREVIEW=1`, `PANEL_TRIAL_OWNER` und `PANEL_TRIAL_IMAGE`. Der Prüfstand stellt eine UUID, ein dediziertes Volume mit passendem Eigentumslabel und eine feste Image-ID bereit. Der Browser bestätigt nur den Offline-Test. Er kann weder Befehle noch Images oder Pfade vorgeben. Vor der Erstellung reserviert das Panel den Vorgang dauerhaft. Vor dem Start prüft es die Sitzung erneut. Bei Unterbrechung zuerst den Container am Host prüfen. Es gibt keine automatische Wiederholung oder Bereinigung durch das Panel. Netzwerk `none`, 512 MiB RAM, ein CPU-Kern. Der Test prüft keine externen Beitritte.
+
 `scripts/check-upgrade.mjs` erwartet das per Digest festgelegte 1.25.0-Image und das Build-Ziel von `deploy/Dockerfile.v2` als `spielhafen-v2:g23-build`. Originaldaten des Testcontainers werden nur lesend an Go übergeben. Die erste Anmeldung in 2.0 verändert die Generation. Darum werden Rückkehr vor der Anmeldung und Ablehnung danach getrennt geprüft.
 
 `scripts/check-nas-v2.mjs` verwendet die lokale Website im Nachbarverzeichnis, Chrome, `playwright-core` und das Runtime-Image `spielhafen-v2:g23`. Die NAS-Pfade und Portwerte werden geprüft und anschließend durch isolierte Testressourcen ersetzt. `scripts/check-platforms.mjs` lädt nur mit `SH_OPENMP=1` einen Spielserver. Die temporäre Inventarzuordnung gilt ausschließlich für das leere Testprojekt. `scripts/check-linux-installer.sh` benötigt einen isolierten Debian-Container des Build-Ziels `web` mit `deploy` unter `/src/deploy` und ohne Host-Socket. Die Ergebnisse sind keine native NAS- oder Linux-Freigabe.

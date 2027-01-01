@@ -71,7 +71,7 @@ NAS: Die folgenden 1.x-Vorlagen sind für das Go-Image ungeeignet. Die separate 
 
 | Plattform | Version und tatsächliche Prüfung | Neustart mit unveränderten Daten |
 |---|---|---|
-| Windows | Windows 11 26200 · Docker Desktop 4.103.0.249122 · Engine 29.10.2 · Compose 5.8.1. Konto, HTTPS, Entwurf, Container-Neuerstellung und open.mp 1.6.7.3218 über isolierten Testeintrag geprüft. | Docker Desktop → Containers → spielhafen-preview → Restart |
+| Windows | Windows 11 26200 · Docker Desktop 4.103.0.249122 · Engine 29.10.2 · Compose 5.8.1. Konto, HTTPS, Entwurf und Container-Neuerstellung geprüft. open.mp 1.6.7.3218 mit vorbereiteten Dateien im Panel erstellt und isoliert gestartet. | Docker Desktop → Containers → spielhafen-preview → Restart |
 | Unraid | XML und Formular unter Docker Desktop getrennt geprüft. Native Version offen. | Docker → Spielhafen-v2 → Restart |
 | CasaOS | Compose unter Docker Desktop geprüft. Native Version offen. | App-Menü → Neustart |
 | Debian | Debian 12.15 · Docker CLI simuliert. Acht Vorprüfungen im Container, native Installation offen. | Compose-Neustart im Projekt |

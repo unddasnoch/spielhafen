@@ -29,6 +29,7 @@ type Security struct {
 	legacy, keys, origin string
 	now                  func() time.Time
 	point                func(string)
+	localTrial           string
 }
 
 func NewSecurity(db *sql.DB, legacy, keys, origin string) (*Security, error) {

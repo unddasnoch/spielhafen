@@ -1,11 +1,24 @@
 /** @jsxImportSource react */
 import {useEffect,useRef,useState,type ReactNode} from "react";
-import {mask,reveal,type Inventory,type ServerCard} from "./client.ts";
+import {mask,reveal,localTrial,type Inventory,type ServerCard} from "./client.ts";
 import {showOnce} from "./reveal.ts";
 import {Catalog,Network} from "./catalog.tsx";
 import {ServerCards} from "./server-cards.tsx";
 import {Hosts} from "./fleet.tsx";
 
+function LocalTrial({en}:{en:boolean}){
+ const t=(de:string,eng:string)=>en?eng:de;
+ const [status,set]=useState("");
+ async function start(){
+  if(status||!confirm(t("Vorbereiteten open.mp-Testserver einmalig erstellen und starten?","Create and start the prepared open.mp trial server once?")))return;
+  set(t("Server wird erstellt …","Creating server …"));
+  try{
+   await localTrial({confirm:"openmp-offline"},sessionStorage.getItem("panel-csrf")??"");
+   location.hash="servers";location.reload();
+  }catch{set(t("Start unbestätigt. Prüfe den Container am Host, bevor du fortfährst.","Start unconfirmed. Check the container on the host before continuing."))}
+ }
+ return <section className="surface"><h3>open.mp · Offline</h3><p>{t("Lokaler Test mit vorbereiteten Dateien, einer CPU und 512 MiB RAM. Keine Netzwerkverbindung oder Spielerbeitritte.","Local test with prepared files, one CPU and 512 MiB RAM. No networking or player joins.")}</p><button disabled={!!status} onClick={()=>void start()}>{t("Testserver anlegen","Create test server")}</button><p role="status">{status}</p></section>
+}
 function Vault({servers,en}:{servers:ServerCard[];en:boolean}){
  const t=(de:string,eng:string)=>en?eng:de;
  const [status,say]=useState(""),[configured,set]=useState(false),[busy,wait]=useState(false);
@@ -63,7 +76,8 @@ export function Workspace({inventory,en,cleanup}:{inventory:Inventory;en:boolean
  const icons:Record<string,string>={home:"M3 11 12 3l9 8v10H3z",servers:"M3 4h18v6H3zM3 14h18v6H3zM6 7h1M6 17h1",catalog:"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",database:"M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0",software:"M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10",vault:"M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3",system:"M3 7h5m5 0h8M3 17h9m5 0h4M8 5h5v4H8zM12 15h5v4h-5z",notes:"M5 2h10l4 4v16H5zM9 10h6M9 14h6M9 18h4"};
  return <div className="workspace">
  <nav className="rail" aria-label={t("Hauptnavigation","Main navigation")}>{Object.entries(names).map(([k,name])=><a key={k} href={"#"+k} aria-current={page===k?"page":undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={icons[k]}/></svg>{name}</a>)}</nav>
- <div className="content">
+  <div className="content">
+  {page==="catalog"&&inventory.localTrial&&<LocalTrial en={en}/>}
  <div className="bar"><h2 ref={heading} tabIndex={-1}>{names[page]}</h2>{page==="servers"&&<a className="primary" href="#catalog">+ {t("Server vorbereiten","Prepare server")}</a>}</div>
  {page==="home"&&<div className="surface welcome"><small>SPIELHAFEN · 2.0</small><h2>{t("Willkommen im Hafen","Welcome to your harbor")}</h2><p>{t("Wähle ein Spiel und bereite deinen ersten Server vor.","Choose a game and prepare your first server.")}</p><a className="primary" href="#catalog">{t("Katalog öffnen","Open catalog")} →</a><Network en={en}/></div>}
  {page==="software"&&<p>{t("Hier siehst du, ob dein Discord-Bot oder dein Java-Dienst läuft und wie viel CPU und Arbeitsspeicher er nutzt. Spielserver wie Valheim findest du unter „Meine Server“.","Check whether your Discord bot or Java service is running and how much CPU and memory it uses. Game servers like Valheim appear under My servers.")}</p>}
