@@ -2,6 +2,8 @@
 
 ## [2.0.0-dev] - 2027-01-01
 
+- Added: Website-Schnellstart für Linux-Terminals mit privatem Einrichtungscode, optionalem LAN-Modus für CasaOS und separatem SSH-Zugang für VPS.
+
 - Changed: Abgleich von README und Website mit dem gemeinsamen Spielinventar und dem geprüften Quellstand der Installationsanleitung.
 
 - Added: Optionaler Offline-Testserver für open.mp im Katalog mit vorbereitetem Image und Volume, Eigentümerprüfung und Schutz gegen doppelte Erstellung.

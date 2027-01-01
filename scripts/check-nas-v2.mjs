@@ -46,6 +46,7 @@ try{
     p.setDefaultTimeout(5000);
     await p.goto(pathToFileURL("../spielhafen-site/install.html").href);
     await p.click(`[data-os=${kind==="casaos"?"casaos":"unraid"}]`);
+    if(kind==="casaos")await p.click("#guide > details > summary");
     await p.fill("#ip",ip);await p.fill("#gid",gid);await p.fill("#port","80");
     assert(await p.isDisabled("#next"));
     await p.fill("#port",port);await p.click("#next");

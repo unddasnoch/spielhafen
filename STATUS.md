@@ -96,3 +96,5 @@ G23 bleibt bis zur Entscheidung über die offenen nativen Tests und die persönl
 ## Grenzen
 
 Die Go-Ansicht braucht eine aktivierte Testgeneration und TLS (DECISIONS.md). Keine Produktivmigration oder Veröffentlichung. Die Spielabfrage setzt eine erreichbare Java-Bridge voraus; andere Spiele können nur Docker-Daten liefern. Keine echte Clientabnahme. G14: 150 live, 24 teilweise, 26 zurückgestellt, 2 blockiert und 6 nicht anwendbar (tests/g14-matrix.json). Persönliche Restprüfung bleibt offen.
+Linux-Schnellstart (Website `install.sh`): Debian-Container mit Docker Desktop, echtem Build, TLS-Pinning und verdeckter Codeausgabe geprüft. Die HTTPS-Probe wurde im Test über die Container-IP geroutet, Windows-Loopback separat geprüft. Wiederholung bei vorhandenen Volumes verweigert. Native Linux-, VPS- und CasaOS-LAN-Tests offen.
+
