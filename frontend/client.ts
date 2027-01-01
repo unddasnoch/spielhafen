@@ -1,4 +1,9 @@
-// Generated from OpenAPI: 089c553bdc3ef571e46aa85c3dac1ac6422a000e401fdc07c145c16b88786b78
+// Generated from OpenAPI: 59e1d55f2e055f06181208cac0ba084db8aac1e8ba80a901ef8b0e76d08b8d31
+export type AgentReport={Host:string;Server:string;State:string;Code?:string;Ack?:string;Result?:string};
+export type AgentCommand={ReceiptOnly:boolean;Host:string;Server:string;ID:string;Action:string;Until:number};
+export type FleetInput={operation:"list"|"pair"|"revoke"|"start"|"stop";host?:string;server?:string;name?:string;fingerprint?:string;request?:string};
+export type FleetResult={ok:boolean;host?:string;server?:string;code?:string;items?:FleetItem[]};
+export type FleetItem={Host:string;Server:string;Name:string;State:string;Job:string;Seen:number;Control:boolean;Revoked:boolean};
 export type PortRequest={server:string};
 export type PortPreview={ports:string[]};
 export type SetupInput={operation:"status"|"claim"|"mode"|"configure"|"back"|"test"|"finish";login?:string;password?:string;code?:string;mode?:string;goal?:string};
@@ -27,6 +32,16 @@ async function get<T>(path:string):Promise<T>{
   const body=await r.json();
   if(!r.ok)throw body as Failure;
   return body;
+}
+export async function fleet(body:FleetInput,csrf=""):Promise<FleetResult>{
+  const r=await fetch("/api/v2/fleet",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(5000)});
+  if(!r.ok)throw Error("denied");
+  return r.json();
+}
+export async function agentPoll(body:AgentReport,csrf=""):Promise<AgentCommand>{
+  const r=await fetch("/api/v2/fleet/poll",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(5000)});
+  if(!r.ok)throw Error("denied");
+  return r.json();
 }
 export async function portPreview(body:PortRequest,csrf=""):Promise<PortPreview>{
   const r=await fetch("/api/v2/diagnosis/ports",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(5000)});

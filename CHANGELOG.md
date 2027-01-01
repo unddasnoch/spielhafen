@@ -2,6 +2,9 @@
 
 ## [2.0.0-dev] - 2027-01-01
 
+- Added: Optionale Hostverwaltung mit ausgehendem Go-Agenten, gegenseitiger TLS-Authentifizierung, Einmalkopplung, Widerruf und getrennten Start- und Stoppaufträgen.
+- Added: Backend-Prüfstand für kontrollierte Umzüge zwischen vorab eingebundenen Speichern mit Vergleich und Rückkehrschutz.
+
 - Added: Zehn Diagnosecodes mit Plattformhilfe, geschützte Vorschläge für Portgruppen und lokaler Diagnoseexport ohne Rohprotokolle.
 - Changed: Wiederverbindung begrenzt und abbrechbar. Startversuche nach Abbrüchen werden begrenzt und bei kritischen Beobachtungen gesperrt.
 

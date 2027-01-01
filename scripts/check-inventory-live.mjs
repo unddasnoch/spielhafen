@@ -4,7 +4,7 @@ import {randomUUID} from "node:crypto";
 import assert from "node:assert/strict";
 import {createServer} from "node:net";
 const {chromium}=createRequire(import.meta.url)("playwright-core");
-const tag=process.env.SH_G21==="1"?"g21":process.env.SH_G20==="1"?"g20":process.env.SH_G19==="1"?"g19":process.env.SH_G18==="1"?"g18":process.env.SH_G17==="1"?"g17":"g15";
+const tag=process.env.SH_G22==="1"?"g22":process.env.SH_G21==="1"?"g21":process.env.SH_G20==="1"?"g20":process.env.SH_G19==="1"?"g19":process.env.SH_G18==="1"?"g18":process.env.SH_G17==="1"?"g17":"g15";
 const docker=(...args)=>execFileSync("docker",args,{encoding:"utf8",timeout:180000}).trim();
 const prefix="sh-g15-"+randomUUID(),label="test.g15="+prefix;
 const fault=({config:["Invalid configuration","SH-105"],world:["Failed to load level.dat","SH-106"],network:["Network is unreachable","SH-102"],heap:["OutOfMemoryError","SH-104"]})[process.env.SH_FAULT]??["Address already in use","SH-101"];
@@ -97,6 +97,7 @@ try{
     await browser.close();docker("stop",id);
   }
   const panel=run("--group-add",gid,"-v","/var/run/docker.sock:/var/run/docker.sock","-v",`${temp}:/work`,
+    ...(tag==="g22"?["-e","PANEL_AGENT_CA=/work/fixture/cert.pem"]:[]),
     "-e","PANEL_V2_ROOT=/work/fixture","-e","PANEL_KEY_FILE=/work/fixture/legacy.key","-e","PANEL_TLS_KEY=/work/fixture/key.pem",
     "-e","PANEL_TLS_CERT=/work/fixture/cert.pem","-e",`PANEL_ORIGIN=${url}`,"-p",`127.0.0.1:${port}:3000`,`spielhafen-v2:${tag}-runtime`);
   browser=await chromium.launch({channel:"chrome"});
@@ -134,6 +135,22 @@ try{
       document.dispatchEvent(new Event("visibilitychange"));
     });
     await card.locator("[data-state=stopped]").waitFor();
+    if(tag==="g22"){
+      await page.click('[href="#system"]');
+      await page.getByText(/^Weitere Hosts/).click();
+      await page.fill("[name=hostName]","HafenTest");
+      await page.fill("[name=pin]","ab".repeat(32));
+      await page.getByText("Kopplung vorbereiten",{exact:true}).click();
+      await page.getByText(/Einmalcode/).first().waitFor();
+      await page.getByText("Ausblenden",{exact:true}).click();
+      await page.setViewportSize({width:320,height:780});
+      await page.getByText("Agent widerrufen",{exact:true}).waitFor();
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      page.once("dialog",d=>d.accept());
+      await page.getByText("Agent widerrufen",{exact:true}).click();
+      await page.getByText(/^Widerrufen ·/).waitFor();
+      console.log("OK HTTPS owner pairing, mobile layout, revocation");
+    }
     if(tag==="g21"){
       await card.locator(".diagnosis > summary").filter({hasText:fault[1]}).click();
       if(fault[1]==="SH-101"){
@@ -220,7 +237,7 @@ try{
     await page.waitForSelector("[name=login]");
     console.log("OK HTTPS login, Docker CPU/RAM, disk, Java status fixture, limited console, cover, inactive tab, external stop, SSE, logout");
   }catch(err){
-    console.error(docker("inspect","--format","{{.State.Status}}",panel),await page.locator("body").innerText().catch(()=>""));
+    console.error(docker("inspect","--format","{{.State.Status}}",panel));
     throw err;
   }
 }finally{

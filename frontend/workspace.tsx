@@ -4,7 +4,7 @@ import {mask,reveal,type Inventory,type ServerCard} from "./client.ts";
 import {showOnce} from "./reveal.ts";
 import {Catalog,Network} from "./catalog.tsx";
 import {ServerCards} from "./server-cards.tsx";
-import {AccessView} from "./access.tsx";
+import {Hosts} from "./fleet.tsx";
 
 function Vault({servers,en}:{servers:ServerCard[];en:boolean}){
  const t=(de:string,eng:string)=>en?eng:de;
@@ -72,7 +72,7 @@ export function Workspace({inventory,en,cleanup}:{inventory:Inventory;en:boolean
  {page==="system"&&<>
  <div className="surface"><h3>{t("Weg & Zugriff","Connection & access")}</h3><Network en={en}/><p>{t("Spieler im Heimnetz nutzen die lokale Spieladresse. Für externe Spieler nur die benötigten Spielports im Router weiterleiten. Den Panelport privat halten.","LAN players use the local game address. Forward only required game ports for outside players. Keep the panel port private.")}</p>
  {games.flatMap(s=>s.addresses?.map(a=><p key={s.id+a}>{s.name} · <code>{a}</code></p>)??[])}</div>
- <AccessView en={en} servers={inventory.servers}/>{inventory.canReview&&cleanup}</>}
+ <Hosts en={en} servers={inventory.servers} owner={!!inventory.canReview}/>{inventory.canReview&&cleanup}</>}
  {page==="notes"&&<div className="surface"><h3>2.0 · {t("Entwicklung","Development")}</h3><ul>
  <li>{t("Katalog mit Favoriten und gespeicherten Entwürfen.","Catalog with favorites and saved drafts.")}</li>
  <li>{t("Rollen, Einladungen und Sitzungswiderruf.","Roles, invitations and session revocation.")}</li>

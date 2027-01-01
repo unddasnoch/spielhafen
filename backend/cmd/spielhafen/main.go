@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"github.com/unddasnoch/spielhafen/backend/internal/api"
@@ -20,6 +21,13 @@ import (
 func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
+	if len(os.Args) == 2 && os.Args[1] == "agent" {
+		if agent(ctx) != nil {
+			log.Print("agent_configuration_unavailable")
+		}
+		return
+	}
+	var fleetTLS *tls.Config
 	cfg := api.Settings(os.Getenv)
 	if len(os.Args) == 2 && os.Args[1] == "inspect-system" {
 		var provider system.Provider
@@ -72,6 +80,16 @@ func main() {
 		}
 		defer closeDB()
 		mux := http.NewServeMux()
+		if file := os.Getenv("PANEL_AGENT_CA"); file != "" {
+			roots := trust(file)
+			if roots == nil {
+				log.Print("agent_ca_unavailable")
+				return
+			}
+			fleetTLS = &tls.Config{MinVersion: tls.VersionTLS13, ClientAuth: tls.RequestClientCert, ClientCAs: roots}
+			mux.HandleFunc("/api/v2/fleet", security.Fleet)
+			mux.HandleFunc("/api/v2/fleet/poll", security.Poll(roots))
+		}
 		mux.HandleFunc("/api/v2/setup", security.Setup(root, docker.Ping))
 		mux.HandleFunc("/api/v2/diagnosis/ports", security.PortPreview(engine.PortInventory{Engine: docker}))
 		mux.Handle("/api/v2/security/login", security)
@@ -86,6 +104,7 @@ func main() {
 		handler = mux
 	}
 	srv := &http.Server{Addr: cfg.Address, Handler: handler, ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16384}
+	srv.TLSConfig = fleetTLS
 	ln, err := net.Listen("tcp", srv.Addr)
 	if err != nil {
 		log.Print("listener_unavailable")

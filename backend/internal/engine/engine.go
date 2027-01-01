@@ -108,6 +108,19 @@ func (e *Engine) inspect(ctx context.Context, t Target) (container.InspectRespon
 	}
 	return r.Container, e.resources(ctx, t)
 }
+func (e *Engine) VerifiedState(ctx context.Context, t Target) string {
+	c, err := e.inspect(ctx, t)
+	if err != nil || c.State.Restarting || c.State.Paused || c.HostConfig.RestartPolicy.Name != "" && c.HostConfig.RestartPolicy.Name != "no" {
+		return "unknown"
+	}
+	if c.State.Running {
+		return "running"
+	}
+	if c.State.Status == "created" || c.State.Status == "exited" {
+		return "stopped"
+	}
+	return "unknown"
+}
 func limits(memory int64) (container.Resources, error) {
 	if memory < 32<<20 || memory > 1<<40 {
 		return container.Resources{}, conflict

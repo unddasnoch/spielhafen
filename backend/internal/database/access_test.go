@@ -15,8 +15,8 @@ import (
 func (b *browser) access(in accessInput, want int) map[string]any {
 	b.t.Helper()
 	data, _ := json.Marshal(in)
-	r := httptest.NewRequest("POST", origin+"/api/v2/access", bytes.NewReader(data))
-	r.Header.Set("Origin", origin)
+	r := httptest.NewRequest("POST", b.s.origin+"/api/v2/access", bytes.NewReader(data))
+	r.Header.Set("Origin", b.s.origin)
 	r.Header.Set("Content-Type", "application/json")
 	if b.c != nil {
 		r.AddCookie(b.c)

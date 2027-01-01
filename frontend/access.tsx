@@ -20,12 +20,13 @@ export function Join({en}:Props){
  <p role="status">{status}</p></form></details>
 }
 
-export function AccessView({en,servers}:Props&{servers:ServerCard[]}){
+export function AccessView({en,servers,remote}:Props&{servers:ServerCard[];remote?:import("./client.ts").FleetItem[]}){
  const t=(de:string,eng:string)=>en?eng:de;
  const [data,set]=useState<AccessResult>(),[busy,wait]=useState(false),[error,fail]=useState(false),[invite,show]=useState<AccessResult>();
  const [role,choose]=useState("viewer"),[target,select]=useState("");
- const games=servers.filter(s=>!["software","database"].includes(s.game));
+ const games=[...servers.filter(s=>!["software","database"].includes(s.game)),...(remote??[]).filter(h=>!h.Revoked).map(h=>({id:h.Server,name:`${h.Name} · ${h.Host}`}))];
  const server=games.find(s=>s.id===target)?.id??games[0]?.id;
+ const host=remote?.find(h=>h.Server===server)?.Host??"local";
  const roles:Record<string,string>={viewer:t("Beobachter","Viewer"),moderator:"Moderator",manager:t("Serververwalter","Server manager"),admin:"Admin",operator:"Operator",owner:t("Eigentümer","Owner")};
  for(const r of data?.roles??[])roles[r.id]=r.name;
  const actions:Record<string,string>={read:t("Ansicht","View"),control:t("Betrieb","Control"),logs:"Logs",console:t("Konsole","Console"),players:t("Spieler","Players"),files:t("Dateien","Files"),mods:"Mods",backup:"Backups",restore:t("Wiederherstellung","Restore"),network:t("Netzwerk","Network"),secrets:t("Geheimnisse","Secrets"),delete:t("Löschen","Delete")};
@@ -51,10 +52,10 @@ export function AccessView({en,servers}:Props&{servers:ServerCard[]}){
  <h3>{t("Zugriff zuweisen","Assign access")}</h3>
  <label>Server<select value={server??""} onChange={e=>select(e.target.value)}>{games.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
  <label>{t("Rolle","Role")}<select value={role} onChange={e=>choose(e.target.value)}>{Object.entries(roles).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
- {role==="owner"?<p>{t("Eigentümer haben Zugriff auf alle Hosts und Server.","Owners have access to all hosts and servers.")}</p>:<button disabled={!server} onClick={()=>void run({operation:"invite",role,host:"local",server,minutes:60})}>{t("Einladung für 1 Stunde erstellen","Create one-hour invitation")}</button>}
+ {role==="owner"?<p>{t("Eigentümer haben Zugriff auf alle Hosts und Server.","Owners have access to all hosts and servers.")}</p>:<button disabled={!server} onClick={()=>void run({operation:"invite",role,host,server,minutes:60})}>{t("Einladung für 1 Stunde erstellen","Create one-hour invitation")}</button>}
  {invite?.invitation&&<div>{t("Nur einmal einlösbar. Vertraulich weitergeben.","Single use. Share privately.")}<code>{invite.invitation}</code><button onClick={()=>show(undefined)}>{t("Ausblenden","Hide")}</button></div>}
  {data.accounts?.map(a=><div key={a.id}><strong>{a.login}</strong> · {roles[a.role]??a.role}<br/>
- <button disabled={!server} onClick={()=>{if(confirm(`${a.login} → ${roles[role]}? `+t("Ersetzt bisherige Rechte und beendet alle Sitzungen.","Replaces current permissions and ends all sessions.")))void run({operation:"assign",role,host:"local",server,target:a.id})}}>{t("Zuweisen","Assign")}</button>
+ <button disabled={!server} onClick={()=>{if(confirm(`${a.login} → ${roles[role]}? `+t("Ersetzt bisherige Rechte und beendet alle Sitzungen.","Replaces current permissions and ends all sessions.")))void run({operation:"assign",role,host,server,target:a.id})}}>{t("Zuweisen","Assign")}</button>
  <button onClick={()=>{if(confirm(t("Konto entfernen: ","Remove account: ")+a.login+"?"))void run({operation:"remove",target:a.id})}}>{t("Entfernen","Remove")}</button></div>)}
  <details><summary>{t("Eigene Rolle erstellen","Create custom role")}</summary>
  <form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);e.currentTarget.reset();void run({operation:"custom",name:String(f.get("name")),actions:["read",...f.getAll("right").map(String)]})}}>

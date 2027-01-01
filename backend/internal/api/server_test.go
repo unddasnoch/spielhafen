@@ -61,6 +61,12 @@ func TestContract(t *testing.T) {
 			}
 			w := httptest.NewRecorder()
 			h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+			if path == "/api/v2/fleet" || path == "/api/v2/fleet/poll" {
+				if w.Code != 404 {
+					t.Fatal(path)
+				}
+				continue
+			}
 			if path == "/api/v2/servers" {
 				if w.Code != 503 {
 					t.Fatal("inventory exposed without authenticated handler")

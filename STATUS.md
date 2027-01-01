@@ -1,4 +1,13 @@
-# Spielhafen 2.0 · Etappe 21 · 01.01.2027
+# Spielhafen 2.0 · Etappe 22 · 01.01.2027
+
+**G22 im isolierten Docker-Prüfstand bestanden.** Vor Etappe 23 Freigabe abwarten. Zwei getrennte Agenten mit eigenen Identitäten, Datenträgern und Netzwerkumgebungen auf einer Docker-Desktop-Engine. Zwei physische Rechner mit unabhängigen Engines bleiben für die persönliche Abnahme offen.
+
+- T22.1: Zwei Ziele namens Hafen mit Port 25565. Lokale TCP-Dienste und anschließend zwei echte Docker-Zielcontainer über den Go-Agenten gestartet und getrennt gestoppt. Keine veröffentlichten Ports. Chrome über HTTPS: Kopplung, 320 px und Widerruf geprüft.
+- T22.2: Verbindung nach lokaler Aktion vor der Quittung abgebrochen, keine zweite Ausführung. Wartender Auftrag nach Rechteentzug verworfen. Umzug mit Testdateien, simuliertem Ausfall nach erster Datei, Fortsetzung, Startschutz, Vergleich, Wechsel, Rückkehr und Ablehnung abweichender Daten geprüft.
+- T22.3: Widerruf im laufenden Prüfstand, falsche Identität, wiederverwendeter Code und Zertifikatsablauf mit vorgestellter Prüfuhr. Die lokalen Dienste liefen weiter.
+- Docker-Build mit Go-Race-Tests, vet, TypeScript, Client, Vorlagen, Browser und 305 Node-Tests bestanden, drei übersprungen. Der Umzug ist eine Backendfunktion für vorab geprüfte Speicherorte. Eine Übertragung zwischen beliebigen Rechnern über das Panel bleibt offen.
+
+## Etappe 21
 
 **G21 im isolierten Prüfstand bestanden.** Vor Etappe 22 Freigabe abwarten. Zehn Diagnosecodes, Hilfen auf Deutsch und Englisch, Abbruch der Wiederverbindung, Schutz vor wiederholten Starts und lokaler JSON-Export.
 
