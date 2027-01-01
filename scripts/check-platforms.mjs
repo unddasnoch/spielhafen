@@ -61,6 +61,21 @@ try{
   await page.close();
   compose("down");
   initial=false;
+  const relay=process.env.SH_RELAY_FIXTURE==="1";
+  if(relay){
+    assert(!game);
+    const data=project+"_data";
+    assert.equal(docker("volume","inspect","--format",'{{index .Labels "com.docker.compose.project"}}',data),project);
+    local("--user","1000:1000","-v",`${data}:/data`,"node:24-alpine","node","-e",`
+      const db=new (require("node:sqlite").DatabaseSync)("/data/generation-0/panel.db");
+      if(db.prepare("SELECT count(*) n FROM servers").get().n!==0)throw Error("Not empty");
+      const id=require("node:crypto").randomUUID();
+      db.exec("PRAGMA foreign_keys=ON; BEGIN IMMEDIATE");
+      db.prepare("INSERT INTO servers VALUES(?,'local','valheim',?)").run(id,JSON.stringify({name:"Testinsel",owner:id,port:2456,exposure:"playit"}));
+      db.prepare("INSERT INTO containers VALUES(?,'local',?)").run(id,"test-"+id);
+      db.prepare("INSERT INTO storage VALUES(?,'local',?)").run(id,"test-"+id);
+      db.exec("COMMIT");db.close()`);
+  }
   for(const [kept,missing] of [["keys","data"],["data","keys"]]){
     assert.throws(()=>local("-v",`${project}_${kept}:/${kept}`,"-v",`/${missing}`,...args),
       e=>e.stderr?.includes("restore_matching_key_and_data_volumes"));
@@ -69,6 +84,31 @@ try{
   const p=await browser.newPage({ignoreHTTPSErrors:true,locale:"en"});
  p.setDefaultTimeout(15000);
  await p.goto(url);await p.fill("[name=login]","Pruefung");await p.fill("[name=password]","temporary-check-only");await p.click(".inventory-login button");
+  if(relay){
+    const editor=async()=>{
+      await p.click(".server-cards article>button");
+      await p.getByRole("button",{name:"Network",exact:true}).click();
+      await p.click(".relay-editor summary");
+    };
+    await editor();
+    for(const [port,address] of [["2456/udp","one.example.org:41000"],["2457/udp","two.example.org:41001"]]){
+      await p.selectOption(".relay-editor select",port);
+      await p.fill("[name=relayAddress]",address);
+      await p.click(".relay-editor form button");
+      await p.locator(".join-line code").filter({hasText:address}).waitFor();
+    }
+    await p.goto("about:blank");
+    compose("restart","panel");
+    await p.goto(url+"#servers");
+    await p.locator(".join-line code").filter({hasText:"two.example.org:41001"}).waitFor();
+    assert.equal(await p.locator(".join-line").count(),4);
+    await editor();
+    p.once("dialog",d=>d.accept());
+    await p.locator(".relay-editor p").filter({hasText:"one.example.org"}).locator("button").click();
+    await p.locator(".join-line code").filter({hasText:"one.example.org"}).waitFor({state:"detached"});
+    assert.equal(await p.locator(".join-line").count(),3);
+    console.log("OK HTTPS + SSE: two saved mappings, restart, single removal; isolated inventory fixture");
+  }
   if(game){
     await p.getByText("open.mp · Offline",{exact:true}).first().waitFor();
     await p.waitForSelector('[data-state=running]');

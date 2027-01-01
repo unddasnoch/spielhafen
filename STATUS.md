@@ -2,6 +2,8 @@
 
 2.1.0: Mehrere Adressen in den Serverkarten, Kopierfunktion, port- und protokollgebundene playit.gg-Zuordnungen im Netzwerk-Reiter für Eigentümer. Keine automatische Tunnelaktivierung oder Live-Erkennung. Upgrade-Test vom veröffentlichten 2.0.0-Image zum lokalen 2.1-Build mit leerer Testinstallation, Konto, Entwurf und TLS-Zertifikat bestanden. Chrome DE/EN, TypeScript, Clientgenerator, Regelkatalog, npm audit, Go Race/Vet und 305 Node-Tests bestanden (3 übersprungen). Native Plattformen, Gesamtprüfung, allgemeine Spielinstallation und produktive Automatisierung bleiben offen.
 
+GHCR `2.1.0` und Commit-Tag identisch: `sha256:99e0f476fb043b23510abc574878f6c9101805dd173f78c07eb961ea1a743c33`. Beide veröffentlichten Images im Wechsel geprüft. `SH_RELAY_FIXTURE=1 SH_UPGRADE_20=1 node scripts/check-platforms.mjs` fügt einen isolierten Testdatensatz während des Stillstands ein. HTTPS und SSE: zwei Zuordnungen an verschiedenen UDP-Ports gespeichert, nach Neustart wieder gelesen und eine einzeln entfernt. Kein Tunnel eingerichtet. Unraid-XML, manuelle Werte und CasaOS-Compose mit veröffentlichtem 2.1-Image unter Docker Desktop geprüft.
+
 ## Frühere Prüfungen zu 2.0
 
 **G23 läuft.** Isolierte 2.0-Installation mit eigenem TLS-Zertifikat, privaten Daten- und Schlüsselvolumes und lokalem Docker-Socket. Docker Desktop: `scripts/check-platforms.mjs` prüft Konto, lokalen TCP-Testdienst, Erhalt von Zertifikat und Entwurf nach Neuerstellung, Portkonflikt, fehlende und schreibgeschützte Mounts. Zwei Einzelmessungen ohne Spielserver: 8,18 und 22,63 MiB RAM nach Start, Image 28.196.155 Bytes. Kein Spiel heruntergeladen.
