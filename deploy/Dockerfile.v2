@@ -17,6 +17,7 @@ COPY backend/go.mod backend/go.sum backend/openapi.json ./
 RUN go mod download && go mod verify
 COPY backend/internal internal
 COPY backend/cmd cmd
+RUN mkdir -m 0700 /private-root && chown 1000:1000 /private-root
 COPY --from=web /fixture /fixture
 RUN --mount=type=cache,id=sh-v2-go,target=/root/.cache/go-build --network=none test -z "$(gofmt -l cmd internal)" && go vet ./... && SH_FIXTURE=/fixture go test -count=1 -race -timeout 150s ./...
 RUN --mount=type=cache,id=sh-v2-go,target=/root/.cache/go-build --network=none CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o /panel ./cmd/spielhafen
@@ -33,6 +34,8 @@ WORKDIR /app
 LABEL org.opencontainers.image.licenses="AGPL-3.0-only"
 COPY LICENSE /app/LICENSE
 COPY --from=build /panel /panel
+COPY --from=build --chown=1000:1000 --chmod=0700 /private-root/ /data/
+COPY --from=build --chown=1000:1000 --chmod=0700 /private-root/ /keys/
 COPY --from=web /src/dist dist
 COPY apps/panel/web/brands dist/brands
 USER 1000:1000

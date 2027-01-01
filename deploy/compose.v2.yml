@@ -1,0 +1,29 @@
+name: spielhafen-preview
+services:
+  panel:
+    image: spielhafen-v2:g23
+    pull_policy: never
+    platform: linux/amd64
+    user: "1000:1000"
+    group_add: ["${DOCKER_GID:?Set Docker socket GID}"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    restart: unless-stopped
+    ports:
+      - "${PANEL_IP:-127.0.0.1}:${PANEL_HTTPS_PORT:-3443}:3000"
+    environment:
+      PANEL_PREVIEW: "1"
+      PANEL_ORIGIN: "https://${PANEL_IP:-127.0.0.1}:${PANEL_HTTPS_PORT:-3443}"
+      GAME_LAN_IP: "${GAME_LAN_IP:-}"
+    volumes:
+      - data:/data
+      - keys:/keys
+      - type: bind
+        source: /var/run/docker.sock
+        target: /var/run/docker.sock
+        bind:
+          create_host_path: false
+volumes:
+  data:
+  keys:

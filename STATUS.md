@@ -1,4 +1,10 @@
-# Spielhafen 2.0 · Etappe 22 · 01.01.2027
+# Spielhafen 2.0 · Etappe 23 · 01.01.2027
+
+**G23 läuft.** Isolierte 2.0-Installation mit eigenem TLS-Zertifikat, privaten Daten- und Schlüsselvolumes und lokalem Docker-Socket. Docker Desktop: `scripts/check-platforms.mjs` prüft Konto, lokalen TCP-Testdienst, Erhalt von Zertifikat und Entwurf nach Neuerstellung, Portkonflikt, fehlende und schreibgeschützte Mounts. Zwei Einzelmessungen ohne Spielserver: 8,18 und 22,63 MiB RAM nach Start, Image 28.196.155 Bytes. Kein Spiel heruntergeladen.
+
+Website separat zur Designabnahme. Native NAS-, Linux- und VPS-Prüfungen, spielbarer Server, Upgrade und Rückkehr sowie Release-Image offen. Für die Spieltests nur unter 10 GB, größere vorerst auslassen. Keine Veröffentlichung von `latest`.
+
+## Etappe 22
 
 **G22 im isolierten Docker-Prüfstand bestanden.** Vor Etappe 23 Freigabe abwarten. Zwei getrennte Agenten mit eigenen Identitäten, Datenträgern und Netzwerkumgebungen auf einer Docker-Desktop-Engine. Zwei physische Rechner mit unabhängigen Engines bleiben für die persönliche Abnahme offen.
 

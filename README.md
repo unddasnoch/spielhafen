@@ -6,6 +6,8 @@
 
 <h1 align="center">Spielhafen</h1>
 
+> **Versionen:** Die veröffentlichte Installation ist [v1.25.0](https://github.com/unddasnoch/spielhafen/tree/v1.25.0). Die folgenden 1.x-Anleitungen verwenden Node. Für die isolierte **Go-Vorschau 2.0.0-dev** gilt ausschließlich [diese Anleitung](#go-vorschau). `latest` bleibt auf 1.x.
+
 <p align="center">
   <strong>Deine Gameserver. Dein Heimathafen.</strong><br>
   Spielserver auf eigener Hardware starten, Welten sichern und Mods verwalten.
@@ -42,6 +44,28 @@
   <a href="https://unddasnoch.github.io/spielhafen-site/install.html#install-compose">Docker Compose</a> ·
   <a href="https://unddasnoch.github.io/spielhafen-site/install.html#install-windows">Windows</a>
 </p>
+
+## Go-Vorschau
+
+Spielhafen 2.0 auf `v2`: isolierte Neuinstallation für Linux/amd64 mit lokaler Docker Engine und Compose. Keine bestehenden Daten, Volumes oder Schlüssel einbinden. Der Docker-Socket gewährt Hostzugriff. Kein produktives Upgrade. Das Image startet `/panel` mit UID/GID 1000 und der zusätzlichen Socket-Gruppe.
+
+Debian/Ubuntu im Projektordner: `sh deploy/install-v2.sh --check`, dann `sh deploy/install-v2.sh`. Auf einem VPS Port 3443 geschlossen halten und auf dem eigenen Rechner `ssh -N -L 127.0.0.1:3443:127.0.0.1:3443 user@host` verwenden.
+
+Windows mit Docker Desktop und Linux-Containern in PowerShell:
+
+```powershell
+$env:DOCKER_GID = docker run --rm --network none -v /var/run/docker.sock:/var/run/docker.sock:ro node:24-alpine stat -c %g /var/run/docker.sock
+if ($env:DOCKER_GID -notmatch '^\d+$') { throw 'Docker socket' }
+$env:PANEL_IP = '127.0.0.1'
+$env:PANEL_HTTPS_PORT = '3443'
+docker build -f deploy/Dockerfile.v2 --target runtime -t spielhafen-v2:g23 .
+if ($LASTEXITCODE) { throw 'Build' }
+docker compose -p spielhafen-preview -f deploy/compose.v2.yml up -d --pull never
+```
+
+Unter Linux alternativ `export DOCKER_GID=$(stat -c %g /var/run/docker.sock)` und die beiden Docker-Befehle oben. Vor der Anmeldung das Zertifikat unter `https://127.0.0.1:3443` mit `/keys/panel.crt` aus dem Schlüsselvolume vergleichen. Bei Abweichung abbrechen. Einrichtung öffnen, `setup-code.txt` im privaten Datenvolume lesen (zehn Minuten gültig), Konto erstellen und Systemprüfung durchführen. Unter Docker Desktop: Volumes → spielhafen-preview_data. Für den Neustart beide Volumes behalten. Bei fehlenden Zuordnungen stoppen und die ursprünglichen Daten- und Schlüsselvolumes gemeinsam wiederherstellen.
+
+NAS: Die folgenden 1.x-Vorlagen sind für das Go-Image ungeeignet. Die separate 2.0-Vorschau erfordert ein lokal geladenes Image, getrennte private Ordner (0700, UID/GID 1000), die Socket-GID und eine private HTTPS-Adresse. Native Abnahme ausstehend.
 
 ## Das Panel
 

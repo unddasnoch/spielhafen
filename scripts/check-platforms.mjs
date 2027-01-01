@@ -1,0 +1,62 @@
+import {execFileSync} from "node:child_process";
+import {randomUUID,X509Certificate} from "node:crypto";
+import {createRequire} from "node:module";
+import {createServer} from "node:net";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const {chromium}=createRequire(import.meta.url)("playwright-core");
+const meta=JSON.parse(readFileSync("deploy/platforms.json"));
+const docker=(...args)=>execFileSync("docker",args,{timeout:90000,encoding:"utf8",stdio:["ignore","pipe","pipe"]}).trim();
+const project="sh23-"+randomUUID(),socket="/var/run/docker.sock";
+const local=(...args)=>docker("run","--rm","--network","none",...args);
+process.env.DOCKER_GID=local("-v",`${socket}:${socket}:ro`,"node:24-alpine","stat","-c","%g",socket);
+const compose=(...args)=>docker("compose","-p",project,"-f","deploy/compose.v2.yml",...args);
+const listener=createServer();
+await new Promise(r=>listener.listen(0,"127.0.0.1",r));
+const port=listener.address().port,url=`https://127.0.0.1:${port}`;
+process.env.PANEL_HTTPS_PORT=String(port);process.env.PANEL_IP="127.0.0.1";
+const read=(vol,path)=>local("-v",`${project}_${vol}:/read:ro`,"node:24-alpine","cat","/read/"+path);
+let browser;
+try{
+ compose("config","--quiet");
+ assert.throws(()=>compose("up","-d","--pull","never"),e=>/bind|allocated|ports are not available/i.test(e.stderr));
+ await new Promise(r=>listener.close(r));
+ compose("up","-d","--pull","never");
+ const args=["-v",`${socket}:${socket}:ro`,"-e","PANEL_PREVIEW=1","-e","PANEL_ORIGIN="+url,meta.previewImage];
+ assert.throws(()=>local(...args),e=>e.stderr.includes("missing_mount_/data"));
+ assert.throws(()=>local("-v",`${project}_data:/data:ro`,"-v",`${project}_keys:/keys:ro`,...args),e=>e.stderr.includes("volume_not_writable"));
+ const pin=new X509Certificate(read("keys","panel.crt")).fingerprint256;
+ browser=await chromium.launch({channel:"chrome"});
+ const page=await browser.newPage({ignoreHTTPSErrors:true,locale:"de",viewport:{width:390,height:844}});
+ page.setDefaultTimeout(15000);
+ await page.goto(url);
+ await page.waitForSelector("[name=setupCode]");
+ const secret=read("data","setup-code.txt");assert.equal(secret.length,64);
+ assert(!compose("logs").includes(secret));
+ await page.fill("[name=setupCode]",secret);await page.fill("[name=user]","Pruefung");
+ await page.fill("[name=password]","temporary-check-only");
+ const next=()=>page.click(".wizard .primary");
+ for(let step=1;step<=5;step++){await page.waitForSelector(`progress[value="${step}"]`);await next()}
+ await page.waitForSelector(".catalog-grid");
+ await page.fill("[type=search]","Terraria");await page.click(".prepare");
+ await page.fill("[name=draftName]","Hafen 23");await page.click("dialog .primary");
+ await page.getByText(/Entwurf gespeichert/).waitFor();
+ await page.close();
+ compose("down");
+ compose("up","-d","--pull","never");
+ const p=await browser.newPage({ignoreHTTPSErrors:true,locale:"en"});
+ p.setDefaultTimeout(15000);
+ await p.goto(url);await p.fill("[name=login]","Pruefung");await p.fill("[name=password]","temporary-check-only");await p.click(".inventory-login button");
+ await p.click('.rail [href="#catalog"]');await p.fill("[type=search]","Terraria");await p.click(".prepare");
+ await p.waitForSelector("[name=draftName]");assert.equal(await p.inputValue("[name=draftName]"),"Hafen 23");
+ assert.equal(pin,new X509Certificate(read("keys","panel.crt")).fingerprint256);
+ console.log("OK port collision, missing and read-only mounts, local TLS, setup TCP fixture, account, certificate & draft after recreation; no game downloads");
+}catch(e){console.error(compose("logs","--tail","5").replace(/[a-f0-9]{64}/g,"[redacted]"));throw e}
+finally{
+ if(listener.listening)listener.close();
+ await browser?.close();
+ compose("down");
+ for(const vol of docker("volume","ls","-q","--filter",`label=com.docker.compose.project=${project}`).split("\n")){
+  if([project+"_data",project+"_keys"].includes(vol))docker("volume","rm",vol)
+ }
+}

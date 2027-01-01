@@ -29,6 +29,16 @@ func main() {
 	}
 	var fleetTLS *tls.Config
 	cfg := api.Settings(os.Getenv)
+	if os.Getenv("PANEL_PREVIEW") == "1" {
+		if problem := provision(); problem != "" {
+			log.Print(problem)
+			os.Exit(1)
+		}
+		os.Setenv("PANEL_V2_ROOT", "/data")
+		os.Setenv("PANEL_V2_FRESH", "1")
+		os.Setenv("PANEL_TLS_CERT", "/keys/panel.crt")
+		os.Setenv("PANEL_TLS_KEY", "/keys/panel.key.pem")
+	}
 	if len(os.Args) == 2 && os.Args[1] == "inspect-system" {
 		var provider system.Provider
 		if cfg.Mode == "ready" {
