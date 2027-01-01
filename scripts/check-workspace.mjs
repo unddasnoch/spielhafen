@@ -12,7 +12,7 @@ try{
   const cdp=await page.context().newCDPSession(page);
   page.setDefaultTimeout(6000);
   page.on("pageerror",err=>errors.push(err.message));
-  const servers=["minecraft","database","software"].map((game,i)=>({name:"Hafen "+i,id:"test-"+i,game,state:"running",observedAt:Date.now(),backupAt:null,addresses:["192.168.10.1:25565"],players:0,ramBytes:100}));
+  const servers=["minecraft","valheim","terraria","database","software"].map((game,i)=>({name:["Nordlicht","Midgard","Atlantis","MariaDB","Tools"][i],id:"test-"+i,game,state:"running",gameReady:true,observedAt:Date.now(),backupAt:null,addresses:[`192.168.10.1:${[25565,2456,7777][i]??3306}`],players:[6,3,2][i]??0,capacity:10,ramBytes:2147483648,cpuPercent:12+i*4,diskBytes:4294967296}));
   const drafts=new Map();
   await page.route("https://panel.invalid/**",async route=>{
    const path=new URL(route.request().url()).pathname;
@@ -20,7 +20,8 @@ try{
    if(path==="/app.js"||path==="/app.css")return route.fulfill({contentType:path.endsWith("css")?"text/css":"application/javascript",body:outputFiles.find(f=>f.path.endsWith(path.slice(-3)))?.text});
    if(path.startsWith("/brands/"))return route.fulfill({body:readFileSync("apps/panel/web"+path),contentType:path.endsWith("png")?"image/png":"image/jpeg"});
    if(path==="/api/v2/status")return route.fulfill({json:{state:"ready"}});
-   if(path==="/api/v2/servers")return route.fulfill({json:{servers,canReview:true}});
+   if(path==="/api/v2/servers")return route.fulfill({json:{servers:servers.map(s=>({...s,observedAt:Date.now()})),canReview:true}});
+   if(path==="/api/v2/setup")return route.fulfill({json:{step:5}});
    if(path==="/api/v2/draft"){
     const b=route.request().postDataJSON();
     assert(!JSON.stringify(b).includes("TestSecret"));
@@ -41,6 +42,25 @@ try{
    assert.deepEqual(bad,[],`${locale} ${name}: ${bad}`);
   };
   await page.waitForSelector('.rail [href="#servers"][aria-current]');
+  if(process.env.SH_SITE){
+    const capture=async id=>{
+      await page.evaluate(()=>Promise.all([...document.images].filter(i=>i.getBoundingClientRect().top<innerHeight).map(i=>i.decode())));
+      await page.screenshot({path:`../spielhafen-site/v2-${id}${locale==="en"?"-en":""}.jpg`,quality:88});
+    };
+    if(process.env.SH_FEATURES){
+      servers.find(s=>s.game==="software").name="Discord Bot";
+      await page.reload();
+      for(const key of ["database","software","vault","system"]){
+        await go(key);await capture(key);
+      }
+      await page.close();continue;
+    }
+    await capture("servers");
+    await go("catalog");await capture("catalog");
+    await page.route("https://panel.invalid/api/v2/setup",route=>route.fulfill({json:{step:2,goal:"lan",mode:"standard",cpus:8,free:98304}}));
+    await page.reload();await page.waitForSelector(".wizard .route-map");await capture("setup");
+    await page.close();continue;
+  }
   await page.evaluate(()=>window.emit([]));
   await page.waitForSelector('.rail [href="#home"][aria-current]');
   await fit("empty");
@@ -129,6 +149,7 @@ try{
   await page.close();
  }
  assert.deepEqual(errors,[]);
- console.log("DE/EN: ten diagnoses, marker-free downloads, cancel and retry limit OK");
- console.log("Chrome DE/EN 320/390/768/1024/1440, 1× and 2× layout, navigation, dialog, IME, favorites, draft OK");
+ if(process.env.SH_SITE)console.log("Site: illustrative panel screenshots");
+ else console.log("DE/EN: ten diagnoses, marker-free downloads, cancel and retry limit OK");
+ if(!process.env.SH_SITE)console.log("Chrome DE/EN 320/390/768/1024/1440, 1× and 2× layout, navigation, dialog, IME, favorites, draft OK");
 }finally{await browser.close()}
