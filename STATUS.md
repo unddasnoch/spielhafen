@@ -1,4 +1,4 @@
-# Spielhafen 2.1 · 02.01.2027
+# Spielhafen 2.1.1 · 02.01.2027
 
 Serverdetails: Gruppierte Navigation mit Seitenmenü und mobiler Auswahl. Alle elf Bereiche mit Testantworten bei 320 und 1366 Pixeln in DE/EN geprüft. Keine Erweiterung der Verwaltungsfunktionen.
 

@@ -1,7 +1,7 @@
 name: spielhafen-preview
 services:
   panel:
-    image: ghcr.io/unddasnoch/spielhafen:2.1.0
+    image: ghcr.io/unddasnoch/spielhafen:2.1.1
     pull_policy: missing
     platform: linux/amd64
     user: "1000:1000"

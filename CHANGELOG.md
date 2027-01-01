@@ -1,10 +1,19 @@
 # Changelog
 
-## Unveröffentlicht
+## [2.1.1] - 2027-01-02
 
+### Added
 - Serverdetails: Seitenmenü mit Symbolen und den Gruppen Betrieb, Konfiguration und Wartung. Auf schmalen Bildschirmen steht eine gruppierte Auswahl bereit.
+
+### Changed
 - Meine Server: gleich große Zeilen mit Spielbild links, festen Spalten für Kennzahlen und Adressen sowie einem Zahnrad für Details und Einstellungen.
 - Kompakte Serverkarten mit runden Online-/Offline-Anzeigen. Veraltete Messwerte bleiben grau und unbekannt; eine bestätigte Spielantwort erscheint separat.
+
+### Fixed
+- Die Navigation der Serverdetails bricht nicht mehr in mehrere ungleich lange Schaltflächenreihen um.
+
+### Known issues
+- Online bezeichnet den laufenden Container. Die externe Erreichbarkeit bleibt ungeprüft. Der Umfang der Serververwaltung entspricht 2.1.0.
 
 ## [2.1.0] - 2027-01-02
 

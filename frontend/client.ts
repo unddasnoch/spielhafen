@@ -1,4 +1,4 @@
-// Generated from OpenAPI: 51c2bb9c82d7e56bff991694f7a9da8912e8791d6d0c6aa8877095d7219a458e
+// Generated from OpenAPI: bbc29f1e60bf083a66f8c08d96700cfad0db963039ccbc3f00a33d78b383637a
 export type RelayEdit={operation:"add"|"remove";server:string;protocol:string;port:number;address:string};
 export type RelayResult={ok:boolean;requestId:string};
 export type TrialInput={confirm:"openmp-offline"};
