@@ -324,6 +324,11 @@ func TestInstallSafety(t *testing.T) {
 			if string(raw) != "keep" || len(entries) != 1 {
 				t.Fatal("cleanup")
 			}
+			var state string
+			must(t, q.db.QueryRow("SELECT state FROM install_journal WHERE job=?", id).Scan(&state))
+			if state != "removed" {
+				t.Fatal("missing cleanup record")
+			}
 		})
 	}
 }

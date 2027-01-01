@@ -43,6 +43,27 @@ func TestSlowInventoryReader(t *testing.T) {
 	}
 }
 
+func TestPreviewOwner(t *testing.T) {
+	s, _ := securityFixture(t, 3)
+	_, e := s.db.Exec("INSERT INTO sessions VALUES(?,?,?,0,?)", sum("preview"), "owner", s.now().Add(time.Hour).UnixMilli(), sum("csrf"))
+	must(t, e)
+	h := s.CleanupPreview(testImages{})
+	check := func(method string, status int) {
+		r := httptest.NewRequest(method, origin+"/api/v2/cleanup", nil)
+		r.AddCookie(&http.Cookie{Name: "__Host-session", Value: "preview"})
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != status {
+			t.Fatal(w.Code)
+		}
+	}
+	check("GET", 200)
+	check("DELETE", 403)
+	_, e = s.db.Exec("UPDATE accounts SET role='viewer' WHERE id='owner'")
+	must(t, e)
+	check("GET", 403)
+}
+
 func TestInventorySubscription(t *testing.T) {
 	s, _ := securityFixture(t, 3)
 	s.live = &monitor{data: map[identity]reading{}, streams: make(chan struct{}, 1)}

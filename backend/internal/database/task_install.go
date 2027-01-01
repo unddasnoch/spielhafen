@@ -193,16 +193,40 @@ func (x InstallExecutor) run(ctx context.Context, j Task, apply bool, report fun
 		if !apply {
 			return Needed
 		}
-		dir, e := os.MkdirTemp(x.Parent, "install-"+j.ID+"-")
-		if e != nil {
-			return Capacity
-		}
-		s = stagedInstall{fingerprint(p), filepath.Base(dir), uuid.NewString()}
-		if os.WriteFile(filepath.Join(dir, ".owner"), []byte(s.Owner), 0600) != nil {
+		s = stagedInstall{fingerprint(p), "install-" + j.ID + "-" + uuid.NewString(), uuid.NewString()}
+		if _, e = x.Queue.db.ExecContext(ctx, "INSERT INTO install_journal VALUES(?,?,?,'reserved') ON CONFLICT(job) DO NOTHING", j.ID, s.Owner, s.Directory); e != nil {
 			return Uncertain
 		}
+		if e = x.Queue.db.QueryRowContext(ctx, "SELECT owner,directory FROM install_journal WHERE job=? AND state='reserved'", j.ID).Scan(&s.Owner, &s.Directory); e != nil || uuid.Validate(s.Owner) != nil || filepath.Base(s.Directory) != s.Directory || !strings.HasPrefix(s.Directory, "install-"+j.ID+"-") {
+			return Uncertain
+		}
+		dir := filepath.Join(x.Parent, s.Directory)
+		if e = os.Mkdir(dir, 0700); e == nil {
+			if os.WriteFile(filepath.Join(dir, ".owner"), []byte(s.Owner), 0600) != nil {
+				return Uncertain
+			}
+		} else if errors.Is(e, fs.ErrExist) {
+			info, err := os.Lstat(dir)
+			if err != nil || !info.IsDir() {
+				return Uncertain
+			}
+			marker, err := os.ReadFile(filepath.Join(dir, ".owner"))
+			if err != nil || string(marker) != s.Owner {
+				return Uncertain
+			}
+		} else {
+			return Capacity
+		}
 		b, _ := json.Marshal(s)
-		if _, e = x.Queue.db.ExecContext(ctx, "INSERT INTO task_plans VALUES(?,?)", j.ID, string(b)); e != nil {
+		tx, e := x.Queue.db.BeginTx(ctx, nil)
+		if e != nil {
+			return Uncertain
+		}
+		defer tx.Rollback()
+		if _, e = tx.ExecContext(ctx, "INSERT INTO task_plans VALUES(?,?)", j.ID, string(b)); e != nil {
+			return Uncertain
+		}
+		if _, e = tx.ExecContext(ctx, "UPDATE install_journal SET state='staged' WHERE job=?", j.ID); e != nil || tx.Commit() != nil {
 			return Uncertain
 		}
 		return Complete

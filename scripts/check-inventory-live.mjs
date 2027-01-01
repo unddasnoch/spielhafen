@@ -4,6 +4,7 @@ import {randomUUID} from "node:crypto";
 import assert from "node:assert/strict";
 import {createServer} from "node:net";
 const {chromium}=createRequire(import.meta.url)("playwright-core");
+const tag=process.env.SH_G17==="1"?"g17":"g15";
 const docker=(...args)=>execFileSync("docker",args,{encoding:"utf8",timeout:180000}).trim();
 const prefix="sh-g15-"+randomUUID(),label="test.g15="+prefix;
 const volumes=[],containers=[];
@@ -33,7 +34,7 @@ try{
   `);
   docker("run","--rm","--network","none","-v",`${temp}:/work`,"-v",`${process.cwd()}/backend:/src:ro`,
     "-e","SH_FIXTURE=/fixture","-e","SH_INVENTORY_FIXTURE=1","-e",`SH_CONTAINER_ID=${game}`,"-e",`SH_GAME_VOLUME=${data}`,
-    "spielhafen-v2:g15-build","go","test","-count=1","-run","^TestInventoryExport$","./internal/database");
+    `spielhafen-v2:${tag}-build`,"go","test","-count=1","-run","^TestInventoryExport$","./internal/database");
   const listener=createServer();
   await new Promise(resolve=>listener.listen(0,"127.0.0.1",resolve));
   const port=listener.address().port;
@@ -42,7 +43,7 @@ try{
   const gid=docker("run","--rm","--network","none","-v","/var/run/docker.sock:/var/run/docker.sock:ro","node:24-alpine","stat","-c","%g","/var/run/docker.sock");
   const panel=run("--group-add",gid,"-v","/var/run/docker.sock:/var/run/docker.sock","-v",`${temp}:/work`,
     "-e","PANEL_V2_ROOT=/work/fixture","-e","PANEL_KEY_FILE=/work/fixture/legacy.key","-e","PANEL_TLS_KEY=/work/fixture/key.pem",
-    "-e","PANEL_TLS_CERT=/work/fixture/cert.pem","-e",`PANEL_ORIGIN=${url}`,"-p",`127.0.0.1:${port}:3000`,"spielhafen-v2:g15-runtime");
+    "-e","PANEL_TLS_CERT=/work/fixture/cert.pem","-e",`PANEL_ORIGIN=${url}`,"-p",`127.0.0.1:${port}:3000`,`spielhafen-v2:${tag}-runtime`);
   browser=await chromium.launch({channel:"chrome"});
   const page=await browser.newPage({ignoreHTTPSErrors:true,locale:"de-DE"});
   page.setDefaultTimeout(16000);
@@ -78,6 +79,10 @@ try{
       document.dispatchEvent(new Event("visibilitychange"));
     });
     await card.locator("[data-state=stopped]").waitFor();
+    if(tag==="g17"){
+      await page.getByText("Bereinigung prüfen",{exact:true}).click();
+      await page.getByText(/Geschätzt freigebbar: 0 B/).waitFor();
+    }
     await page.getByText("Abmelden",{exact:true}).click();
     await page.waitForSelector("[name=login]");
     console.log("OK HTTPS login, Docker CPU/RAM, disk, Java status fixture, limited console, cover, inactive tab, external stop, SSE, logout");

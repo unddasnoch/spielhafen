@@ -115,5 +115,5 @@ func (s *Security) Cards(w http.ResponseWriter, r *http.Request) {
 		fail(503, "unavailable")
 		return
 	}
-	json.NewEncoder(w).Encode(map[string]any{"servers": cards, "requestId": request})
+	json.NewEncoder(w).Encode(map[string]any{"servers": cards, "requestId": request, "canReview": role == "owner"})
 }

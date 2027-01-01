@@ -1,6 +1,16 @@
-# Spielhafen 2.0 · Etappe 16 · 01.01.2027
+# Spielhafen 2.0 · Etappe 17 · 01.01.2027
 
-**G16 im isolierten Prüfstand bestanden.** Vor Etappe 17 Freigabe abwarten. Die Go-Bausteine für Sicherungen, Tagesplanung und Wiederherstellung sind noch nicht im laufenden Panel aktiviert. Keine automatische Migration vorhandener Generationen.
+**G17 im isolierten Prüfstand bestanden.** Vor Etappe 18 Freigabe abwarten. Produktive Updateanbieter, Selbstupdate und automatische Bereinigung sind nicht aktiviert. Die HTTPS-Vorschau ist für Eigentümer mit Schema 8 verfügbar.
+
+- T17.1: Vier getrennte Updatearten, jeweils Fehler vor und nach der SQLite-Änderung, fehlgeschlagene Funktionsprüfung und Erfolg. Ein eigener Testprozess liest Schema und Weltkennung. Zusätzlich echter Panelwechsel 8d2453c → G17 → 8d2453c mit getrennten Datenkopien, HTTPS-Anmeldung und Inventar in Chrome.
+- T17.2: Zwei Docker-Container, davon einer gestoppt. Image bei zwei und einer Referenz geschützt, nach der letzten entfernt. Letzter Test: 244.089.628 B gesamt, 244.070.661 B geteilt, rechnerisch 18.967 B exklusiv. Keine Messung des tatsächlich freigewordenen Dateisystemplatzes.
+- T17.3: 20 simulierte Build- und 20 Installationsreste, Schutz von Fremdimages, Fristen und Rückkehrimages. Installationsabbruch bei Download, Entpacken und Start mit Prüfdatei im Fremdverzeichnis. Keine globale Bereinigung.
+- T14.13–14: vorhandene Nachweise aus `tests/g14-matrix.json` und G16 verwendet. Neun echte Versionswechsel, vier Prüfungen mit gleichem Build (Bedrock Release/Preview, Core Keeper und Valheim); 13 Rückkehrprüfungen. Keine neuen Spielinstallationen in G17. Die vier abweichenden Builds bleiben Teil der persönlichen Restabnahme.
+- Go-Formatierung, vet, Race-Tests, Runtime-Build, Docker-Livetest, TypeScript, OpenAPI-Client, Vorlagen und Chrome DE/EN 320/1366 geprüft. Node: 305 bestanden, drei übersprungen.
+
+## Etappe 16
+
+**G16 im isolierten Prüfstand bestanden.** Die Go-Bausteine für Sicherungen, Tagesplanung und Wiederherstellung sind noch nicht im laufenden Panel aktiviert. Keine automatische Migration vorhandener Generationen.
 
 - Geprüft: Getrennte Archive für SQLite-Testdaten und Schlüssel, Integritätsprüfung nach Wiederherstellung, 13 synthetische Dateistrukturen nach G14, beschädigte Archive, simulierte Platznot, entfernter Zielpfad, Zeitumstellung in Berlin, private Kopie und Rückkehr nach erneutem Öffnen der Queue. Docker-Build mit go vet und Race-Tests, TypeScript und 305 Node-Tests bestanden, drei übersprungen.
 - Docker: TestEngineLive mit kontrolliertem Stopp und Wiederanlauf bestanden. Private Portzuordnung und Austausch in SQLite mit simuliertem Containeradapter. NAS-Ausfall über entfernten Zielpfad simuliert.

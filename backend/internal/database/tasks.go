@@ -40,6 +40,7 @@ const (
 	Complete  Outcome = "complete"
 	Needed    Outcome = "needed"
 	Network   Outcome = "network"
+	Window    Outcome = "maintenance_window"
 	Capacity  Outcome = "capacity"
 	Approval  Outcome = "approval"
 	Uncertain Outcome = "unknown"
@@ -201,6 +202,15 @@ func (q *Queue) transition(ctx context.Context, j Task, next, reason string) err
 		return e
 	}
 	if terminal(next) {
+		if j.Spec.Kind == "install" {
+			state := "removed"
+			if next == "done" {
+				state = "installed"
+			}
+			if _, e = tx.Exec("UPDATE install_journal SET state=? WHERE job=? AND state='staged'", state, j.ID); e != nil {
+				return e
+			}
+		}
 		if _, e = tx.Exec("DELETE FROM task_locks WHERE owner=?", j.ID); e != nil {
 			return e
 		}
@@ -378,6 +388,9 @@ func (q *Queue) Step(ctx context.Context, id string, worker Executor) error {
 	j.Resume = j.Phase
 	j.Wake = 0
 	switch result {
+	case Window:
+		j.Wake = q.now().Add(time.Second).UnixMilli()
+		return change("waiting", string(result))
 	case Approval, Capacity:
 		return change("waiting", string(result))
 	case Network:

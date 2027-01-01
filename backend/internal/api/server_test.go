@@ -51,7 +51,7 @@ func TestContract(t *testing.T) {
 	h := p.Handler(fstest.MapFS{"index.html": {Data: []byte("demo")}})
 	verify := func(state string) {
 		for path := range doc.Paths {
-			if path == "/api/v2/events" || path == "/api/v2/security/login" || path == "/api/v2/security/logout" {
+			if path == "/api/v2/cleanup" || path == "/api/v2/events" || path == "/api/v2/security/login" || path == "/api/v2/security/logout" {
 				w := httptest.NewRecorder()
 				h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
 				if w.Code != 404 {

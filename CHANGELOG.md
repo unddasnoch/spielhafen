@@ -2,6 +2,9 @@
 
 ## [2.0.0-dev] - 2027-01-01
 
+- Added: Getrennte Updatepläne für Panel, Spiele, Mods und Software mit gemeinsamer Rückkehr von Version und Daten. Eigentümer können die geschätzte Speicherfreigabe und Ausschlussgründe für erfasste Images prüfen.
+- Changed: Abgebrochene Installationen werden protokolliert. Laufende und gestoppte Container, geteilte Layer und Rückkehrimages werden bei der Bereinigung berücksichtigt.
+
 - Added: Go-Prüfstand für verschlüsselte Sicherungen, getrennte Panel- und Schlüsselarchive, private Wiederherstellungskopien und Rückkehrpunkte. Docker-Stopp und Wiederanlauf sowie Tagespläne mit Schutz vor doppelter Ausführung.
 
 - Added: Serverkarten, rollenabhängige Detailansichten, HTTPS-Anmeldung und Live-Aktualisierung per SSE für aktivierte 2.0-Testdaten. Docker-Status, CPU, RAM, Volume-Größe und Minecraft-Java-Status werden getrennt erfasst.

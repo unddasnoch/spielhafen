@@ -3,6 +3,7 @@ import {useEffect,useState} from "react";
 import {createRoot} from "react-dom/client";
 import {status,serverCards,login,logout,events,type Health,type Inventory} from "./client.ts";
 import {ServerCards} from "./server-cards.tsx";
+import {cleanupPreview,type Candidate} from "./client.ts";
 import "./style.css";
 const messages:Record<Health["state"]|"offline",[string,string]>={
   starting:["Backend startet …","Starting backend…"],
@@ -13,6 +14,22 @@ const messages:Record<Health["state"]|"offline",[string,string]>={
   stopping:["Backend wird beendet","Shutting down"],
   offline:["Verbindung zum Panel unterbrochen","Panel connection lost"]
 };
+function CleanupView({en}:{en:boolean}){
+ const t=(de:string,eng:string)=>en?eng:de;
+ const [items,set]=useState<Candidate[]>(),[busy,wait]=useState(false),[error,fail]=useState(false);
+ const reasons:Record<string,string>={missing:t("Image fehlt","Missing image"),ownership:t("Besitzer abweichend","Ownership mismatch"),tags:t("Andere Tags","Different tags"),referenced:t("Container vorhanden","Used by a container"),rollback:t("Rückkehrimage","Rollback image"),busy:t("Auftrag aktiv","Task running"),active:t("In Verwendung","In use"),retention:t("Aufbewahrungsfrist","Retention period")};
+ async function review(){
+  wait(true);fail(false);set(undefined);
+  try{set((await cleanupPreview()).items)}catch{fail(true)}finally{wait(false)}
+ }
+ return <section style={{overflowWrap:"anywhere"}}>
+  <button disabled={busy} onClick={review}>{busy?t("Prüfe …","Checking…"):t("Bereinigung prüfen","Preview cleanup")}</button>
+  {error&&<p role="alert">{t("Vorschau nicht verfügbar.","Preview unavailable.")}</p>}
+  {items&&<><h3>{t("Geschätzt freigebbar","Estimated reclaimable space")}: {items.some(i=>!i.Reason&&i.Bytes===null)?t("Unbekannt","Unknown"):items.reduce((sum,i)=>sum+(i.Bytes??0),0).toLocaleString(en?"en":"de")+" B"}</h3>
+  <p>{t("Nur Vorschau. Gemeinsame Layer, Volumes und Build-Cache bleiben erhalten.","Preview only. Shared layers, volumes and build cache are preserved.")}</p>
+  {items.map(i=><p key={i.ID}><strong>{i.Tag}</strong> · {i.ID.slice(7,19)}<br/>{i.Reason?reasons[i.Reason]??i.Reason:i.Bytes===null?t("Größe unbekannt","Size unknown"):`${i.Bytes} B`}</p>)}</>}
+ </section>
+}
 function InventoryView({en}:{en:boolean}){
   const [inventory,set]=useState<Inventory>();
   const [error,fail]=useState("");
@@ -88,7 +105,8 @@ function InventoryView({en}:{en:boolean}){
     <h2>{en?"My servers":"Meine Server"}</h2>
     {notice&&<p role="alert">{notice}</p>}
     {!inventory.servers.length?<p>{en?"No servers assigned.":"Keine Server zugeordnet."}</p>:
-      <ServerCards servers={inventory.servers} en={en} now={Date.now()}/>}</>;
+      <ServerCards servers={inventory.servers} en={en} now={Date.now()}/>}
+    {inventory.canReview&&<CleanupView en={en}/>}</>;
 }
 function App(){
   const [state,set]=useState<keyof typeof messages>("starting");

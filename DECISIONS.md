@@ -1,5 +1,15 @@
 # Entscheidungen
 
+## 01.01.2027 · Updates und Bereinigung
+
+`UpdateExecutor` verwendet pro Updateart einen eigenen vertrauenswürdigen Anbieter. Der Anbieter liefert geprüfte Quelle, Artefakt-Hash, Kompatibilität und eine aufsteigende Revisionsnummer. Für Spiel und Mod ist eine Vorwarnung vorgeschrieben. Das Wartungsfenster gilt bis zur Aktivierung. Der Auftrag speichert die Sicherungskennung, schützt beide Images und bestätigt die neue Generation erst nach erfolgreicher Funktionsprüfung. Bei Fehlern wird die bisherige Kombination aus Image und Daten erneut gestartet. Eine ältere Version öffnet keine neuere Welt.
+
+Der Prozess, der den Panel-Container austauscht, muss nach dessen Stopp weiterlaufen. Im Prüfstand übernimmt ein einmaliger Hostprozess diese Aufgabe. Es gibt keinen dauerhaften Updatecontainer. Das Journal und der exklusive Zugriff müssen außerhalb der auszutauschenden Generation liegen. `scripts/check-panel-update.mjs` erwartet `spielhafen-v2:g17-previous` und `:g17-build` aus 8d2453c sowie `:g17-runtime` aus dem aktuellen Entwicklungsstand. Die Migration läuft nur auf einer Kopie im isolierten Testvolume. Keine Aktualisierung einer bestehenden Installation beim Start.
+
+`GET /api/v2/cleanup` zeigt angemeldeten Eigentümern die Vorschau. Geschätzte Bytes ergeben sich aus der Docker-Größe abzüglich gemeinsamer Layer; fehlende Werte bleiben unbekannt. Die automatische Prüfung kann bei Abbruch, Löschung und stündlich über `Sweep` laufen. Nur explizit journalisierte Images mit übereinstimmender ID, Eigentümerlabel und einzigem Tag kommen infrage. Unmittelbar vor dem Entfernen prüft die Engine erneut alle Container einschließlich gestoppter. Kein Force, keine Entfernung von Elternimages, Volumes oder allgemeinem Build-Cache. Rückkehrimages bleiben bis zur gesonderten Freigabe geschützt.
+
+`node scripts/check-cleanup-live.mjs` erzeugt ein eigenes Image mit UUID und zwei isolierte Container. Es benötigt das Go-Build-Image `spielhafen-v2:g17-build` und lokalen Docker-Zugriff. Die Schutztests verwenden keine fremden Images als Löschziele.
+
 ## 01.01.2027 · Sicherungen und Wiederherstellung
 
 Der Sicherungsauftrag benötigt exklusiven Zugriff auf den Server. `engine.BackupTarget` prüft das verwaltete Docker-Ziel, führt bei Bedarf den Speichervorgang des Spieladapters aus und kontrolliert den Exit nach dem Stopp. Der Auftrag merkt sich vor dem Stopp, ob ein Wiederanlauf nötig ist. `RunBackupClock` liest ausdrücklich aktivierte Tagespläne alle 30 Sekunden. Dieselbe lokale Kalenderdatumsangabe erzeugt pro Plan und Server dieselbe Auftragskennung, auch beim Zurückstellen der Uhr.

@@ -15,7 +15,8 @@ try{
       if(path==="/api/v2/status")return route.fulfill({json:{state:"ready"}});
       if(path==="/api/v2/security/login"){active=true;return route.fulfill({json:{ok:true,csrf:"test"}})}
       if(path==="/api/v2/security/logout"){active=false;return route.fulfill({json:{ok:true}})}
-      if(path==="/api/v2/servers")return active?route.fulfill({json:{servers:[{
+      if(path==="/api/v2/cleanup")return route.fulfill({json:{items:[{ID:"sha256:"+"a".repeat(64),Tag:"spielhafen-fixture:old",Reason:"rollback",Bytes:null},{ID:"sha256:"+"b".repeat(64),Tag:"spielhafen-fixture:unused",Reason:"",Bytes:987}]}});
+      if(path==="/api/v2/servers")return active?route.fulfill({json:{canReview:owner,servers:[{
         id:"test",name:"Inventory",game:"minecraft",state,observedAt:Date.now(),ramBytes:1024,
         ...(owner?{history:["running"],dropped:4,heap:2048,scheduled:2,console:["ready"],extensions:["mods"],files:["server.properties"],players:0,backupAt:1,addresses:["127.0.0.1:25565"]}:{backupAt:null})
       }]}}):route.fulfill({status:403,json:{code:"forbidden"}});
@@ -34,6 +35,11 @@ try{
     await page.fill("[name=password]","fixture");
     await page.click("form button");
     await page.waitForSelector('[data-state=running]');
+    const preview=page.getByText(locale==="de"?"Bereinigung prüfen":"Preview cleanup",{exact:true});
+    await preview.click();
+    await page.getByText(/spielhafen-fixture:old/).first().waitFor();
+    assert.match(await page.locator("body").innerText(),/987 B/);
+    assert.match(await page.locator("body").innerText(),/Rückkehrimage|Rollback image/);
     await page.click("article>button");
     assert.equal(await page.locator("article nav button").count(),11);
     for(const button of await page.locator("article nav button").all()){
@@ -48,6 +54,7 @@ try{
     owner=false;state="stopped";
     await page.evaluate(()=>window.visibility(false));
     await page.waitForSelector('[data-state=stopped]');
+    assert.equal(await preview.count(),0);
     await page.click("article>button");
     assert.equal(await page.locator("article nav button").count(),2);
     assert.doesNotMatch(await page.locator("article").innerText(),/KiB/);
