@@ -2,6 +2,8 @@
 
 ## 01.01.2027 · Installationsprüfung auf Kopien
 
+`node scripts/platforms.mjs` prüft die lokale Schwester-Website, den README-Katalog, die geprüfte Quellrevision und die Installationsvorlagen. `--sync-site` und `--sync-readme` erzeugen die jeweiligen Inventare. Der Quellstand für die Anleitung bleibt bis zur nächsten geprüften Revision fest. `node scripts/check-site-v2.mjs` verwendet Chrome, `playwright-core` und `axe-core` 4.10.3 aus der lokalen Testumgebung. Die automatische Kontrastprüfung erkennt nicht jede Kombination aus Text und Bild. Die persönliche Sichtprüfung bleibt erforderlich.
+
 Der lokale open.mp-Test erscheint im leeren Katalog nur für Eigentümer und nur mit `PANEL_PREVIEW=1`, `PANEL_TRIAL_OWNER` und `PANEL_TRIAL_IMAGE`. Der Prüfstand stellt eine UUID, ein dediziertes Volume mit passendem Eigentumslabel und eine feste Image-ID bereit. Der Browser bestätigt nur den Offline-Test. Er kann weder Befehle noch Images oder Pfade vorgeben. Vor der Erstellung reserviert das Panel den Vorgang dauerhaft. Vor dem Start prüft es die Sitzung erneut. Bei Unterbrechung zuerst den Container am Host prüfen. Es gibt keine automatische Wiederholung oder Bereinigung durch das Panel. Netzwerk `none`, 512 MiB RAM, ein CPU-Kern. Der Test prüft keine externen Beitritte.
 
 `scripts/check-upgrade.mjs` erwartet das per Digest festgelegte 1.25.0-Image und das Build-Ziel von `deploy/Dockerfile.v2` als `spielhafen-v2:g23-build`. Originaldaten des Testcontainers werden nur lesend an Go übergeben. Die erste Anmeldung in 2.0 verändert die Generation. Darum werden Rückkehr vor der Anmeldung und Ablehnung danach getrennt geprüft.

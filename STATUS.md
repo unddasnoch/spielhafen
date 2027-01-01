@@ -8,7 +8,9 @@ Weitere G23-Prüfungen vom 01.01.2027:
 - T23.2: Veröffentlichtes 1.25.0 mit neuem Konto ohne Produktivdaten gestartet. Offline-Kopie auf 2.0 umgestellt und bytegleich zurückgekehrt. Erneut migriert, 2.0-Anmeldung geprüft, automatische Rückkehr nach Schreibzugriff blockiert. Anmeldung am unveränderten Original erfolgreich. XML-Download, manuelles Unraid-Formular und CasaOS-Compose getrennt ausgelesen; Laufzeit mit Ersatzvolumes, isoliertem Netz, HTTPS und Neustart geprüft.
 - T23.3: Ersetzte Daten- oder Schlüsselvolumes führen zum Abbruch. Debian 12.15 mit simulierter Docker-CLI, acht Installer-Fälle. Go-Build mit Race und Vet sowie 305 Node-Tests bestanden, drei übersprungen.
 
-Website und Designabnahme zurückgestellt. Native NAS-, Linux- und VPS-Prüfungen, produktive Installation und Release-Image offen. Spieltests nur unter 10 GB. Kein Wechsel auf Etappe 24.
+T23.4: Fünf lokale Seiten in Chrome auf Deutsch und Englisch bei 320/390/768/1440 CSS-Pixeln. Navigation per Tastatur, Netzwerkwege, Dialoge, alle sechs Installationswege, Animationen und reduzierte Bewegung geprüft. Ausgewählte axe-Regeln einschließlich Kontrast: keine gemeldeten Verstöße. Lokale Ladeereignisse 13–128 ms, kein öffentlicher Leistungstest. Quellarchiv `3946505` vollständig abgerufen (HTTP 200, 4.384.640 Bytes). Die Website und README beziehen das Inventar aus dem gleichen Generator.
+
+G23 bleibt bis zur Entscheidung über die offenen nativen Tests und die persönliche Designabnahme offen. Nur Docker Desktop ist verfügbar. Keine physische NAS-, native Linux-, VPS- oder Smartphone-Prüfung. Das öffentliche Go-Image ist noch nicht veröffentlicht. Spieltests nur unter 10 GB. Kein Wechsel auf Etappe 24.
 
 ## Etappe 22
 

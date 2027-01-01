@@ -84,6 +84,14 @@ Für den **Compose-Neustart** die ursprüngliche Socket-GID, IP und Port wieder 
 
 **Fehler:** Bei `restore_matching_key_and_data_volumes` die zusammengehörigen ursprünglichen Volumes wieder anbinden. Bei `volume_not_writable_uid_1000` Besitzer und Schreibrechte der beiden Ordner prüfen. Bei belegtem Port vor der Erstinstallation `PANEL_HTTPS_PORT` oder den NAS-Hostport samt `PANEL_ORIGIN` ändern. Für ARM gibt es noch keine Freigabe. Bei Zertifikatsabweichungen abbrechen.
 
+### Katalog der Vorschau
+
+Die Liste enthält Vorlagen und Hinweise, keine Zusage einer vollständigen Installation. Paper zählt als Java-Variante. Für Dune: Awakening und Space Engineers gibt es nur Informationen.
+
+<!-- g23-games -->
+7 Days to Die · ARK: Survival Ascended · ARK: Survival Evolved · Arma 3 · Arma Reforger · Battlefield 3 – Venice Unleashed · Call of Duty · Call of Duty 2 · Call of Duty 4: Modern Warfare · Call of Duty: Black Ops III · Call of Duty: United Offensive · Call of Duty: World at War · Conan Exiles · Core Keeper · Counter-Strike 2 · Counter-Strike: Global Offensive (Legacy) · DayZ · Don't Starve Together · Dune: Awakening · Enshrouded · Factorio · FiveM FXServer · GTA San Andreas · open.mp · Garry's Mod · Hytale · Minecraft Bedrock · Minecraft Java · Palworld · Project Zomboid · Rust · Satisfactory · Sons of the Forest · Soulmask · Space Engineers · Team Fortress 2 · Terraria · Unturned · V Rising · Valheim · Windrose
+<!-- /g23-games -->
+
 ## Das Panel
 
 Selbstgehostetes, deutschsprachiges Ein-Klick-Panel für eigene Spielserver. Ein Panel-Container liefert Oberfläche und API; jeder Spielserver läuft in einem eigenen Docker-Container mit eigenem Datenvolume. Verwaltung, Backups und Dateibrowser sind zentral im Panel gebündelt.

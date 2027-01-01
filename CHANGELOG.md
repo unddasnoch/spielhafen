@@ -2,6 +2,8 @@
 
 ## [2.0.0-dev] - 2027-01-01
 
+- Changed: Abgleich von README und Website mit dem gemeinsamen Spielinventar und dem geprüften Quellstand der Installationsanleitung.
+
 - Added: Optionaler Offline-Testserver für open.mp im Katalog mit vorbereitetem Image und Volume, Eigentümerprüfung und Schutz gegen doppelte Erstellung.
 
 - Fixed: Bei bestehendem TLS-Schlüsselvolume und fehlender aktiver Datengeneration bricht die Vorschau ab, bevor sie eine neue Ersteinrichtung anlegen kann.
