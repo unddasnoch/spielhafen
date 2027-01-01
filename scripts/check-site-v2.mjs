@@ -15,7 +15,11 @@ try{
    const p=await browser.newPage({viewport:{width,height:900},locale:lang,reducedMotion:reduced?"reduce":"no-preference"});
    p.setDefaultTimeout(5000);
    p.on("pageerror",e=>failures.add(e.message));
-   p.on("requestfailed",r=>failures.add(r.url()));
+   const interruptedImages=new Set();
+   p.on("requestfailed",r=>{
+    if(r.resourceType()==="image"&&r.failure()?.errorText==="net::ERR_ABORTED")interruptedImages.add(r.url());
+    else failures.add(r.url());
+   });
    await p.addInitScript(l=>localStorage.lang=l,lang);
    const times=[];
    const fit=async()=>assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${width} ${p.url()}`);
@@ -85,6 +89,11 @@ try{
      }
     }
    }
+   // Rapid navigation cancels lazy images. Require each interrupted image to
+   // load and decode independently before counting a run as successful.
+   await p.evaluate(async urls=>Promise.all(urls.map(url=>{
+    const img=new Image();img.src=url;return img.decode();
+   })),[...interruptedImages]);
    console.log(lang,width,"local load events (ms)",times.join("/"));
    await p.close();
   }

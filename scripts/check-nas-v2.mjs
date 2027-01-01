@@ -67,6 +67,9 @@ try{
         await p.click("#xml");
         const file=await download;
         assert.equal(file.suggestedFilename(),"my-Spielhafen-v2.xml");
+        for(const template of ["../spielhafen-site/my-Spielhafen-v2.xml","templates/Spielhafen.xml"]){
+          assert.equal(readFileSync(await file.path(),"utf8").replaceAll("\r\n","\n"),readFileSync(template,"utf8").replaceAll("\r\n","\n"));
+        }
         config=await p.evaluate(raw=>{
           const doc=new DOMParser().parseFromString(raw,"application/xml");
           const get=k=>doc.querySelector(k).textContent;
