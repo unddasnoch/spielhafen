@@ -3,9 +3,10 @@
   "info": {
     "title": "Spielhafen",
     "version": "2.1.3",
-    "description": "Breaking changes require a new URL major. GET is repeatable. Never retry writes without durable idempotency support. Requests time out after 5 seconds."
+    "description": "Breaking changes require a new URL major. GET is repeatable. Never retry writes without durable idempotency support. Requests time out after 5 seconds except game jobs (1 hour)."
   },
   "paths": {
+    "/api/v2/games":{"post":{"operationId":"gameRequest","description":"Owner only; HTTPS, same origin and X-CSRF-Token required. One-time installation review tickets expire after ten minutes.","security":[{"session":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/GameRequest"}}}},"responses":{"200":{"description":"Operation-specific game result","content":{"application/json":{"schema":{"$ref":"#/components/schemas/GameResponse"}}}},"default":{"$ref":"#/components/responses/Failure"}}}},
     "/api/v2/relay-address":{"post":{"operationId":"editRelay","security":[{"session":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/RelayEdit"}}}},"responses":{"200":{"description":"Saved display address only","content":{"application/json":{"schema":{"$ref":"#/components/schemas/RelayResult"}}}},"default":{"$ref":"#/components/responses/Failure"}}}},
     "/api/v2/local-trial":{"post":{"operationId":"localTrial","security":[{"session":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/TrialInput"}}}},"responses":{"200":{"description":"Isolated container running","content":{"application/json":{"schema":{"$ref":"#/components/schemas/TrialResult"}}}},"default":{"$ref":"#/components/responses/Failure"}}}},
     "/api/v2/fleet":{"post":{"operationId":"fleet","security":[{"session":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/FleetInput"}}}},"responses":{"200":{"description":"Permitted hosts or single-use enrollment","content":{"application/json":{"schema":{"$ref":"#/components/schemas/FleetResult"}}}},"default":{"$ref":"#/components/responses/Failure"}}}},
@@ -222,6 +223,15 @@
       }
     },
     "schemas": {
+      "GameRequest":{"type":"object","required":["operation"],"properties":{
+        "operation":{"type":"string","enum":["list","progress","cancel","versions","prepare","install","control","details","resources","schedule","unschedule","toggle","upgrade","backup","restore","directory","file","write","player","console","config","release","updatePanel"]},
+        "game":{"type":"string"},"id":{"type":"string"},"name":{"type":"string"},"port":{"type":"integer"},"variant":{"type":"string"},"version":{"type":"string"},"ticket":{"type":"string"},
+        "accepted":{"type":"array","items":{"type":"string"}},"values":{"type":"object","additionalProperties":{"type":"string"}},"action":{"type":"string"},"section":{"type":"string"},"contact":{"type":"string"},"heap":{"type":"integer"},
+        "cpuCores":{"type":["number","null"]},"memoryMiB":{"type":["integer","null"]},"autoRestart":{"type":"boolean"},
+        "exposure":{"type":"string","enum":["local","network"]},"options":{"type":"object","additionalProperties":{"type":"string"}},"rcon":{"type":"string","writeOnly":true},"tokens":{"type":"object","writeOnly":true,"additionalProperties":{"type":"string"}},
+        "path":{"type":"string"},"hash":{"type":"string"},"text":{"type":"string"},"task":{"type":"string"},"at":{"type":"integer"},"backup":{"type":"string"},"enabled":{"type":"boolean"},"player":{"type":"string"},"line":{"type":"string"},"changes":{"type":"object","additionalProperties":{"type":"string"}}
+      }},
+      "GameResponse":{"type":"object","required":[],"properties":{"ok":{"type":"boolean"},"ticket":{"type":"string"},"version":{"type":"string"},"versions":{"type":"array","items":{"type":"string"}},"step":{"type":"string"},"cancelable":{"type":"boolean"}}},
       "RelayEdit":{"type":"object","required":["operation","server","protocol","port","address"],"properties":{"operation":{"type":"string","enum":["add","remove"]},"server":{"type":"string"},"protocol":{"type":"string"},"port":{"type":"integer"},"address":{"type":"string"}}},
       "RelayResult":{"type":"object","required":["ok","requestId"],"properties":{"ok":{"type":"boolean"},"requestId":{"type":"string"}}},
       "TrialInput":{"type":"object","required":["confirm"],"properties":{"confirm":{"type":"string","enum":["openmp-offline"]}}},

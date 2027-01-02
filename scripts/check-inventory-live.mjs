@@ -172,7 +172,7 @@ try{
       console.log("OK HTTPS Docker exit",fault[1],"redacted download, no automatic start");
     }
     if(tag==="g19"){
-      await page.click('[href="#catalog"]');
+      await page.click('[href="#drafts"]');
       await page.fill('input[type=search]',"valheim");
       await page.click(".prepare");
       await page.fill('[name=draftName]',"Hafen 19");

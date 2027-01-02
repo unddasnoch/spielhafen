@@ -71,9 +71,10 @@ try{
     // Browser zoom halves the CSS viewport; use that layout width even below 320.
     await cdp.send("Emulation.setDeviceMetricsOverride",{width:Math.floor(width/zoom),height:Math.floor(950/zoom),deviceScaleFactor:zoom,mobile:false});
     assert.equal(await page.evaluate(()=>window.devicePixelRatio),zoom);
-    for(const key of ["servers","database","software","vault","system","notes","catalog"]){
+    for(const key of ["servers","database","software","vault","system","notes","catalog","drafts"]){
      await go(key);await fit(`${width}/${zoom} ${key}`);
     }
+    assert.equal(await page.locator('.rail a[href="#notes"] + a[href="#drafts"] small').textContent(),"Beta");
     await page.fill("input[type=search]","Valheim");
     await page.click(".prepare");
     await page.waitForSelector("[name=draftName]");

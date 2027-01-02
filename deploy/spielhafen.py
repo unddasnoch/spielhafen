@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+import stat
 import subprocess
 import sys
 import tempfile
@@ -22,7 +23,7 @@ OWNER = "local.spielhafen.owner"
 REPO = "ghcr.io/unddasnoch/spielhafen"
 RELEASE = "https://github.com/unddasnoch/spielhafen/releases/latest/download/spielhafen-release.txt"
 SOCKET = "/var/run/docker.sock"
-HELP = "spielhafen status | start | stop | restart | update | uninstall | restore"
+HELP = "spielhafen status | start | stop | restart | update | web-updates | uninstall | restore"
 
 
 def require(ok, message="Zuordnung unsicher / Ownership check failed"):
@@ -169,7 +170,7 @@ def launch(s, applying=False):
     ready(s)
 
 
-def update(s):
+def update(s, requested=None):
     release = run("curl", "-qfsSL", "--proto", "=https", "--max-time", "30", RELEASE)
     require(re.fullmatch(r"2\.\d+\.\d+ sha256:[0-9a-f]{64}", release))
     version, digest = release.split()
@@ -178,7 +179,13 @@ def update(s):
     if image == s["image"]:
         return
     print("Daten und Schlüssel vorher getrennt sichern / Back up data and keys separately first.")
-    confirm("UPDATE " + version)
+    if requested is None:
+        confirm("UPDATE " + version)
+    else:
+        require(requested == release)
+        current = panel(s)["Config"]["Labels"]["org.opencontainers.image.version"]
+        require(re.fullmatch(r"2\.\d+\.\d+", current)
+                and tuple(map(int, version.split("."))) > tuple(map(int, current.split("."))))
     docker("pull", image)
     require(inspect("image", image)["Config"]["Labels"]["org.opencontainers.image.version"] == version)
     panel(s)
@@ -190,6 +197,64 @@ def update(s):
     s["compose"] = s["compose"].replace(s["image"], image)
     s["image"] = image
     launch(s, applying=True)
+
+
+def update_units(root):
+    require(root.resolve() == root and re.fullmatch(r"/[a-zA-Z0-9_./-]+", str(root)))
+    unit = Path("/etc/systemd/system/spielhafen-update")
+    files = {
+        ".service": "[Service]\nType=oneshot\nExecStart=/usr/local/bin/spielhafen _web_update\nTimeoutStartSec=15min\n",
+        ".path": f"[Path]\nPathChanged={root}/update.request\n[Install]\nWantedBy=multi-user.target\n",
+    }
+    return {unit.with_suffix(suffix): text for suffix, text in files.items()}
+
+
+def enable_web_updates(s):
+    root = Path(stores(s)[0]["Mountpoint"])
+    for path, text in update_units(root).items():
+        if path.exists():
+            require(not path.is_symlink() and path.read_text() == text)
+        else:
+            with path.open("x") as f:
+                f.write(text)
+    run("systemctl", "daemon-reload")
+    run("systemctl", "enable", "--now", "spielhafen-update.path")
+    marker = root / "update.enabled"
+    marker.unlink(missing_ok=True)
+    with marker.open("x") as f:
+        f.write(s["id"])
+        os.fchmod(f.fileno(), 0o644)
+
+
+def disable_web_updates(root):
+    marker = root / "update.enabled"
+    if not marker.is_file():
+        return
+    files = update_units(root)
+    for path, text in files.items():
+        require(not path.is_symlink() and path.read_text() == text)
+    run("systemctl", "disable", "--now", "spielhafen-update.path")
+    for path in files:
+        path.unlink()
+    run("systemctl", "daemon-reload")
+    marker.unlink()
+
+
+def web_update(s):
+    root = Path(stores(s)[0]["Mountpoint"])
+    path = root / "update.request"
+    if not path.exists():
+        return
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as f:
+        st = os.fstat(f.fileno())
+        require(stat.S_ISREG(st.st_mode) and st.st_uid == 1000 and st.st_nlink == 1
+                and 0 <= time.time()-st.st_mtime < 120)
+        raw = f.read(256).decode("ascii")
+    path.unlink()
+    cid, release = raw.split("\n")
+    require(cid == s["id"] and panel(s)["State"]["Running"])
+    update(s, release)
+    enable_web_updates(s)
 
 
 def games(data):
@@ -240,6 +305,15 @@ def uninstall(s):
         return
     cid = s["id"]
     volumes = stores(s)
+    inventory = Path(volumes[0]["Mountpoint"]) / "games" / "panel.db"
+    if choice != "1" and inventory.exists():
+        require(not panel(s)["State"]["Running"] and inventory.resolve() == inventory and inventory.is_file(),
+                "Zuerst / First: spielhafen stop")
+        with sqlite3.connect(inventory.as_uri()+"?mode=ro", uri=True) as db:
+            db.execute("PRAGMA trusted_schema=OFF")
+            for value, in db.execute("SELECT v FROM settings"):
+                require('"container":' not in value,
+                        "Spielserver vorhanden / Game inventory present: use option 1")
     if choice == "3":
         require(not panel(s)["State"]["Running"], "Zuerst / First: spielhafen stop")
     targets = games(volumes[0]) if choice == "3" else []
@@ -266,6 +340,7 @@ def uninstall(s):
         require(not panel(s)["State"]["Running"] and games(volumes[0]) == targets)
     for v in volumes:
         exclusive(v, cid)
+    disable_web_updates(Path(volumes[0]["Mountpoint"]))
     if s["compose"]:
         casa("uninstall", APP, "--no-remove-config")
         wait(lambda: not docker("ps", "-aq", "--filter", "id="+cid)
@@ -295,7 +370,7 @@ def uninstall(s):
 def main():
     os.umask(0o077)
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
-    if cmd not in ("status", "start", "stop", "restart", "update", "uninstall", "restore", "_register"):
+    if cmd not in ("status", "start", "stop", "restart", "update", "uninstall", "restore", "_register", "web-updates", "_web_update"):
         print(HELP)
         return
     if os.geteuid():
@@ -326,7 +401,14 @@ def main():
         if cmd != "stop":
             ready(s)
     elif cmd == "update":
+        enabled = (Path(stores(s)[0]["Mountpoint"]) / "update.enabled").is_file()
         update(s)
+        if enabled:
+            enable_web_updates(s)
+    elif cmd == "web-updates":
+        enable_web_updates(s)
+    elif cmd == "_web_update":
+        web_update(s)
     elif cmd == "uninstall":
         require(sys.stdin.isatty(), "Terminal required")
         uninstall(s)

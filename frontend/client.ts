@@ -1,4 +1,6 @@
-// Generated from OpenAPI: 4e732fa9bd586a07078b118ebdd79c4d1315948427cc207b94478bcdbf366f39
+// Generated from OpenAPI: 9d797e0599887f8f8b6dee20ab9053ddf481d5ddc53efd08ed78f6763765fb75
+export type GameRequest={operation:"list"|"progress"|"cancel"|"versions"|"prepare"|"install"|"control"|"details"|"resources"|"schedule"|"unschedule"|"toggle"|"upgrade"|"backup"|"restore"|"directory"|"file"|"write"|"player"|"console"|"config"|"release"|"updatePanel";game?:string;id?:string;name?:string;port?:number;variant?:string;version?:string;ticket?:string;accepted?:string[];values?:Record<string,string>;action?:string;section?:string;contact?:string;heap?:number;cpuCores?:number|null;memoryMiB?:number|null;autoRestart?:boolean;exposure?:"local"|"network";options?:Record<string,string>;rcon?:string;tokens?:Record<string,string>;path?:string;hash?:string;text?:string;task?:string;at?:number;backup?:string;enabled?:boolean;player?:string;line?:string;changes?:Record<string,string>};
+export type GameResponse={ok?:boolean;ticket?:string;version?:string;versions?:string[];step?:string;cancelable?:boolean};
 export type RelayEdit={operation:"add"|"remove";server:string;protocol:string;port:number;address:string};
 export type RelayResult={ok:boolean;requestId:string};
 export type TrialInput={confirm:"openmp-offline"};
@@ -37,6 +39,11 @@ async function get<T>(path:string):Promise<T>{
   const body=await r.json();
   if(!r.ok)throw body as Failure;
   return body;
+}
+export async function gameRequest(body:GameRequest,csrf=""):Promise<GameResponse>{
+  const r=await fetch("/api/v2/games",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(3600000)});
+  if(!r.ok)throw Error((await r.json()).error??"failed");
+  return r.json();
 }
 export async function editRelay(body:RelayEdit,csrf=""):Promise<RelayResult>{
   const r=await fetch("/api/v2/relay-address",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(5000)});

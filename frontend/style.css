@@ -39,6 +39,9 @@ h3{font-size:1.13rem}
 .logout{position:absolute;right:0;top:1.25rem}
 .workspace{display:grid;grid-template-columns:13.6rem minmax(0,1fr);gap:clamp(1rem,3vw,3rem);min-height:68vh}
 .rail{display:flex;flex-direction:column;gap:.35rem;border-right:1px solid var(--line);padding-right:1rem}
+.rail a[href="#drafts"]{position:relative;grid-column:1/-1;margin-top:1rem;gap:.5rem}
+.rail a[href="#drafts"]::before{content:"";position:absolute;inset:-.7rem 0 auto;border-top:1px solid var(--line)}
+.draft-beta{display:inline-block;font-size:.73rem;font-weight:600;letter-spacing:.04em;border:1px solid var(--line);border-radius:.5rem;padding:.1rem .42rem;color:var(--sky)}
 .rail a{padding:.86rem 1rem;border-radius:.8rem;color:var(--soft);text-decoration:none;font-weight:550;gap:.8rem}
 .rail [aria-current=page]{background:#203e61;color:#b9e2ff;box-shadow:inset 3px 0 #7fc4ff}
 .bar{justify-content:space-between;margin-bottom:1rem}
@@ -83,6 +86,9 @@ fieldset{border:0;margin:0;padding:0}
 .field button{font-size:.9rem}
 summary{padding:.8rem 0;font-weight:650;color:var(--sky)}
 .editor-end{position:sticky;bottom:-1rem;padding:1rem 0;background:var(--surface);border-top:1px solid var(--line)}
+.game-actions{min-width:0;margin-block:1rem;overflow-wrap:anywhere}
+.game-actions textarea{display:block;width:100%;margin-block:1rem;padding:.8rem;background:var(--surface);color:inherit;border:1px solid var(--line);border-radius:.5rem}
+.game-actions pre{max-height:24rem;overflow:auto;white-space:pre-wrap;background:var(--surface);padding:1rem}
 .route-map{padding:1.4rem 0;color:#c5e0ff;font-size:.95rem;font-weight:600;flex-wrap:nowrap}
 .route-map span{display:grid;justify-items:center;gap:.55rem;text-align:center}
 .route-map svg{width:3.75rem;max-width:100%;stroke:#98d2ff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none;border:1px solid #365a80;background:#152d49;padding:.6rem;border-radius:1rem}

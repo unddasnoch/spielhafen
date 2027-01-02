@@ -1,6 +1,7 @@
 /** @jsxImportSource react */
 import "./server-cards.css";
 import {Diagnosis} from "./diagnosis.tsx";
+import {Management} from "./management.tsx";
 import {useState} from "react";
 import {editRelay,type CardEndpoint} from "./client.ts";
 
@@ -9,6 +10,7 @@ const states={
   installing:["Installation","Installing"],failed:["Offline","Offline"],unknown:["Unbekannt","Unknown"]
 } as const;
 export type ServerSnapshot={
+  managed?:boolean;
   diagnosis?:string;loop?:boolean;portCheck?:boolean;
   id:string;name:string;game:string;cover?:string;version?:string;
   state:keyof typeof states;observedAt?:number;
@@ -137,6 +139,10 @@ export function ServerCards({servers,en,now}:{servers:ServerSnapshot[];en:boolea
       ...(s.scheduled!=null?[{id:"schedules",name:t("Zeitpläne","Schedules"),rows:[[t("Gespeicherte Zeitpläne","Saved schedules"),String(s.scheduled)]]}]:[]),
       ...(s.history?.length?[{id:"logs",name:t("Statusprotokoll","Status log"),rows:[]}]:[])
     ];
+    if(s.managed)for(const [id,name] of [["console",t("Konsole","Console")],["players",t("Spieler","Players")],["backup",t("Sicherungen","Backups")],["settings",t("Einstellungen","Settings")],["files",t("Dateien","Files")],["mods","Mods"]]){
+      if(!tabs.some(item=>item.id===id))tabs.push({id,name,rows:[]});
+    }
+    if(s.managed)tabs.push({id:"schedules",name:t("Zeitpläne","Schedules"),rows:[]});
     const active=selected&&tabs.find(item=>item.id===tab)||tabs[0];
     const groups=[
       {label:t("Betrieb","Operations"),ids:["overview","console","players","resources"]},
@@ -176,7 +182,7 @@ export function ServerCards({servers,en,now}:{servers:ServerSnapshot[];en:boolea
             </button>)}
           </div>)}
         </nav>
-        <div className="detail-content"><h3>{active.name}</h3>{content}</div>
+        <div className="detail-content"><h3>{active.name}</h3>{s.managed&&<Management key={s.id+active.id} tab={active.id} s={s} en={en} state={state}/>}{content}</div>
       </div>:content}
       <button aria-label={selected?t("Zurück zur Liste","Back to list"):`${t("Details und Einstellungen","Details and settings")}: ${s.name}`} title={selected?undefined:t("Details und Einstellungen","Details and settings")} onClick={()=>{choose("overview");open(selected?"":s.id)}}>
         {selected?t("Zurück zur Liste","Back to list"):<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">

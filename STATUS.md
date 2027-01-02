@@ -1,5 +1,7 @@
 # Spielhafen 2.1.3 · 02.01.2027
 
+Aktueller [Entwicklungsstand für 2.2.1](#entwicklung-für-221--noch-nicht-veröffentlicht): direkte Installation und getrennte Beta-Entwürfe. Der folgende Abschnitt beschreibt den vorherigen Stand.
+
 Nach 2.1.3: Feldauswahl der 1.25.0-Erstellung gemeinsam genutzt. Ein Servername, editierbarer Basisport mit Pflichtports und sichtbare Spielerlimits im Katalog. Serverliste zeigt bekannte Kapazität auch ohne Live-Zahl. Chrome DE/EN 320–1440, TypeScript, 305 Node-Tests, Go Race/Vet und TestWorkspaceDrafts bestanden. Katalog bleibt Entwurfsverwaltung; Installation und Panelupdate per Weboberfläche fehlen. Kein neues Image.
 
 Webinstaller: `--check` prüft Docker-Volumes, Container, CasaOS-Einträge und Installationspfade ohne Installation oder Löschung. Simulierte Restbestände und 19 Installerfälle sowie ein lesender Durchlauf am lokalen Docker-Socket ohne Konflikte bestanden. Befund auf dem CasaOS-Testrechner noch offen.
@@ -130,3 +132,12 @@ Linux-Vorbereitung: Debian 12 im isolierten Container installierte Docker CE und
 
 01.01.2027 · v2.0.0 für getrennte Neuinstallationen. Unraid-XML und manuelle Werte erzeugen die HTTPS-Adresse aus der privaten Standardroute. Docker Desktop mit isolierter Bridge als Ersatznetz: HTTPS-Setup, UID 1000 und Zertifikat nach Neustart geprüft. Kein echter Unraid-Host. 305 Node-Tests bestanden, drei übersprungen; Go-Race, Vet, TypeScript, Chrome DE/EN, Compose-Neuinstallation und CasaOS-Prüfstand bestanden. G24, native Geräte und vollständige Spielinstallation offen. `latest` bleibt zum Schutz bestehender Installationen auf 1.x.
 
+## Entwicklung für 2.2.1 – noch nicht veröffentlicht
+
+Der Katalog erstellt Server ohne gespeicherten Entwurf. „Entwürfe / Drafts · Beta“ steht getrennt unter Patch Notes. Die lokalen Adapter laufen im Panel-Container. Einschränkungen und Speicherorte siehe DECISIONS.md.
+
+Live auf Docker Desktop mit isolierten Daten- und Schlüsselvolumes: `SH_TEST_IMAGE=spielhafen-v2:ci SH_GAMES=live SH_VERSIONS=1 node scripts/check-platforms.mjs`. Frische HTTPS-Einrichtung, Minecraft-Versionsliste und Lizenzprüfung ohne Annahme; open.mp 1.6.7.3218 über den Katalog installiert, lokale Bindung, Dateiliste, Konfiguration mit Zurückweisung eines alten Hashes, RAM-/CPU-Änderung, einmaligen Zeitplan angelegt und entfernt, Sicherung und Wiederherstellung mit zusätzlicher Sicherung, Start/Neustart/Stopp und erneute Anzeige nach Neuerstellung des Panels. Der Zeitplan wurde nicht ausgeführt. Entwurf und Zertifikat blieben erhalten.
+
+TypeScript, OpenAPI-Generator, Docker-Build mit Go Race/Vet, Diagnosemodi und Chrome DE/EN 320–1440 bestanden. Node: 307 bestanden, 3 übersprungen. `scripts/check-web-update.py` prüft den Hostablauf mit simuliertem Docker, CasaOS und Release. Keine native systemd-/CasaOS-Abnahme und kein öffentliches Update.
+
+Offen: gemeinsame Inventar- und Rollenverwaltung, vollständige Übernahme der 1.25.0-Abläufe (insbesondere BF3-Hostdateien für Venice Unleashed, Mod-Uploads, wiederkehrende Zeitpläne und Tunnel), Prüfung weiterer Spiele, Spielerbeitritte, Spielupdates und echte Hostupdates. Stabile Version weiterhin 2.1.3.

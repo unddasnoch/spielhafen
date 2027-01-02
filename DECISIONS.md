@@ -1,5 +1,13 @@
 # Entscheidungen
 
+## Entwicklung für 2.2.1 – lokale Spielverwaltung
+
+Go bleibt der einzige HTTPS-Einstieg. `POST /api/v2/games` verlangt Eigentümer, gültige Sitzung, CSRF, exakte Herkunft und JSON. Der Adapterprozess im selben Container hört nur an einem geerbten Unix-Socket. Die Aktionsliste erzeugt feste interne Aufrufe; weder Docker-Argumente noch beliebige API-Pfade werden durchgereicht. Die alte Weboberfläche und ihre Anmeldung starten nicht. Die automatische Docker-Bereinigung des alten Panels ist deaktiviert.
+
+Die Adapter aus 1.25.0 schreiben in `/data/games/panel.db`, der zugehörige Tresorschlüssel liegt unter `/keys/games.key`. Die bisherigen Go-Generationen bleiben unverändert. Bestehende 1.x-Installationen werden nicht automatisch eingebunden. Für Sicherungen beide vollständigen Volumes getrennt berücksichtigen. Neue lokale Spielserver sind derzeit nur für Eigentümer sichtbar. Die globale Rollenvergabe, der Go-Archivweg und die Löschoptionen der CLI decken dieses zweite Inventar noch nicht vollständig ab. Bei vorhandenen Spielcontainern blockiert die CLI die Löschung der zugehörigen Paneldaten.
+
+Panel-Updates sind auf vom Linux-Installer verwaltete Installationen mit der neuen Host-CLI und systemd beschränkt. `spielhafen web-updates` aktiviert die Überwachung einer einzelnen Anforderungsdatei. Die CLI prüft Installationskennung, Container, Aktualität der Anforderung, stabile Version und Digest unabhängig und nutzt bei CasaOS `apply`. Die Oberfläche bestätigt nur die Anforderung. Vor einem Update Daten und Schlüssel sichern. Die 2.1.3-CLI enthält die Freigabe noch nicht.
+
 ## 2.1.2 · Stabile Version und Installation
 
 `latest` und `2` sollen nach ausdrücklicher Freigabe auf das aktuelle stabile 2.x-Release zeigen. Der 1.25.0-Digest bleibt unter `:1.25.0` verfügbar. Keine Migration von 1.x-Volumes. Beim Erstellen eines stabilen GitHub-Releases vor Veröffentlichung `spielhafen-release.txt` mit der Zeile `VERSION sha256:DIGEST` (ohne v, mit abschließendem LF) und die Unraid-Vorlage hochladen. Der Release-Workflow prüft das aktuelle Release und den GHCR-Digest vor der Umschaltung. Der Schnellinstaller prüft die Versionsangabe am heruntergeladenen Image. Webseiten, XML, Compose und Installationsskripte vor jeder Veröffentlichung mit `node scripts/platforms.mjs` abgleichen.

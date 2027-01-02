@@ -83,6 +83,7 @@ const gameBrands:Record<string,string>={
 const minecraftBrandKinds=new Set(["paper","purpur","vanilla","fabric","quilt","forge","neoforge"]);
 const template = parseTemplate(readFileSync("templates/paper.yaml","utf8"));
 const data = process.env.PANEL_DATA || "data";
+const gameWorker=process.argv[2]==="--game-worker";
 mkdirSync(data,{recursive:true,mode:0o700});
 const db = new DatabaseSync(`${data}/panel.db`);
 db.exec("CREATE TABLE IF NOT EXISTS local_import(id INTEGER PRIMARY KEY,bytes BLOB NOT NULL)");
@@ -154,7 +155,9 @@ function issueSetupCode(){
   expires = Date.now()+setupCodeTtlMs;
   writeSetupCodeFile();
 }
-if (!get("admin")) {
+if (gameWorker) {
+  // The host process owns authentication. Never bootstrap another account.
+} else if (!get("admin")) {
   const minutes=Math.max(1,Math.round(setupCodeTtlMs/60000));
   writeSetupCodeFile();
   console.log(`Einrichtungscode in data/SETUP-CODE.txt (${minutes} Minuten gültig).`);
@@ -372,6 +375,9 @@ app.addHook("preHandler",async(req,reply)=>{
 app.addHook("onResponse",async req=>{if(writers.delete(req))writerCount--;});
 app.addHook("onRequestAbort",async req=>{if(writers.delete(req))writerCount--;});
 app.addHook("onRequest",async(req,reply)=>{
+  // In worker mode Fastify has no listener. Only the fixed calls in
+  // game-worker.ts can reach these handlers through app.inject().
+  if(gameWorker)return;
   if(moving&&req.method!=="GET")return reply.code(409).send({error:"Speicherwechsel läuft. Bitte warten."});
   reply.header("Cache-Control","no-store").header("Content-Security-Policy",
     "default-src 'self'; script-src 'self'; img-src 'self' https://cdn.modrinth.com https://media.forgecdn.net; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
@@ -1658,6 +1664,7 @@ gameBanners.push("tf2","dune-awakening");
 const jpegBrands=new Set(["forge","modrinth",...codBrands,...gameBanners]);
 for(const name of [...profiles.map(p=>p.id),"minecraft-java","minecraft-bedrock","modrinth","curseforge","openmp","terraria-tshock","software",...codBrands,...gameBanners]){
   const ext=name==="software"?"svg":jpegBrands.has(name)?"jpeg":"png";
+  if(gameWorker)continue;
   const image=readFileSync(`apps/panel/web/brands/${name}.${ext}`);
   app.get(`/brands/${name}`,async(_,reply)=>reply.type(ext==="svg"?"image/svg+xml":`image/${ext}`).send(image));
 }
@@ -2438,7 +2445,7 @@ app.get("/api/my-servers",async()=>{
     const key=updateCheckKey(item.kind,item.owner);
     const heap=item.kind==="minecraft"?servers().find(w=>w.owner===item.owner)?.heap:
       isJavaGame(item.kind)?((item as {heap?:number}).heap??javaHeapDefault(item.kind)):undefined;
-    const ports=portCandidateDefs(item.kind).map(p=>({port:item.port+(p.hostOffset??0),protocol:p.protocol}));
+    const ports=portCandidateDefs(item.kind).filter(p=>!gameWorker||!managementPort(p.id)).map(p=>({port:item.port+(p.hostOffset??0),protocol:p.protocol}));
     if(initializing.has(item.owner))return {...item,ports,state:"installing",players:null,resources:null,update:null};
     return {...item,ports,update:checks[key]??null,autoUpdate:autoUpdateEnabled(item.kind,item.owner),modsSupported:modsKeys.has(key),limits:serverResourceSettings(item.kind,item.owner,heap),limitDefaults:recommendedResources(item.kind,heap)};
   }),updatesChecking:!!updateCheckPromise,lastCheck};
@@ -4905,8 +4912,10 @@ async function scheduledDockerCleanup(){
   if(step)return;
   try{await cleanupDocker({maxImageAgeHours:24*7,buildCacheUntil:"168h"});}catch{}
 }
-setTimeout(()=>void scheduledDockerCleanup(),60000).unref();
-setInterval(()=>void scheduledDockerCleanup(),24*60*60*1000).unref();
+if(!gameWorker){
+  setTimeout(()=>void scheduledDockerCleanup(),60000).unref();
+  setInterval(()=>void scheduledDockerCleanup(),24*60*60*1000).unref();
+}
 app.get("/api/resources",async()=>({
   defaults:Object.fromEntries((["minecraft",...MANAGED_KINDS] as string[]).filter((k,i,a)=>a.indexOf(k)===i).map(kind=>[kind,recommendedResources(kind)])),
   host:await hostResources()
@@ -5166,7 +5175,28 @@ app.post("/api/action",async req=>{
     return {ok:true};
   } finally {step="";installAborting=false;}
 });
-await app.listen({host:listenHost,port});
-void reportLocalServers();
-void runDue();
-console.log(origin);
+if(gameWorker){
+  const {serveGames}=await import("./game-worker.ts");
+  await app.ready();
+  serveGames(async(path,body,headers)=>{
+    const res=await app.inject({method:body?"POST":"GET",url:"/api/"+path,headers,payload:body});
+    if(res.statusCode>=400){
+      const message=String(res.json().error);
+      throw Error(message.startsWith("Docker-Befehl")?"docker":message.includes("Anbieter")?"provider":message.includes("Eingaben")?"input":"adapter");
+    }
+    const result=res.json();
+    if(path==="my-servers"){
+      for(const row of result.list){
+        const key="capacity:"+row.owner;
+        if(row.players?.max&&row.players.max!==get(key))set(key,row.players.max);
+        row.capacity=get(key);
+      }
+    }
+    return result;
+  });
+}else{
+  await app.listen({host:listenHost,port});
+  void reportLocalServers();
+  void runDue();
+  console.log(origin);
+}

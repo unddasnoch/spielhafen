@@ -25,8 +25,8 @@ for(const [path,ops] of Object.entries(paths)){
     const request=ops.post.requestBody.content["application/json"].schema.$ref.split("/").at(-1);
     const response=ops.post.responses[200].content["application/json"].schema.$ref.split("/").at(-1);
     lines.push(`export async function ${ops.post.operationId}(body:${request},csrf=""):Promise<${response}>{
-  const r=await fetch(${JSON.stringify(path)},{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(5000)});
-  if(!r.ok)throw Error("denied");
+  const r=await fetch(${JSON.stringify(path)},{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(${request==="GameRequest"?3600000:5000})});
+  if(!r.ok)throw Error(${request==="GameRequest"?'(await r.json()).error??"failed"':'"denied"'});
   return r.json();
 }`);
     continue;
