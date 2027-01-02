@@ -88,6 +88,7 @@ try{
   assert.equal(await page.getByText("Entwurf speichern").count(),0);
   await page.fill("[name=draftName]",project);
   await page.fill("[name=gamePort]",String(port));
+  await page.getByRole("switch",{name:"Zusätzlich playit.gg vorbereiten"}).click();
   const password=randomUUID().replaceAll("-","");
   await page.locator("dialog label").filter({hasText:"RCON-Passwort"}).locator("input").fill(password);
   const submit=async()=>{
@@ -117,14 +118,37 @@ try{
    assert.equal((await detail("config")).configs.find(c=>c.path===current.path).values.max_players,"27");
    assert.equal((await api({...target,operation:"resources",cpuCores:1.5,memoryMiB:768,autoRestart:false})).status,200);
    assert.equal((await detail("config")).limits.memoryMiB,768);
-   const tasks=await api({...target,operation:"schedule",action:"start",at:Date.now()+3600000});
-   assert.equal(tasks.tasks?.length,1);
-   assert.equal((await api({...target,operation:"unschedule",task:tasks.tasks[0].id})).status,200);
+   const relay=await api({...target,operation:"relay",port,protocol:"udp",action:"add",address:"hafen-test.playit.gg:41000"});
+   assert.equal(relay.status,200);
+   assert(list[0].exposure==="playit");
+   const after=await api({operation:"list"});
+   assert(after.list[0].exposure==="playit"&&after.list[0].relay[0].addresses.includes("hafen-test.playit.gg:41000"));
+   assert.equal((await api({...target,operation:"relay",port,protocol:"tcp",action:"add",address:"other.playit.gg:41000"})).status,400);
+   assert.equal((await api({...target,operation:"relay",port,protocol:"udp",action:"add",address:"localhost:41000"})).status,400);
+   assert.equal((await api({...target,operation:"relay",port,protocol:"udp",action:"remove",address:"hafen-test.playit.gg:41000"})).status,200);
+   assert.equal((await api({operation:"list"})).list[0].relay.length,0);
+   const interval=await api({...target,operation:"schedule",schedule:{type:"interval",minutes:60},action:"restart"});
+   assert.equal(interval.tasks?.length,1);
+   assert.equal((await api({...target,operation:"task",task:interval.tasks[0].id,action:"disable"})).tasks[0].enabled,false);
+   assert.equal((await api({...target,operation:"task",task:interval.tasks[0].id,action:"enable"})).tasks[0].enabled,true);
+   const daily=await api({...target,operation:"schedule",schedule:{type:"daily",time:"04:30",days:[1,3,5]},action:"command",command:"say backup"});
+   assert.equal(daily.tasks.length,2);
+   for(const item of daily.tasks)assert.equal((await api({...target,operation:"task",task:item.id,action:"delete"})).tasks.length,item===daily.tasks[0]?1:0);
+   console.log("OK playit mappings and recurring schedules with pause and deletion");
    const copy=await api({...target,operation:"backup"});
    assert.equal(copy.backups?.length,1);
    assert.equal((await api({...target,operation:"restore",backup:copy.backups[0].id})).backups?.length,2);
    console.log("OK files, configuration, schedule, backup, restore with safety copy");
    for(const action of ["start","restart","stop"])assert.equal((await api({...target,operation:"control",action})).status,200);
+   await page.goto(url+"#servers");await page.locator(".server-cards").getByText(project,{exact:true}).first().waitFor();
+   await page.click('.server-cards article>button[aria-label^="Details und Einstellungen"]');
+   const sections=page.locator(".server-cards article nav select");
+   await sections.selectOption("network");
+   await page.locator(".relay-editor").waitFor();
+   await sections.selectOption("schedules");
+   await page.locator(".game-actions select").first().selectOption("daily");
+   assert.equal(await page.locator(".game-actions input[name=days]:checked").count(),7);
+   console.log("OK managed network mappings and schedule controls in browser");
    await page.goto(url+"#servers");await page.locator(".server-cards").getByText(project,{exact:true}).first().waitFor();
    await page.click('.rail [href="#catalog"]');
   }else{

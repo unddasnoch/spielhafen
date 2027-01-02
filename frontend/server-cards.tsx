@@ -4,6 +4,7 @@ import {Diagnosis} from "./diagnosis.tsx";
 import {Management} from "./management.tsx";
 import {useState} from "react";
 import {editRelay,type CardEndpoint} from "./client.ts";
+import {games} from "./games.ts";
 
 const states={
   running:["Online","Online"],stopped:["Offline","Offline"],starting:["Startet","Starting"],
@@ -34,7 +35,8 @@ function RelayEditor({s,en}:{s:ServerSnapshot;en:boolean}){
   if(operation==="remove"&&!confirm(t("Nur die gespeicherte Zuordnung entfernen? Der Tunnel bleibt bestehen.","Remove the saved mapping only? The tunnel will stay active.")))return;
   wait(true);notify("");
   try{
-   await editRelay({operation,server:s.id,port:item.localPort,protocol:item.protocol,address},sessionStorage.getItem("panel-csrf")??"");
+   if(s.managed)await games({operation:"relay",game:s.game,id:s.id,action:operation,port:item.localPort,protocol:item.protocol,address});
+   else await editRelay({operation,server:s.id,port:item.localPort,protocol:item.protocol,address},sessionStorage.getItem("panel-csrf")??"");
    if(operation==="add")setValue("");
    notify(t("Gespeichert. Die Liste aktualisiert sich in wenigen Sekunden.","Saved. The list will refresh in a few seconds."));
   }catch{notify(t("Änderung nicht bestätigt. Prüfe Adresse, Port und Berechtigung.","Change unconfirmed. Check address, port and permissions."))}

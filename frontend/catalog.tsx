@@ -180,14 +180,13 @@ function Editor({g,en,close,drafts,created}:{g:Game;en:boolean;close:()=>void;dr
   {nameField&&data.values[nameField.id]&&data.values[nameField.id]!==data.name&&<p className="warning">{t("Bisheriger Name im Spiel","Previous in-game name")}: {data.values[nameField.id]}. {t("Eine Änderung gleicht beide Namen an.","Editing will synchronize both names.")}</p>}
   {base&&(invalidPort?<p role="alert">Port: 1024–{maxPort}</p>:<p>{t("Geplante Ports","Planned ports")}: {ports.map(p=>`${data.port!+p.offset}/${p.protocol.toUpperCase()}`).join(" · ")}</p>)}
  <h3>{t("Weg & Zugriff","Connection & access")}</h3>
-  {!drafts?<><label>{t("Spielzugriff","Game access")}<select value={data.mode} onChange={e=>update({mode:e.target.value})}>
+  {!drafts&&<><label>{t("Spielzugriff","Game access")}<select value={data.mode} onChange={e=>update({mode:e.target.value})}>
    <option value="local">{t("Nur dieser Rechner","This host only")}</option><option value="network">{t("Netzwerk · alle IPv4-Schnittstellen","Network · all IPv4 interfaces")}</option></select></label>
-   {data.mode==="network"&&<p className="warning">{t("Firewall prüfen. Der Spielport kann auch über öffentliche Schnittstellen erreichbar sein.","Check your firewall. The game port may also be reachable via public interfaces.")}</p>}</>:<>
+   {data.mode==="network"&&<p className="warning">{t("Firewall prüfen. Der Spielport kann auch über öffentliche Schnittstellen erreichbar sein.","Check your firewall. The game port may also be reachable via public interfaces.")}</p>}</>}
   <Network en={en} relay={data.mode==="playit"}/>
- <p>{t("Im Heimnetz direkt verbinden. Für externe Spieler den Spielport bei Bedarf manuell im Router freigeben. Der Panelzugang bleibt getrennt.","Connect directly on your LAN. For outside players, forward the game port manually if needed. Panel access stays separate.")}</p>
- <Toggle label={t("Zusätzlich playit.gg vorbereiten","Also prepare playit.gg")} on={data.mode==="playit"} change={v=>update({mode:v?"playit":"network"})}/>
+  <p>{t("Im Heimnetz direkt verbinden. Für externe Spieler den Spielport bei Bedarf manuell im Router freigeben. Der Panelzugang bleibt getrennt.","Connect directly on your LAN. For outside players, forward the game port manually if needed. Panel access stays separate.")}</p>
+  {!drafts&&<Toggle label={t("Zusätzlich playit.gg vorbereiten","Also prepare playit.gg")} on={data.mode==="playit"} change={v=>update({mode:v?"playit":"network"})}/>}
   {data.mode==="playit"&&<p>{t("Später ist eine Kontofreigabe erforderlich. Es wird jetzt kein Tunnel geöffnet.","Account approval is required later. No tunnel is opened now.")}</p>}
-  </>}
  <div className="fields">{main.map(field)}</div>
  {!drafts&&<details><summary>{t("Ressourcen","Resources")}</summary><div className="fields">
   <label>CPU<input type="number" step=".1" min=".1" max="256" placeholder={t("Empfehlung","Recommended")} value={cpu} onChange={e=>cores(e.target.value)}/></label>

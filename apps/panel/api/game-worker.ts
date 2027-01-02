@@ -21,15 +21,25 @@ const input=z.discriminatedUnion("operation",[
   z.strictObject({operation:z.literal("cancel")}),
   z.strictObject({operation:z.literal("versions"),game,variant:game,contact:z.string().max(200).optional()}),
   z.strictObject({operation:z.literal("prepare"),game,variant:game,name:z.string().trim().min(1).max(64),
-    version:z.string().max(64).optional(),port:z.int().min(1024).max(65535),exposure:z.enum(["local","network"]),
+    version:z.string().max(64).optional(),port:z.int().min(1024).max(65535),exposure:z.enum(["local","network","playit"]),
     cpuCores:cpu.optional(),memoryMiB:ram.optional(),heap:z.int().min(1024).max(65536).optional(),contact:z.string().max(200).optional(),options:values.optional()}),
   z.strictObject({operation:z.literal("resources"),game,id:uuid,cpuCores:cpu.nullable(),memoryMiB:ram.nullable(),autoRestart:z.boolean()}),
   z.strictObject({operation:z.literal("install"),ticket:uuid,accepted:z.array(z.hash("sha256")),values,rcon:z.string().optional(),tokens:values.optional()}),
   z.strictObject({operation:z.literal("control"),game,id:uuid,action:z.enum(["start","stop","restart"])}),
   z.strictObject({operation:z.literal("details"),game,id:uuid,section:z.enum(["players","backups","config","files","mods","logs","automation","update"])}),
-  z.strictObject({operation:z.literal("schedule"),game,id:uuid,action:z.enum(["start","stop","restart"]),at:z.int().positive()}),
+  z.strictObject({operation:z.literal("schedule"),game,id:uuid,
+    schedule:z.discriminatedUnion("type",[
+      z.strictObject({type:z.literal("once"),at:z.int().positive()}),
+      z.strictObject({type:z.literal("interval"),minutes:z.int().min(1).max(10080)}),
+      z.strictObject({type:z.literal("daily"),time:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),days:z.array(z.int().min(0).max(6)).min(1).max(7)})
+    ]),
+    action:z.enum(["start","stop","restart","command"]),command:z.string().trim().min(1).max(2048).optional()}),
+  z.strictObject({operation:z.literal("task"),game,id:uuid,task:uuid,action:z.enum(["enable","disable","delete","run"])}),
   z.strictObject({operation:z.literal("unschedule"),game,id:uuid,task:uuid}),
+  z.strictObject({operation:z.literal("relay"),game,id:uuid,port:z.int().min(1024).max(65535),protocol:z.enum(["tcp","udp"]),action:z.enum(["add","remove"]),address:z.string().trim().min(1).max(259)}),
   z.strictObject({operation:z.literal("toggle"),game,id:uuid,name:z.string().min(1).max(220),enabled:z.boolean()}),
+  z.strictObject({operation:z.literal("modId"),game,id:uuid,modId:z.string().trim().min(1).max(64)}),
+  z.strictObject({operation:z.literal("modRemove"),game,id:uuid,name:z.string().min(1).max(220)}),
   z.strictObject({operation:z.literal("upgrade"),game,id:uuid}),
   z.strictObject({operation:z.literal("backup"),game,id:uuid}),
   z.strictObject({operation:z.literal("restore"),game,id:uuid,backup:uuid}),
@@ -62,8 +72,8 @@ export function gameActions(call:Call){
     if(b.operation==="cancel")return call("install/cancel",{});
     if(b.operation==="list"){
       const {list}=await call("my-servers");
-      return {list:list.map(({owner,kind,name,port,ports,addresses,state,players,resources,version,capacity}:any)=>
-        ({owner,kind,name,port,ports,addresses,state,players,resources,version,capacity}))};
+      return {list:list.map(({owner,kind,name,port,ports,addresses,exposure,relay,state,players,resources,version,capacity}:any)=>
+        ({owner,kind,name,port,ports,addresses,exposure,relay,state,players,resources,version,capacity}))};
     }
     if(busy)throw Error("busy");
     busy=true;
@@ -169,10 +179,26 @@ export function gameActions(call:Call){
         }
         return call(base+b.section);
       }
-      if(b.operation==="schedule")return call(base+"automation",{action:"create",schedule:{type:"once",at:b.at},steps:[{action:b.action}]});
+      if(b.operation==="schedule"){
+        const step:Record<string,unknown>=b.action==="command"?{action:"command",command:b.command??""}:{action:b.action};
+        return call(base+"automation",{action:"create",schedule:b.schedule,steps:[step]});
+      }
+      if(b.operation==="task")return call(base+"automation",{action:b.action,id:b.task});
       if(b.operation==="unschedule")return call(base+"automation",{action:"delete",id:b.task});
+      if(b.operation==="relay"){
+        await call("local-relay",{kind:b.game,owner:b.id,port:b.port,protocol:b.protocol,operation:b.action,address:b.address});
+        return {ok:true};
+      }
       if(b.operation==="toggle"){
         await call((b.game==="minecraft"?b.id+"/":base)+"mods?action=toggle&name="+encodeURIComponent(b.name)+"&enabled="+b.enabled,{});
+        return {ok:true};
+      }
+      if(b.operation==="modId"){
+        if(b.game==="minecraft")throw Error("unsupported");
+        return call(base+"mods?action=add-id",{id:b.modId});
+      }
+      if(b.operation==="modRemove"){
+        await call((b.game==="minecraft"?b.id+"/":base)+"mods?action=remove&name="+encodeURIComponent(b.name),{});
         return {ok:true};
       }
       if(b.operation==="upgrade"){

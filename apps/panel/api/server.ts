@@ -16,6 +16,7 @@ import {networkInterfaces, totalmem, freemem, availableParallelism} from "node:o
 import {execFile,spawn} from "node:child_process";
 import {promisify} from "node:util";
 import {lookup} from "node:dns/promises";
+import {isIP} from "node:net";
 import {join} from "node:path";
 import { z } from "zod";
 import { parseTemplate } from "../../../packages/templates/index.ts";
@@ -2369,6 +2370,72 @@ app.post("/api/my-servers/:kind/:owner/update",async req=>{
   try{return await applyServerUpdate(target,title=>{step=title;});}
   finally{step="";}
 });
+function publicRelayEndpoint(raw:string){
+  raw=raw.trim();
+  if(!raw||raw.length>259||/[\s\/\\@?#]/.test(raw))return "";
+  let host=raw,port="";
+  if(raw.startsWith("[")){
+    const end=raw.indexOf("]");
+    if(end<0||raw.slice(0,1)!=="["||(raw.length>end+1&&raw[end+1]!==":"))return "";
+    host=raw.slice(1,end);
+    if(raw.length>end+1)port=raw.slice(end+2);
+  }else{
+    const colon=raw.indexOf(":");
+    if(colon>=0&&colon!==raw.lastIndexOf(":"))return "";
+    if(colon>=0){host=raw.slice(0,colon);port=raw.slice(colon+1);}
+  }
+  if(!host||host.length>253)return "";
+  if(port&&(!/^[1-9]\d{0,4}$/.test(port)||Number(port)>65535))return "";
+  const family=isIP(host);
+  if(family===4){
+    const o=host.split(".").map(Number);
+    if(o[0]===0||o[0]===10||o[0]===127||(o[0]===100&&o[1]>=64&&o[1]<=127)||(o[0]===169&&o[1]===254)||(o[0]===172&&o[1]>=16&&o[1]<=31)||(o[0]===192&&o[1]===168)||o[0]>=224)return "";
+  }else if(family===6){
+    const low=host.toLowerCase();
+    if(low==="::"||low==="::1"||/^f[c-d]/.test(low)||/^fe[89ab]/.test(low)||/^ff/.test(low)||low.startsWith("2001:db8:"))return "";
+  }else{
+    const labels=host.split(".");
+    if(labels.length<2||labels.some(label=>!/^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$/.test(label))||
+      /^\d+$/.test(labels.at(-1)!)||labels.at(-1)!.toLowerCase()==="localhost")return "";
+  }
+  const lower=host.toLowerCase();
+  return port?(family===6?`[${lower}]:${port}`:`${lower}:${port}`):lower;
+}
+function relayServerEntries(kind:string,owner:string,base:number,exposure?:Exposure){
+  if(exposure!=="playit")return [];
+  const stored=get<Record<string,string|string[]>>("relayAddresses")??{};
+  if(!stored||typeof stored!=="object"||Array.isArray(stored))return [];
+  return portCandidateDefs(kind).filter(p=>!managementPort(p.id)).flatMap(p=>{
+    const port=base+(p.hostOffset??0),value=stored[`${owner}:${port}/${p.protocol}`];
+    const addresses=(Array.isArray(value)?value:typeof value==="string"?[value]:[]).map(publicRelayEndpoint).filter(Boolean);
+    return addresses.length?[{port,protocol:p.protocol,addresses}]:[];
+  });
+}
+app.post("/api/local-relay",async req=>{
+  const body=z.strictObject({kind:z.enum(MANAGED_KINDS),owner:z.uuid(),port:z.int().min(1024).max(65535),protocol:z.enum(["tcp","udp"]),
+    operation:z.enum(["add","remove"]),address:z.string().trim().min(1).max(259)}).parse(req.body);
+  const target=managedServer(body.kind,body.owner);
+  if((target.server.exposure??"local")!=="playit")throw userError("Eingaben ungültig: playit.gg ist für diesen Server nicht vorbereitet.");
+  const defs=portCandidateDefs(body.kind).filter(p=>!managementPort(p.id));
+  if(!defs.some(p=>(target.server.port+(p.hostOffset??0))===body.port&&p.protocol===body.protocol))
+    throw userError("Eingaben ungültig: Spielport nicht verfügbar.");
+  const address=publicRelayEndpoint(body.address);
+  if(!address)throw userError("Eingaben ungültig: öffentliche Spieladresse als Host:Port eingeben.");
+  const stored=get<Record<string,string|string[]>>("relayAddresses")??{};
+  if(!stored||typeof stored!=="object"||Array.isArray(stored))throw Error("Zuordnung nicht lesbar.");
+  const values={...stored},key=`${body.owner}:${body.port}/${body.protocol}`;
+  const current=values[key],list=(Array.isArray(current)?current:typeof current==="string"?[current]:[]).filter((item):item is string=>typeof item==="string");
+  let next=list.filter(item=>publicRelayEndpoint(item)!==address);
+  if(body.operation==="add"){
+    if(list.length===next.length){
+      if(list.length>=8)throw userError("Eingaben ungültig: höchstens acht Adressen je Port und Protokoll.");
+      next=[...next,address];
+    }
+  }
+  if(!next.length)delete values[key];else values[key]=next.length===1?next[0]:next;
+  set("relayAddresses",values);
+  return {ok:true,addresses:next};
+});
 app.get("/api/my-servers",async()=>{
   const addresses=(exposure?:Exposure)=>exposure==="network"||exposure==="playit"?gameLanAddresses():["127.0.0.1"];
   const [minecraft,fivem,openmp,steamGroups,terraria,venice,directGroups,worldGroups]=await Promise.all([
@@ -2446,8 +2513,8 @@ app.get("/api/my-servers",async()=>{
     const heap=item.kind==="minecraft"?servers().find(w=>w.owner===item.owner)?.heap:
       isJavaGame(item.kind)?((item as {heap?:number}).heap??javaHeapDefault(item.kind)):undefined;
     const ports=portCandidateDefs(item.kind).filter(p=>!gameWorker||!managementPort(p.id)).map(p=>({port:item.port+(p.hostOffset??0),protocol:p.protocol}));
-    if(initializing.has(item.owner))return {...item,ports,state:"installing",players:null,resources:null,update:null};
-    return {...item,ports,update:checks[key]??null,autoUpdate:autoUpdateEnabled(item.kind,item.owner),modsSupported:modsKeys.has(key),limits:serverResourceSettings(item.kind,item.owner,heap),limitDefaults:recommendedResources(item.kind,heap)};
+    if(initializing.has(item.owner))return {...item,ports,relay:relayServerEntries(item.kind,item.owner,item.port,item.exposure),state:"installing",players:null,resources:null,update:null};
+    return {...item,ports,relay:relayServerEntries(item.kind,item.owner,item.port,item.exposure),update:checks[key]??null,autoUpdate:autoUpdateEnabled(item.kind,item.owner),modsSupported:modsKeys.has(key),limits:serverResourceSettings(item.kind,item.owner,heap),limitDefaults:recommendedResources(item.kind,heap)};
   }),updatesChecking:!!updateCheckPromise,lastCheck};
 });
 function managedServer(kind:ManagedKind,owner:string):ManagedServer{
@@ -4054,9 +4121,9 @@ app.post("/api/nodes/tunnel",async req=>{
 function relayTargets(){
   const panel=vpsHomePanel();
   if(!panel)return [];
-  const addresses=get<Record<string,string>>("relayAddresses")??{};
+  const addresses=get<Record<string,string|string[]>>("relayAddresses")??{};
   const selected=new Set(allManagedTargets().filter(t=>t.server.exposure==="playit").map(t=>t.server.owner));
-  return vpsGamePorts(panel.port).map(p=>({...p,selected:selected.has(p.id.split(":")[0]),address:addresses[p.id]??""}));
+  return vpsGamePorts(panel.port).map(p=>{const value=addresses[p.id],address=Array.isArray(value)?value[0]??"":value??"";return {...p,selected:selected.has(p.id.split(":")[0]),address}});
 }
 let relayCache:{until:number;agent:string;result:Promise<Awaited<ReturnType<typeof playitData>>|null>}|undefined;
 
@@ -4120,7 +4187,7 @@ app.post("/api/relay/targets",async req=>{
   if(!relayTargets().some(p=>p.id===id))throw userError("Spielport nicht mehr verfügbar. Liste aktualisieren.");
   if(address&&(!/^[a-z0-9.-]+:[0-9]{1,5}$/i.test(address)||!normalizeHost(address)||Number(address.split(":")[1])<1||Number(address.split(":")[1])>65535))
     throw userError("Öffentliche Spieladresse als Host:Port eingeben.");
-  const values=get<Record<string,string>>("relayAddresses")??{};
+  const values={...get<Record<string,string|string[]>>("relayAddresses")??{}};
   if(address)values[id]=address;else delete values[id];
   set("relayAddresses",values);
   return {ports:relayTargets()};

@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.2.2] - 2027-01-02
+
+### Added
+- Verwaltung mehrerer gespeicherter playit.gg-Adressen je Port und Protokoll für lokale Server mit vorbereitetem playit.gg-Zugriff.
+- Wiederkehrende Zeitpläne: Intervall, täglich oder wöchentlich, einmalig sowie Konsolenbefehle. Aufgaben lassen sich pausieren, fortsetzen, sofort ausführen und löschen.
+- Mod-IDs für unterstützte ARK-Server eintragen und Mods entfernen. Mod-Dateien werden weiterhin über die alten Spieladapter verwaltet; der Upload im neuen Design ist noch offen.
+
+### Changed
+- Die Spielzugriffsauswahl zeigt für Servererstellung und Entwürfe wieder den passenden Netzwerkweg und die playit.gg-Option.
+
+### Fixed
+- Lokale Server zeigen gespeicherte playit.gg-Adressen getrennt von Heimnetzadressen an.
+
+### Known issues
+- Weitere Spiele, Mod-Uploads, gemeinsame Rollenverwaltung des lokalen Spielinventars und native CasaOS-Abnahme stehen aus.
+
 ## [2.2.1] - 2027-01-02
 
 ### Added
