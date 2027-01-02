@@ -1,0 +1,339 @@
+#!/usr/bin/python3 -I
+"""Host CLI for a single installer-managed Spielhafen 2.x instance."""
+import fcntl
+import hashlib
+import ipaddress
+import json
+import os
+from pathlib import Path
+import re
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = Path("/var/lib/spielhafen-cli")
+STATE = ROOT / "installation.json"
+NAME = "spielhafen-preview"
+APP = "spielhafen-v2"
+LABEL = "local.spielhafen.installation"
+OWNER = "local.spielhafen.owner"
+REPO = "ghcr.io/unddasnoch/spielhafen"
+RELEASE = "https://github.com/unddasnoch/spielhafen/releases/latest/download/spielhafen-release.txt"
+SOCKET = "/var/run/docker.sock"
+HELP = "spielhafen status | start | stop | restart | update | uninstall | restore"
+
+
+def require(ok, message="Zuordnung unsicher / Ownership check failed"):
+    if not ok:
+        raise SystemExit(message)
+
+
+def run(*args, timeout=180):
+    return subprocess.run(args, check=True, stdout=subprocess.PIPE,
+                          text=True, timeout=timeout).stdout.strip()
+
+
+def docker(*args):
+    return run("docker", "--host", "unix://" + SOCKET, *args)
+
+
+def inspect(kind, value):
+    return json.loads(docker(kind, "inspect", value))[0]
+
+
+def casa(*args):
+    return run("casaos-cli", "app-management", *args)
+
+
+def save(s):
+    temp = ROOT / "pending.json"
+    temp.write_text(json.dumps(s))
+    temp.replace(STATE)
+
+
+def volume(name, label, owner):
+    v = inspect("volume", name)
+    require(v["Name"] == name and v["Driver"] == "local" and not v.get("Options")
+            and (v["Labels"] or {}).get(label) == owner)
+    return v
+
+
+def stores(s):
+    return [volume(name, LABEL, s["token"]) for name in s["volumes"]]
+
+
+def app_hash():
+    raw = casa("show", "local", APP, "--yaml")
+    require(raw)
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def panel(s, register=False):
+    c = inspect("container", NAME)
+    cfg, host = c["Config"], c["HostConfig"]
+    mounts = {m["Destination"]: (m["Type"], m.get("Name") or m["Source"]) for m in c["Mounts"]}
+    require(c["Name"] == "/" + NAME and cfg["Labels"].get(LABEL) == s["token"]
+            and cfg["Image"] == s["image"] and cfg["User"] == "1000:1000"
+            and not host["Privileged"] and host["ReadonlyRootfs"] and not host["CapAdd"]
+            and "ALL" in (host["CapDrop"] or []) and not host["Devices"]
+            and any(opt in ("no-new-privileges", "no-new-privileges:true")
+                    for opt in host["SecurityOpt"] or [])
+            and host["PortBindings"] == {"3000/tcp": [{"HostIp": s["ip"], "HostPort": "3443"}]}
+            and mounts == {"/data": ("volume", s["volumes"][0]), "/keys": ("volume", s["volumes"][1]),
+                           SOCKET: ("bind", SOCKET)})
+    if not register:
+        require(c["Id"] == s["id"])
+    if s["compose"]:
+        require(cfg["Labels"].get("com.docker.compose.project") == APP
+                and docker("ps", "-aq", "--no-trunc", "--filter",
+                           "label=com.docker.compose.project=" + APP) == c["Id"])
+        current = app_hash()
+        if register:
+            s["app_hash"] = current
+        else:
+            require(current == s["app_hash"], "CasaOS-Konfiguration geändert / Configuration changed")
+    return c
+
+
+def register(args):
+    require(not STATE.exists() and len(args) == 6)
+    token, image, ip, mode, kind, cid = args
+    address = ipaddress.IPv4Address(ip)
+    require(re.fullmatch("[a-f0-9]{32}", token) and kind in ("yes", "no")
+            and re.fullmatch(REPO + "@sha256:[a-f0-9]{64}", image)
+            and ((mode in ("local", "vps") and ip == "127.0.0.1") or
+                 (mode == "lan" and address.is_private and not address.is_loopback)))
+    base = APP if kind == "yes" else NAME
+    s = dict(token=token, image=image, ip=ip, mode=mode, id=cid,
+             volumes=[base + "_data", base + "_keys"],
+             compose=sys.stdin.read() if kind == "yes" else "")
+    require(bool(s["compose"]) == (kind == "yes"))
+    stores(s)
+    require(panel(s, True)["Id"] == cid)
+    save(s)
+
+
+def confirm(text):
+    require(sys.stdin.isatty() and input(f"Bestätigen / Confirm [{text}]: ") == text,
+            "Abgebrochen / Cancelled")
+
+
+def wait(check):
+    for _ in range(90):
+        if check():
+            return
+        time.sleep(1)
+    raise SystemExit("Zeitüberschreitung / Timeout. Check Docker and CasaOS.")
+
+
+def ready(s):
+    def probe():
+        try:
+            url = "https://" + s["ip"] + ":3443"
+            run("curl", "-qkfs", "--noproxy", "*", "--max-time", "2",
+                url + "/api/v2/status", timeout=4)
+            return True
+        except subprocess.CalledProcessError:
+            return False
+    wait(probe)
+    require(panel(s)["State"]["Running"])
+
+
+def launch(s, applying=False):
+    stores(s)
+    ip, image = s["ip"], s["image"]
+    if s["compose"]:
+        args = ("apply", APP) if applying else ("install",)
+        with tempfile.NamedTemporaryFile(mode="w", dir=ROOT, suffix=".yml") as f:
+            f.write(s["compose"])
+            f.flush()
+            casa(*args, "-d", "-f", f.name)
+            casa(*args, "-f", f.name)
+        def started():
+            ids = docker("ps", "-q", "--no-trunc", "--filter", "label="+LABEL+"="+s["token"])
+            return len(ids) == 64 and inspect("container", ids)["Config"]["Image"] == image
+        wait(started)
+    else:
+        docker("run", "-d", "--name", NAME, "--restart", "unless-stopped",
+               "--label", LABEL+"="+s["token"], "--user", "1000:1000",
+               "--group-add", str(os.stat(SOCKET).st_gid), "--read-only", "--cap-drop", "ALL",
+               "--security-opt", "no-new-privileges:true", "-p", ip+":3443:3000",
+               "-e", "PANEL_PREVIEW=1", "-e", "PANEL_ORIGIN=https://"+ip+":3443",
+               "-e", "PANEL_PUBLIC_HOST="+ip+":3443", "-e", "GAME_LAN_IP="+(ip if s["mode"] == "lan" else ""),
+               "-v", s["volumes"][0]+":/data", "-v", s["volumes"][1]+":/keys",
+               "--mount", "type=bind,src="+SOCKET+",dst="+SOCKET, image)
+    s["id"] = panel(s, True)["Id"]
+    save(s)
+    ready(s)
+
+
+def update(s):
+    release = run("curl", "-qfsSL", "--proto", "=https", "--max-time", "30", RELEASE)
+    require(re.fullmatch(r"2\.\d+\.\d+ sha256:[0-9a-f]{64}", release))
+    version, digest = release.split()
+    image = REPO + "@" + digest
+    print("Stable:", version)
+    if image == s["image"]:
+        return
+    print("Daten und Schlüssel vorher getrennt sichern / Back up data and keys separately first.")
+    confirm("UPDATE " + version)
+    docker("pull", image)
+    require(inspect("image", image)["Config"]["Labels"]["org.opencontainers.image.version"] == version)
+    panel(s)
+    if not s["compose"]:
+        docker("stop", s["id"])
+        docker("rm", s["id"])
+        s["id"] = ""
+        save(s)
+    s["compose"] = s["compose"].replace(s["image"], image)
+    s["image"] = image
+    launch(s, applying=True)
+
+
+def games(data):
+    # Read the stopped panel's local inventory; never infer ownership from a name alone.
+    root = Path(data["Mountpoint"])
+    active = root / "active.json"
+    require(not active.is_symlink() and active.stat().st_size < 65536)
+    generation = json.loads(active.read_text())["Directory"]
+    require(re.fullmatch("generation-[0-9]+", generation))
+    db = root / generation / "panel.db"
+    wal = Path(str(db)+"-wal")
+    require(db.resolve() == db and db.is_file() and not wal.is_symlink()
+            and (not wal.exists() or wal.stat().st_size == 0),
+            "Datenbank prüfen / Check stopped database and WAL")
+    with sqlite3.connect(db.as_uri()+"?mode=ro&immutable=1", uri=True) as conn:
+        conn.execute("PRAGMA trusted_schema=OFF")
+        rows = conn.execute("""SELECT s.id,c.engine_id,v.volume FROM servers s
+            LEFT JOIN containers c ON c.server_id=s.id AND c.host_id='local'
+            LEFT JOIN storage v ON v.server_id=s.id AND v.host_id='local'
+            WHERE s.host_id='local'""").fetchall()
+    result = []
+    for owner, cid, name in rows:
+        require(re.fullmatch("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", owner)
+                and name == "spielhafen-"+owner and re.fullmatch("[0-9a-f]{64}", cid or ""))
+        c = inspect("container", cid)
+        require(c["Id"] == cid and c["Name"] == "/"+name and c["Config"]["Labels"].get(OWNER) == owner
+                and c["Config"]["User"] == "1000:1000" and not c["HostConfig"]["Privileged"]
+                and c["HostConfig"]["NetworkMode"] == "none" and c["HostConfig"]["ReadonlyRootfs"]
+                and len(c["Mounts"]) == 1 and c["Mounts"][0].get("Name") == name
+                and c["Mounts"][0]["Destination"] == "/game" and not c["State"]["Running"],
+                "Spielserver zuerst stoppen und Zuordnung prüfen / Stop and verify game servers first")
+        result.append((cid, volume(name, OWNER, owner)))
+    return result
+
+
+def exclusive(v, cid):
+    require(docker("ps", "-aq", "--no-trunc", "--filter", "volume="+v["Name"]) == cid,
+            "Volume wird geteilt / Shared volume")
+
+
+def uninstall(s):
+    print("1  Panel entfernen, Daten behalten / Keep data (spielhafen restore)")
+    print("2  Panel + Daten + Schlüssel löschen / Delete panel data and keys")
+    print("3  Zusätzlich lokale Spielserver, Welten und interne Backups löschen / Delete local games too")
+    print("Externe Sicherungen, fremde Hosts und Docker bleiben / External backups, remote hosts and Docker stay.")
+    choice = input("0 = Abbrechen / Cancel: ")
+    if choice not in ("1", "2", "3"):
+        return
+    cid = s["id"]
+    volumes = stores(s)
+    if choice == "3":
+        require(not panel(s)["State"]["Running"], "Zuerst / First: spielhafen stop")
+    targets = games(volumes[0]) if choice == "3" else []
+    print("Entfernen / Remove:", NAME, cid, "CasaOS: "+APP if s["compose"] else "")
+    for v in volumes:
+        exclusive(v, cid)
+    for game, v in targets:
+        exclusive(v, game)
+        print("Spielserver / Game:", game)
+    if choice != "1":
+        total = 0
+        for v in volumes + [v for _, v in targets]:
+            size = int(run("du", "-skx", "--", v["Mountpoint"]).split()[0])
+            total += size
+            print(v["Name"], size, "KiB")
+        print(f"Gesamt / Total: ~{total/1024:.2f} MiB")
+    else:
+        print("Behalten / Keep:", *s["volumes"])
+    confirm({"1": "REMOVE PANEL", "2": "DELETE DATA", "3": "DELETE ALL"}[choice])
+    panel(s)
+    require(stores(s) == volumes)
+    if choice == "3":
+        confirm("SPIELHAFEN")
+        require(not panel(s)["State"]["Running"] and games(volumes[0]) == targets)
+    for v in volumes:
+        exclusive(v, cid)
+    if s["compose"]:
+        casa("uninstall", APP, "--no-remove-config")
+        wait(lambda: not docker("ps", "-aq", "--filter", "id="+cid)
+             and not any(line.split()[:1] == [APP] for line in casa("list", "apps").splitlines()))
+    else:
+        docker("stop", cid)
+        docker("rm", cid)
+    s["id"] = ""
+    save(s)
+    require(stores(s) == volumes)
+    if choice == "1":
+        print("Neu installieren / Reinstall: spielhafen restore")
+        return
+    for game, v in targets:
+        exclusive(v, game)
+        docker("rm", game)
+        require(inspect("volume", v["Name"]) == v)
+        docker("volume", "rm", v["Name"])
+    for v in volumes:
+        require(inspect("volume", v["Name"]) == v)
+        docker("volume", "rm", v["Name"])
+    STATE.unlink()
+    ROOT.rmdir()
+    Path(__file__).unlink()
+
+
+def main():
+    os.umask(0o077)
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    if cmd not in ("status", "start", "stop", "restart", "update", "uninstall", "restore", "_register"):
+        print(HELP)
+        return
+    if os.geteuid():
+        os.execv("/usr/bin/sudo", ["sudo", "--", "/usr/local/bin/spielhafen", *sys.argv[1:]])
+    os.environ.clear()
+    os.environ.update(PATH="/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/bin", HOME="/root", LANG="C.UTF-8")
+    ROOT.mkdir(mode=0o700, exist_ok=True)
+    require(not ROOT.is_symlink() and ROOT.stat().st_uid == 0 and not ROOT.stat().st_mode & 0o077)
+    lock = os.open(ROOT, os.O_RDONLY)
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    if cmd == "_register":
+        register(sys.argv[2:])
+        return
+    require(len(sys.argv) == 2 and STATE.is_file(), HELP)
+    s = json.loads(STATE.read_text())
+    stores(s)
+    print("Spielhafen", s["mode"], "https://"+s["ip"]+":3443")
+    if not s["id"]:
+        require(cmd == "restore", "Panel entfernt / Removed: spielhafen restore")
+        if not docker("image", "ls", "-q", s["image"]):
+            docker("pull", s["image"])
+        launch(s)
+        return
+    c = panel(s)
+    print(c["Config"]["Labels"]["org.opencontainers.image.version"], c["State"]["Status"])
+    if cmd in ("start", "stop", "restart"):
+        docker(cmd, s["id"])
+        if cmd != "stop":
+            ready(s)
+    elif cmd == "update":
+        update(s)
+    elif cmd == "uninstall":
+        require(sys.stdin.isatty(), "Terminal required")
+        uninstall(s)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, KeyError, TypeError, sqlite3.Error, subprocess.SubprocessError, EOFError):
+        sys.exit("Abbruch: Installation und Docker prüfen / Stopped: check installation and Docker.")

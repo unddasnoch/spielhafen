@@ -13,6 +13,8 @@ const links=`2: enp2s0    inet ${lan}/24 brd 192.168.1.255 scope global enp2s0
 5: br-abc    inet 172.18.0.1/16 scope global br-abc`;
 const multi=links+`\n6: wlan0    inet ${second}/24 scope global wlan0`;
 const version=JSON.parse(readFileSync("deploy/platforms.json")).stable;
+const simulated=script.replace("token=$(openssl rand -hex 16)","token=fixturetoken")
+  .replace('d cp "$id:/app/spielhafen" "$tmp/spielhafen"', 'echo binding-ok; exit 0');
 function check(addresses,requested,expected,wrongBinding=false,answers="",mode="lan",badVersion=false){
   const stub=`
     curl(){ echo "${version} sha256:${"a".repeat(64)}"; }
@@ -20,7 +22,8 @@ function check(addresses,requested,expected,wrongBinding=false,answers="",mode="
     docker(){
       [ "$1" != --host ] || shift 2
       case "$1" in
-        info|volume|ps|pull) return 0 ;;
+        volume) if [ "$2" = inspect ]; then echo fixturetoken; fi ;;
+        info|ps|pull) return 0 ;;
         image) echo "${badVersion?"1.25.0":version}" ;;
         run) echo "$@" >&2; echo fixture ;;
         port) echo "$BINDING" ;;
@@ -31,7 +34,7 @@ function check(addresses,requested,expected,wrongBinding=false,answers="",mode="
     printf '%s' "$ANSWERS" >/tmp/choices
     exec 3</tmp/choices
   `;
-  const test=stub+script.replace("[ -t 1 ]","true").replace("[ -S /var/run/docker.sock ]","true")
+  const test=stub+simulated.replace("[ -t 1 ]","true").replace("[ -S /var/run/docker.sock ]","true")
     .replace("</dev/tty","<&3").replace("$(stat -c %g /var/run/docker.sock)","1000").replace("i=0\nuntil","echo binding-ok; exit 0\ni=0\nuntil");
   const run=spawnSync("docker",["run","--rm","--network","none","-i","-e","LINKS="+addresses,
     "-e","ANSWERS="+answers,"-e","REQUESTED="+requested,"-e","BINDING="+(wrongBinding?vpn:expected)+":3443",
@@ -57,7 +60,8 @@ check(multi,"",second,false,"1\n2\n","choose");
 check(links,"","127.0.0.1",false,"2\n","choose");
 check(links,"","127.0.0.1",false,"3\n","choose");
 check(links,"",lan,false,"1\n","choose",true);
-for(const scenario of ["ok","existing","invalid","failed","wrong-image","timeout","local"]){
+for(const scenario of ["ok","existing","invalid","failed","wrong-image","timeout","local","vps"]){
+  const access=["local","vps"].includes(scenario)?scenario:"lan";
   const stub=`
     curl(){ echo "${version} sha256:${"a".repeat(64)}"; }
     ip(){ echo '2: eth0 inet ${lan}/24 scope global eth0'; }
@@ -77,31 +81,34 @@ CLI
     docker(){
       [ "$1" != --host ] || shift 2
       case "$1" in
-        info|volume|pull) return 0 ;;
+        volume) if [ "$2" = inspect ]; then echo fixturetoken; fi ;;
+        info|pull) return 0 ;;
         ps) if [ "$2" = --no-trunc ] && [ "$CASE" != timeout ]; then echo ${"b".repeat(64)}; fi ;;
         image) if [ "$3" = -f ]; then echo expected; else echo ${version}; fi ;;
         inspect) test -f /tmp/registered || exit 6; if [ "$CASE" = wrong-image ]; then echo other; else echo expected; fi ;;
         run) echo docker-run >&2; echo fixture ;;
-        port) echo "${scenario==="local"?"127.0.0.1":lan}:3443" ;;
+        port) echo "${access==="lan"?lan:"127.0.0.1"}:3443" ;;
         *) exit 5 ;;
       esac
     }
-    set -- ${scenario==="local"?"local":"lan"} auto
+    set -- ${access} auto
   `;
-  const test=stub+script.replace("[ -t 1 ]","true").replace("[ -S /var/run/docker.sock ]","true")
+  const test=stub+simulated.replace("[ -t 1 ]","true").replace("[ -S /var/run/docker.sock ]","true")
     .replace("$(stat -c %g /var/run/docker.sock)","1000").replace("i=0\nuntil","exit 0\ni=0\nuntil");
   const run=spawnSync("docker",["run","--rm","--network","none","-i","-e","CASE="+scenario,
     "golang:1.27.5-bookworm","sh"],{input:test,encoding:"utf8",timeout:20000});
-  assert.equal(run.status,["ok","local"].includes(scenario)?0:1,scenario+run.stderr);
-  assert.equal(run.stderr.includes("docker-run"),scenario==="local");
-  if(["existing","invalid","local"].includes(scenario))assert.doesNotMatch(run.stderr,/install -f/);
-  if(scenario==="ok"){
+  assert.equal(run.status,["ok","local","vps"].includes(scenario)?0:1,scenario+run.stderr);
+  assert.equal(run.stderr.includes("docker-run"),false);
+  if(["existing","invalid"].includes(scenario))assert.doesNotMatch(run.stderr,/install -f/);
+  if(run.status===0){
     assert.match(run.stderr,/install -d -f[\s\S]*install -f/);
-    const app=parse(run.stdout.slice(run.stdout.indexOf("name: spielhafen-v2")));
+    const app=parse(run.stdout.slice(run.stdout.indexOf("name: spielhafen-v2")).split("binding-ok")[0]);
     const meta=app["x-casaos"],panel=app.services[meta.main];
     assert.equal(meta.title.de_de,"Spielhafen");
     assert.equal(`${meta.scheme}://${meta.hostname}:${meta.port_map}`,panel.environment.PANEL_ORIGIN);
-    assert.deepEqual(panel.ports,[`${lan}:3443:3000`]);
+    assert.deepEqual(panel.ports,[`${access==="lan"?lan:"127.0.0.1"}:3443:3000`]);
+    assert.equal(panel.environment.GAME_LAN_IP,access==="lan"?lan:"");
+    for(const key of ["data","keys"])assert.equal(app.volumes[key].external,true);
     assert.equal(panel.image,"ghcr.io/unddasnoch/spielhafen@sha256:"+"a".repeat(64));
     assert.deepEqual(panel.group_add,["1000"]);
     assert.equal(panel.read_only,true);
@@ -115,11 +122,13 @@ if(process.env.SH_CASA_COMPOSE==="1"){
   const name="sh-app-"+randomUUID(),socket="/var/run/docker.sock";
   const gid=docker("run","--rm","--network","none","-v",`${socket}:${socket}:ro`,"node:24-alpine","stat","-c","%g",socket);
   const pinned=JSON.parse(docker("image","inspect","ghcr.io/unddasnoch/spielhafen:"+version))[0].RepoDigests[0];
-  const vars={ip:"127.0.0.1",name,pinned,url:"https://127.0.0.1:3443",gid};
+  const vars={ip:"127.0.0.1",name,pinned,url:"https://127.0.0.1:3443",gid,token:randomUUID(),lan_ip:""};
   const yaml=script.split("cat >docker-compose.yml <<EOF\n")[1].split("\nEOF")[0]
-    .replace(/\$(\w+)/g,(_,n)=>vars[n]).replace("127.0.0.1:3443:3000","127.0.0.1::3000");
+    .replace(/\$(\w+)/g,(_,n)=>vars[n]).replace("127.0.0.1:3443:3000","127.0.0.1::3000")
+    .replaceAll("spielhafen-v2_",name+"_");
   const compose=(...args)=>execFileSync("docker",["compose","-p",name,"-f","-",...args],{input:yaml,timeout:60000});
   try{
+    for(const suffix of ["data","keys"])docker("volume","create",name+"_"+suffix);
     compose("up","-d","--pull","never");
     const id=docker("ps","--no-trunc","-q","--filter","label=com.docker.compose.project="+name,"--filter","label=com.docker.compose.service=panel");
     assert.equal(id.length,64);
@@ -136,5 +145,8 @@ if(process.env.SH_CASA_COMPOSE==="1"){
     compose("restart");
     probe();
     console.log("Docker Compose: isolated volumes, image, HTTPS setup and restart OK");
-  }finally{compose("down","-v")}
+  }finally{
+    compose("down","-v");
+    docker("volume","rm",name+"_data",name+"_keys");
+  }
 }

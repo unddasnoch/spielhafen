@@ -26,7 +26,7 @@
 ![Meine Server: Spielbilder, Online- und Offline-Status, Spielerzahlen, Auslastung und kopierbare Spieladressen mit Beispieldaten](docs/serverliste.jpg)
 
 > [!IMPORTANT]
-> **Stand v2.1.2:** Im Katalog kannst du Spielserver konfigurieren und Entwürfe speichern. Die allgemeine Installation direkt aus dem Katalog ist noch in Arbeit. Die Vorschau zeigt Beispieldaten.
+> **Stand v2.1.3:** Im Katalog kannst du Spielserver konfigurieren und Entwürfe speichern. Die allgemeine Installation direkt aus dem Katalog ist noch in Arbeit. Die Vorschau zeigt Beispieldaten.
 
 ## Installation
 
@@ -67,7 +67,7 @@ curl -fsSL https://unddasnoch.github.io/spielhafen-site/install.sh | sh
 <details>
 <summary><strong>CasaOS: App-Kachel, Legacy und LAN-Adresse</strong></summary>
 
-Bei einer Neuinstallation mit **1 · Heimnetz** erkennt das Skript `casaos-cli` und meldet Spielhafen über die App-Verwaltung an. Nach dem Start öffnest du **Apps → Spielhafen**. Daten und Schlüssel liegen in eigenen Docker-Volumes. Falls die Anmeldung fehlschlägt, prüfe zuerst das Dashboard. Für eine neue Installation ohne CLI gibt es die [Importvorlage](https://unddasnoch.github.io/spielhafen-site/install.html#install-casaos).
+Das Skript erkennt `casaos-cli` bei allen drei Optionen und meldet Spielhafen über die App-Verwaltung an. Für direkten Zugriff von anderen Geräten wähle **1 · Heimnetz**. Bei Option 2 und 3 verweist die Kachel auf `127.0.0.1`. Öffne sie auf dem Server selbst oder mit aktivem SSH-Tunnel. Daten und Schlüssel liegen in externen Docker-Volumes. Falls die Anmeldung fehlschlägt, prüfe zuerst das Dashboard. Für eine neue Installation ohne CLI gibt es die [Importvorlage](https://unddasnoch.github.io/spielhafen-site/install.html#install-casaos).
 
 **Bereits unter Legacy?** Die Installation bleibt erhalten. Unter **Apps → + → Externen Link hinzufügen** kannst du `Spielhafen` mit der bisherigen Paneladresse ohne Einrichtungscode und dem [Logo](https://unddasnoch.github.io/spielhafen-site/mark.svg) anlegen. Diese Verknüpfung öffnet das Panel. Die Containerverwaltung bleibt unter Legacy.
 
@@ -79,7 +79,7 @@ curl -fsSL https://unddasnoch.github.io/spielhafen-site/install.sh | sh -s -- la
 
 In CasaOS unter **Docker → Portbindung** und bei den Umgebungsvariablen müssen Host-IP und externer Port zusammenpassen. Beispiel für eine private LAN-Adresse:
 
-| Einstellung | Spielhafen 2.1.2 | Bestehendes 1.x mit `1.25.0` |
+| Einstellung | Spielhafen 2.1.3 | Bestehendes 1.x mit `1.25.0` |
 |---|---|---|
 | Docker-Portbindung | `192.168.1.50:3443:3000/tcp` | `192.168.1.50:3443:3000/tcp` |
 | `PANEL_PUBLIC_HOST` | `192.168.1.50:3443` | `192.168.1.50:3443` |
@@ -92,6 +92,20 @@ In CasaOS unter **Docker → Portbindung** und bei den Umgebungsvariablen müsse
 Bei einer bestehenden Installation keine Neuinstallation starten. Erhalte Image, Daten und Schlüssel. Ändert sich die Host-IP, prüfe bei 2.x auch das bestehende TLS-Zertifikat. Lösche keine Schlüssel.
 
 </details>
+
+### Linux-Terminal ab 2.1.3
+
+Neue Installationen über den Schnellstart richten `/usr/local/bin/spielhafen` ein (Python 3, Administratorrechte). Der Befehl prüft die gespeicherte Container-ID und die Volume-Zuordnung. Frühere Installationen, Unraid und manuell importierte Apps bleiben bei ihren bisherigen Verwaltungswegen.
+
+| Befehl | Wirkung |
+|---|---|
+| `spielhafen status` | Version, Adresse und Containerzustand |
+| `spielhafen start` / `stop` / `restart` | Panel starten, stoppen oder neu starten |
+| `spielhafen update` | Aktuelle stabile Version prüfen und nach Bestätigung installieren. Vorher Daten und Schlüssel getrennt sichern. |
+| `spielhafen uninstall` | Auswahl und Vorschau. 0 bricht ab, 1 behält Daten und Schlüssel, 2 löscht beide einschließlich Zugangsdaten, 3 löscht zusätzlich verifizierte lokale Spielserver samt Welten. |
+| `spielhafen restore` | Nach Option 1 dieselbe Version mit denselben Volumes und derselben Adresse wieder einrichten |
+
+Vor Option 3 Spielserver und Panel stoppen. Interne Sicherungen auf gelöschten Volumes gehen verloren. Externe Archive, Images außerhalb der CasaOS-App, Docker und entfernte Hosts bleiben erhalten. Die Größenangaben schätzen die Belegung der Volumes. Bei unklarer Zuordnung keine Löschung erzwingen.
 
 ## Im Panel
 
@@ -126,13 +140,13 @@ Paper ist eine Variante von Minecraft Java. Dune: Awakening und Space Engineers 
 
 ## Update
 
-**Von 2.0 oder 2.1 auf 2.1.2**
+**Von 2.0 oder 2.1 auf 2.1.3**
 
 1. Stoppe das Panel. Sichere Daten und Schlüssel getrennt und notiere die bisherigen Volume-Zuordnungen.
 2. Ändere in deiner bestehenden Konfiguration nur das Image:
 
    ```text
-   ghcr.io/unddasnoch/spielhafen:2.1.2
+   ghcr.io/unddasnoch/spielhafen:2.1.3
    ```
 
 3. Erstelle den Panel-Container neu. Behalte Speicherorte, Rechte, IP-Adresse und Port bei.

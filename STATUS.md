@@ -1,4 +1,6 @@
-# Spielhafen 2.1.2 · 02.01.2027
+# Spielhafen 2.1.3 · 02.01.2027
+
+Linux-Terminal: Admin-CLI aus dem Panel-Image, externe Volumes mit Installationskennung, CasaOS in allen drei Modi. 19 simulierte Installerfälle und Chrome DE/EN bestanden. CLI unter Linux im Docker-Container mit isolierten Docker-Zielen: Start, Stopp, Neustart, Identitätsprüfung, Abbruch, Entfernung und Wiederherstellung mit gleichem Zertifikat. Vollständige Löschung mit synthetischem Inventar, simulierten Größen und echten Testvolumes geprüft. HTTPS-Wechsel von 2.1.2 auf lokalen 2.1.3-Build, Konto, Zertifikat, Entwurf und SSE bestanden. Go Race/Vet, TypeScript und 305 Node-Tests bestanden, drei übersprungen. Native CasaOS-App-Verwaltung einschließlich Entfernung und Update offen. Keine automatische Übernahme früherer Installationen.
 
 Installer: Versionsanzeige, Zugriffsauswahl Heimnetz/lokal/VPS und nummerierte LAN-Auswahl. Elf simulierte Terminalfälle, TypeScript, 305 Node-Tests (3 übersprungen), Docker-Build mit Go Race/Vet und Abbruch bei alter Containerkonfiguration geprüft. Wechsel von `latest` auf die aktuelle 2.x-Version freigegeben. Für 1.x ausdrücklich `:1.25.0` verwenden.
 

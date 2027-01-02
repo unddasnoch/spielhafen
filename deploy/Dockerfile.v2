@@ -33,6 +33,7 @@ FROM scratch AS runtime
 WORKDIR /app
 LABEL org.opencontainers.image.licenses="AGPL-3.0-only"
 COPY LICENSE /app/LICENSE
+COPY --chmod=0755 deploy/spielhafen.py /app/spielhafen
 COPY --from=build /panel /panel
 COPY --from=build --chown=1000:1000 --chmod=0700 /private-root/ /data/
 COPY --from=build --chown=1000:1000 --chmod=0700 /private-root/ /keys/

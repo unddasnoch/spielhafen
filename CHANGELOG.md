@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.1.3] - 2027-01-02
+
+### Added
+- Linux-Terminalinstallation mit `spielhafen status`, `start`, `stop`, `restart`, `update`, `uninstall` und `restore`. Die Deinstallation unterscheidet Panel, Paneldaten und bestätigte lokale Spielserver.
+
+### Changed
+- CasaOS wird für Heimnetz, lokalen Zugriff und VPS erkannt. Für lokales Panel und VPS bleibt die Docker-Portbindung auf Loopback beschränkt.
+
+### Fixed
+- Die automatisch registrierte CasaOS-App verwendet externe Docker-Volumes für Daten und Schlüssel, damit sich die App separat entfernen lässt.
+
+### Known issues
+- Die Verwaltung setzt eine neue Terminalinstallation voraus. Keine automatische Übernahme alter Container. Native CasaOS-Abnahme offen.
+
 ## Webinstaller · 2027-01-02
 
 - Neue Heimnetzinstallationen auf CasaOS werden mit `casaos-cli` als App registriert. Die Importvorlage enthält Name, Logo und HTTPS-Adresse. Bestehende Legacy-Container bleiben unverändert.
