@@ -2,7 +2,7 @@
 
 Installer: Versionsanzeige, Zugriffsauswahl Heimnetz/lokal/VPS und nummerierte LAN-Auswahl. Elf simulierte Terminalfälle, TypeScript, 305 Node-Tests (3 übersprungen), Docker-Build mit Go Race/Vet und Abbruch bei alter Containerkonfiguration geprüft. Wechsel von `latest` auf die aktuelle 2.x-Version freigegeben. Für 1.x ausdrücklich `:1.25.0` verwenden.
 
-CasaOS: Erster Nutzerbericht betrifft `latest` (1.x, HTTP). Nach LAN-Bindung und explizitem Host antwortete `/api/setup` mit 200. Native 2.x-Abnahme bleibt offen. Der Linux-Installer verwendet für `lan` lokale Schnittstellen statt der VPN-Standardroute, akzeptiert eine explizite LAN-IP und prüft die Docker-Bindung. Sieben Fälle mit simulierten Schnittstellen und Docker-CLI, 1.x mit isolierten HTTP-Anfragen (403/200), CasaOS-Compose mit 2.1.1 unter Docker Desktop, Fehlkonfiguration und lokaler 2.x-Build mit Go Race/Vet geprüft.
+CasaOS: Der Webinstaller registriert neue LAN-Installationen über `casaos-cli`. Der bisherige Legacy-Container bleibt unverändert. 18 simulierte Installerfälle einschließlich App-Registrierung, Abbruch und lokaler Installation bestanden. Generierte Compose-Konfiguration mit 2.1.2 auf Docker Desktop, isolierten Volumes, HTTPS und Neustart geprüft. Chrome DE/EN, manuelle CasaOS-Vorlage und Unraid-Prüfstand bestanden. Native CLI und Dashboard noch offen.
 
 Docker-Zugriff: strengere Prüfung isolierter Ziele und frühzeitige Ablehnung unbekannter Aktionen. Lokale Race-Tests mit eigenen Docker-Zielen, Rollenmatrix, zwei TLS-Agenten auf einer Docker-Engine, Widerruf, HTTPS-Einrichtung und Neuerstellung bestanden. Keine Änderungen an bestehenden Containern.
 

@@ -65,7 +65,11 @@ curl -fsSL https://unddasnoch.github.io/spielhafen-site/install.sh | sh
 > Spielhafen hat über den Docker-Socket weitreichende Rechte auf dem Host. Halte den Panelport **3443** privat. Für Mitspieler sind nur die benötigten Spielports vorgesehen.
 
 <details>
-<summary><strong>CasaOS mit VPN oder mehreren Netzwerkadressen</strong></summary>
+<summary><strong>CasaOS: App-Kachel, Legacy und LAN-Adresse</strong></summary>
+
+Bei einer Neuinstallation mit **1 · Heimnetz** erkennt das Skript `casaos-cli` und meldet Spielhafen über die App-Verwaltung an. Nach dem Start öffnest du **Apps → Spielhafen**. Daten und Schlüssel liegen in eigenen Docker-Volumes. Falls die Anmeldung fehlschlägt, prüfe zuerst das Dashboard. Für eine neue Installation ohne CLI gibt es die [Importvorlage](https://unddasnoch.github.io/spielhafen-site/install.html#install-casaos).
+
+**Bereits unter Legacy?** Die Installation bleibt erhalten. Unter **Apps → + → Externen Link hinzufügen** kannst du `Spielhafen` mit der bisherigen Paneladresse ohne Einrichtungscode und dem [Logo](https://unddasnoch.github.io/spielhafen-site/mark.svg) anlegen. Diese Verknüpfung öffnet das Panel. Die Containerverwaltung bleibt unter Legacy.
 
 Verwende die LAN-IP, über die du CasaOS erreichst. Reserviere sie nach Möglichkeit per DHCP im Router. Der LAN-Installer überspringt typische Tunnel- und Docker-Schnittstellen. Für eine **neue** Installation kannst du die Host-IP auch direkt angeben. Ersetze die Beispieladresse:
 

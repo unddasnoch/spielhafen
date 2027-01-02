@@ -1,5 +1,9 @@
 # Changelog
 
+## Webinstaller · 2027-01-02
+
+- Neue Heimnetzinstallationen auf CasaOS werden mit `casaos-cli` als App registriert. Die Importvorlage enthält Name, Logo und HTTPS-Adresse. Bestehende Legacy-Container bleiben unverändert.
+
 ## [2.1.2] - 2027-01-02
 
 ### Added

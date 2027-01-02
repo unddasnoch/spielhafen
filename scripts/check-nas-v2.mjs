@@ -57,6 +57,9 @@ try{
       assert.deepEqual(s.ports,[`${ip}:${port}:3000`]);
       assert.deepEqual(s.volumes,["/DATA/AppData/spielhafen-v2/data:/data","/DATA/AppData/spielhafen-v2/keys:/keys",`${socket}:${socket}`]);
       assert.equal(y["x-casaos"].port_map,port);
+      assert.equal(y["x-casaos"].hostname,ip);
+      assert.equal(y["x-casaos"].title.en_us,"Spielhafen");
+      assert.equal(y["x-casaos"].icon,"https://unddasnoch.github.io/spielhafen-site/mark.svg");
       checkRuntime(kind,[`--user=${s.user}`,`--cap-drop=${s.cap_drop}`,s.read_only&&"--read-only",`--security-opt=${s.security_opt}`,`--group-add=${s.group_add}`,`--pull=${s.pull_policy}`],s.environment);
     await p.click("#next");
     assert.equal(await p.locator("#instruction a.btn").getAttribute("href"),origin);

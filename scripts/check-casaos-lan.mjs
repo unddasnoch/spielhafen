@@ -1,6 +1,8 @@
 import {readFileSync} from "node:fs";
-import {spawnSync} from "node:child_process";
+import {execFileSync,spawnSync} from "node:child_process";
+import {randomUUID} from "node:crypto";
 import assert from "node:assert/strict";
+import {parse} from "yaml";
 
 // Run the installer's selection and Docker arguments without a socket or host access.
 const script=readFileSync("../spielhafen-site/install.sh","utf8").replaceAll("\r\n","\n");
@@ -55,4 +57,84 @@ check(multi,"",second,false,"1\n2\n","choose");
 check(links,"","127.0.0.1",false,"2\n","choose");
 check(links,"","127.0.0.1",false,"3\n","choose");
 check(links,"",lan,false,"1\n","choose",true);
+for(const scenario of ["ok","existing","invalid","failed","wrong-image","timeout","local"]){
+  const stub=`
+    curl(){ echo "${version} sha256:${"a".repeat(64)}"; }
+    ip(){ echo '2: eth0 inet ${lan}/24 scope global eth0'; }
+    sleep(){ :; }
+    cat >/usr/local/bin/casaos-cli <<'CLI'
+#!/bin/sh
+echo "$@" >&2
+case "$*" in
+  "app-management list apps") if [ "$CASE" = existing ]; then echo "spielhafen-v2 stopped"; fi ;;
+  "app-management install -d -f "*) [ "$CASE" != invalid ] ;;
+  "app-management install -f "*) cat "$4"; [ "$CASE" != failed ] ;;
+  "app-management show local spielhafen-v2 --yaml") touch /tmp/registered ;;
+  *) exit 9 ;;
+esac
+CLI
+    chmod +x /usr/local/bin/casaos-cli
+    docker(){
+      [ "$1" != --host ] || shift 2
+      case "$1" in
+        info|volume|pull) return 0 ;;
+        ps) if [ "$2" = --no-trunc ] && [ "$CASE" != timeout ]; then echo ${"b".repeat(64)}; fi ;;
+        image) if [ "$3" = -f ]; then echo expected; else echo ${version}; fi ;;
+        inspect) test -f /tmp/registered || exit 6; if [ "$CASE" = wrong-image ]; then echo other; else echo expected; fi ;;
+        run) echo docker-run >&2; echo fixture ;;
+        port) echo "${scenario==="local"?"127.0.0.1":lan}:3443" ;;
+        *) exit 5 ;;
+      esac
+    }
+    set -- ${scenario==="local"?"local":"lan"} auto
+  `;
+  const test=stub+script.replace("[ -t 1 ]","true").replace("[ -S /var/run/docker.sock ]","true")
+    .replace("$(stat -c %g /var/run/docker.sock)","1000").replace("i=0\nuntil","exit 0\ni=0\nuntil");
+  const run=spawnSync("docker",["run","--rm","--network","none","-i","-e","CASE="+scenario,
+    "golang:1.27.5-bookworm","sh"],{input:test,encoding:"utf8",timeout:20000});
+  assert.equal(run.status,["ok","local"].includes(scenario)?0:1,scenario+run.stderr);
+  assert.equal(run.stderr.includes("docker-run"),scenario==="local");
+  if(["existing","invalid","local"].includes(scenario))assert.doesNotMatch(run.stderr,/install -f/);
+  if(scenario==="ok"){
+    assert.match(run.stderr,/install -d -f[\s\S]*install -f/);
+    const app=parse(run.stdout.slice(run.stdout.indexOf("name: spielhafen-v2")));
+    const meta=app["x-casaos"],panel=app.services[meta.main];
+    assert.equal(meta.title.de_de,"Spielhafen");
+    assert.equal(`${meta.scheme}://${meta.hostname}:${meta.port_map}`,panel.environment.PANEL_ORIGIN);
+    assert.deepEqual(panel.ports,[`${lan}:3443:3000`]);
+    assert.equal(panel.image,"ghcr.io/unddasnoch/spielhafen@sha256:"+"a".repeat(64));
+    assert.deepEqual(panel.group_add,["1000"]);
+    assert.equal(panel.read_only,true);
+    assert.deepEqual(panel.cap_drop,["ALL"]);
+  }
+}
 console.log("LAN, VPN, Docker, menu, VPS, multiple addresses and version/binding mismatch OK (simulated release, interfaces and CLI)");
+
+if(process.env.SH_CASA_COMPOSE==="1"){
+  const docker=(...args)=>execFileSync("docker",args,{encoding:"utf8",timeout:60000}).trim();
+  const name="sh-app-"+randomUUID(),socket="/var/run/docker.sock";
+  const gid=docker("run","--rm","--network","none","-v",`${socket}:${socket}:ro`,"node:24-alpine","stat","-c","%g",socket);
+  const pinned=JSON.parse(docker("image","inspect","ghcr.io/unddasnoch/spielhafen:"+version))[0].RepoDigests[0];
+  const vars={ip:"127.0.0.1",name,pinned,url:"https://127.0.0.1:3443",gid};
+  const yaml=script.split("cat >docker-compose.yml <<EOF\n")[1].split("\nEOF")[0]
+    .replace(/\$(\w+)/g,(_,n)=>vars[n]).replace("127.0.0.1:3443:3000","127.0.0.1::3000");
+  const compose=(...args)=>execFileSync("docker",["compose","-p",name,"-f","-",...args],{input:yaml,timeout:60000});
+  try{
+    compose("up","-d","--pull","never");
+    const id=docker("ps","--no-trunc","-q","--filter","label=com.docker.compose.project="+name,"--filter","label=com.docker.compose.service=panel");
+    assert.equal(id.length,64);
+    assert.equal(docker("inspect","-f","{{.Image}}",id),docker("image","inspect","-f","{{.Id}}",pinned));
+    const probe=()=>{
+      const address=docker("port",id,"3000/tcp");
+      assert.match(address,/^127\.0\.0\.1:\d+$/);
+      const response=execFileSync("curl",["-ksSf","--retry","10","--retry-all-errors","--retry-delay","1",
+        "-H","Origin: "+vars.url,"-H","Host: 127.0.0.1:3443","-H","Content-Type: application/json",
+        "-d",'{"operation":"status"}',"https://"+address+"/api/v2/setup"],{encoding:"utf8",timeout:25000});
+      assert.equal(JSON.parse(response).step,0);
+    };
+    probe();
+    compose("restart");
+    probe();
+    console.log("Docker Compose: isolated volumes, image, HTTPS setup and restart OK");
+  }finally{compose("down","-v")}
+}
