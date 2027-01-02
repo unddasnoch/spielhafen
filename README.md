@@ -26,7 +26,7 @@
 ![Meine Server: Spielbilder, Online- und Offline-Status, Spielerzahlen, Auslastung und kopierbare Spieladressen mit Beispieldaten](docs/serverliste.jpg)
 
 > [!IMPORTANT]
-> **Stand v2.1.1:** Im Katalog kannst du Spielserver konfigurieren und Entwürfe speichern. Die allgemeine Installation direkt aus dem Katalog ist noch in Arbeit. Die Vorschau zeigt Beispieldaten.
+> **Stand v2.1.2:** Im Katalog kannst du Spielserver konfigurieren und Entwürfe speichern. Die allgemeine Installation direkt aus dem Katalog ist noch in Arbeit. Die Vorschau zeigt Beispieldaten.
 
 ## Installation
 
@@ -43,21 +43,19 @@ Wähle das System, auf dem Spielhafen laufen soll. Die Anleitung führt dich bis
 
 **Für das leere Panel einplanen:** 1 vCPU, 256 MiB RAM und 1 GB freier Speicher. Das Docker-Image läuft auf `linux/amd64`. Betriebssystem, Docker und [die einzelnen Spiele](https://unddasnoch.github.io/spielhafen-site/games.html) brauchen zusätzliche Ressourcen.
 
-### Schnellstart für Debian und Ubuntu
+### Schnellstart für Debian, Ubuntu, CasaOS und VPS
 
-Für eine **Neuinstallation auf einem x86-64-Rechner** mit `curl` und Administratorrechten. Das [Installationsskript](https://unddasnoch.github.io/spielhafen-site/install.sh) bereitet fehlende Pakete über APT vor, lädt das Image und startet das Panel. Wähle **einen** der beiden Befehle.
-
-**Auf demselben Rechner öffnen** · `https://127.0.0.1:3443`
+Für eine **Neuinstallation auf einem x86-64-Rechner** mit `curl` und Administratorrechten. Das [Installationsskript](https://unddasnoch.github.io/spielhafen-site/install.sh) zeigt die aktuelle stabile Version, bereitet fehlende Pakete über APT vor und prüft das geladene Image.
 
 ```sh
-curl -fsSL https://unddasnoch.github.io/spielhafen-site/install.sh | sh -s -- local auto
+curl -fsSL https://unddasnoch.github.io/spielhafen-site/install.sh | sh
 ```
 
-**Von einem anderen Gerät im Heimnetz öffnen** · Die private IPv4-Adresse wird automatisch ermittelt.
-
-```sh
-curl -fsSL https://unddasnoch.github.io/spielhafen-site/install.sh | sh -s -- lan auto
-```
+| Auswahl im Terminal | Zugriff |
+|---|---|
+| **1 · Heimnetz** | CasaOS oder NAS: private LAN-IP automatisch ermitteln, bei mehreren Adressen per Nummer auswählen |
+| **2 · Nur dieser Rechner** | Lokal unter `https://127.0.0.1:3443` |
+| **3 · VPS** | Privater SSH-Tunnel, den passenden Befehl zeigt der Installer an |
 
 1. Öffne die ausgegebene HTTPS-Adresse und vergleiche den Zertifikatsfingerabdruck mit der Terminalausgabe.
 2. Gib den privaten Einrichtungscode ein. Er gilt **zehn Minuten**.
@@ -69,7 +67,7 @@ curl -fsSL https://unddasnoch.github.io/spielhafen-site/install.sh | sh -s -- la
 <details>
 <summary><strong>CasaOS mit VPN oder mehreren Netzwerkadressen</strong></summary>
 
-Verwende die LAN-IP, über die du CasaOS erreichst. Reserviere sie nach Möglichkeit per DHCP im Router. Der LAN-Installer überspringt typische Tunnel- und Docker-Schnittstellen. Bei mehreren passenden Adressen stoppt er vor dem Containerstart. Für eine **neue** Installation kannst du die Host-IP selbst angeben. Ersetze die Beispieladresse:
+Verwende die LAN-IP, über die du CasaOS erreichst. Reserviere sie nach Möglichkeit per DHCP im Router. Der LAN-Installer überspringt typische Tunnel- und Docker-Schnittstellen. Für eine **neue** Installation kannst du die Host-IP auch direkt angeben. Ersetze die Beispieladresse:
 
 ```sh
 curl -fsSL https://unddasnoch.github.io/spielhafen-site/install.sh | sh -s -- lan auto 192.168.1.50
@@ -77,7 +75,7 @@ curl -fsSL https://unddasnoch.github.io/spielhafen-site/install.sh | sh -s -- la
 
 In CasaOS unter **Docker → Portbindung** und bei den Umgebungsvariablen müssen Host-IP und externer Port zusammenpassen. Beispiel für eine private LAN-Adresse:
 
-| Einstellung | Spielhafen 2.1.1 | Bestehendes 1.x mit `latest` |
+| Einstellung | Spielhafen 2.1.2 | Bestehendes 1.x mit `1.25.0` |
 |---|---|---|
 | Docker-Portbindung | `192.168.1.50:3443:3000/tcp` | `192.168.1.50:3443:3000/tcp` |
 | `PANEL_PUBLIC_HOST` | `192.168.1.50:3443` | `192.168.1.50:3443` |
@@ -124,20 +122,20 @@ Paper ist eine Variante von Minecraft Java. Dune: Awakening und Space Engineers 
 
 ## Update
 
-**Von 2.0 oder 2.1.0 auf 2.1.1**
+**Von 2.0 oder 2.1 auf 2.1.2**
 
 1. Stoppe das Panel. Sichere Daten und Schlüssel getrennt und notiere die bisherigen Volume-Zuordnungen.
 2. Ändere in deiner bestehenden Konfiguration nur das Image:
 
    ```text
-   ghcr.io/unddasnoch/spielhafen:2.1.1
+   ghcr.io/unddasnoch/spielhafen:2.1.2
    ```
 
 3. Erstelle den Panel-Container neu. Behalte Speicherorte, Rechte, IP-Adresse und Port bei.
 4. Prüfe Zertifikat und Anmeldung. Erscheint unerwartet die Ersteinrichtung, **stoppe das Panel** und prüfe beide Volume-Zuordnungen.
 
 > [!CAUTION]
-> **Du nutzt noch 1.x?** Der Docker-Tag `latest` bleibt bei 1.25.0. Binde keine 1.x-Daten oder Schlüssel in 2.x ein. Für einen separaten Test brauchst du neue Speicherorte und einen freien Port.
+> **Du nutzt noch 1.x?** Stelle vor dem nächsten Image-Update auf `ghcr.io/unddasnoch/spielhafen:1.25.0` um. `latest` und `2` zeigen auf die aktuelle stabile 2.x-Version. Binde keine 1.x-Daten oder Schlüssel in 2.x ein. Für einen separaten Test brauchst du neue Speicherorte und einen freien Port.
 >
 > [Anleitung für 1.x](https://github.com/unddasnoch/spielhafen/blob/v1.25.0/README.md) · [Release 1.25.0](https://github.com/unddasnoch/spielhafen/releases/tag/v1.25.0)
 

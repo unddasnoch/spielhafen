@@ -19,6 +19,9 @@ import (
 )
 
 func main() {
+	if os.Getenv("PANEL_IN_CONTAINER") == "1" && os.Getenv("PANEL_PREVIEW") != "1" && os.Getenv("PANEL_V2_ROOT") == "" {
+		log.Fatal("legacy configuration: use ghcr.io/unddasnoch/spielhafen:1.25.0 with the original volumes; no automatic migration")
+	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 	if len(os.Args) == 2 && os.Args[1] == "agent" {

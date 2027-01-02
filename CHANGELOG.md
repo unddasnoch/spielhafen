@@ -1,12 +1,22 @@
 # Changelog
 
-## Unveröffentlicht
+## [2.1.2] - 2027-01-02
+
+### Added
+- Der Terminal-Installer bietet Heimnetz, nur diesen Rechner und VPS mit SSH-Tunnel an. Er zeigt die stabile Version vor der Installation an und verwendet den Digest aus dem GitHub-Release.
+
+### Changed
+- `latest` und `2` folgen der aktuellen stabilen 2.x-Version. Bestehende 1.x-Installationen vor dem nächsten Pull ausdrücklich auf `ghcr.io/unddasnoch/spielhafen:1.25.0` festlegen. Es gibt keine automatische Migration.
+
+### Fixed
 
 - CasaOS: LAN-IP, externer Port und Paneladresse gemeinsam konfigurieren. Der 2.x-Quellstand prüft einen optionalen `PANEL_PUBLIC_HOST` gegen `PANEL_ORIGIN`. Der 1.x-Quellstand vermeidet ungeprüfte Container-Links und erklärt bei HTTP 403 die Docker-Portbindung.
 - Die Docker-Steuerung lehnt unbekannte Aktionen vor dem Docker-Zugriff ab und prüft bei isolierten Zielen zusätzliche Hostrechte, Geräte und Portfreigaben.
 - Einheitliche HTTP-Schutzregeln für Panel, API und Fehlerantworten. Git und Docker schließen weitere private Dateitypen aus.
 - Versionsangaben im Panel folgen der Paketversion. Die Live-Prüfung für Serverkennzahlen, Benutzer und Sitzungen folgt der neuen Navigation.
 
+### Known issues
+- Alte Containerkonfigurationen sind nicht direkt mit 2.x kompatibel. Native Plattformabnahme und allgemeine Spielinstallation bleiben offen.
 ## [2.1.1] - 2027-01-02
 
 ### Added

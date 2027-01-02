@@ -1344,7 +1344,7 @@ function PanelUpdateCard(){
   return <section className="system-section">
     <h2>Panel aktualisieren</h2>
     {!info?<p className="setting-note">Panel-Status wird geprüft …</p>:
-      !info.supported?<p className="setting-note">Selbstupdate ist nur verfügbar, wenn dieses Panel aus `ghcr.io/unddasnoch/spielhafen:latest` läuft. Bei einer Quellcode-Installation bitte Git und Docker Compose manuell aktualisieren.</p>:
+      !info.supported?<p className="setting-note">Selbstupdate ist nur verfügbar, wenn dieses Panel aus `ghcr.io/unddasnoch/spielhafen:1.25.0` läuft. Bei einer Quellcode-Installation bitte Git und Docker Compose manuell aktualisieren.</p>:
       <><p>Das Panel lädt das neue GHCR-Image, übernimmt Volumes, Ports und Einstellungen, prüft den neuen Container und entfernt erst danach die alte Version. Spielserver und Datenvolumes laufen weiter.</p>
         <div className="form-actions"><button disabled={busy} onClick={()=>void update()}>{busy?"Wird aktualisiert …":"Panel-Update starten"}</button></div></>}
     {message&&<p role="status" className="setting-note">{message}</p>}

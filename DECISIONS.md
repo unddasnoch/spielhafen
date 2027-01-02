@@ -1,12 +1,16 @@
 # Entscheidungen
 
+## 2.1.2 · Stabile Version und Installation
+
+`latest` und `2` sollen nach ausdrücklicher Freigabe auf das aktuelle stabile 2.x-Release zeigen. Der 1.25.0-Digest bleibt unter `:1.25.0` verfügbar. Keine Migration von 1.x-Volumes. Beim Erstellen eines stabilen GitHub-Releases vor Veröffentlichung `spielhafen-release.txt` mit der Zeile `VERSION sha256:DIGEST` (ohne v, mit abschließendem LF) und die Unraid-Vorlage hochladen. Der Release-Workflow prüft das aktuelle Release und den GHCR-Digest vor der Umschaltung. Der Schnellinstaller prüft die Versionsangabe am heruntergeladenen Image. Webseiten, XML, Compose und Installationsskripte vor jeder Veröffentlichung mit `node scripts/platforms.mjs` abgleichen.
+
 ## Docker-Zugriff des Panels
 
 Der lokale Docker-Socket ist ein bewusster Vertrauenspunkt mit weitreichenden Hostrechten. Das Panel bleibt privat. Die API nimmt keine freien Docker-Befehle an. Rollen und Serverzuordnung werden vor der Ausführung geprüft. Für isolierte Ziele prüft die Engine zusätzlich Identität, Eigentümer, Image, Volume und Hostkonfiguration. Ziele mit fremden Prozess-, IPC- oder UTS-Namensräumen, zusätzlichen Geräten, geerbten Volumes oder automatischer Portveröffentlichung werden abgewiesen. Es gibt keine automatische Umkonfiguration oder Löschung. Die lesende Bestandsanzeige bleibt getrennt.
 
 ## Linux-Schnellinstallation und Versionsprüfung
 
-Der Linux-Einzeiler prüft das nachgeladene Vorbereitungsskript vor APT und verwendet einen festen GHCR-Digest für das Panel. Bei einem Release die veröffentlichte Manifest-ID von Versions- und Commit-Tag vergleichen, dann `image` und `digest` gemeinsam in `spielhafen-site/install.sh` setzen. Bei Änderungen an `prepare.sh` erst den Inhalt prüfen und danach die Prüfsumme aktualisieren. `node scripts/platforms.mjs` prüft die Versionsangaben, die Prüfsumme und beide XML-Kopien. Diese Kontrollen setzen Vertrauen in das zuerst geladene Installationsskript voraus. Der Docker-Socket bleibt privilegiert; das Panel gehört ins private Netz.
+Der Linux-Einzeiler prüft das nachgeladene Vorbereitungsskript vor APT und verwendet den festen GHCR-Digest aus dem aktuellen Release. Bei Änderungen an `prepare.sh` erst den Inhalt prüfen und danach die Prüfsumme aktualisieren. `node scripts/platforms.mjs` prüft die Versionsangaben, die Prüfsumme und beide XML-Kopien. Diese Kontrollen setzen Vertrauen in das zuerst geladene Installationsskript voraus. Der Docker-Socket bleibt privilegiert; das Panel gehört ins private Netz.
 
 ## 02.01.2027 · Spieladressen in 2.1
 

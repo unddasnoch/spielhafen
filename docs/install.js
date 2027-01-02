@@ -97,10 +97,10 @@ function renderUnraid(){
       <div class="unraid-card">
         <ol>
           <li>Öffne <strong>Docker → Add Container</strong>. Wähle bei <strong>Template</strong> zuerst <strong>User Templates → Spielhafen</strong>. Falls die Vorlage noch nicht vorhanden ist, klicke einfach auf <strong>Add Container</strong> ohne Vorlage.</li>
-          <li>Trage die folgenden Werte in das Formular ein. Nicht aufgeführte Standardfelder lässt du unverändert. Unraid lädt <code>ghcr.io/unddasnoch/spielhafen:latest</code> beim Erstellen automatisch:
+          <li>Trage die folgenden Werte in das Formular ein. Nicht aufgeführte Standardfelder lässt du unverändert. Unraid lädt <code>ghcr.io/unddasnoch/spielhafen:1.25.0</code> beim Erstellen automatisch:
             <div class="unraid-fields">
               <div><b>Name</b><code>spielhafen</code></div>
-              <div><b>Repository</b><code>ghcr.io/unddasnoch/spielhafen:latest</code></div>
+              <div><b>Repository</b><code>ghcr.io/unddasnoch/spielhafen:1.25.0</code></div>
               <div><b>Network Type</b><code>bridge</code></div>
               <div><b>WebUI / Port</b><code>3000 → 3000/TCP</code></div>
               <div><b>Path: /data</b><code>/mnt/user/appdata/spielhafen/data</code></div>

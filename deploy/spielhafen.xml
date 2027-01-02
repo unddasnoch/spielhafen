@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Container version="2">
   <Name>Spielhafen</Name>
-  <Repository>ghcr.io/unddasnoch/spielhafen:latest</Repository>
+  <Repository>ghcr.io/unddasnoch/spielhafen:1.25.0</Repository>
   <Registry>https://ghcr.io</Registry>
   <Network>bridge</Network>
   <Config Name="Heimnetz-IP für Spieladressen" Target="GAME_LAN_IP" Description="IPv4 des Hosts ohne Port" Type="Variable" Display="always" Required="false" Mask="false"></Config>

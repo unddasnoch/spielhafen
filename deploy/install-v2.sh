@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+echo "Spielhafen 2.1.2 · Linux amd64"
 cd "$(dirname "$0")/.."
 fail(){ echo "$1" >&2; exit 1; }
 [ "$(uname -sm)" = "Linux x86_64" ] || fail 'Linux x86-64 erforderlich / Linux x86-64 required'
@@ -22,6 +23,6 @@ for vol in spielhafen-preview_data spielhafen-preview_keys; do
  if docker volume inspect "$vol" >/dev/null 2>&1; then fail 'Vorschau vorhanden. Update-Anleitung prüfen / Existing preview. See update instructions'; fi
 done
 if [ "${1:-}" = --check ]; then echo "OK: Linux amd64, Docker, Compose, $PANEL_HTTPS_PORT"; exit 0; fi
-docker pull ghcr.io/unddasnoch/spielhafen:2.1.1
+docker pull ghcr.io/unddasnoch/spielhafen:2.1.2
 compose up -d --pull never
 echo "https://127.0.0.1:$PANEL_HTTPS_PORT · TLS: /keys/panel.crt · Code: /data/setup-code.txt"

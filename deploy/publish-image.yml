@@ -21,15 +21,13 @@ jobs:
           docker build --platform linux/amd64 -f deploy/Dockerfile --target registry \
             --label org.opencontainers.image.source=https://github.com/unddasnoch/spielhafen \
             --label org.opencontainers.image.revision="$GITHUB_SHA" \
-            -t ghcr.io/unddasnoch/spielhafen:latest .
+            -t "ghcr.io/unddasnoch/spielhafen:legacy-$GITHUB_SHA" .
       - name: Verify clean installation
-        run: node scripts/check-clean-image.mjs ghcr.io/unddasnoch/spielhafen:latest
-      - name: Publish commit and latest
+        run: node scripts/check-clean-image.mjs "ghcr.io/unddasnoch/spielhafen:legacy-$GITHUB_SHA"
+      - name: Publish legacy build
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           image=ghcr.io/unddasnoch/spielhafen
-          docker tag "$image:latest" "$image:sha-$GITHUB_SHA"
-          docker push "$image:sha-$GITHUB_SHA"
-          docker push "$image:latest"
+          docker push "$image:legacy-$GITHUB_SHA"

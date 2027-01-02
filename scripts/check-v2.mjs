@@ -18,6 +18,9 @@ try{
   writeFileSync(join(dir,"backend/openapi.json"),JSON.stringify(spec));
   assert.throws(()=>execFileSync(process.execPath,[resolve("frontend/generate.mjs"),"--check"],{cwd:dir,stdio:"pipe"}),e=>e.status===1);
 }finally{rmSync(dir,{recursive:true,force:true})}
+const legacy=spawnSync("docker",["run","--rm","--network","none","-e","PANEL_IN_CONTAINER=1",image],{encoding:"utf8",timeout:10000});
+assert.equal(legacy.status,1);
+assert.match(legacy.stderr,/legacy configuration.*1\.25\.0/);
 for(const mode of ["engine_unavailable","maintenance","invalid_config"]){
   const name="sh-v2-"+randomUUID();
   const flags=mode==="maintenance"?["-e","PANEL_MAINTENANCE=1"]:mode==="invalid_config"?["-e","PANEL_PORT=bad"]:[];

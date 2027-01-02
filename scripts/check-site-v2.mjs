@@ -76,7 +76,8 @@ try{
       }
       if(["linux","vps","casaos"].includes(platform)){
        const commands=p.locator("#guide > section pre");
-       assert.equal(await commands.first().textContent(),"curl -fsSL https://unddasnoch.github.io/spielhafen-site/install.sh | sh -s -- "+(platform==="casaos"?"lan":"local")+" auto");
+       assert.equal(await commands.first().textContent(),"curl -fsSL https://unddasnoch.github.io/spielhafen-site/install.sh | sh");
+       assert((await p.locator("#guide > section h3").innerText()).includes(meta.stable));
        assert.equal(await commands.nth(1).isVisible(),false);
        if(platform==="casaos")assert.match(await commands.nth(1).textContent(),/lan auto 192\.168\.1\.50$/);
        await fit();

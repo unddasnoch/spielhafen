@@ -813,7 +813,7 @@ function invalidateDockerStatus(){ dockerStatusCache=undefined; }
 async function dockerCli(args:string[],opts:{timeout?:number;env?:NodeJS.ProcessEnv}={}){
   return await execFileAsync("docker",args,{timeout:opts.timeout??30000,maxBuffer:4*1024*1024,windowsHide:true,env:opts.env??process.env});
 }
-const PANEL_UPDATE_IMAGE="ghcr.io/unddasnoch/spielhafen:latest";
+const PANEL_UPDATE_IMAGE="ghcr.io/unddasnoch/spielhafen:1.25.0";
 type PanelContainerInspect={
   Name:string;Config:{Image:string;Env?:string[];Cmd?:string[]|null;Entrypoint?:string[]|null;Labels?:Record<string,string>;User?:string;WorkingDir?:string};
   HostConfig:{Binds?:string[];GroupAdd?:string[];NetworkMode?:string;Privileged?:boolean;Init?:boolean;RestartPolicy?:{Name?:string;MaximumRetryCount?:number};PortBindings?:Record<string,{HostIp?:string;HostPort?:string}[]|null>};

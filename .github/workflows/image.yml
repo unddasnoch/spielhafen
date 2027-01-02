@@ -2,7 +2,9 @@ name: Spielhafen Docker image
 
 on:
   push:
-    tags: ['v2.1.1']
+    tags: ['v2.*.*']
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -11,40 +13,72 @@ permissions:
 
 concurrency:
   group: spielhafen-image
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   publish:
-    if: github.ref == 'refs/tags/v2.1.1'
+    if: github.event_name != 'release' && startsWith(github.ref, 'refs/tags/v2.')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
 
+      - name: Validate stable version
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          [[ "$version" =~ ^2\.[0-9]+\.[0-9]+$ ]]
+          test "$version" = "$(jq -r .version package.json)"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
       - name: Build Linux amd64
         run: |
           docker build --platform linux/amd64 -f deploy/Dockerfile.v2 --target runtime \
             --label org.opencontainers.image.source=https://github.com/unddasnoch/spielhafen \
             --label org.opencontainers.image.revision="$GITHUB_SHA" \
-            -t ghcr.io/unddasnoch/spielhafen:2.1.1 .
+            --label org.opencontainers.image.version="$VERSION" \
+            -t "ghcr.io/unddasnoch/spielhafen:$VERSION" .
 
       - name: Verify clean installation
         run: |
           id=$(docker run -d --user 0:0 --cap-drop ALL --cap-add CHOWN --cap-add FOWNER --cap-add SETUID --cap-add SETGID \
             --security-opt no-new-privileges:true --read-only -e PANEL_UNRAID=1 -e PANEL_PORT=3443 \
-            -v /data -v /keys -v /var/run/docker.sock:/var/run/docker.sock ghcr.io/unddasnoch/spielhafen:2.1.1)
+            -v /data -v /keys -v /var/run/docker.sock:/var/run/docker.sock "ghcr.io/unddasnoch/spielhafen:$VERSION")
           trap 'docker rm -fv "$id"' EXIT
           ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$id")
           curl --retry 5 --retry-connrefused -kfsS -H "Origin: https://$ip:3443" -H 'Content-Type: application/json' \
             -d '{"operation":"status"}' "https://$ip:3443/api/v2/setup" | grep -q '"step":0'
 
-      - name: Publish 2.1 without redirecting existing 1.x installations
+      - name: Preserve the legacy image and publish the tested version
         env:
           GH_TOKEN: ${{ secrets.OPENCODE }}
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           image=ghcr.io/unddasnoch/spielhafen
-          docker tag "$image:2.1.1" "$image:sha-$GITHUB_SHA"
+          legacy=$(jq -r .digest deploy/platforms.json)
+          docker buildx imagetools create --prefer-index=false -t "$image:1.25.0" "$image@$legacy"
+          docker pull "$image:1.25.0"
+          docker image inspect "$image:1.25.0" -f '{{range .RepoDigests}}{{println .}}{{end}}' | grep -Fx "$image@$legacy"
+          docker tag "$image:$VERSION" "$image:sha-$GITHUB_SHA"
           docker push "$image:sha-$GITHUB_SHA"
-          docker push "$image:2.1.1"
+          docker push "$image:$VERSION"
+  promote:
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    steps:
+      - name: Promote only the current stable release
+        env:
+          GH_TOKEN: ${{ secrets.OPENCODE }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v2\.[0-9]+\.[0-9]+$ ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$TAG"
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p spielhafen-release.txt
+          read -r version digest < spielhafen-release.txt
+          test "v$version" = "$TAG"
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          image=ghcr.io/unddasnoch/spielhafen
+          docker pull "$image:$version"
+          docker image inspect "$image:$version" -f '{{range .RepoDigests}}{{println .}}{{end}}' | grep -Fx "$image@$digest"
+          docker buildx imagetools create --prefer-index=false -t "$image:2" -t "$image:latest" "$image@$digest"
