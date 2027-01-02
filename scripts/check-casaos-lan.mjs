@@ -13,6 +13,26 @@ const links=`2: enp2s0    inet ${lan}/24 brd 192.168.1.255 scope global enp2s0
 5: br-abc    inet 172.18.0.1/16 scope global br-abc`;
 const multi=links+`\n6: wlan0    inet ${second}/24 scope global wlan0`;
 const version=JSON.parse(readFileSync("deploy/platforms.json")).stable;
+const diagnostic=spawnSync("docker",["run","--rm","--network","none","-i","golang:1.27.5-bookworm","sh"],{
+  input:`set -- --check
+docker(){
+  shift 2
+  case "$*" in
+    info) ;;
+    "volume ls -q") printf '%s\\n' unrelated spielhafen-preview_data spielhafen-preview_keys ;;
+    "ps -a --format "*) echo spielhafen-preview ;;
+    "ps -aq --filter volume=spielhafen-preview_data") echo fixture ;;
+    "ps -aq --filter volume=spielhafen-preview_keys") ;;
+    *) exit 99 ;;
+  esac
+}
+${script}`,encoding:"utf8",timeout:20000});
+assert.equal(diagnostic.status,0,diagnostic.stderr);
+assert.match(diagnostic.stderr,/spielhafen-preview_data .*attached/);
+assert.match(diagnostic.stderr,/spielhafen-preview_keys .*detached/);
+assert.match(diagnostic.stderr,/Docker-Container: spielhafen-preview/);
+assert.doesNotMatch(diagnostic.stderr,/unrelated/);
+assert.match(diagnostic.stdout,/No changes/);
 const simulated=script.replace("token=$(openssl rand -hex 16)","token=fixturetoken")
   .replace('d cp "$id:/app/spielhafen" "$tmp/spielhafen"', 'echo binding-ok; exit 0');
 function check(addresses,requested,expected,wrongBinding=false,answers="",mode="lan",badVersion=false){
@@ -99,6 +119,7 @@ CLI
     "golang:1.27.5-bookworm","sh"],{input:test,encoding:"utf8",timeout:20000});
   assert.equal(run.status,["ok","local","vps"].includes(scenario)?0:1,scenario+run.stderr);
   assert.equal(run.stderr.includes("docker-run"),false);
+  if(scenario==="existing")assert.match(run.stderr,/CasaOS-App: spielhafen-v2/);
   if(["existing","invalid"].includes(scenario))assert.doesNotMatch(run.stderr,/install -f/);
   if(run.status===0){
     assert.match(run.stderr,/install -d -f[\s\S]*install -f/);

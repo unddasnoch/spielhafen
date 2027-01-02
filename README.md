@@ -93,6 +93,16 @@ Bei einer bestehenden Installation keine Neuinstallation starten. Erhalte Image,
 
 </details>
 
+### Vorhandene Installation prüfen
+
+Wenn der Schnellinstaller nach dem Entfernen eines Containers abbricht, zeigt diese Prüfung mögliche Ursachen an. Sie installiert und löscht nichts:
+
+```sh
+curl -fsSL https://unddasnoch.github.io/spielhafen-site/install.sh | sh -s -- --check
+```
+
+Auch Volumes ohne zugeordneten Container können Daten und Schlüssel enthalten. Bewahre beide auf, bis du ihre Herkunft geklärt hast.
+
 ### Linux-Terminal ab 2.1.3
 
 Neue Installationen über den Schnellstart richten `/usr/local/bin/spielhafen` ein (Python 3, Administratorrechte). Der Befehl prüft die gespeicherte Container-ID und die Volume-Zuordnung. Frühere Installationen, Unraid und manuell importierte Apps bleiben bei ihren bisherigen Verwaltungswegen.
