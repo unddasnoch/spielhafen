@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import sqlite3
 import stat
 import subprocess
@@ -18,12 +19,13 @@ ROOT = Path("/var/lib/spielhafen-cli")
 STATE = ROOT / "installation.json"
 NAME = "spielhafen-preview"
 APP = "spielhafen-v2"
+CASA_ROOT = Path("/var/lib/spielhafen-casa")
 LABEL = "local.spielhafen.installation"
 OWNER = "local.spielhafen.owner"
 REPO = "ghcr.io/unddasnoch/spielhafen"
 RELEASE = "https://github.com/unddasnoch/spielhafen/releases/latest/download/spielhafen-release.txt"
 SOCKET = "/var/run/docker.sock"
-HELP = "spielhafen status | start | stop | restart | update | web-updates | uninstall | restore"
+HELP = "spielhafen status | start | stop | restart | update | web-updates | repair-casa | uninstall | restore"
 
 
 def require(ok, message="Zuordnung unsicher / Ownership check failed"):
@@ -61,7 +63,31 @@ def volume(name, label, owner):
     return v
 
 
+def casa_paths():
+    return [CASA_ROOT / name for name in ("data", "keys")]
+
+
+def create_paths(token):
+    require(re.fullmatch("[a-f0-9]{32}", token) and CASA_ROOT.parent.resolve() == CASA_ROOT.parent)
+    CASA_ROOT.mkdir(mode=0o700)
+    (CASA_ROOT / "installation").write_text(token)
+    for path in casa_paths():
+        path.mkdir(mode=0o700)
+        os.chown(path, 1000, 1000)
+
+
 def stores(s):
+    if s.get("bind"):
+        require(s["compose"] and CASA_ROOT.resolve() == CASA_ROOT and CASA_ROOT.stat().st_uid == 0
+                and CASA_ROOT.stat().st_mode & 0o777 == 0o700
+                and (CASA_ROOT / "installation").read_text() == s["token"])
+        result = []
+        for path in casa_paths():
+            st = path.lstat()
+            require(stat.S_ISDIR(st.st_mode) and not path.is_mount() and st.st_uid == st.st_gid == 1000
+                    and st.st_mode & 0o777 == 0o700)
+            result.append(dict(Name=str(path), Mountpoint=str(path), inode=st.st_ino, bind=True))
+        return result
     return [volume(name, LABEL, s["token"]) for name in s["volumes"]]
 
 
@@ -75,6 +101,7 @@ def panel(s, register=False):
     c = inspect("container", NAME)
     cfg, host = c["Config"], c["HostConfig"]
     mounts = {m["Destination"]: (m["Type"], m.get("Name") or m["Source"]) for m in c["Mounts"]}
+    sources = [("bind", str(path)) for path in casa_paths()] if s.get("bind") else [("volume", v) for v in s["volumes"]]
     require(c["Name"] == "/" + NAME and cfg["Labels"].get(LABEL) == s["token"]
             and cfg["Image"] == s["image"] and cfg["User"] == "1000:1000"
             and not host["Privileged"] and host["ReadonlyRootfs"] and not host["CapAdd"]
@@ -82,7 +109,7 @@ def panel(s, register=False):
             and any(opt in ("no-new-privileges", "no-new-privileges:true")
                     for opt in host["SecurityOpt"] or [])
             and host["PortBindings"] == {"3000/tcp": [{"HostIp": s["ip"], "HostPort": "3443"}]}
-            and mounts == {"/data": ("volume", s["volumes"][0]), "/keys": ("volume", s["volumes"][1]),
+            and len(c["Mounts"]) == 3 and mounts == {"/data": sources[0], "/keys": sources[1],
                            SOCKET: ("bind", SOCKET)})
     if not register:
         require(c["Id"] == s["id"])
@@ -111,6 +138,9 @@ def register(args):
              volumes=[base + "_data", base + "_keys"],
              compose=sys.stdin.read() if kind == "yes" else "")
     require(bool(s["compose"]) == (kind == "yes"))
+    if kind == "yes" and all(f"{path}:/{path.name}" in s["compose"] for path in casa_paths()):
+        s["bind"] = True
+        s["volumes"] = [str(path) for path in casa_paths()]
     stores(s)
     require(panel(s, True)["Id"] == cid)
     save(s)
@@ -154,7 +184,8 @@ def launch(s, applying=False):
             casa(*args, "-f", f.name)
         def started():
             ids = docker("ps", "-q", "--no-trunc", "--filter", "label="+LABEL+"="+s["token"])
-            return len(ids) == 64 and inspect("container", ids)["Config"]["Image"] == image
+            return (len(ids) == 64 and (not applying or ids != s["id"])
+                    and inspect("container", ids)["Config"]["Image"] == image)
         wait(started)
     else:
         docker("run", "-d", "--name", NAME, "--restart", "unless-stopped",
@@ -168,6 +199,57 @@ def launch(s, applying=False):
     s["id"] = panel(s, True)["Id"]
     save(s)
     ready(s)
+
+
+def repair_casa(s):
+    require(s["compose"] and not s.get("bind") and s["volumes"] == [APP+"_data", APP+"_keys"])
+    original = panel(s)
+    require(original["State"]["Running"] and not CASA_ROOT.exists()
+            and original["Config"]["Labels"].get("org.opencontainers.image.version") == "2.1.3")
+    old = stores(s)
+    needed = 0
+    for v in old:
+        exclusive(v, s["id"])
+        needed += int(run("du", "-skx", "--", v["Mountpoint"]).split()[0])*1024
+    require(shutil.disk_usage(CASA_ROOT.parent).free > needed + 64*1024*1024, "Speicherplatz / Disk space")
+    data, keys = (Path(v["Mountpoint"]) for v in old)
+    for path in (data/"active.json", keys/"panel.crt", keys/"panel.key.pem"):
+        require(path.is_file() and path.resolve() == path, "Daten und Schlüssel prüfen / Check data and keys")
+    before, sep, after = s["compose"].partition("\nvolumes:\n")
+    require(sep and "\nx-casaos:" in after and before.count(" - data:/data") == before.count(" - keys:/keys") == 1)
+    for path in casa_paths():
+        before = before.replace(f" - {path.name}:/{path.name}", f" - {path}:/{path.name}")
+    next_state = dict(s, bind=True, volumes=list(map(str, casa_paths())),
+                      compose=before+"\nx-casaos:"+after.split("\nx-casaos:", 1)[1])
+    backup = ROOT / "before-casa-repair.json"
+    require(not backup.exists())
+    print("CasaOS: CLI aktualisieren, Panel kurz stoppen, Daten und Schlüssel kopieren. Originalvolumes bleiben erhalten.")
+    print("Kopie / Copy:", needed//1024, "KiB →", CASA_ROOT)
+    print("Stop panel briefly and copy data and keys. Original volumes are retained.")
+    confirm("REPAIR CASAOS")
+    panel(s)
+    require(stores(s) == old)
+    create_paths(s["token"])
+    shutil.copyfile(STATE, backup)
+    if Path(__file__) != Path("/usr/local/bin/spielhafen"):
+        run("install", "-m", "0755", "--", __file__, "/usr/local/bin/spielhafen")
+    docker("stop", s["id"])
+    try:
+        require(not panel(s)["State"]["Running"])
+        for v, dest in zip(old, casa_paths()):
+            exclusive(v, s["id"])
+            src = Path(v["Mountpoint"])
+            require(src.resolve() == src and src.is_dir())
+            run("cp", "-a", "--one-file-system", "--", str(src)+"/.", str(dest), timeout=900)
+            run("diff", "-qr", "--no-dereference", "--", str(src), str(dest), timeout=900)
+        stores(next_state)
+        launch(next_state, applying=True)
+    except BaseException:
+        print("Originale erhalten / Originals preserved:", backup, *s["volumes"], file=sys.stderr)
+        if docker("ps", "-aq", "--no-trunc", "--filter", "name=^/"+NAME+"$") == s["id"]:
+            docker("start", s["id"])
+        raise
+    print("CasaOS: HTTPS OK. Originale erhalten / Originals retained:", *s["volumes"])
 
 
 def update(s, requested=None):
@@ -291,6 +373,19 @@ def games(data):
 
 
 def exclusive(v, cid):
+    if v.get("bind"):
+        ids = docker("ps", "-aq", "--no-trunc").split()
+        users = []
+        for ident in ids:
+            for mount in inspect("container", ident)["Mounts"]:
+                if not mount.get("Source"):
+                    continue
+                path = Path(mount["Source"])
+                target = Path(v["Name"])
+                if path == target or path in target.parents or target in path.parents:
+                    users.append(ident)
+        require(users == [cid], "Shared bind mount")
+        return
     require(docker("ps", "-aq", "--no-trunc", "--filter", "volume="+v["Name"]) == cid,
             "Volume wird geteilt / Shared volume")
 
@@ -359,18 +454,28 @@ def uninstall(s):
         docker("rm", game)
         require(inspect("volume", v["Name"]) == v)
         docker("volume", "rm", v["Name"])
-    for v in volumes:
-        require(inspect("volume", v["Name"]) == v)
-        docker("volume", "rm", v["Name"])
+    if s.get("bind"):
+        require(stores(s) == volumes and shutil.rmtree.avoids_symlink_attacks)
+        require(not any(line.split()[4].startswith(str(CASA_ROOT)+"/")
+                        for line in Path("/proc/self/mountinfo").read_text().splitlines()))
+        for path in casa_paths():
+            shutil.rmtree(path)
+        (CASA_ROOT / "installation").unlink()
+        CASA_ROOT.rmdir()
+    else:
+        for v in volumes:
+            require(inspect("volume", v["Name"]) == v)
+            docker("volume", "rm", v["Name"])
     STATE.unlink()
-    ROOT.rmdir()
+    if not any(ROOT.iterdir()):
+        ROOT.rmdir()
     Path(__file__).unlink()
 
 
 def main():
     os.umask(0o077)
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
-    if cmd not in ("status", "start", "stop", "restart", "update", "uninstall", "restore", "_register", "web-updates", "_web_update"):
+    if cmd not in ("status", "start", "stop", "restart", "update", "uninstall", "restore", "_register", "web-updates", "_web_update", "repair-casa", "_casa_paths"):
         print(HELP)
         return
     if os.geteuid():
@@ -381,6 +486,10 @@ def main():
     require(not ROOT.is_symlink() and ROOT.stat().st_uid == 0 and not ROOT.stat().st_mode & 0o077)
     lock = os.open(ROOT, os.O_RDONLY)
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    if cmd == "_casa_paths":
+        require(not STATE.exists() and len(sys.argv) == 3)
+        create_paths(sys.argv[2])
+        return
     if cmd == "_register":
         register(sys.argv[2:])
         return
@@ -407,6 +516,8 @@ def main():
             enable_web_updates(s)
     elif cmd == "web-updates":
         enable_web_updates(s)
+    elif cmd == "repair-casa":
+        repair_casa(s)
     elif cmd == "_web_update":
         web_update(s)
     elif cmd == "uninstall":

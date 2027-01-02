@@ -34,7 +34,9 @@ assert.match(diagnostic.stderr,/Docker-Container: spielhafen-preview/);
 assert.doesNotMatch(diagnostic.stderr,/unrelated/);
 assert.match(diagnostic.stdout,/No changes/);
 const simulated=script.replace("token=$(openssl rand -hex 16)","token=fixturetoken")
-  .replace('d cp "$id:/app/spielhafen" "$tmp/spielhafen"', 'echo binding-ok; exit 0');
+  .replace('if [ "$casa" = no ]; then\n  : >docker-compose.yml','echo binding-ok; exit 0\nif [ "$casa" = no ]; then\n  : >docker-compose.yml')
+  .replace('  casa_helper\n  cat >docker-compose.yml','  :\n  cat >docker-compose.yml')
+  .replace('  $admin /usr/bin/python3 -I "$tmp/spielhafen" _casa_paths "$token"','  :');
 function check(addresses,requested,expected,wrongBinding=false,answers="",mode="lan",badVersion=false){
   const stub=`
     curl(){ echo "${version} sha256:${"a".repeat(64)}"; }
@@ -55,7 +57,7 @@ function check(addresses,requested,expected,wrongBinding=false,answers="",mode="
     exec 3</tmp/choices
   `;
   const test=stub+simulated.replace("[ -t 1 ]","true").replace("[ -S /var/run/docker.sock ]","true")
-    .replace("</dev/tty","<&3").replace("$(stat -c %g /var/run/docker.sock)","1000").replace("i=0\nuntil","echo binding-ok; exit 0\ni=0\nuntil");
+    .replaceAll("</dev/tty","<&3").replace("$(stat -c %g /var/run/docker.sock)","1000").replace("i=0\nuntil","echo binding-ok; exit 0\ni=0\nuntil");
   const run=spawnSync("docker",["run","--rm","--network","none","-i","-e","LINKS="+addresses,
     "-e","ANSWERS="+answers,"-e","REQUESTED="+requested,"-e","BINDING="+(wrongBinding?vpn:expected)+":3443",
     "golang:1.27.5-bookworm","sh"],{input:test,encoding:"utf8",timeout:20000});
@@ -129,7 +131,14 @@ CLI
     assert.equal(`${meta.scheme}://${meta.hostname}:${meta.port_map}`,panel.environment.PANEL_ORIGIN);
     assert.deepEqual(panel.ports,[`${access==="lan"?lan:"127.0.0.1"}:3443:3000`]);
     assert.equal(panel.environment.GAME_LAN_IP,access==="lan"?lan:"");
-    for(const key of ["data","keys"])assert.equal(app.volumes[key].external,true);
+    assert.equal(app.volumes,undefined);
+    for(const key of ["data","keys"]){
+      const mount=panel.volumes.find(v=>v.endsWith(":/"+key));
+      // CasaOS-UI ComposeConfig.vue replaces every top-level volume key
+      // with its YAML value, even when that value is a mapping.
+      const displayed=Object.entries(app.volumes??{}).reduce((s,[key,value])=>s.replace(key,value||""),mount);
+      assert.equal(displayed,`/var/lib/spielhafen-casa/${key}:/${key}`);
+    }
     assert.equal(panel.image,"ghcr.io/unddasnoch/spielhafen@sha256:"+"a".repeat(64));
     assert.deepEqual(panel.group_add,["1000"]);
     assert.equal(panel.read_only,true);
@@ -146,10 +155,10 @@ if(process.env.SH_CASA_COMPOSE==="1"){
   const vars={ip:"127.0.0.1",name,pinned,url:"https://127.0.0.1:3443",gid,token:randomUUID(),lan_ip:""};
   const yaml=script.split("cat >docker-compose.yml <<EOF\n")[1].split("\nEOF")[0]
     .replace(/\$(\w+)/g,(_,n)=>vars[n]).replace("127.0.0.1:3443:3000","127.0.0.1::3000")
-    .replaceAll("spielhafen-v2_",name+"_");
+    .replaceAll("/var/lib/spielhafen-casa/",`/tmp/${name}/`);
   const compose=(...args)=>execFileSync("docker",["compose","-p",name,"-f","-",...args],{input:yaml,timeout:60000});
   try{
-    for(const suffix of ["data","keys"])docker("volume","create",name+"_"+suffix);
+    docker("run","--rm","--network","none","-v",`/tmp/${name}:/test`,"node:24-alpine","sh","-c","mkdir -m 700 /test/data /test/keys && chown 1000:1000 /test/data /test/keys");
     compose("up","-d","--pull","never");
     const id=docker("ps","--no-trunc","-q","--filter","label=com.docker.compose.project="+name,"--filter","label=com.docker.compose.service=panel");
     assert.equal(id.length,64);
@@ -168,6 +177,6 @@ if(process.env.SH_CASA_COMPOSE==="1"){
     console.log("Docker Compose: isolated volumes, image, HTTPS setup and restart OK");
   }finally{
     compose("down","-v");
-    docker("volume","rm",name+"_data",name+"_keys");
+    docker("run","--rm","--network","none","-v",`/tmp/${name}:/test`,"node:24-alpine","sh","-c","rm -rf /test/data /test/keys");
   }
 }

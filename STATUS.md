@@ -1,5 +1,7 @@
 # Spielhafen 2.1.3 · 02.01.2027
 
+CasaOS-Installerkorrektur: Der Editor ersetzt benannte Volumes mit YAML-Objekten durch `[object Object]`. Neue CLI-Installationen auf CasaOS verwenden zwei private Hostordner unter `/var/lib/spielhafen-casa`. `install.sh --repair-casaos` prüft die registrierte 2.1.3-Installation und verlangt `REPAIR CASAOS`, bevor das Panel angehalten und kopiert wird. Die ursprünglichen Volumes bleiben erhalten. Docker Compose mit 2.1.3, HTTPS und Neustart live geprüft; Editor-Ersetzung, CasaOS-CLI und Umstellung simuliert, Dateikopie und Vergleich real. Native Abnahme offen.
+
 Aktueller [Entwicklungsstand für 2.2.1](#entwicklung-für-221--noch-nicht-veröffentlicht): direkte Installation und getrennte Beta-Entwürfe. Der folgende Abschnitt beschreibt den vorherigen Stand.
 
 Nach 2.1.3: Feldauswahl der 1.25.0-Erstellung gemeinsam genutzt. Ein Servername, editierbarer Basisport mit Pflichtports und sichtbare Spielerlimits im Katalog. Serverliste zeigt bekannte Kapazität auch ohne Live-Zahl. Chrome DE/EN 320–1440, TypeScript, 305 Node-Tests, Go Race/Vet und TestWorkspaceDrafts bestanden. Katalog bleibt Entwurfsverwaltung; Installation und Panelupdate per Weboberfläche fehlen. Kein neues Image.
