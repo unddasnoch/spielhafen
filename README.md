@@ -26,7 +26,7 @@
 ![Meine Server: Spielbilder, Online- und Offline-Status, Spielerzahlen, Auslastung und kopierbare Spieladressen mit Beispieldaten](docs/serverliste.jpg)
 
 > [!IMPORTANT]
-> **Stand v2.1.3:** Im Katalog kannst du Spielserver konfigurieren und Entwürfe speichern. Die allgemeine Installation direkt aus dem Katalog ist noch in Arbeit. Die Vorschau zeigt Beispieldaten.
+> **Stand v2.2.1:** Als Eigentümer kannst du unterstützte lokale Spielserver direkt im Katalog installieren. Entwürfe sind separat als Beta verfügbar. Die Vorschau zeigt Beispieldaten. Der komplette Ablauf wurde mit open.mp geprüft. Weitere Spiele sind noch nicht vollständig abgenommen.
 
 ## Installation
 
@@ -79,7 +79,7 @@ curl -fsSL https://unddasnoch.github.io/spielhafen-site/install.sh | sh -s -- la
 
 In CasaOS unter **Docker → Portbindung** und bei den Umgebungsvariablen müssen Host-IP und externer Port zusammenpassen. Beispiel für eine private LAN-Adresse:
 
-| Einstellung | Spielhafen 2.1.3 | Bestehendes 1.x mit `1.25.0` |
+| Einstellung | Spielhafen 2.2.1 | Bestehendes 1.x mit `1.25.0` |
 |---|---|---|
 | Docker-Portbindung | `192.168.1.50:3443:3000/tcp` | `192.168.1.50:3443:3000/tcp` |
 | `PANEL_PUBLIC_HOST` | `192.168.1.50:3443` | `192.168.1.50:3443` |
@@ -150,13 +150,15 @@ Paper ist eine Variante von Minecraft Java. Dune: Awakening und Space Engineers 
 
 ## Update
 
-**Von 2.0 oder 2.1 auf 2.1.3**
+**Von 2.0 oder 2.1 auf 2.2.1**
+
+Bei einer Terminalinstallation mit registrierter CLI nach getrennter Sicherung von Daten und Schlüsseln `spielhafen update` verwenden. Die Webfreigabe `spielhafen web-updates` setzt die neue CLI und systemd voraus. Ein Image-Update ersetzt die vorhandene Host-CLI nicht. Für manuelle Installationen:
 
 1. Stoppe das Panel. Sichere Daten und Schlüssel getrennt und notiere die bisherigen Volume-Zuordnungen.
 2. Ändere in deiner bestehenden Konfiguration nur das Image:
 
    ```text
-   ghcr.io/unddasnoch/spielhafen:2.1.3
+   ghcr.io/unddasnoch/spielhafen:2.2.1
    ```
 
 3. Erstelle den Panel-Container neu. Behalte Speicherorte, Rechte, IP-Adresse und Port bei.

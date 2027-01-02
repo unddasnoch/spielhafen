@@ -1,8 +1,16 @@
 # Changelog
 
-## Unveröffentlicht
+## [2.2.1] - 2027-01-02
 
-- Servername im Katalog zusammengeführt. Basisport mit abgeleiteten Pflichtports und Spielerlimits bei den Grundeinstellungen sichtbar. Die Liste zeigt bekannte Kapazitäten auch ohne aktuelle Spielerabfrage. Die geplanten Ports werden noch nicht reserviert.
+### Added
+- Eigentümer können unterstützte lokale Spielserver direkt im Katalog installieren. Ein Servername, Pflichtports, Spielerlimits, Ressourcen und Versionsauswahl je nach Spiel. Entwürfe stehen separat als Beta unter Patch Notes.
+- Die Serverdetails verbinden Steuerung, Konfiguration, Dateien, Sicherungen und einmalige Zeitpläne mit den lokalen Spieladaptern. Der komplette Ablauf wurde mit open.mp geprüft.
+### Changed
+- CasaOS: Neuinstallation mit getrennten Speicherorten oder Wiederherstellung. Panel-Updates über die Oberfläche benötigen die neue Host-CLI, systemd und `spielhafen web-updates`.
+### Fixed
+- Die Servererstellung zeigt nur ein Namensfeld. Neue CasaOS-Installationen verwenden private Hostpfade, damit der Editor keine Volume-Namen durch `[object Object]` ersetzt.
+### Known issues
+- Neue lokale Spiele verwenden ein separates Inventar. Vor Updates beide vollständigen Panel-Speicher getrennt sichern. Keine automatische Übernahme von 1.x. Weitere Spieltests, gemeinsame Rollenverwaltung und native CasaOS-Abnahme stehen aus.
 
 ## [2.1.3] - 2027-01-02
 

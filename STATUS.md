@@ -1,10 +1,10 @@
-# Spielhafen 2.1.3 · 02.01.2027
+# Spielhafen 2.2.1 · 02.01.2027
 
 Neuinstallation nach CasaOS-Deinstallation: Der Installer unterscheidet aktive Zuordnungen und zurückgebliebene Speicher. Bei entfernter App bietet er Wiederherstellung (mit gespeicherter Zuordnung) oder eine frische Einrichtung in separaten Ordnern an. Bei frischer Einrichtung bleibt die bisherige Zuordnung als `saved-<Kennung>.json` unter `/var/lib/spielhafen-cli` erhalten. Alte Konten und Welten werden dabei nicht übernommen. `check-reinstall.py` prüft Speichertrennung und Erhalt der Schlüssel mit simuliertem Docker; `check-casaos-lan.mjs` prüft Auswahl, Abbruch, Konflikte und die Vorlage mit echtem Docker Compose, HTTPS und Neustart. Keine native CasaOS-Abnahme.
 
 CasaOS-Installerkorrektur: Der Editor ersetzt benannte Volumes mit YAML-Objekten durch `[object Object]`. Neue CLI-Installationen auf CasaOS verwenden zwei private Hostordner unter `/var/lib/spielhafen-casa`. `install.sh --repair-casaos` prüft die registrierte 2.1.3-Installation und verlangt `REPAIR CASAOS`, bevor das Panel angehalten und kopiert wird. Die ursprünglichen Volumes bleiben erhalten. Docker Compose mit 2.1.3, HTTPS und Neustart live geprüft; Editor-Ersetzung, CasaOS-CLI und Umstellung simuliert, Dateikopie und Vergleich real. Native Abnahme offen.
 
-Aktueller [Entwicklungsstand für 2.2.1](#entwicklung-für-221--noch-nicht-veröffentlicht): direkte Installation und getrennte Beta-Entwürfe. Der folgende Abschnitt beschreibt den vorherigen Stand.
+Aktueller [Prüfstand für 2.2.1](#spielverwaltung-221): direkte Installation und getrennte Beta-Entwürfe. Der folgende Abschnitt beschreibt den vorherigen Stand.
 
 Nach 2.1.3: Feldauswahl der 1.25.0-Erstellung gemeinsam genutzt. Ein Servername, editierbarer Basisport mit Pflichtports und sichtbare Spielerlimits im Katalog. Serverliste zeigt bekannte Kapazität auch ohne Live-Zahl. Chrome DE/EN 320–1440, TypeScript, 305 Node-Tests, Go Race/Vet und TestWorkspaceDrafts bestanden. Katalog bleibt Entwurfsverwaltung; Installation und Panelupdate per Weboberfläche fehlen. Kein neues Image.
 
@@ -136,7 +136,7 @@ Linux-Vorbereitung: Debian 12 im isolierten Container installierte Docker CE und
 
 01.01.2027 · v2.0.0 für getrennte Neuinstallationen. Unraid-XML und manuelle Werte erzeugen die HTTPS-Adresse aus der privaten Standardroute. Docker Desktop mit isolierter Bridge als Ersatznetz: HTTPS-Setup, UID 1000 und Zertifikat nach Neustart geprüft. Kein echter Unraid-Host. 305 Node-Tests bestanden, drei übersprungen; Go-Race, Vet, TypeScript, Chrome DE/EN, Compose-Neuinstallation und CasaOS-Prüfstand bestanden. G24, native Geräte und vollständige Spielinstallation offen. `latest` bleibt zum Schutz bestehender Installationen auf 1.x.
 
-## Entwicklung für 2.2.1 – noch nicht veröffentlicht
+## Spielverwaltung 2.2.1
 
 Der Katalog erstellt Server ohne gespeicherten Entwurf. „Entwürfe / Drafts · Beta“ steht getrennt unter Patch Notes. Die lokalen Adapter laufen im Panel-Container. Einschränkungen und Speicherorte siehe DECISIONS.md.
 
@@ -144,4 +144,4 @@ Live auf Docker Desktop mit isolierten Daten- und Schlüsselvolumes: `SH_TEST_IM
 
 TypeScript, OpenAPI-Generator, Docker-Build mit Go Race/Vet, Diagnosemodi und Chrome DE/EN 320–1440 bestanden. Node: 307 bestanden, 3 übersprungen. `scripts/check-web-update.py` prüft den Hostablauf mit simuliertem Docker, CasaOS und Release. Keine native systemd-/CasaOS-Abnahme und kein öffentliches Update.
 
-Offen: gemeinsame Inventar- und Rollenverwaltung, vollständige Übernahme der 1.25.0-Abläufe (insbesondere BF3-Hostdateien für Venice Unleashed, Mod-Uploads, wiederkehrende Zeitpläne und Tunnel), Prüfung weiterer Spiele, Spielerbeitritte, Spielupdates und echte Hostupdates. Stabile Version weiterhin 2.1.3.
+Offen: gemeinsame Inventar- und Rollenverwaltung, vollständige Übernahme der 1.25.0-Abläufe (insbesondere BF3-Hostdateien für Venice Unleashed, Mod-Uploads, wiederkehrende Zeitpläne und Tunnel), Prüfung weiterer Spiele, Spielerbeitritte, Spielupdates und echte Hostupdates.

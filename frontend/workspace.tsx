@@ -123,6 +123,8 @@ export function Workspace({inventory,en,cleanup}:{inventory:Inventory;en:boolean
  {games.flatMap(s=>s.addresses?.map(a=><p key={s.id+a}>{s.name} · <code>{a}</code></p>)??[])}</div>
  <Hosts en={en} servers={inventory.servers} owner={!!inventory.canReview}/>{inventory.canReview&&cleanup}</>}
  {page==="notes"&&<div className="surface"><h3>Spielhafen {pkg.version}</h3><ul>
+ <li>{t("Eigentümer können unterstützte lokale Server direkt im Katalog installieren und über das Zahnrad verwalten.","Owners can install supported local servers directly from the catalog and manage them using the gear icon.")}</li>
+ <li>{t("CasaOS: Nach einer Deinstallation kannst du getrennt neu beginnen oder eine registrierte Installation wiederherstellen.","CasaOS: After uninstalling, start fresh with separate storage or restore a registered installation.")}</li>
  <li>{t("Neue Linux-Terminalinstallationen: Mit spielhafen status die Verwaltung prüfen. CasaOS wird bei allen Zugriffsarten erkannt.","New Linux terminal installations: check management with spielhafen status. CasaOS detection works with every access mode.")}</li>
  <li>{t("Installation mit Versionsanzeige, Heimnetz, lokalem Zugriff oder VPS. Die LAN-Erkennung überspringt typische VPN-Schnittstellen.","Installer with version display and LAN, local or VPS access. LAN detection skips common VPN interfaces.")}</li>
  <li>{t("Gleich große Serverzeilen mit Online- und Offline-Anzeige. Das Zahnrad öffnet die Bereiche Betrieb, Konfiguration und Wartung.","Uniform server rows with Online and Offline indicators. The gear opens Operations, Configuration and Maintenance.")}</li>
