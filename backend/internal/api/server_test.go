@@ -6,9 +6,32 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"testing/fstest"
 )
+
+func TestResponseProtection(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v2/setup", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+	})
+	mux.Handle("/", New(Config{}, nil).Handler(fstest.MapFS{"index.html": {Data: []byte("demo")}}))
+	for _, path := range []string{"/", "/api/v2/setup", "/missing"} {
+		w := httptest.NewRecorder()
+		Protect(mux).ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		h := w.Result().Header
+		if h.Get("Cache-Control") != "no-store" || h.Get("X-Content-Type-Options") != "nosniff" ||
+			h.Get("Referrer-Policy") != "no-referrer" || h.Get("Permissions-Policy") == "" {
+			t.Errorf("missing response protection for %s", path)
+		}
+		for _, directive := range []string{"default-src 'self'", "frame-ancestors 'none'", "base-uri 'none'", "object-src 'none'", "form-action 'self'"} {
+			if !strings.Contains(h.Get("Content-Security-Policy"), directive) {
+				t.Errorf("%s missing %s", path, directive)
+			}
+		}
+	}
+}
 
 func TestSettings(t *testing.T) {
 	for _, tc := range []struct{ host, port, maintenance, address, state string }{

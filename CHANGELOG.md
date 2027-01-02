@@ -1,5 +1,10 @@
 # Changelog
 
+## Unveröffentlicht
+
+- Einheitliche HTTP-Schutzregeln für Panel, API und Fehlerantworten. Git und Docker schließen weitere private Dateitypen aus.
+- Versionsangaben im Panel folgen der Paketversion. Die Live-Prüfung für Serverkennzahlen, Benutzer und Sitzungen folgt der neuen Navigation.
+
 ## [2.1.1] - 2027-01-02
 
 ### Added

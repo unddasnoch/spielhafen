@@ -40,6 +40,8 @@ try{
      await p.addScriptTag({path:axe});await check();
     }
     if(name==="index"){
+     assert((await p.locator(".hero .actions .btn").first().innerText()).includes(meta.stable));
+     assert.equal(await p.locator(".release").getAttribute("href"),`https://github.com/unddasnoch/spielhafen/releases/tag/v${meta.stable}`);
      await p.locator(".switcher button").last().press("Space");
      await p.locator(".shot:visible").press("Enter");
      await p.waitForSelector("dialog[open] img");await p.keyboard.press("Escape");

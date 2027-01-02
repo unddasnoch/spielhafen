@@ -1,3 +1,4 @@
+.cleanup-preview{overflow-wrap:anywhere}
 .wizard{max-width:42rem;margin:2rem auto}
 .wizard progress{width:100%;height:.65rem;accent-color:var(--sky);margin:.7rem 0 1.4rem}
 .wizard label{margin-bottom:1rem}

@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
 import {useEffect,useRef,useState,type ReactNode} from "react";
+import pkg from "../package.json" with {type:"json"};
 import {mask,reveal,localTrial,type Inventory,type ServerCard} from "./client.ts";
 import {showOnce} from "./reveal.ts";
 import {Catalog,Network} from "./catalog.tsx";
@@ -79,7 +80,7 @@ export function Workspace({inventory,en,cleanup}:{inventory:Inventory;en:boolean
   <div className="content">
   {page==="catalog"&&inventory.localTrial&&<LocalTrial en={en}/>}
  <div className="bar"><h2 ref={heading} tabIndex={-1}>{names[page]}</h2>{page==="servers"&&<a className="primary" href="#catalog">+ {t("Server vorbereiten","Prepare server")}</a>}</div>
- {page==="home"&&<div className="surface welcome"><small>SPIELHAFEN · 2.1</small><h2>{t("Willkommen im Hafen","Welcome to your harbor")}</h2><p>{t("Wähle ein Spiel und bereite deinen ersten Server vor.","Choose a game and prepare your first server.")}</p><a className="primary" href="#catalog">{t("Katalog öffnen","Open catalog")} →</a><Network en={en}/></div>}
+ {page==="home"&&<div className="surface welcome"><small>SPIELHAFEN · {pkg.version}</small><h2>{t("Willkommen im Hafen","Welcome to your harbor")}</h2><p>{t("Wähle ein Spiel und bereite deinen ersten Server vor.","Choose a game and prepare your first server.")}</p><a className="primary" href="#catalog">{t("Katalog öffnen","Open catalog")} →</a><Network en={en}/></div>}
  {page==="software"&&<p>{t("Hier siehst du, ob dein Discord-Bot oder dein Java-Dienst läuft und wie viel CPU und Arbeitsspeicher er nutzt. Spielserver wie Valheim findest du unter „Meine Server“.","Check whether your Discord bot or Java service is running and how much CPU and memory it uses. Game servers like Valheim appear under My servers.")}</p>}
  {["servers","database","software"].includes(page)&&(list.length?<ServerCards key={page} servers={list} en={en} now={Date.now()}/>:<p className="surface">{t("Keine Einträge für dieses Konto.","No entries for this account.")}</p>)}
  {page==="catalog"&&<Catalog en={en} owner={!!inventory.canReview}/>}
@@ -88,7 +89,7 @@ export function Workspace({inventory,en,cleanup}:{inventory:Inventory;en:boolean
  <div className="surface"><h3>{t("Weg & Zugriff","Connection & access")}</h3><Network en={en}/><p>{t("Spieler im Heimnetz nutzen die lokale Spieladresse. Für externe Spieler nur die benötigten Spielports im Router weiterleiten. Den Panelport privat halten.","LAN players use the local game address. Forward only required game ports for outside players. Keep the panel port private.")}</p>
  {games.flatMap(s=>s.addresses?.map(a=><p key={s.id+a}>{s.name} · <code>{a}</code></p>)??[])}</div>
  <Hosts en={en} servers={inventory.servers} owner={!!inventory.canReview}/>{inventory.canReview&&cleanup}</>}
- {page==="notes"&&<div className="surface"><h3>Spielhafen 2.1.1</h3><ul>
+ {page==="notes"&&<div className="surface"><h3>Spielhafen {pkg.version}</h3><ul>
  <li>{t("Gleich große Serverzeilen mit Online- und Offline-Anzeige. Das Zahnrad öffnet die Bereiche Betrieb, Konfiguration und Wartung.","Uniform server rows with Online and Offline indicators. The gear opens Operations, Configuration and Maintenance.")}</li>
  <li>{t("Meine Server zeigt Spielports und gespeicherte playit.gg-Adressen getrennt an.","My servers separates game ports and saved playit.gg addresses.")}</li>
  <li>{t("Katalog mit Favoriten und gespeicherten Entwürfen.","Catalog with favorites and saved drafts.")}</li>

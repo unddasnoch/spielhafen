@@ -1,6 +1,7 @@
 import {readFileSync,writeFileSync,existsSync} from "node:fs";
 import assert from "node:assert/strict";
 import {resolve} from "node:path";
+import {createHash} from "node:crypto";
 const read=p=>readFileSync(p,"utf8").replaceAll("\r\n","\n");
 const meta=JSON.parse(read("deploy/platforms.json")),site=resolve("../spielhafen-site");
 const registry=JSON.parse(read("backend/internal/registry/catalog.json")).games;
@@ -12,6 +13,12 @@ for(const status of [...Object.values(meta.tested),...Object.values(meta.isolate
 }
 for(const platform of meta.pending)assert(read("README.md").includes(`| ${platform} |`),platform);
 const install=read(site+"/install.js");
+const linux=read(site+"/install.sh");
+const helperHash=createHash("sha256").update(read(site+"/prepare.sh").replace(/\n+$/,"\n")).digest("hex");
+assert(linux.includes(`expected=${helperHash}\n`),"Check prepare.sh before updating install.sh");
+assert(linux.includes(`image=${meta.previewImage}\n`),"Linux image version differs");
+assert.match(linux,/^digest=sha256:[a-f0-9]{64}$/m);
+assert.equal(read(site+"/my-Spielhafen-v2.xml"),read("templates/Spielhafen.xml"));
 assert(install.includes("const image=release.previewImage")&&install.includes("release.source"));
 assert(!/nas\.mjs|:latest|SETUP-CODE\.txt/.test(install));
 for(const key of ["PANEL_ORIGIN","PANEL_PREVIEW","GAME_LAN_IP"]){

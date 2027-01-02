@@ -5,5 +5,15 @@ dist
 .env*
 backups
 *.key
+**/*.key
+**/*.pem
+**/*.pfx
+**/*.p12
+**/*.db
+**/*.db-*
+**/*.sqlite*
+**/setup-code.txt
+**/.env*
+**/.git
 secrets
 appdata

@@ -4,6 +4,13 @@ dist/
 data/
 backups/
 *.key
+*.pem
+*.pfx
+*.p12
+*.db
+*.db-*
+*.sqlite*
+setup-code.txt
 /secrets/
 *.log
 appdata/

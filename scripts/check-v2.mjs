@@ -40,6 +40,9 @@ for(const mode of ["engine_unavailable","maintenance","invalid_config"]){
       }
       for(const path of ["/","/app.css","/app.js","/livez","/api/v2/status","/readyz"]){
         const res=await fetch(base+path,{signal:AbortSignal.timeout(3000)});
+        assert.equal(res.headers.get("referrer-policy"),"no-referrer");
+        assert.equal(res.headers.get("x-content-type-options"),"nosniff");
+        assert.match(res.headers.get("content-security-policy")??"",/form-action 'self'/);
         assert.equal(res.status,path==="/readyz"?503:200);
         const text=await res.text();
         assert(text.length>20);

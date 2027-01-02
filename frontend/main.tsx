@@ -1,6 +1,7 @@
 /** @jsxImportSource react */
 import {useEffect,useState} from "react";
 import {createRoot} from "react-dom/client";
+import pkg from "../package.json" with {type:"json"};
 import {status,serverCards,login,logout,events,type Health,type Inventory} from "./client.ts";
 import {Workspace} from "./workspace.tsx";
 import {Welcome} from "./setup.tsx";
@@ -24,7 +25,7 @@ function CleanupView({en}:{en:boolean}){
   wait(true);fail(false);set(undefined);
   try{set((await cleanupPreview()).items)}catch{fail(true)}finally{wait(false)}
  }
- return <section style={{overflowWrap:"anywhere"}}>
+ return <section className="cleanup-preview">
   <button disabled={busy} onClick={review}>{busy?t("Prüfe …","Checking…"):t("Bereinigung prüfen","Preview cleanup")}</button>
   {error&&<p role="alert">{t("Vorschau nicht verfügbar.","Preview unavailable.")}</p>}
   {items&&<><h3>{t("Geschätzt freigebbar","Estimated reclaimable space")}: {items.some(i=>!i.Reason&&i.Bytes===null)?t("Unbekannt","Unknown"):items.reduce((sum,i)=>sum+(i.Bytes??0),0).toLocaleString(en?"en":"de")+" B"}</h3>
@@ -118,6 +119,7 @@ function InventoryView({en}:{en:boolean}){
     <Welcome en={en} refresh={refresh}><Workspace en={en} inventory={inventory} cleanup={<CleanupView en={en}/>}/></Welcome></>;
 }
 function App(){
+  useEffect(()=>{document.title=`Spielhafen ${pkg.version}`},[]);
   const [state,set]=useState<keyof typeof messages>("starting");
   const [en,language]=useState(()=>localStorage.getItem("sh19.lang")?localStorage.getItem("sh19.lang")==="en":navigator.language.startsWith("en"));
   const [paused,pause]=useState(()=>localStorage.getItem("sh19.motion")==="off"||matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -132,7 +134,7 @@ function App(){
     void read();
     return ()=>{active=false;clearTimeout(timer)};
   },[]);
-  return <section className={paused?"shell paused":"shell"}><header className="mast"><h1><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M18 3v23M11 12h14M5 19q1 11 13 13 12-2 13-13M2 23l3-4 5 3m16 0 5-3 3 4"/><circle cx="18" cy="6" r="4"/></svg>Spielhafen</h1><small>2.1</small>
+  return <section className={paused?"shell paused":"shell"}><header className="mast"><h1><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M18 3v23M11 12h14M5 19q1 11 13 13 12-2 13-13M2 23l3-4 5 3m16 0 5-3 3 4"/><circle cx="18" cy="6" r="4"/></svg>Spielhafen</h1><small>{pkg.version}</small>
     <span role="status" data-online={state==="ready"}>{messages[state][en?1:0]}</span>
     <button aria-pressed={paused} aria-label={en?"Reduce motion":"Bewegung reduzieren"} onClick={()=>{localStorage.setItem("sh19.motion",paused?"on":"off");pause(!paused)}}>{paused?"▶":"Ⅱ"}</button>
     <button onClick={()=>language(!en)}>{en?"Deutsch":"English"}</button></header>

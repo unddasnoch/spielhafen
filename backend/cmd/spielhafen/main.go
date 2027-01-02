@@ -117,7 +117,7 @@ func main() {
 		mux.Handle("/", panel.WithCards(assets, http.HandlerFunc(security.Cards)))
 		handler = mux
 	}
-	srv := &http.Server{Addr: cfg.Address, Handler: handler, ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16384}
+	srv := &http.Server{Addr: cfg.Address, Handler: api.Protect(handler), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16384}
 	srv.TLSConfig = fleetTLS
 	ln, err := net.Listen("tcp", srv.Addr)
 	if err != nil {

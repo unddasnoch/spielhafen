@@ -1,5 +1,9 @@
 # Entscheidungen
 
+## Linux-Schnellinstallation und Versionsprüfung
+
+Der Linux-Einzeiler prüft das nachgeladene Vorbereitungsskript vor APT und verwendet einen festen GHCR-Digest für das Panel. Bei einem Release die veröffentlichte Manifest-ID von Versions- und Commit-Tag vergleichen, dann `image` und `digest` gemeinsam in `spielhafen-site/install.sh` setzen. Bei Änderungen an `prepare.sh` erst den Inhalt prüfen und danach die Prüfsumme aktualisieren. `node scripts/platforms.mjs` prüft die Versionsangaben, die Prüfsumme und beide XML-Kopien. Diese Kontrollen setzen Vertrauen in das zuerst geladene Installationsskript voraus. Der Docker-Socket bleibt privilegiert; das Panel gehört ins private Netz.
+
 ## 02.01.2027 · Spieladressen in 2.1
 
 Nur Eigentümer dürfen vorhandene Spieltunnel für lokale Server mit `playit`-Konfiguration zuordnen. Der Server prüft Sitzung, CSRF, Port, Protokoll und Verwendungszweck erneut. Die Anzeige benötigt Netzwerkrecht. Die API arbeitet ausschließlich mit lokalen Adressdaten, ohne Netzwerkprobe oder Aufruf des Anbieters. Bestehende Einzelwerte bleiben lesbar, mehrere Zuordnungen werden als Liste gespeichert. Das Entfernen löst keine Tunneländerung aus. Ein Upgrade von 2.0 lässt sich mit `SH_UPGRADE_20=1` im isolierten Plattformtest prüfen.

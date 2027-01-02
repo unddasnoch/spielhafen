@@ -112,9 +112,10 @@ try{
     await card.locator("[data-state=running]").waitFor();
     assert.match(await card.innerText(),/MiB/);
     assert.match(await card.innerText(),/Spiel antwortet/);
-    assert.equal(await card.locator("dd").nth(1).innerText(),"2");
-    await card.locator("dd").nth(2).filter({hasText:"%"}).waitFor();
-    assert.match(await card.locator("dd").nth(4).innerText(),/B/);
+    const metric=label=>card.getByText(label,{exact:true}).locator("+ dd");
+    assert.equal(await metric("Spieler").innerText(),"2");
+    await metric("CPU").filter({hasText:"%"}).waitFor();
+    assert.match(await metric("Speicher").innerText(),/B/);
     await card.getByRole("button",{name:/^Details und Einstellungen:/}).click();
     const section=async label=>{
       const menu=card.locator("nav select");
@@ -189,10 +190,10 @@ try{
       assert.equal(await page.inputValue("[name=draftName]"),"Hafen 19");
       assert.equal(await page.locator('dialog input[type=password]').first().inputValue(),"");
       await page.keyboard.press("Escape");
-      await page.click('[href="#system"]');
       console.log("OK G19 HTTPS draft across Docker restart, no password in request or restored input");
     }
     if(tag==="g17"||tag==="g18"||tag==="g19"){
+      await page.click('[href="#system"]');
       await page.getByText("Bereinigung prüfen",{exact:true}).click();
       await page.getByText(/Geschätzt freigebbar: 0 B/).waitFor();
     }
@@ -226,7 +227,7 @@ try{
       await guest.click(".inventory-login button");
       await guest.getByText("Hafen 0",{exact:true}).waitFor();
       assert.equal(await guest.locator("article").count(),1);
-      if(tag==="g19")await guest.click('[href="#system"]');
+      await guest.click('[href="#system"]');
       await guest.getByText("Users and sessions",{exact:true}).click();
       await guest.getByText("Active sessions",{exact:true}).waitFor();
       assert.equal(await guest.locator(".access select").count(),0);

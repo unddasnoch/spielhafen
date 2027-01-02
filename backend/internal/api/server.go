@@ -75,6 +75,19 @@ func (p *Panel) Refresh(ctx context.Context) {
 
 func (p *Panel) Stop() { p.state.Store("stopping") }
 
+// Protect also covers API handlers and redirects outside the static file handler.
+func Protect(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Cache-Control", "no-store")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		next.ServeHTTP(w, r)
+	})
+}
+
 func (p *Panel) Handler(assets fs.FS) http.Handler {
 	return p.WithCards(assets, nil)
 }
@@ -88,8 +101,6 @@ func (p *Panel) WithCards(assets fs.FS, cards http.Handler) http.Handler {
 		h := w.Header()
 		h.Set("X-Request-ID", request)
 		h.Set("Cache-Control", "no-store")
-		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; base-uri 'none'")
 		h.Set("Content-Type", "application/json")
 		send := func(status int, key, value string) {
 			w.WriteHeader(status)
