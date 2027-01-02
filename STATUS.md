@@ -1,5 +1,7 @@
 # Spielhafen 2.1.3 · 02.01.2027
 
+Nach 2.1.3: Feldauswahl der 1.25.0-Erstellung gemeinsam genutzt. Ein Servername, editierbarer Basisport mit Pflichtports und sichtbare Spielerlimits im Katalog. Serverliste zeigt bekannte Kapazität auch ohne Live-Zahl. Chrome DE/EN 320–1440, TypeScript, 305 Node-Tests, Go Race/Vet und TestWorkspaceDrafts bestanden. Katalog bleibt Entwurfsverwaltung; Installation und Panelupdate per Weboberfläche fehlen. Kein neues Image.
+
 Webinstaller: `--check` prüft Docker-Volumes, Container, CasaOS-Einträge und Installationspfade ohne Installation oder Löschung. Simulierte Restbestände und 19 Installerfälle sowie ein lesender Durchlauf am lokalen Docker-Socket ohne Konflikte bestanden. Befund auf dem CasaOS-Testrechner noch offen.
 
 Linux-Terminal: Admin-CLI aus dem Panel-Image, externe Volumes mit Installationskennung, CasaOS in allen drei Modi. 19 simulierte Installerfälle und Chrome DE/EN bestanden. CLI unter Linux im Docker-Container mit isolierten Docker-Zielen: Start, Stopp, Neustart, Identitätsprüfung, Abbruch, Entfernung und Wiederherstellung mit gleichem Zertifikat. Vollständige Löschung mit synthetischem Inventar, simulierten Größen und echten Testvolumes geprüft. HTTPS-Wechsel von 2.1.2 auf lokalen 2.1.3-Build, Konto, Zertifikat, Entwurf und SSE bestanden. Go Race/Vet, TypeScript und 305 Node-Tests bestanden, drei übersprungen. Native CasaOS-App-Verwaltung einschließlich Entfernung und Update offen. Keine automatische Übernahme früherer Installationen.

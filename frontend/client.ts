@@ -1,4 +1,4 @@
-// Generated from OpenAPI: d272b3995150cc46326a35d11c6a0e7749643d6d084ea67a1e55363aeeb26ccf
+// Generated from OpenAPI: 4e732fa9bd586a07078b118ebdd79c4d1315948427cc207b94478bcdbf366f39
 export type RelayEdit={operation:"add"|"remove";server:string;protocol:string;port:number;address:string};
 export type RelayResult={ok:boolean;requestId:string};
 export type TrialInput={confirm:"openmp-offline"};
@@ -12,8 +12,8 @@ export type PortRequest={server:string};
 export type PortPreview={ports:string[]};
 export type SetupInput={operation:"status"|"claim"|"mode"|"configure"|"back"|"test"|"finish";login?:string;password?:string;code?:string;mode?:string;goal?:string};
 export type SetupState={step:number;mode?:string;goal?:string;cpus?:number;free?:number};
-export type DraftInput={operation:"read"|"save"|"reset";game:string;revision?:number;name?:string;mode?:string;variant?:string;values?:Record<string,string>;enabled?:string[]};
-export type DraftResult={requestId:string;revision:number;name:string;mode:string;variant:string;values:Record<string,string>;missing:string[]};
+export type DraftInput={port?:number;operation:"read"|"save"|"reset";game:string;revision?:number;name?:string;mode?:string;variant?:string;values?:Record<string,string>;enabled?:string[]};
+export type DraftResult={port?:number;requestId:string;revision:number;name:string;mode:string;variant:string;values:Record<string,string>;missing:string[]};
 export type VaultInput={server:string;role:string;password?:string;code?:string};
 export type VaultResult={ok:boolean;configured?:boolean;value?:string;seconds?:number};
 export type AccessInput={operation:"overview"|"check"|"custom"|"invite"|"accept"|"assign"|"remove"|"revoke";host?:string;server?:string;action?:string;actions?:string[];role?:string;target?:string;name?:string;minutes?:number;login?:string;password?:string;invitation?:string};

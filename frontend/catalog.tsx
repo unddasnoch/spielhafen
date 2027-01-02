@@ -5,6 +5,7 @@ import {draft,type DraftResult} from "./client.ts";
 import {coverFor} from "./server-cards.tsx";
 import {generatePassword,formValue} from "./config-fields.ts";
 import type {Entry} from "../packages/config/registry.ts";
+import {importantOption} from "../packages/config/creation-fields.ts";
 
 type Field=Entry&{help:{de:string;en:string}};
 type Game={id:string;name:string;variants:(string|{id:string;label?:string})[];options:Field[];resources:{diskMiB:number|null;heapMiB?:{default:number}|null};platform:string;requirements:{id:string;type:string}[]};
@@ -58,13 +59,18 @@ function FieldInput({game,f,en,initial,missing,onChange}:{game:string;f:Field;en
 }
 
 function Editor({g,en,close}:{g:Game;en:boolean;close:()=>void}){
- const t=(de:string,eng:string)=>en?eng:de;
+  const t=(de:string,eng:string)=>en?eng:de;
+ const ports=catalog.games.find(game=>game.id===g.id)?.ports.filter(p=>p.required&&p.publishable)??[];
+ const base=ports.find(p=>p.offset===0);
+ const nameField=g.options.find(f=>!f.secret&&f.label.de==="Servername");
  const [data,set]=useState<DraftResult>(),[notice,say]=useState(""),[busy,wait]=useState(false),[dirty,mark]=useState(false);
  const dialog=useRef<HTMLDialogElement>(null);
  async function run(operation:"read"|"save"|"reset"){
   wait(true);say("");
   try{
-   const next=await draft({operation,game:g.id,revision:data?.revision,...(operation==="save"&&data?{name:data.name,mode:data.mode,variant:data.variant,values:data.values,enabled:data.missing.filter(k=>!k.startsWith("requirement:"))}:{})},sessionStorage.getItem("panel-csrf")??"");
+   const next=await draft({operation,game:g.id,revision:data?.revision,...(operation==="save"&&data?{name:data.name,port:data.port,mode:data.mode,variant:data.variant,values:data.values,enabled:data.missing.filter(k=>!k.startsWith("requirement:"))}:{})},sessionStorage.getItem("panel-csrf")??"");
+   next.port ||= base?.internal??0;
+   if(nameField&&!next.name)next.name=next.values[nameField.id]??"";
    set(next);mark(false);if(operation!=="read")say(operation==="save"?t("Entwurf gespeichert. Zugangsdaten bleiben ungespeichert.","Draft saved. Credentials were excluded."):t("Entwurf zurückgesetzt.","Draft reset."))
   }catch{say(t("Entwurf nicht verfügbar. Werte und Berechtigung prüfen oder neu öffnen.","Draft unavailable. Check values and permissions or reopen."))}
   finally{wait(false)}
@@ -76,14 +82,28 @@ function Editor({g,en,close}:{g:Game;en:boolean;close:()=>void}){
   if(f.secret){update({missing:[...data!.missing.filter(k=>k!==f.id),...(on?[f.id]:[])]});return}
   const values={...data!.values};if(v)values[f.id]=v;else delete values[f.id];update({values})
  }}/>}
- const main=g.options.filter(f=>f.secret||f.required||/^(name|world|level-name|level-seed|motd|seed|difficulty|max.?players|servername|sessionSettings\.sessionname)$/i.test(f.id));
- const extra=g.options.filter(f=>!main.includes(f));
+ const options=g.options.filter(f=>f!==nameField);
+ const limits=options.filter(f=>/^(spieler|slotcount|max[-_]?players(?:total)?|maxnumberplayers|maxconnectedusers|servermaxplayercount|maxplayercount|serverplayermaxnum|sv_maxclients)$/i.test(f.id.split(".").at(-1)!));
+ const main=options.filter(f=>!limits.includes(f)&&(f.secret||f.required||importantOption(f.id)||/^(world|level-seed|motd|seed|difficulty)$/i.test(f.id)));
+ const extra=options.filter(f=>!main.includes(f)&&!limits.includes(f));
+ const maxPort=65535-Math.max(0,...ports.map(p=>p.offset+p.count-1));
+ const invalidPort=!!base&&(!Number.isInteger(data?.port)||!data?.port||data.port<1024||data.port>maxPort);
  return <dialog ref={dialog} aria-labelledby="edit-title" onCancel={e=>{e.preventDefault();dismiss()}}>
  <header className="bar"><h2 id="edit-title">{g.name}</h2><button aria-label={t("Schließen","Close")} onClick={dismiss}>×</button></header>
  {data&&<fieldset disabled={busy}>
  <p>{t("Hier bereitest du den Server vor. Speichern startet keine Installation.","Prepare your server here. Saving does not start installation.")}</p>
- <div className="fields"><label>{t("Servername","Server name")}<input name="draftName" value={data.name} maxLength={64} placeholder="Hafen 01" onChange={e=>update({name:e.target.value})}/></label>
- <label>{t("Variante","Variant")}<select value={data.variant} onChange={e=>update({variant:e.target.value})}>{variants(g).map(v=><option key={v.id} value={v.id}>{v.label}</option>)}</select></label></div>
+  <div className="fields"><label>{t("Servername","Server name")}<input name="draftName" value={data.name} maxLength={nameField&&"maxLength" in nameField?Math.min(64,nameField.maxLength):64} placeholder="Hafen 01" onChange={e=>{
+   const name=e.target.value,values={...data.values};
+   if(nameField){if(name)values[nameField.id]=name;else delete values[nameField.id]}
+   update({name,values})
+  }}/></label>
+  <label>{t("Variante","Variant")}<select value={data.variant} onChange={e=>update({variant:e.target.value})}>{variants(g).map(v=><option key={v.id} value={v.id}>{v.label}</option>)}</select></label>
+  {base&&<label>{base.role==="query"?t("Abfrageport","Query port"):t("Spielport","Game port")}<input type="number" name="gamePort" min={1024} max={maxPort} value={data.port||""} aria-invalid={invalidPort} onChange={e=>update({port:Number(e.target.value)})}/></label>}
+  {limits.map(field)}
+  {g.id==="valheim"&&<p>{t("Spielerlimit: 10 (Standardserver)","Player limit: 10 (standard server)")}</p>}
+  </div>
+  {nameField&&data.values[nameField.id]&&data.values[nameField.id]!==data.name&&<p className="warning">{t("Bisheriger Name im Spiel","Previous in-game name")}: {data.values[nameField.id]}. {t("Eine Änderung gleicht beide Namen an.","Editing will synchronize both names.")}</p>}
+  {base&&(invalidPort?<p role="alert">Port: 1024–{maxPort}</p>:<p>{t("Geplante Ports","Planned ports")}: {ports.map(p=>`${data.port!+p.offset}/${p.protocol.toUpperCase()}`).join(" · ")}</p>)}
  <h3>{t("Weg & Zugriff","Connection & access")}</h3>
  <Network en={en} relay={data.mode==="playit"}/>
  <p>{t("Im Heimnetz direkt verbinden. Für externe Spieler den Spielport bei Bedarf manuell im Router freigeben. Der Panelzugang bleibt getrennt.","Connect directly on your LAN. For outside players, forward the game port manually if needed. Panel access stays separate.")}</p>
@@ -94,7 +114,7 @@ function Editor({g,en,close}:{g:Game;en:boolean;close:()=>void}){
  {!!extra.length&&<details><summary>{t("Weitere Einstellungen","More settings")} ({extra.length})</summary><div className="fields">{extra.map(field)}</div></details>}
  </fieldset>}
  <div className="editor-end">{notice&&<p role="status">{notice}</p>}
- {data&&<div className="tools"><button className="primary" disabled={busy} onClick={()=>void run("save")}>{t("Entwurf speichern","Save draft")}</button>
+  {data&&<div className="tools"><button className="primary" disabled={busy||invalidPort} onClick={()=>void run("save")}>{t("Entwurf speichern","Save draft")}</button>
  <button disabled={busy} onClick={()=>{if(confirm(t("Gespeicherten Entwurf zurücksetzen?","Reset saved draft?")))void run("reset")}}>{t("Entwurf zurücksetzen","Reset draft")}</button></div>}</div></dialog>
 }
 

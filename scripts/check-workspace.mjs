@@ -97,6 +97,11 @@ try{
   assert.equal(await page.locator(".catalog-grid article").count(),1);
   await page.click(".prepare");
   await page.fill("[name=draftName]","HafenTest");
+  assert.equal(await page.locator('dialog [data-field="name"]').count(),0);
+  assert.equal(await page.inputValue("[name=gamePort]"),"2456");
+  await page.fill("[name=gamePort]","2458");
+  assert((await page.locator("dialog").innerText()).includes("2458/UDP · 2459/UDP"));
+  await page.focus("[name=draftName]");
   await page.keyboard.type("abc");
   assert.equal(await page.inputValue("[name=draftName]"),"HafenTestabc");
   await page.fill("[name=draftName]","HafenTest");

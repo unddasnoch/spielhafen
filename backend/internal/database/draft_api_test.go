@@ -19,12 +19,20 @@ func TestWorkspaceDrafts(t *testing.T) {
 	must(t, e)
 	type response struct {
 		Revision            int
+		Port                int
 		Name, Mode, Variant string
 		Values              map[string]string
 		Missing             []string
 	}
 	call := func(b *browser, op, game string, rev int, values map[string]string, want int) response {
-		data, _ := json.Marshal(map[string]any{"operation": op, "game": game, "revision": rev, "values": values, "mode": "playit", "name": "Hafen 19"})
+		port := 0
+		if game == "valheim" {
+			port = 2458
+		}
+		if game == "valheim" && want == 400 {
+			port = 65535
+		}
+		data, _ := json.Marshal(map[string]any{"operation": op, "game": game, "revision": rev, "values": values, "mode": "playit", "name": "Hafen 19", "port": port})
 		r := httptest.NewRequest("POST", origin+"/api/v2/draft", bytes.NewReader(data))
 		r.Header.Set("Origin", origin)
 		r.Header.Set("Content-Type", "application/json")
@@ -40,6 +48,7 @@ func TestWorkspaceDrafts(t *testing.T) {
 		return v
 	}
 	call(guest, "read", "minecraft", 0, nil, http.StatusForbidden)
+	call(owner, "save", "valheim", 0, nil, 400)
 	call(guest, "save", "minecraft", 0, nil, http.StatusForbidden)
 	call(owner, "save", "minecraft", 0, map[string]string{"unknown": marker}, 400)
 	secrets := 0
@@ -74,6 +83,9 @@ func TestWorkspaceDrafts(t *testing.T) {
 	defer s.db.Close()
 	for _, g := range idx.Games {
 		v := call(owner, "read", g.ID, 0, nil, 200)
+		if g.ID == "valheim" && v.Port != 2458 {
+			t.Fatal("lost game port")
+		}
 		if v.Name != "Hafen 19" || v.Mode != "playit" || v.Revision != 1 || g.ID == "minecraft" && v.Values["motd"] != "Hafen 19" {
 			t.Fatal("lost draft", g.ID)
 		}

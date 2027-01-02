@@ -4,13 +4,16 @@ import (
 	"database/sql"
 	"encoding/json"
 	"github.com/google/uuid"
+	"github.com/unddasnoch/spielhafen/backend/internal/network"
 	"github.com/unddasnoch/spielhafen/backend/internal/registry"
 	"io"
 	"net/http"
+	"net/netip"
 	"strings"
 )
 
 type editorDraft struct {
+	Port    int               `json:"port"`
 	Name    string            `json:"name"`
 	Variant string            `json:"variant"`
 	Mode    string            `json:"mode"`
@@ -123,6 +126,17 @@ func (s *Security) Draft(w http.ResponseWriter, r *http.Request) {
 				valid = true
 			}
 		}
+		if d.Port != 0 {
+			rules, err := network.Rules(g.ID, false)
+			if err != nil {
+				fail(400, "invalid")
+				return
+			}
+			if _, err := network.Expand(d.Port, netip.IPv4Unspecified(), rules); err != nil {
+				fail(400, "invalid")
+				return
+			}
+		}
 		clean, e := g.Restore(1, d.Values, d.Enabled)
 		if !valid || e != nil {
 			fail(400, "invalid")
@@ -132,7 +146,8 @@ func (s *Security) Draft(w http.ResponseWriter, r *http.Request) {
 			data, _ := json.Marshal(struct {
 				registry.Draft
 				Name, Variant, Mode string
-			}{clean, d.Name, d.Variant, d.Mode})
+				Port                int
+			}{clean, d.Name, d.Variant, d.Mode, d.Port})
 			result, e := tx.Exec(`INSERT INTO config_drafts VALUES(?,?,1,?) ON CONFLICT(account,game) DO UPDATE SET revision=revision+1,record=excluded.record WHERE revision=?`, account, g.ID, string(data), rev)
 			if e != nil {
 				fail(409, "conflict")
@@ -151,7 +166,7 @@ func (s *Security) Draft(w http.ResponseWriter, r *http.Request) {
 		if clean.Missing == nil {
 			clean.Missing = []string{}
 		}
-		json.NewEncoder(w).Encode(map[string]any{"requestId": id, "revision": rev, "values": clean.Values, "missing": clean.Missing, "name": d.Name, "variant": d.Variant, "mode": d.Mode})
+		json.NewEncoder(w).Encode(map[string]any{"requestId": id, "revision": rev, "values": clean.Values, "missing": clean.Missing, "name": d.Name, "variant": d.Variant, "mode": d.Mode, "port": d.Port})
 		return
 	}
 	fail(400, "invalid")

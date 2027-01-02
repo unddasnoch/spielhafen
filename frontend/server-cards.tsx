@@ -112,7 +112,7 @@ export function ServerCards({servers,en,now}:{servers:ServerSnapshot[];en:boolea
       valid(s.backupAt)&&s.backupAt<=now?new Date(s.backupAt).toLocaleString(locale):unknown;
     const rows=[
       ["Version",s.version||unknown],
-      [t("Spieler","Players"),live&&valid(s.players)?`${s.players}${valid(s.capacity)?` / ${s.capacity}`:""}`:unknown],
+      [t("Spieler","Players"),live&&valid(s.players)?`${s.players}${valid(s.capacity)?` / ${s.capacity}`:""}`:valid(s.capacity)?`— / ${s.capacity}`:unknown],
       ["CPU",live&&valid(s.cpuPercent)?`${number.format(s.cpuPercent)} %`:unknown],
       ["RAM",live?size(s.ramBytes):unknown],
       [t("Speicher","Disk"),fresh?size(s.diskBytes):unknown],
@@ -154,7 +154,7 @@ export function ServerCards({servers,en,now}:{servers:ServerSnapshot[];en:boolea
       {cover&&/^\/[a-z0-9/_-]+\.(png|jpe?g|webp)$/i.test(cover)&&
         <img src={cover} loading="lazy" alt="" onError={e=>{e.currentTarget.hidden=true}}/>}
       <header>
-        <div className="card-status"><small title={s.game}>{s.game}</small>
+        <div className="card-status"><small title={s.game}>{s.game.trim().toLowerCase()===s.name.trim().toLowerCase()?s.version:s.game}</small>
           <strong role="status" data-state={state} title={live?t("Container läuft. Externer Zugriff nicht geprüft.","Container running. External access not verified."):undefined}>{states[state][en?1:0]}</strong>
         </div>
         <h2 title={s.name}>{s.name}</h2>

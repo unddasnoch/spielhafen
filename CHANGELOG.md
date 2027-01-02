@@ -1,5 +1,9 @@
 # Changelog
 
+## Unveröffentlicht
+
+- Servername im Katalog zusammengeführt. Basisport mit abgeleiteten Pflichtports und Spielerlimits bei den Grundeinstellungen sichtbar. Die Liste zeigt bekannte Kapazitäten auch ohne aktuelle Spielerabfrage. Die geplanten Ports werden noch nicht reserviert.
+
 ## [2.1.3] - 2027-01-02
 
 ### Added

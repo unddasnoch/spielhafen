@@ -14,9 +14,8 @@ function optionLabel(o:ConfigOption){
   if(optionId(o)==="enforce-whitelist")return t("Entfernte Spieler beim Neuladen trennen","Disconnect removed players on reload");
   return english&&o.label.en?o.label.en:translate(o.label.de);
 }
-export function importantOption(key:string){
-  return /^(name|sessionname|server[-_]?name|(?:sv_)?hostname|worldname|level-name|cluster|spieler|slotcount|max[-_]?players(?:total)?|maxnumberplayers|maxconnectedusers|servermaxplayercount|serverplayermaxnum|sv_maxclients|white-list|enforce-whitelist|allow-list|publicname)$/i.test(key.split(".").at(-1)!);
-}
+import {importantOption} from "../../../packages/config/creation-fields.ts";
+export {importantOption};
 export function GameExtras({children,count}:{children:ReactNode;count:number}){
   if(!count)return null;
   return <details className="setup-block game-extras">
