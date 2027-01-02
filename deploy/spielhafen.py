@@ -20,6 +20,7 @@ STATE = ROOT / "installation.json"
 NAME = "spielhafen-preview"
 APP = "spielhafen-v2"
 CASA_ROOT = Path("/var/lib/spielhafen-casa")
+DEFAULT_CASA_ROOT = CASA_ROOT
 LABEL = "local.spielhafen.installation"
 OWNER = "local.spielhafen.owner"
 REPO = "ghcr.io/unddasnoch/spielhafen"
@@ -91,6 +92,60 @@ def stores(s):
     return [volume(name, LABEL, s["token"]) for name in s["volumes"]]
 
 
+def select_root(s):
+    global CASA_ROOT
+    require(re.fullmatch("[a-f0-9]{32}", s["token"]))
+    CASA_ROOT = Path(str(DEFAULT_CASA_ROOT)+"-"+s["token"]) if s.get("separate") else DEFAULT_CASA_ROOT
+
+
+def detached(s):
+    require(not docker("ps", "-aq", "--filter", "name=^/"+NAME+"$")
+            and not docker("ps", "-aq", "--filter", "label=com.docker.compose.project="+APP),
+            "Panel noch vorhanden / Panel still present: spielhafen status")
+    if s:
+        require(not docker("ps", "-aq", "--filter", "label="+LABEL+"="+s["token"]))
+        if s["id"]:
+            require(re.fullmatch("[a-f0-9]{64}", s["id"]) and not docker("ps", "-aq", "--filter", "id="+s["id"]))
+    if shutil.which("casaos-cli"):
+        require(not any(row.split()[:1] == [APP] for row in casa("list", "apps").splitlines()),
+                "CasaOS: Spielhafen noch registriert / App still registered")
+
+
+def reinstall(action, token):
+    require(re.fullmatch("[a-f0-9]{32}", token))
+    require(not STATE.is_symlink())
+    s = None
+    if STATE.exists():
+        require(STATE.is_file() and STATE.stat().st_uid == 0 and not STATE.stat().st_mode & 0o077)
+        s = json.loads(STATE.read_text())
+        select_root(s)
+    detached(s)
+    if action == "_resume":
+        require(s is not None, "Keine gespeicherte Zuordnung / No saved registration")
+        require(re.fullmatch(re.escape(REPO)+r"@sha256:[a-f0-9]{64}", s["image"]))
+        volumes = stores(s)
+        for v in volumes:
+            exclusive(v, "")
+        data, keys = (Path(v["Mountpoint"]) for v in volumes)
+        for path in (data/"active.json", keys/"panel.crt", keys/"panel.key.pem"):
+            require(path.is_file() and path.resolve() == path, "Daten oder Schlüssel fehlen / Incomplete stores")
+        print("Wiederherstellen / Restore: https://"+s["ip"]+":3443", flush=True)
+        if not docker("image", "ls", "-q", s["image"]):
+            docker("pull", s["image"])
+        launch(s)
+        print("Panel bereit. Mit bisherigem Konto anmelden / Ready. Use your existing login.")
+        return
+    require(action == "_fresh")
+    if s:
+        backup = ROOT / ("saved-"+token+".json")
+        require(not backup.exists())
+        os.link(STATE, backup)
+        print("Bisherige Zuordnung / Previous registration:", backup)
+        print("Unverändert / Preserved:", *s["volumes"])
+    select_root({"token":token, "separate":True})
+    create_paths(token)
+
+
 def app_hash():
     raw = casa("show", "local", APP, "--yaml")
     require(raw)
@@ -126,7 +181,7 @@ def panel(s, register=False):
 
 
 def register(args):
-    require(not STATE.exists() and len(args) == 6)
+    require(len(args) == 6)
     token, image, ip, mode, kind, cid = args
     address = ipaddress.IPv4Address(ip)
     require(re.fullmatch("[a-f0-9]{32}", token) and kind in ("yes", "no")
@@ -138,16 +193,25 @@ def register(args):
              volumes=[base + "_data", base + "_keys"],
              compose=sys.stdin.read() if kind == "yes" else "")
     require(bool(s["compose"]) == (kind == "yes"))
+    if kind == "yes" and f"{DEFAULT_CASA_ROOT}-{token}/data:/data" in s["compose"]:
+        s["separate"] = True
+        select_root(s)
     if kind == "yes" and all(f"{path}:/{path.name}" in s["compose"] for path in casa_paths()):
         s["bind"] = True
         s["volumes"] = [str(path) for path in casa_paths()]
+    if STATE.exists():
+        backup = ROOT / ("saved-"+token+".json")
+        require(s.get("separate") and s.get("bind") and backup.is_file() and backup.samefile(STATE))
     stores(s)
     require(panel(s, True)["Id"] == cid)
     save(s)
 
 
 def confirm(text):
-    require(sys.stdin.isatty() and input(f"Bestätigen / Confirm [{text}]: ") == text,
+    repair = text == "REPAIR CASAOS"
+    prompt = "Reparieren / Repair? [j/y/N]: " if repair else f"Bestätigen / Confirm [{text}]: "
+    answer = input(prompt) if sys.stdin.isatty() else ""
+    require(answer == text or (repair and answer.strip().lower() in ("j", "ja", "y", "yes")),
             "Abgebrochen / Cancelled")
 
 
@@ -384,7 +448,7 @@ def exclusive(v, cid):
                 target = Path(v["Name"])
                 if path == target or path in target.parents or target in path.parents:
                     users.append(ident)
-        require(users == [cid], "Shared bind mount")
+        require(users == ([cid] if cid else []), "Shared bind mount")
         return
     require(docker("ps", "-aq", "--no-trunc", "--filter", "volume="+v["Name"]) == cid,
             "Volume wird geteilt / Shared volume")
@@ -475,7 +539,7 @@ def uninstall(s):
 def main():
     os.umask(0o077)
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
-    if cmd not in ("status", "start", "stop", "restart", "update", "uninstall", "restore", "_register", "web-updates", "_web_update", "repair-casa", "_casa_paths"):
+    if cmd not in ("status", "start", "stop", "restart", "update", "uninstall", "restore", "_register", "web-updates", "_web_update", "repair-casa", "_casa_paths", "_resume", "_fresh"):
         print(HELP)
         return
     if os.geteuid():
@@ -486,6 +550,10 @@ def main():
     require(not ROOT.is_symlink() and ROOT.stat().st_uid == 0 and not ROOT.stat().st_mode & 0o077)
     lock = os.open(ROOT, os.O_RDONLY)
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    if cmd in ("_fresh", "_resume"):
+        require(len(sys.argv) == 3)
+        reinstall(cmd, sys.argv[2])
+        return
     if cmd == "_casa_paths":
         require(not STATE.exists() and len(sys.argv) == 3)
         create_paths(sys.argv[2])
@@ -495,6 +563,7 @@ def main():
         return
     require(len(sys.argv) == 2 and STATE.is_file(), HELP)
     s = json.loads(STATE.read_text())
+    select_root(s)
     stores(s)
     print("Spielhafen", s["mode"], "https://"+s["ip"]+":3443")
     if not s["id"]:

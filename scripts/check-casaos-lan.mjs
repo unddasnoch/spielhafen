@@ -35,7 +35,10 @@ assert.doesNotMatch(diagnostic.stderr,/unrelated/);
 assert.match(diagnostic.stdout,/No changes/);
 const simulated=script.replace("token=$(openssl rand -hex 16)","token=fixturetoken")
   .replace('if [ "$casa" = no ]; then\n  : >docker-compose.yml','echo binding-ok; exit 0\nif [ "$casa" = no ]; then\n  : >docker-compose.yml')
-  .replace('  casa_helper\n  cat >docker-compose.yml','  :\n  cat >docker-compose.yml')
+  .replaceAll('\n  casa_helper\n','\n  :\n')
+  .replace('         casa_helper\n','         :\n')
+  .replace('$admin /usr/bin/python3 -I "$tmp/spielhafen" _fresh "$token"','echo fresh-ok >&2')
+  .replace('$admin /usr/bin/python3 -I "$tmp/spielhafen" _resume "$token"','echo restore-ok >&2')
   .replace('  $admin /usr/bin/python3 -I "$tmp/spielhafen" _casa_paths "$token"','  :');
 function check(addresses,requested,expected,wrongBinding=false,answers="",mode="lan",badVersion=false){
   const stub=`
@@ -82,7 +85,7 @@ check(multi,"",second,false,"1\n2\n","choose");
 check(links,"","127.0.0.1",false,"2\n","choose");
 check(links,"","127.0.0.1",false,"3\n","choose");
 check(links,"",lan,false,"1\n","choose",true);
-for(const scenario of ["ok","existing","invalid","failed","wrong-image","timeout","local","vps"]){
+for(const scenario of ["ok","existing","invalid","failed","wrong-image","timeout","local","vps","fresh","cancel","resume","detached"]){
   const access=["local","vps"].includes(scenario)?scenario:"lan";
   const stub=`
     curl(){ echo "${version} sha256:${"a".repeat(64)}"; }
@@ -100,10 +103,15 @@ case "$*" in
 esac
 CLI
     chmod +x /usr/local/bin/casaos-cli
+    case "$CASE" in
+      fresh|cancel|resume) mkdir -p /var/lib/spielhafen-cli; touch /var/lib/spielhafen-cli/installation.json /usr/local/bin/spielhafen ;;
+    esac
+    case "$CASE" in fresh|detached) echo 2 ;; cancel) echo 0 ;; resume) echo 1 ;; *) echo 0 ;; esac >/tmp/answer
+    exec 3</tmp/answer
     docker(){
       [ "$1" != --host ] || shift 2
       case "$1" in
-        volume) if [ "$2" = inspect ]; then echo fixturetoken; fi ;;
+        volume) if [ "$2" = inspect ]; then echo fixturetoken; elif [ "$CASE" = detached ]; then echo spielhafen-v2_data; fi ;;
         info|pull) return 0 ;;
         ps) if [ "$2" = --no-trunc ] && [ "$CASE" != timeout ]; then echo ${"b".repeat(64)}; fi ;;
         image) if [ "$3" = -f ]; then echo expected; else echo ${version}; fi ;;
@@ -115,11 +123,18 @@ CLI
     }
     set -- ${access} auto
   `;
-  const test=stub+simulated.replace("[ -t 1 ]","true").replace("[ -S /var/run/docker.sock ]","true")
+  const test=stub+simulated.replaceAll("</dev/tty","<&3").replace("[ -t 1 ]","true").replace("[ -S /var/run/docker.sock ]","true")
     .replace("$(stat -c %g /var/run/docker.sock)","1000").replace("i=0\nuntil","exit 0\ni=0\nuntil");
   const run=spawnSync("docker",["run","--rm","--network","none","-i","-e","CASE="+scenario,
     "golang:1.27.5-bookworm","sh"],{input:test,encoding:"utf8",timeout:20000});
-  assert.equal(run.status,["ok","local","vps"].includes(scenario)?0:1,scenario+run.stderr);
+  assert.equal(run.status,["ok","local","vps","fresh","cancel","resume","detached"].includes(scenario)?0:1,scenario+run.stderr);
+  if(["cancel","resume"].includes(scenario)){
+    assert.doesNotMatch(run.stderr,/install -f|fresh-ok/);
+    assert.equal(run.stderr.includes("restore-ok"),scenario==="resume");
+    continue;
+  }
+  const fresh=["fresh","detached"].includes(scenario);
+  assert.equal(run.stderr.includes("fresh-ok"),fresh);
   assert.equal(run.stderr.includes("docker-run"),false);
   if(scenario==="existing")assert.match(run.stderr,/CasaOS-App: spielhafen-v2/);
   if(["existing","invalid"].includes(scenario))assert.doesNotMatch(run.stderr,/install -f/);
@@ -137,7 +152,7 @@ CLI
       // CasaOS-UI ComposeConfig.vue replaces every top-level volume key
       // with its YAML value, even when that value is a mapping.
       const displayed=Object.entries(app.volumes??{}).reduce((s,[key,value])=>s.replace(key,value||""),mount);
-      assert.equal(displayed,`/var/lib/spielhafen-casa/${key}:/${key}`);
+      assert.equal(displayed,`/var/lib/spielhafen-casa${fresh?"-fixturetoken":""}/${key}:/${key}`);
     }
     assert.equal(panel.image,"ghcr.io/unddasnoch/spielhafen@sha256:"+"a".repeat(64));
     assert.deepEqual(panel.group_add,["1000"]);
@@ -152,7 +167,7 @@ if(process.env.SH_CASA_COMPOSE==="1"){
   const name="sh-app-"+randomUUID(),socket="/var/run/docker.sock";
   const gid=docker("run","--rm","--network","none","-v",`${socket}:${socket}:ro`,"node:24-alpine","stat","-c","%g",socket);
   const pinned=JSON.parse(docker("image","inspect","ghcr.io/unddasnoch/spielhafen:"+version))[0].RepoDigests[0];
-  const vars={ip:"127.0.0.1",name,pinned,url:"https://127.0.0.1:3443",gid,token:randomUUID(),lan_ip:""};
+  const vars={ip:"127.0.0.1",name,pinned,url:"https://127.0.0.1:3443",gid,token:randomUUID(),lan_ip:"",storage:"/var/lib/spielhafen-casa"};
   const yaml=script.split("cat >docker-compose.yml <<EOF\n")[1].split("\nEOF")[0]
     .replace(/\$(\w+)/g,(_,n)=>vars[n]).replace("127.0.0.1:3443:3000","127.0.0.1::3000")
     .replaceAll("/var/lib/spielhafen-casa/",`/tmp/${name}/`);

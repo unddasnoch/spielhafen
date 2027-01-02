@@ -1,5 +1,7 @@
 # Spielhafen 2.1.3 · 02.01.2027
 
+Neuinstallation nach CasaOS-Deinstallation: Der Installer unterscheidet aktive Zuordnungen und zurückgebliebene Speicher. Bei entfernter App bietet er Wiederherstellung (mit gespeicherter Zuordnung) oder eine frische Einrichtung in separaten Ordnern an. Bei frischer Einrichtung bleibt die bisherige Zuordnung als `saved-<Kennung>.json` unter `/var/lib/spielhafen-cli` erhalten. Alte Konten und Welten werden dabei nicht übernommen. `check-reinstall.py` prüft Speichertrennung und Erhalt der Schlüssel mit simuliertem Docker; `check-casaos-lan.mjs` prüft Auswahl, Abbruch, Konflikte und die Vorlage mit echtem Docker Compose, HTTPS und Neustart. Keine native CasaOS-Abnahme.
+
 CasaOS-Installerkorrektur: Der Editor ersetzt benannte Volumes mit YAML-Objekten durch `[object Object]`. Neue CLI-Installationen auf CasaOS verwenden zwei private Hostordner unter `/var/lib/spielhafen-casa`. `install.sh --repair-casaos` prüft die registrierte 2.1.3-Installation und verlangt `REPAIR CASAOS`, bevor das Panel angehalten und kopiert wird. Die ursprünglichen Volumes bleiben erhalten. Docker Compose mit 2.1.3, HTTPS und Neustart live geprüft; Editor-Ersetzung, CasaOS-CLI und Umstellung simuliert, Dateikopie und Vergleich real. Native Abnahme offen.
 
 Aktueller [Entwicklungsstand für 2.2.1](#entwicklung-für-221--noch-nicht-veröffentlicht): direkte Installation und getrennte Beta-Entwürfe. Der folgende Abschnitt beschreibt den vorherigen Stand.
