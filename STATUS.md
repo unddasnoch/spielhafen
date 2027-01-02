@@ -1,5 +1,7 @@
 # Spielhafen 2.1.1 · 02.01.2027
 
+Docker-Zugriff: strengere Prüfung isolierter Ziele und frühzeitige Ablehnung unbekannter Aktionen. Lokale Race-Tests mit eigenen Docker-Zielen, Rollenmatrix, zwei TLS-Agenten auf einer Docker-Engine, Widerruf, HTTPS-Einrichtung und Neuerstellung bestanden. Keine Änderungen an bestehenden Containern.
+
 Nach 2.1.1: HTTP-Schutzregeln über alle Routen vereinheitlicht und Ausschlüsse für private Dateien erweitert. Lokaler Docker-Build mit Go Race/Vet, govulncheck, npm audit, 305 Node-Tests (3 übersprungen), Chrome DE/EN, HTTPS mit Einladungen, Rechteentzug, Serverstatus, Entwurf und Adressverwaltung geprüft. Website und Linux-Installer: aktuelles Serverbild, korrekte Versionsangaben, SHA-256-Prüfung von prepare.sh und festes Image per Digest. Linux-Test unter Docker Desktop mit isolierten Namen, zufälligem Hostport und intern umgeleiteter HTTPS-Verbindung. Paketvorbereitung nur bis zur simulierten APT-Grenze geprüft. Kein neues Panel-Image veröffentlicht.
 
 Serverdetails: Gruppierte Navigation mit Seitenmenü und mobiler Auswahl. Alle elf Bereiche mit Testantworten bei 320 und 1366 Pixeln in DE/EN geprüft. Keine Erweiterung der Verwaltungsfunktionen.

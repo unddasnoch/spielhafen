@@ -92,8 +92,23 @@ func matches(t Target, c container.InspectResponse) bool {
 	if !t.valid() || !idPattern.MatchString(t.ID) || c.ID != t.ID || c.Name != "/"+t.name() || c.Image != t.Image || c.Config == nil || c.Config.Labels[label] != t.Owner || c.State == nil || len(c.Mounts) != 1 {
 		return false
 	}
-	m, h := c.Mounts[0], c.HostConfig
-	return m.Type == mount.TypeVolume && m.Name == t.name() && m.Destination == "/game" && m.RW && h != nil && !h.Privileged && h.NetworkMode == "none" && len(h.CapAdd) == 0 && len(h.Devices) == 0 && len(h.Binds) == 0 && len(h.PortBindings) == 0
+	m := c.Mounts[0]
+	return m.Type == mount.TypeVolume && m.Name == t.name() && m.Destination == "/game" && m.RW && isolatedTarget(c.HostConfig)
+}
+
+// Only applies to the isolated lifecycle targets, not read-only inventory.
+func isolatedTarget(h *container.HostConfig) bool {
+	if h == nil || h.Privileged || h.NetworkMode != "none" || h.PublishAllPorts || len(h.PortBindings) != 0 ||
+		len(h.CapAdd) != 0 || len(h.Devices) != 0 || len(h.DeviceRequests) != 0 || len(h.DeviceCgroupRules) != 0 ||
+		len(h.Binds) != 0 || len(h.VolumesFrom) != 0 || h.PidMode != "" || h.UTSMode != "" {
+		return false
+	}
+	switch h.IpcMode {
+	case "", "private", "none", "shareable":
+		return true
+	default:
+		return false
+	}
 }
 func (e *Engine) inspect(ctx context.Context, t Target) (container.InspectResponse, error) {
 	if !idPattern.MatchString(t.ID) {
@@ -153,6 +168,9 @@ func (e *Engine) Create(ctx context.Context, t Target, memory int64) (Target, er
 	return t, err
 }
 func (e *Engine) Change(ctx context.Context, t Target, action string, memory int64) error {
+	if action != "start" && action != "stop" && action != "limits" {
+		return conflict
+	}
 	e.changes.Lock()
 	defer e.changes.Unlock()
 	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)

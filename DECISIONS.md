@@ -1,5 +1,9 @@
 # Entscheidungen
 
+## Docker-Zugriff des Panels
+
+Der lokale Docker-Socket ist ein bewusster Vertrauenspunkt mit weitreichenden Hostrechten. Das Panel bleibt privat. Die API nimmt keine freien Docker-Befehle an. Rollen und Serverzuordnung werden vor der Ausführung geprüft. Für isolierte Ziele prüft die Engine zusätzlich Identität, Eigentümer, Image, Volume und Hostkonfiguration. Ziele mit fremden Prozess-, IPC- oder UTS-Namensräumen, zusätzlichen Geräten, geerbten Volumes oder automatischer Portveröffentlichung werden abgewiesen. Es gibt keine automatische Umkonfiguration oder Löschung. Die lesende Bestandsanzeige bleibt getrennt.
+
 ## Linux-Schnellinstallation und Versionsprüfung
 
 Der Linux-Einzeiler prüft das nachgeladene Vorbereitungsskript vor APT und verwendet einen festen GHCR-Digest für das Panel. Bei einem Release die veröffentlichte Manifest-ID von Versions- und Commit-Tag vergleichen, dann `image` und `digest` gemeinsam in `spielhafen-site/install.sh` setzen. Bei Änderungen an `prepare.sh` erst den Inhalt prüfen und danach die Prüfsumme aktualisieren. `node scripts/platforms.mjs` prüft die Versionsangaben, die Prüfsumme und beide XML-Kopien. Diese Kontrollen setzen Vertrauen in das zuerst geladene Installationsskript voraus. Der Docker-Socket bleibt privilegiert; das Panel gehört ins private Netz.

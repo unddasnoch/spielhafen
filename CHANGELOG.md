@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht
 
+- Die Docker-Steuerung lehnt unbekannte Aktionen vor dem Docker-Zugriff ab und prüft bei isolierten Zielen zusätzliche Hostrechte, Geräte und Portfreigaben.
 - Einheitliche HTTP-Schutzregeln für Panel, API und Fehlerantworten. Git und Docker schließen weitere private Dateitypen aus.
 - Versionsangaben im Panel folgen der Paketversion. Die Live-Prüfung für Serverkennzahlen, Benutzer und Sitzungen folgt der neuen Navigation.
 

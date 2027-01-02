@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"github.com/google/uuid"
+	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/api/types/events"
 	"github.com/moby/moby/client"
 	"io"
@@ -12,6 +13,41 @@ import (
 	"testing"
 	"time"
 )
+
+func TestIsolatedTarget(t *testing.T) {
+	base := container.HostConfig{NetworkMode: "none", IpcMode: "private"}
+	if !isolatedTarget(&base) || isolatedTarget(nil) {
+		t.Fatal("invalid baseline")
+	}
+	for name, change := range map[string]func(*container.HostConfig){
+		"privileged": func(h *container.HostConfig) { h.Privileged = true },
+		"caps":       func(h *container.HostConfig) { h.CapAdd = append(h.CapAdd, "SYS_ADMIN") },
+		"host":       func(h *container.HostConfig) { h.NetworkMode = "host" },
+		"publish":    func(h *container.HostConfig) { h.PublishAllPorts = true },
+		"pid":        func(h *container.HostConfig) { h.PidMode = "host" },
+		"uts":        func(h *container.HostConfig) { h.UTSMode = "host" },
+		"ipc":        func(h *container.HostConfig) { h.IpcMode = "host" },
+		"shared ipc": func(h *container.HostConfig) { h.IpcMode = "container:other" },
+		"devices":    func(h *container.HostConfig) { h.DeviceRequests = []container.DeviceRequest{{}} },
+		"rules":      func(h *container.HostConfig) { h.DeviceCgroupRules = []string{"a *:* rwm"} },
+		"bind":       func(h *container.HostConfig) { h.Binds = []string{"/tmp:/tmp"} },
+		"inherited":  func(h *container.HostConfig) { h.VolumesFrom = []string{"other"} },
+	} {
+		h := base
+		change(&h)
+		if isolatedTarget(&h) {
+			t.Errorf("accepted %s", name)
+		}
+	}
+	// No Docker client: unsupported requests must be rejected before inspection.
+	e := &Engine{}
+	target := Target{ID: strings.Repeat("a", 64)}
+	for _, action := range []string{"", "exec", "remove", "restart", "start "} {
+		if e.Change(t.Context(), target, action, 0) != conflict {
+			t.Errorf("accepted %q", action)
+		}
+	}
+}
 
 func TestDedupe(t *testing.T) {
 	var d recent
