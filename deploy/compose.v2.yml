@@ -14,6 +14,7 @@ services:
       - "${PANEL_IP:-127.0.0.1}:${PANEL_HTTPS_PORT:-3443}:3000"
     environment:
       PANEL_PREVIEW: "1"
+      PANEL_PUBLIC_HOST: "${PANEL_IP:-127.0.0.1}:${PANEL_HTTPS_PORT:-3443}"
       PANEL_ORIGIN: "https://${PANEL_IP:-127.0.0.1}:${PANEL_HTTPS_PORT:-3443}"
       GAME_LAN_IP: "${GAME_LAN_IP:-}"
     volumes:

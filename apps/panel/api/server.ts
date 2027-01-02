@@ -140,9 +140,9 @@ function writeSetupCodeFile() {
   if (get("admin")) { try { rmSync(setupCodeFile,{force:true}); } catch {} return; }
   const tmp=`${setupCodeFile}.${token()}`;
   try {
-    const lan = listenHost === "0.0.0.0" || listenHost === "::" ? lanAddresses()[0] : undefined;
-    const base = process.env.PANEL_PUBLIC_HOST || (lan ? `${lan}:${port}` : `${listenHost}:${port}`);
-    writeFileSync(tmp, setupFileContent(code, `http://${base}/#setup=${code}`), {mode:0o600,flag:"wx"});
+    const lan = !inContainer() && (listenHost === "0.0.0.0" || listenHost === "::") ? lanAddresses()[0] : undefined;
+    const base = process.env.PANEL_PUBLIC_HOST || (inContainer() ? undefined : `${lan || listenHost}:${port}`);
+    writeFileSync(tmp, setupFileContent(code, base ? `http://${base}/#setup=${code}` : undefined), {mode:0o600,flag:"wx"});
     renameSync(tmp,setupCodeFile);
   } catch {
     expires=0;
@@ -391,7 +391,9 @@ app.addHook("onRequest",async(req,reply)=>{
   const pathname=req.url.split("?")[0];
   if (!hostOk || !originOk) return reply.code(403).send({
     error:"Ungültige Herkunft – diese Adresse darf das Panel nicht aufrufen.",
-    hint:`Öffne das Panel über eine erlaubte Adresse (z. B. http://127.0.0.1:${port}). Für LAN- oder Domain-Zugriff unter „System“ → Zugriff die passende Zugriffsart wählen bzw. die Domain eintragen.`,
+    hint:inContainer() && pathname==="/" && (req.method==="GET"||req.method==="HEAD")
+      ? "Docker/CasaOS: Prüfe die Portbindung am Host. Setze PANEL_PUBLIC_HOST auf die LAN-IP des Hosts mit externem Port (z. B. 192.168.1.50:3443). Verwende weder die Container-IP noch die VPN-Adresse. Behalte beim Neuerstellen die Daten- und Schlüsselvolumes bei."
+      : `Öffne das Panel über eine erlaubte Adresse (z. B. http://127.0.0.1:${port}). Für LAN- oder Domain-Zugriff unter „System“ → Zugriff die passende Zugriffsart wählen bzw. die Domain eintragen.`,
     path:pathname,
   });
   const route=`${req.method==="HEAD"?"GET":req.method} ${pathname}`;

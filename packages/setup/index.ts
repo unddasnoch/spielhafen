@@ -333,8 +333,9 @@ export function panelUrls(o: { access: AccessMode; port: number; lanIps: string[
 }
 
 /** Inhalt der Setup-Datei im Datenordner (wird vom Installationsskript gelesen). */
-export function setupFileContent(code: string, link: string): string {
-  return ["Spielhafen – Ersteinrichtung", `Einrichtungscode: ${code}`, `Link: ${link}`, "Gültig: 15 Minuten nach Panel-Start", ""].join("\n");
+export function setupFileContent(code: string, link?: string): string {
+  const address=link ? `Link: ${link}` : "Docker: Öffne die veröffentlichte Hostadresse und gib den Code ein. Für einen direkten Link PANEL_PUBLIC_HOST auf Host-IP:Host-Port setzen.";
+  return ["Spielhafen – Ersteinrichtung", `Einrichtungscode: ${code}`, address, "Gültig: 15 Minuten nach Panel-Start", ""].join("\n");
 }
 
 // ---------- Systemcheck ----------

@@ -1,5 +1,7 @@
 # Spielhafen 2.1.1 · 02.01.2027
 
+CasaOS: Erster Nutzerbericht betrifft `latest` (1.x, HTTP). Nach LAN-Bindung und explizitem Host antwortete `/api/setup` mit 200. Native 2.x-Abnahme bleibt offen. Der Linux-Installer verwendet für `lan` lokale Schnittstellen statt der VPN-Standardroute, akzeptiert eine explizite LAN-IP und prüft die Docker-Bindung. Sieben Fälle mit simulierten Schnittstellen und Docker-CLI, 1.x mit isolierten HTTP-Anfragen (403/200), CasaOS-Compose mit 2.1.1 unter Docker Desktop, Fehlkonfiguration und lokaler 2.x-Build mit Go Race/Vet geprüft.
+
 Docker-Zugriff: strengere Prüfung isolierter Ziele und frühzeitige Ablehnung unbekannter Aktionen. Lokale Race-Tests mit eigenen Docker-Zielen, Rollenmatrix, zwei TLS-Agenten auf einer Docker-Engine, Widerruf, HTTPS-Einrichtung und Neuerstellung bestanden. Keine Änderungen an bestehenden Containern.
 
 Nach 2.1.1: HTTP-Schutzregeln über alle Routen vereinheitlicht und Ausschlüsse für private Dateien erweitert. Lokaler Docker-Build mit Go Race/Vet, govulncheck, npm audit, 305 Node-Tests (3 übersprungen), Chrome DE/EN, HTTPS mit Einladungen, Rechteentzug, Serverstatus, Entwurf und Adressverwaltung geprüft. Website und Linux-Installer: aktuelles Serverbild, korrekte Versionsangaben, SHA-256-Prüfung von prepare.sh und festes Image per Digest. Linux-Test unter Docker Desktop mit isolierten Namen, zufälligem Hostport und intern umgeleiteter HTTPS-Verbindung. Paketvorbereitung nur bis zur simulierten APT-Grenze geprüft. Kein neues Panel-Image veröffentlicht.

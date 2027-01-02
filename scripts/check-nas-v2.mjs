@@ -12,7 +12,7 @@ const gid=docker("run","--rm","--network","none","-v",`${socket}:${socket}:ro`,"
 assert.match(gid,/^\d+$/);
 const ip="192.168.10.15",port="3791",origin=`https://${ip}:${port}`;
 const flags=["--user=1000:1000","--cap-drop=ALL","--read-only","--security-opt=no-new-privileges:true",`--group-add=${gid}`,"--pull=missing"];
-const env={PANEL_ORIGIN:origin,PANEL_PREVIEW:"1",GAME_LAN_IP:ip};
+const env={PANEL_ORIGIN:origin,PANEL_PUBLIC_HOST:`${ip}:${port}`,PANEL_PREVIEW:"1",GAME_LAN_IP:ip};
 const browser=await chromium.launch({channel:"chrome"});
 function checkRuntime(label,options,variables){
   assert.deepEqual(options,flags);

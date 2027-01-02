@@ -66,6 +66,31 @@ curl -fsSL https://unddasnoch.github.io/spielhafen-site/install.sh | sh -s -- la
 > [!WARNING]
 > Spielhafen hat über den Docker-Socket weitreichende Rechte auf dem Host. Halte den Panelport **3443** privat. Für Mitspieler sind nur die benötigten Spielports vorgesehen.
 
+<details>
+<summary><strong>CasaOS mit VPN oder mehreren Netzwerkadressen</strong></summary>
+
+Verwende die LAN-IP, über die du CasaOS erreichst. Reserviere sie nach Möglichkeit per DHCP im Router. Der LAN-Installer überspringt typische Tunnel- und Docker-Schnittstellen. Bei mehreren passenden Adressen stoppt er vor dem Containerstart. Für eine **neue** Installation kannst du die Host-IP selbst angeben. Ersetze die Beispieladresse:
+
+```sh
+curl -fsSL https://unddasnoch.github.io/spielhafen-site/install.sh | sh -s -- lan auto 192.168.1.50
+```
+
+In CasaOS unter **Docker → Portbindung** und bei den Umgebungsvariablen müssen Host-IP und externer Port zusammenpassen. Beispiel für eine private LAN-Adresse:
+
+| Einstellung | Spielhafen 2.1.1 | Bestehendes 1.x mit `latest` |
+|---|---|---|
+| Docker-Portbindung | `192.168.1.50:3443:3000/tcp` | `192.168.1.50:3443:3000/tcp` |
+| `PANEL_PUBLIC_HOST` | `192.168.1.50:3443` | `192.168.1.50:3443` |
+| `PANEL_ORIGIN` | `https://192.168.1.50:3443` | 1.x verwendet `PANEL_PUBLIC_HOST` für den HTTP-Link |
+| `GAME_LAN_IP` | `192.168.1.50` | `192.168.1.50` |
+| Browser | `https://192.168.1.50:3443` | `http://192.168.1.50:3443` |
+
+**Verbindung abgelehnt?** Prüfe zuerst die Bindung an die Host-IP. **403 bei 1.x?** Prüfe `PANEL_PUBLIC_HOST` einschließlich des externen Ports. Nutze keine Container-IP. 1.x verwendet für die Portverwaltung außerdem `PANEL_PUBLIC_PORT=3443` und `PANEL_PUBLIC_BIND=192.168.1.50`. HTTP ist unverschlüsselt. Halte den Zugriff auf ein vertrauenswürdiges Netz beschränkt.
+
+Bei einer bestehenden Installation keine Neuinstallation starten. Erhalte Image, Daten und Schlüssel. Ändert sich die Host-IP, prüfe bei 2.x auch das bestehende TLS-Zertifikat. Lösche keine Schlüssel.
+
+</details>
+
 ## Im Panel
 
 | Bereich | Was du dort findest |

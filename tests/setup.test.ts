@@ -254,6 +254,10 @@ test("Setup: Dateiinhalt und URLs", () => {
   assert.match(file, /^Einrichtungscode: ABCD1234$/m);
   assert.match(file, /^Link: http:\/\/127\.0\.0\.1:3000\/#setup=ABCD1234$/m);
   assert.match(file, /15 Minuten/);
+  const dockerFile=setupFileContent("ABCD1234");
+  assert.match(dockerFile,/PANEL_PUBLIC_HOST/);
+  assert.match(dockerFile,/Einrichtungscode: ABCD1234/);
+  assert.doesNotMatch(dockerFile,/https?:\/\//);
 
   assert.deepEqual(panelUrls({access: "local", port: 3000, lanIps: ["192.168.1.20"]}).map(u => u.url), ["http://127.0.0.1:3000"]);
   assert.deepEqual(panelUrls({access: "lan", port: 3000, lanIps: ["192.168.1.20"]}).map(u => u.url), ["http://127.0.0.1:3000", "http://192.168.1.20:3000"]);

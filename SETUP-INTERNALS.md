@@ -1,5 +1,7 @@
 # SETUP-INTERNALS – Ersteinrichtung, Wege, Fehler & Integrationen (für Entwickler/KI-Agenten)
 
+**CasaOS mit VPN:** `latest` gehört zu 1.x (HTTP, `/api/setup`, `PANEL_PUBLIC_HOST` mit externem Port). 2.x verwendet `PANEL_ORIGIN` mit HTTPS und `/api/v2/setup`. Die Host-IP für die Docker-Portbindung muss mit der externen Paneladresse übereinstimmen. `GAME_LAN_IP` enthält nur die IPv4-Adresse. Keine Hostfreigabe anhand eingehender Request-Header. Der Linux-Installer der Website unterstützt `lan auto [LAN-IP]`. Test: `node scripts/check-casaos-lan.mjs` mit simulierten Schnittstellen und Docker-CLI im isolierten Container; `node scripts/check-nas-v2.mjs` für die generierte Vorlage. Native CasaOS-2.x-Prüfung bleibt separat.
+
 Technische Referenz für alles rund um First-Time-Setup, Installationsskript, Setup-Wege, Host-Filter,
 Fehlerbehandlung und die Relay-/VPN-Container. Für Nutzer gedacht ist `README.md`; hier stehen
 Datenmodell, Invarianten, Endpunkte, Fallstricke und Testrezepte, damit man Fehler sofort einordnen kann.

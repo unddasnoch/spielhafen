@@ -57,6 +57,9 @@ func provision() string {
 	if problem := provisionProblem(runtime.GOARCH, origin, string(table)); problem != "" {
 		return problem
 	}
+	if host := os.Getenv("PANEL_PUBLIC_HOST"); host != "" && origin != "https://"+host {
+		return "check_PANEL_PUBLIC_HOST_and_PANEL_ORIGIN_use_same_host_and_external_port"
+	}
 	for _, dir := range []string{"/data", "/keys"} {
 		info, e := os.Lstat(dir)
 		if e != nil || !info.IsDir() || info.Mode().Perm() != 0700 {
